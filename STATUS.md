@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M10 done. M11 tickets written (M11.1-M11.4); next: M11.1 modem contract, read-only, incl. the EFS decision for the owner)
+Updated: 2026-11-29 (M11.1 in progress: host-side modem contract done (CP secure boot via EL3 SiP SMCs, EFS/CPEFS rw on stock); next: read-only stock reads with the owner present)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -35,8 +35,9 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   dependency for an owner/ADR decision), `M11.2-modem-ipc-core.md`, `M11.3-ril-ofono.md` (S7),
   `M11.4-modem-integration.md` (DoD; the remaining built-in `bluebinder` mask needs a clean replacement or a plan
   change).
-- **Next action:** M11.1, host-side first (stock DT/source/config), then read-only stock phone reads with the owner
-  present. No EFS access of any kind until the owner decides (rule 5).
+- **M11.1 in progress:** host side recorded in `log/2026-11-29-M11.1-modem-contract.md`. **Next action:** the five
+  read-only stock reads listed there (owner present; root; no EFS writes or contents). No EFS access beyond listing
+  open file names until the owner decides (rule 5).
 
 ## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,
