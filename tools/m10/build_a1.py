@@ -83,7 +83,12 @@ def main():
     run(*make, 'Image', 'exynos/exynos9610-a50-gpu.dtb', env=env)
     dtb = OUT / 'arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dtb'
     cpio = OUT / 'usr/initramfs_data.cpio'
-    assert cpio.read_bytes() == SEED_CPIO.read_bytes(), 'runtime cpio differs from M9E2'
+    runtime = os.environ.get('A50_RUNTIME_LIST')  # opt-in (M10.4 I6): a different runtime list, set in the config delta
+    if runtime is None:
+        assert cpio.read_bytes() == SEED_CPIO.read_bytes(), 'runtime cpio differs from M9E2'
+    else:
+        assert new.get('CONFIG_INITRAMFS_SOURCE') == '"%s"' % (ROOT / runtime), 'config does not use ' + runtime
+        assert cpio.read_bytes() != SEED_CPIO.read_bytes(), 'runtime cpio unexpectedly equals M9E2'
     boot = ROOT / f'src/m10/boot-{TAG}.img'
     dtimg = ROOT / f'src/m10/dt-{TAG}.img'
     run('bash', ROOT / 'tools/m22_pack.sh', OUT / 'arch/arm64/boot/Image', boot)

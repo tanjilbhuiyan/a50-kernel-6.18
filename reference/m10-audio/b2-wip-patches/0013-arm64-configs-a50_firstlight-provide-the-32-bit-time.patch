@@ -1,0 +1,35 @@
+From 0344aa8a2ff33906f99ca50b6703ef305e459b46 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 00:31:57 +0600
+Subject: [PATCH] arm64: configs: a50_firstlight: provide the 32-bit time_t
+ syscalls
+
+The A50's 32-bit Android 11 vendor services (audio, camera, DRM, CAS,
+media) call the compat clock_gettime syscall: the compat vDSO falls
+back to it because the arch timer's ARM erratum 858921 workaround traps
+CNTVCT on the Cortex-A73 cores. With CONFIG_COMPAT_32BIT_TIME unset the
+syscall returns ENOSYS, libc++ throws system_error and each service
+crash-loops (M10.4 C3 strace). The symbol defaults to y with COMPAT and
+ACK's own builds set it; the first-light config recorded it as unset
+before COMPAT was enabled.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I1ca47ce9946ec1a0e855bcbc0d3992aec2341c96
+---
+ arch/arm64/configs/a50_firstlight_defconfig | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/arch/arm64/configs/a50_firstlight_defconfig b/arch/arm64/configs/a50_firstlight_defconfig
+index 9eb967afc..52283fc8b 100644
+--- a/arch/arm64/configs/a50_firstlight_defconfig
++++ b/arch/arm64/configs/a50_firstlight_defconfig
+@@ -144,3 +144,6 @@ CONFIG_SCSC_CORE=y
+ # ABOX IPC queue sleeps usleep_range(10, 100) between messages; without high-resolution timers each
+ # sleep lasts a full tick (4 ms at HZ=250), delaying the audio DSP by tens of ms (stock and GKI: y).
+ CONFIG_HIGH_RES_TIMERS=y
++# 32-bit Android userspace (Android 11 vendor HALs) still calls the 32-bit time_t syscalls (clock_gettime);
++# the vDSO falls back to them on this SoC (ARM erratum 858921 traps CNTVCT). Kconfig default with COMPAT; ACK: y.
++CONFIG_COMPAT_32BIT_TIME=y
+-- 
+2.56.1
+

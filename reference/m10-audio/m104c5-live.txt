@@ -1,0 +1,229 @@
+
+CMD: uname -r
+6.18.33-a50-diag+
+RC=0
+
+CMD: cat /proc/uptime
+150.50 1019.24
+RC=0
+
+M104C5_BEFORE
+
+CMD: sh -c grep " /etc/pulse/touch.pa " /proc/self/mountinfo; sha256sum /etc/pulse/touch.pa
+379 27 0:22 /a50-m75/touch.pa /etc/pulse/touch.pa ro,nosuid,noexec,relatime shared:9 - tmpfs tmpfs rw,size=353760k,mode=755
+275b1ea6a3b8800f938a706a1ba81cda68b65a33a9edfae75f5d480b5e70175a  /etc/pulse/touch.pa
+RC=0
+
+CMD: systemctl show a50-audio-route.service a50-audio-hidl-compat.service -p Id -p LoadState -p UnitFileState -p ActiveState -p SubState -p Result
+Result=success
+Id=a50-audio-route.service
+LoadState=loaded
+ActiveState=activating
+SubState=start
+UnitFileState=enabled
+
+Result=success
+Id=a50-audio-hidl-compat.service
+LoadState=loaded
+ActiveState=active
+SubState=exited
+UnitFileState=enabled
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c getprop init.svc.vendor.audio-hal
+running
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c p=$(pidof android.hardware.audio.service); echo pid=$p; ls -l /proc/$p/fd 2>/dev/null | grep -c /dev/snd; ls -l /proc/$p/fd 2>/dev/null | grep /dev/snd
+pid=125
+0
+RC=1
+pactl info (overlay):
+Server String: /run/user/32011/pulse/native
+Library Protocol Version: 35
+Server Protocol Version: 35
+Is Local: yes
+Client Index: 113
+Tile Size: 65472
+User Name: phablet
+Host Name: ubuntu-phablet
+Server Name: pulseaudio
+Server Version: 17.0
+Default Sample Specification: s16le 2ch 44100Hz
+Default Channel Map: front-left,front-right
+Default Sink: sink.fake.sco
+Default Source: source.fake.sco
+Cookie: 602c:ef6b
+0	sink.fake.sco	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+RC=0
+M104C5_CALIBRATION matches the stock record (value not printed)
+
+M104C5_GATE ok
+
+M104C5_OVERLAY_OFF
+umount rc=0
+stock touch.pa visible (sha ok)
+pulseaudio restart uptime=151.09
+Result=success
+ActiveState=active
+SubState=running
+RC=0
+pactl ready after 0 s
+
+M104C5_PULSE
+Server String: /run/user/32011/pulse/native
+Library Protocol Version: 35
+Server Protocol Version: 35
+Is Local: yes
+Client Index: 3
+Tile Size: 65472
+User Name: phablet
+Host Name: ubuntu-phablet
+Server Name: pulseaudio
+Server Version: 17.0
+Default Sample Specification: s16le 2ch 44100Hz
+Default Channel Map: front-left,front-right
+Default Sink: sink.fast
+Default Source: source.primary-in
+Cookie: dd5a:1065
+0	droid_card.primary	module-droid-card.c
+0	sink.fake.sco	module-null-sink.c	s16le 1ch 8000Hz	IDLE
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	IDLE
+2	sink.fast	module-droid-card.c	s16le 2ch 48000Hz	IDLE
+0	sink.fake.sco.monitor	module-null-sink.c	s16le 1ch 8000Hz	IDLE
+1	source.fake.sco	module-null-source.c	s16le 1ch 8000Hz	IDLE
+2	sink.primary-out.monitor	module-droid-card.c	s16le 2ch 48000Hz	IDLE
+3	sink.fast.monitor	module-droid-card.c	s16le 2ch 48000Hz	IDLE
+4	source.primary-in	module-droid-card.c	s16le 2ch 44100Hz	SUSPENDED
+6	module-droid-discover	voice_virtual_stream=true usb_devices=true hidl_args='helper=false'
+7	module-droid-card-30	voice_virtual_stream=true output_deep_buffer=false usb_devices=true use_legacy_stream_set_parameters=true
+8	module-droid-hidl	helper=false
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c p=$(pidof android.hardware.audio.service); echo pid=$p; ls -l /proc/$p/fd 2>/dev/null | grep -c /dev/snd; ls -l /proc/$p/fd 2>/dev/null | grep /dev/snd
+pid=125
+7
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 12 -> /dev/snd/pcmC0D7p
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 13 -> /dev/snd/pcmC0D11c
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 14 -> /dev/snd/pcmC0D12c
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 15 -> /dev/snd/pcmC0D0p
+lrwx------ 1 audioserver audio 64 2026-11-28 18:58 19 -> /dev/snd/pcmC0D2p
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 7 -> /dev/snd/controlC0
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 8 -> /dev/snd/controlC0
+RC=0
+
+CMD: sh -c for p in /proc/asound/card0/pcm*/sub0/status; do s=$(head -n 1 $p); [ "$s" = closed ] || echo "$p $s"; done
+/proc/asound/card0/pcm0p/sub0/status state: RUNNING
+/proc/asound/card0/pcm11c/sub0/status state: RUNNING
+/proc/asound/card0/pcm12c/sub0/status state: RUNNING
+/proc/asound/card0/pcm2p/sub0/status state: RUNNING
+/proc/asound/card0/pcm7p/sub0/status state: RUNNING
+RC=0
+
+CMD: sh -c journalctl -b --no-pager -o short-monotonic _SYSTEMD_USER_UNIT=pulseaudio.service -n 60
+[   36.395683] ubuntu-phablet gst-plugin-scanner[2276]: Failed to load plugin '/usr/lib/aarch64-linux-gnu/gstreamer-1.0/libgsthybris.so': /usr/lib/aarch64-linux-gnu/gstreamer-1.0/libgsthybris.so: invalid ELF header
+[  151.190768] ubuntu-phablet pulseaudio[2184]: dbus[2184]: Attempted to unregister path (path[0] = core path[1] = trust) which isn't registered
+[  152.008383] ubuntu-phablet pulseaudio[5687]: could not start input device detection.
+RC=0
+
+M104C5_TONE
+paplay 1 start uptime=200.14
+paplay 1 end rc=0 uptime=204.31
+RC=0
+
+CMD: sh -c for p in /proc/asound/card0/pcm*/sub0/status; do s=$(head -n 1 $p); [ "$s" = closed ] || echo "$p $s"; done
+/proc/asound/card0/pcm0p/sub0/status state: RUNNING
+/proc/asound/card0/pcm11c/sub0/status state: RUNNING
+/proc/asound/card0/pcm12c/sub0/status state: RUNNING
+/proc/asound/card0/pcm7p/sub0/status state: RUNNING
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c p=$(pidof android.hardware.audio.service); echo pid=$p; ls -l /proc/$p/fd 2>/dev/null | grep -c /dev/snd; ls -l /proc/$p/fd 2>/dev/null | grep /dev/snd
+pid=125
+6
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 12 -> /dev/snd/pcmC0D7p
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 13 -> /dev/snd/pcmC0D11c
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 14 -> /dev/snd/pcmC0D12c
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 15 -> /dev/snd/pcmC0D0p
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 7 -> /dev/snd/controlC0
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 8 -> /dev/snd/controlC0
+RC=0
+
+M104C5_RECORD
+parecord start uptime=204.34
+open(): Permission denied
+RC=0
+parecord end uptime=204.42
+M104C5_REC_ERROR [Errno 2] No such file or directory: '/run/m104c5/rec.wav'
+M104C5_CALIBRATION_AFTER matches the stock record
+
+M104C5_AFTER
+
+CMD: sh -c dmesg | grep -a -E 'M104C5|tfa_start|_tfa98xx_(mute|stop)|data abort|undefined exception|Transaction timeout\(1\)|received signal' | tail -n 60
+[   80.569060] init: Service 'sec-camera-provider-4-0' (pid 704) received signal 6
+[   85.541259] init: Service 'sec-camera-provider-4-0' (pid 741) received signal 6
+[   90.537383] init: Service 'sec-camera-provider-4-0' (pid 779) received signal 6
+[   95.795567] init: Service 'sec-camera-provider-4-0' (pid 816) received signal 6
+[  100.590830] init: Service 'sec-camera-provider-4-0' (pid 854) received signal 6
+[  105.652212] init: Service 'sec-camera-provider-4-0' (pid 891) received signal 6
+[  110.562462] init: Service 'sec-camera-provider-4-0' (pid 929) received signal 6
+[  115.567548] init: Service 'sec-camera-provider-4-0' (pid 966) received signal 6
+[  120.605738] init: Service 'sec-camera-provider-4-0' (pid 1004) received signal 6
+[  125.857590] init: Service 'sec-camera-provider-4-0' (pid 1043) received signal 6
+[  130.757637] init: Service 'sec-camera-provider-4-0' (pid 1081) received signal 6
+[  135.582260] init: Service 'sec-camera-provider-4-0' (pid 1118) received signal 6
+[  140.496488] init: Service 'sec-camera-provider-4-0' (pid 1156) received signal 6
+[  145.511968] init: Service 'sec-camera-provider-4-0' (pid 1193) received signal 6
+[  150.763986] init: Service 'sec-camera-provider-4-0' (pid 1231) received signal 6
+[  151.078253] M104C5: pulseaudio restart
+[  151.864966] _tfa98xx_mute(): mute:0 [pstream 0, cstream 1, samstream 0]
+[  151.865456] _tfa98xx_mute(): mute:0 [pstream 1, cstream 1, samstream 0]
+[  151.865462] _tfa98xx_mute(): unmute is triggered
+[  151.865466] _tfa98xx_mute(): _tfa98xx_mute: start tfa amp
+[  151.865523] tfa_start: tfa98xx_log_start_cnt=1
+[  151.917276] tfa_start:[cold] device:TFA profile:music
+[  155.838113] init: Service 'sec-camera-provider-4-0' (pid 1284) received signal 6
+[  157.143552] _tfa98xx_mute(): mute:1 [pstream 0, cstream 1, samstream 0]
+[  157.143572] _tfa98xx_mute(): mute is triggered
+[  157.143584] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[  157.239401] _tfa98xx_mute(): mute:1 [pstream 0, cstream 0, samstream 0]
+[  157.239422] _tfa98xx_mute(): mute is triggered
+[  157.239433] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[  160.509260] init: Service 'sec-camera-provider-4-0' (pid 1322) received signal 6
+[  165.700404] init: Service 'sec-camera-provider-4-0' (pid 1359) received signal 6
+[  170.538905] init: Service 'sec-camera-provider-4-0' (pid 1397) received signal 6
+[  175.722152] init: Service 'sec-camera-provider-4-0' (pid 1434) received signal 6
+[  180.611188] init: Service 'sec-camera-provider-4-0' (pid 1472) received signal 6
+[  181.035971] _tfa98xx_mute(): mute:0 [pstream 0, cstream 1, samstream 0]
+[  181.036459] _tfa98xx_mute(): mute:0 [pstream 1, cstream 1, samstream 0]
+[  181.036466] _tfa98xx_mute(): unmute is triggered
+[  181.036469] _tfa98xx_mute(): _tfa98xx_mute: start tfa amp
+[  181.036599] tfa_start: tfa98xx_log_start_cnt=2
+[  181.049509] tfa_start:[cold] device:TFA profile:music
+[  185.788698] init: Service 'sec-camera-provider-4-0' (pid 1509) received signal 6
+[  186.075595] _tfa98xx_mute(): mute:1 [pstream 0, cstream 1, samstream 0]
+[  186.075622] _tfa98xx_mute(): mute is triggered
+[  186.075634] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[  186.163371] _tfa98xx_mute(): mute:1 [pstream 0, cstream 0, samstream 0]
+[  186.163381] _tfa98xx_mute(): mute is triggered
+[  186.163387] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[  190.739136] init: Service 'sec-camera-provider-4-0' (pid 1547) received signal 6
+[  195.619232] init: Service 'sec-camera-provider-4-0' (pid 1584) received signal 6
+[  200.137741] M104C5: paplay 1 start
+[  200.216055] _tfa98xx_mute(): mute:0 [pstream 0, cstream 1, samstream 0]
+[  200.216543] _tfa98xx_mute(): mute:0 [pstream 1, cstream 1, samstream 0]
+[  200.216549] _tfa98xx_mute(): unmute is triggered
+[  200.216552] _tfa98xx_mute(): _tfa98xx_mute: start tfa amp
+[  200.216678] tfa_start: tfa98xx_log_start_cnt=3
+[  200.229137] tfa_start:[cold] device:TFA profile:music
+[  200.547828] init: Service 'sec-camera-provider-4-0' (pid 1622) received signal 6
+[  204.314691] M104C5: paplay 1 end rc=0
+[  204.337503] M104C5: parecord start
+[  204.411873] M104C5: parecord end
+RC=0
+
+CMD: sh -c dmesg | grep -c -E 'Unable to handle|SError|Internal error|BUG:'
+0
+RC=1
+
+M104C5_DONE

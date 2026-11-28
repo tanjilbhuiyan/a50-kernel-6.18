@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M10.4 C4: CONFIG_COMPAT_32BIT_TIME=y fixes the 32-bit HAL crash loop; audio HAL runs. C5 = PulseAudio through the HAL for one boot, prepared; awaiting "present, flash C5")
+Updated: 2026-11-29 (M10.4 C5: speaker through PulseAudio on the droid HAL audible (owner). C6 = permanent ADR-0005 removal (I6 runtime) + mic + A2DP, building; next "present, flash C6")
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -16,9 +16,11 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   under erratum 858921), libc++ `system_error` loop, stack exhaustion. Cause: `CONFIG_COMPAT_32BIT_TIME` unset since
   M2.2. **C4** (`CONFIG_COMPAT_32BIT_TIME=y`): audio HAL, CAS, DRM, media.omx,
   camera_service run; audio HAL registers IDevicesFactory; 0 signal-11 restarts (camera provider still crashes in
-  libexynoscamera3, M13). **Prepared C5:** ADR-0005 overlay unmounted at runtime, PulseAudio restarted with
-  module-droid-discover, paplay tone (owner) + parecord; `tools/m10/run_m104c5.sh 192.168.0.171` after
-  "present, flash C5".
+  libexynoscamera3, M13). **C5:** overlay unmounted at runtime, PulseAudio loads module-droid-discover
+  (droid_card.primary, sink.primary-out, source.primary-in); the HAL drives RDMA7/WDMA3/WDMA4+RDMA0 itself; TFA
+  cold-starts with the preserved calibration; **paplay heard by the owner**. parecord failed (collector dir
+  permission). **Prepared C6:** I6 runtime without the ADR-0005 hook (`build_m104c6.py`), paplay + parecord + A2DP;
+  `tools/m10/run_m104c6.sh 192.168.0.171` after "present, flash C6".
 - **M10.3 closed 2026-11-26** (`log/2026-11-22-M10.3-tfa9872.md`):
   - Earpiece audible (B2h2), loudspeaker audible through TFA9872 + ABOX speaker protection (B2b5).
   - Headset/mic paths recorded against stock (B2m).
