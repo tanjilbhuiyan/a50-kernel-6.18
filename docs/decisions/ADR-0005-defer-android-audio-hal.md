@@ -1,6 +1,6 @@
 # ADR-0005 — Defer the Android audio HAL in PulseAudio with a per-boot read-only overlay
 
-Status: **Accepted** (2026-11-18, owner: "yes, approve option A")
+Status: **Retired** (2026-11-29, end condition met in M10.4 C6; accepted 2026-11-18, owner: "yes, approve option A")
 
 ## Context
 On 6.18 the Android audio HAL (`init.svc.vendor.audio-hal`) crash-loops, because the ABOX/TFA9872 audio drivers are
@@ -41,3 +41,16 @@ I2 verified the decision's effect: PulseAudio is active at 35.8 s with the overl
 telephony handler still times out with PulseAudio working, and it blocks before creating a D-Bus connection or a
 PulseAudio client (log section "I2"). The decision stands for PulseAudio itself; the handler/Lomiri stall has another
 cause, investigated separately.
+
+## Retirement (2026-11-29, M10.4)
+The decision's own end condition ("until the audio drivers are ported (M10)") is met:
+- M10.3 ported ABOX, RT5665, TFA9872 and the machine driver (speaker audible, B2b5).
+- M10.4 C3/C4 found and fixed why the 32-bit HAL crash-looped: `CONFIG_COMPAT_32BIT_TIME` was unset, so the compat
+  `clock_gettime` syscall returned ENOSYS.
+- C5 played sound through PulseAudio with the overlay unmounted at runtime. C6 booted the I6 runtime
+  (`tools/m10/make_i6_runtime.py`: I5 without this hook):
+  - multi-user `running` with 0 failed units, PulseAudio on `module-droid-discover` from boot with the stock sinks;
+  - speaker heard by the owner, and the microphone recorded through `source.primary-in`.
+- Evidence: `log/2026-11-26-M10.4-audio-integration.md`, `reference/m10-audio/m104c5-*`, `m104c6-*`.
+
+The overlay files stay in `tools/m75/` as history; no 6.18 runtime built from I6 on contains the hook.

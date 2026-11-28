@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M10.4 C5: speaker through PulseAudio on the droid HAL audible (owner). C6 = permanent ADR-0005 removal (I6 runtime) + mic + A2DP, building; next "present, flash C6")
+Updated: 2026-11-29 (M10.4 C6: PulseAudio on the droid HAL from boot (ADR-0005 retired), multi-user running/0 failed, speaker heard (owner), mic records; A2DP and publication remain)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -19,8 +19,10 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   libexynoscamera3, M13). **C5:** overlay unmounted at runtime, PulseAudio loads module-droid-discover
   (droid_card.primary, sink.primary-out, source.primary-in); the HAL drives RDMA7/WDMA3/WDMA4+RDMA0 itself; TFA
   cold-starts with the preserved calibration; **paplay heard by the owner**. parecord failed (collector dir
-  permission). **Prepared C6:** I6 runtime without the ADR-0005 hook (`build_m104c6.py`), paplay + parecord + A2DP;
-  `tools/m10/run_m104c6.sh 192.168.0.171` after "present, flash C6".
+  permission). **C6** (I6 runtime, ADR-0005 hook removed; ADR-0005 retired): multi-user
+  running, 0 failed units, PulseAudio on module-droid-discover from boot with stock sinks; **paplay heard (owner)**;
+  parecord -57.2 dBFS ambient (not hiss). **Remaining M10.4:** A2DP with the owner's speaker, publication refresh,
+  handoff. Images for further tests: `src/m10/boot-m104c6.img`/`dt-m104c6.img` (branch `a50-m10-m104c4-test` + I6).
 - **M10.3 closed 2026-11-26** (`log/2026-11-22-M10.3-tfa9872.md`):
   - Earpiece audible (B2h2), loudspeaker audible through TFA9872 + ABOX speaker protection (B2b5).
   - Headset/mic paths recorded against stock (B2m).

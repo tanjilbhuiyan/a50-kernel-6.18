@@ -1,0 +1,167 @@
+
+CMD: uname -r
+6.18.33-a50-diag+
+RC=0
+
+CMD: sh -c zcat /proc/config.gz 2>/dev/null | grep -E "COMPAT_32BIT_TIME|HIGH_RES_TIMERS"
+CONFIG_HIGH_RES_TIMERS=y
+CONFIG_COMPAT_32BIT_TIME=y
+RC=0
+
+CMD: cat /proc/uptime
+150.52 1027.02
+RC=0
+
+M104C6_RUNTIME
+
+CMD: sh -c grep -c " /etc/pulse/touch.pa " /proc/self/mountinfo; sha256sum /etc/pulse/touch.pa; ls /run/a50-m75; systemctl show a50-defer-audio.service -p LoadState -p ActiveState
+0
+04046fa3fa4ff1247705034f42fe03457d57414cdb7a9336e74246419666ccd0  /etc/pulse/touch.pa
+defer_gsthybris.sh
+libgsthybris.placeholder
+LoadState=not-found
+ActiveState=inactive
+RC=0
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: sh -c systemctl --failed --no-legend --plain | head -n 20
+RC=0
+
+CMD: systemctl show a50-audio-route.service a50-audio-hidl-compat.service -p Id -p UnitFileState -p ActiveState -p SubState -p Result
+Result=success
+Id=a50-audio-route.service
+ActiveState=active
+SubState=exited
+UnitFileState=enabled
+
+Result=success
+Id=a50-audio-hidl-compat.service
+ActiveState=active
+SubState=exited
+UnitFileState=enabled
+RC=0
+
+M104C6_PULSE
+NRestarts=0
+ActiveState=active
+SubState=running
+Default Sink: sink.primary-out
+Default Source: source.primary-in
+0	droid_card.primary	module-droid-card.c
+0	sink.fake.sco	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+2	sink.fast	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+0	sink.fake.sco.monitor	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+1	source.fake.sco	module-null-source.c	s16le 1ch 8000Hz	SUSPENDED
+2	sink.primary-out.monitor	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+3	sink.fast.monitor	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+4	source.primary-in	module-droid-card.c	s16le 2ch 44100Hz	SUSPENDED
+6	module-droid-discover	voice_virtual_stream=true usb_devices=true hidl_args='helper=false'
+7	module-droid-card-30	voice_virtual_stream=true output_deep_buffer=false usb_devices=true use_legacy_stream_set_parameters=true
+8	module-droid-hidl	helper=false
+RC=0
+
+CMD: sh -c journalctl -b --no-pager -o short-monotonic _SYSTEMD_USER_UNIT=pulseaudio.service -n 40
+[   36.712437] ubuntu-phablet pulseaudio[2085]: could not start input device detection.
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c getprop init.svc.vendor.audio-hal
+running
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c p=$(pidof android.hardware.audio.service); echo pid=$p; ls -l /proc/$p/fd 2>/dev/null | grep /dev/snd
+pid=126
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 7 -> /dev/snd/controlC0
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 8 -> /dev/snd/controlC0
+RC=0
+M104C6_CALIBRATION matches the stock record (value not printed)
+
+M104C6_GATE ok
+
+M104C6_TONE
+paplay 1 start uptime=201.03
+paplay 1 end rc=0 uptime=205.20
+RC=0
+
+CMD: sh -c for p in /proc/asound/card0/pcm*/sub0/status; do s=$(head -n 1 $p); [ "$s" = closed ] || echo "$p $s"; done
+/proc/asound/card0/pcm0p/sub0/status state: RUNNING
+/proc/asound/card0/pcm11c/sub0/status state: RUNNING
+/proc/asound/card0/pcm12c/sub0/status state: RUNNING
+/proc/asound/card0/pcm7p/sub0/status state: RUNNING
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c p=$(pidof android.hardware.audio.service); echo pid=$p; ls -l /proc/$p/fd 2>/dev/null | grep /dev/snd
+pid=126
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 12 -> /dev/snd/pcmC0D7p
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 13 -> /dev/snd/pcmC0D11c
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 14 -> /dev/snd/pcmC0D12c
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 15 -> /dev/snd/pcmC0D0p
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 7 -> /dev/snd/controlC0
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 8 -> /dev/snd/controlC0
+RC=0
+
+M104C6_RECORD
+parecord start uptime=205.21
+RC=0
+parecord end uptime=211.28
+
+CMD: sh -c for p in /proc/asound/card0/pcm*/sub0/status; do s=$(head -n 1 $p); [ "$s" = closed ] || echo "$p $s"; done
+/proc/asound/card0/pcm0p/sub0/status state: RUNNING
+/proc/asound/card0/pcm11c/sub0/status state: RUNNING
+/proc/asound/card0/pcm12c/sub0/status state: RUNNING
+/proc/asound/card0/pcm7p/sub0/status state: RUNNING
+/proc/asound/card0/pcm9c/sub0/status state: RUNNING
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c p=$(pidof android.hardware.audio.service); echo pid=$p; ls -l /proc/$p/fd 2>/dev/null | grep /dev/snd
+pid=126
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 12 -> /dev/snd/pcmC0D7p
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 13 -> /dev/snd/pcmC0D11c
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 14 -> /dev/snd/pcmC0D12c
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 15 -> /dev/snd/pcmC0D0p
+lrwx------ 1 audioserver audio 64 2026-11-28 19:09 22 -> /dev/snd/pcmC0D9c
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 7 -> /dev/snd/controlC0
+lrwx------ 1 audioserver audio 64 2026-04-29 20:17 8 -> /dev/snd/controlC0
+RC=0
+M104C6_REC_FRAMES 281280 rate 48000 channels 2 width 2
+M104C6_REC_CH0 rms_dbfs=-57.2 peak_dbfs=-37.1 dc=0.0 hf_ratio=0.15
+M104C6_REC_CH1 rms_dbfs=-57.2 peak_dbfs=-37.1 dc=0.0 hf_ratio=0.15
+
+M104C6_A2DP uptime=212.05 (owner: speaker in pairing mode)
+urfkill_unblock=(true,)
+hci0_after_s=0
+Changing power on succeeded
+devices_seen=4 audio_sink_found=no after_s=120
+urfkill_block_at_end=Error: GDBus.Error:org.freedesktop.DBus.Error.NoReply: Message recipient disconnected from message bus without replying
+M104C6_CALIBRATION_AFTER matches the stock record
+
+M104C6_AFTER
+
+CMD: sh -c dmesg | grep -a -E 'M104C6|tfa_start|_tfa98xx_stop|data abort|undefined exception|Transaction timeout\(1\)|received signal 11' | tail -n 60
+[   36.491566] tfa_start: tfa98xx_log_start_cnt=1
+[   36.542616] tfa_start:[cold] device:TFA profile:music
+[   41.981031] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[   42.093229] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[   55.773154] tfa_start: tfa98xx_log_start_cnt=2
+[   55.785888] tfa_start:[cold] device:TFA profile:music
+[   60.797244] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[   60.888998] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[  201.018937] M104C6: paplay 1 start
+[  201.087285] tfa_start: tfa98xx_log_start_cnt=3
+[  201.099354] tfa_start:[cold] device:TFA profile:music
+[  205.194456] M104C6: paplay 1 end rc=0
+[  205.209802] M104C6: parecord start
+[  210.177189] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[  210.268992] _tfa98xx_stop(): _tfa98xx_stop: stop tfa amp
+[  211.283937] M104C6: parecord end
+RC=0
+
+CMD: sh -c dmesg | grep -c -E 'Unable to handle|SError|Internal error|BUG:'
+0
+RC=1
+
+M104C6_DONE
