@@ -71,3 +71,7 @@ later milestones get tickets when we reach them (evidence first, Rule 1).
 | M10.2 | ABOX audio DSP core on 6.18 | build no / test yes | M10.1 | done (log/2026-11-20-M10.2-abox-core.md; A2b card = stock, A2c Wi-Fi with ABOX; publication refresh → M10.4) |
 | M10.3 | RT5665 codec, TFA9872 amplifier and the A50 machine driver | yes | M10.2 | done (log/2026-11-22-M10.3-tfa9872.md; earpiece B2h2, speaker B2b5 audible, headset/mic vs stock B2m, ADR-0010) |
 | M10.4 | Audio integration and M10 DoD (S6) | yes | M10.3 | done (log/2026-11-26-M10.4-audio-integration.md; M10 DoD met, ADR-0005 retired, reproduce/m10-audio; A2DP re-check C7 deferred by owner) |
+| M11.1 | Modem source, firmware and consumer contract (incl. EFS decision) | yes (read-only) | M10 | todo |
+| M11.2 | Shannon CP IPC core (mcu_ipc, shm_ipc, modem_v1) on 6.18 | build no / test yes | M11.1 | todo |
+| M11.3 | RIL and ofono: LTE registration, one call, one SMS (S7) | yes | M11.2 | todo |
+| M11.4 | Modem integration and M11 DoD (S7) | yes | M11.3 | todo |

@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M10 done: audio through PulseAudio on the Android HAL (S6), ADR-0005 retired, reproduce/m10-audio published; A2DP re-check C7 deferred by owner. Next: M11 tickets)
+Updated: 2026-11-29 (M10 done. M11 tickets written (M11.1-M11.4); next: M11.1 modem contract, read-only, incl. the EFS decision for the owner)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -31,8 +31,12 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   - DSP and CPU DVFS (M12). Headset jack detection not ported. `abox_dump`/hwdep nodes left out.
 - **Phone:** stock, verified after C6 (pre-flight passed, fsck clean, calibration matches, Bluetooth off). Home Wi-Fi
   192.168.0.171 (office 192.168.180.35). **No test active.**
-- **Next action:** write the M11 (modem) tickets in `tasks/` from `docs/05-plan.md`, after the owner's go-ahead. Do
-  not start M11 work before that.
+- **M11 tickets written** (2026-11-29): `tasks/M11.1-modem-contract.md` (stock contract, read-only, and the EFS
+  dependency for an owner/ADR decision), `M11.2-modem-ipc-core.md`, `M11.3-ril-ofono.md` (S7),
+  `M11.4-modem-integration.md` (DoD; the remaining built-in `bluebinder` mask needs a clean replacement or a plan
+  change).
+- **Next action:** M11.1, host-side first (stock DT/source/config), then read-only stock phone reads with the owner
+  present. No EFS access of any kind until the owner decides (rule 5).
 
 ## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,
