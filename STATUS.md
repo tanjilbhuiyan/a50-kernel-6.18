@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M11.1 in progress: host-side modem contract done (CP secure boot via EL3 SiP SMCs, EFS/CPEFS rw on stock); next: read-only stock reads with the owner present)
+Updated: 2026-11-29 (M11.1: stock modem contract complete; ADR-0011 accepted (modem EFS files as a RAM copy); port boundary + boot plan written; closure awaits owner, then M11.2)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -35,9 +35,12 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   dependency for an owner/ADR decision), `M11.2-modem-ipc-core.md`, `M11.3-ril-ofono.md` (S7),
   `M11.4-modem-integration.md` (DoD; the remaining built-in `bluebinder` mask needs a clean replacement or a plan
   change).
-- **M11.1 in progress:** host side recorded in `log/2026-11-29-M11.1-modem-contract.md`. **Next action:** the five
-  read-only stock reads listed there (owner present; root; no EFS writes or contents). No EFS access beyond listing
-  open file names until the owner decides (rule 5).
+- **M11.1:** contract complete (`log/2026-11-29-M11.1-modem-contract.md`, `reference/m11-modem/m111-stock-reads.txt`).
+  - cbd/rild are 64-bit; the CP image is in `radio` (sda16); nodes `umts_*`, `multipdp*`, `rmnet0-7`.
+  - CP secure boot is EL3 SiP SMCs plus a plain PMU sequence.
+  - **ADR-0011:** the modem gets a RAM copy of its six EFS files from a transient read-only mount; EFS is never
+    written.
+  - Port boundary and boot plan M1-M3 written. **Next:** owner closes M11.1, then M11.2 (M1: mcu_ipc + shm_ipc).
 
 ## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,

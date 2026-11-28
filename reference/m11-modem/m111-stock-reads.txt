@@ -1,0 +1,161 @@
+M111_STOCK uptime=1167.21
+
+M111_RC
+
+CMD: lxc-attach -n android -- /system/bin/sh -c for f in $(grep -l -E "cbd|cpboot|rild|ril-daemon|rfs|secril|modem" /vendor/etc/init/*.rc /vendor/etc/init/hw/*.rc 2>/dev/null); do
+      echo "== $f"; awk "/^service /{p=(\$0 ~ /cbd|cpboot|ril|rfs|modem/)} /^on /{p=0} p" "$f"; done
+== /vendor/etc/init/init.baseband.rc
+service cpboot-daemon /vendor/bin/cbd -d -tss310 -bm -mm -P by-name/radio
+    class main
+    user root
+    group radio cache inet misc audio sdcard_rw log sdcard_r shell system
+    seclabel u:r:cbd:s0
+
+== /vendor/etc/init/init.exynos9610.rc
+== /vendor/etc/init/init.vendor.rilchip.rc
+service ril-daemon /vendor/bin/hw/rild
+    class main
+    user radio
+    group radio cache inet misc audio sdcard_r sdcard_rw log vpn system readproc wakelock
+    capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW SYS_ADMIN CHOWN SYS_TIME
+    socket sap_uim_socket1 stream 660 bluetooth bluetooth
+    onrestart restart cpboot-daemon
+    onrestart restart cpboot-daemon5g
+    onrestart restart DIAG-daemon
+
+service ril-daemon1 /vendor/bin/hw/rild -c 2
+    class main
+    user radio
+    group radio cache inet misc audio sdcard_r sdcard_rw log vpn system readproc wakelock
+    capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW SYS_ADMIN CHOWN SYS_TIME
+    onrestart restart cpboot-daemon
+    onrestart restart DIAG-daemon
+
+== /vendor/etc/init/init.vendor.rilcommon.rc
+service network_config /vendor/bin/secril_config_svc NetworkConfig
+    user radio
+    group radio
+    oneshot
+    disabled
+
+service sim_config /vendor/bin/secril_config_svc SimConfig
+    user radio
+    group radio
+    oneshot
+    disabled
+
+RC=0
+
+M111_PARTITIONS
+
+CMD: sh -c ls -l /dev/disk/by-partlabel/ | grep -i -E "radio|modem|cp_|nv|efs|persist" | sed "s/.* \([^ ]*\) -> \(.*\)/\1 -> \2/"
+cp_debug -> ../../sda30
+cpefs -> ../../sdd1
+efs -> ../../sda3
+persistent -> ../../sda18
+radio -> ../../sda16
+sec_efs -> ../../sda7
+RC=0
+
+CMD: sh -c printf '%s size=%s ' radio $(blockdev --getsize64 /dev/disk/by-partlabel/radio); sha256sum /dev/disk/by-partlabel/radio | cut -d' ' -f1
+radio size=52428800 cdff783c3a597ebea7683608b8f6b7bbb45083a61b56db844f9b35f7e3ec5972
+RC=0
+
+M111_NODES
+
+CMD: sh -c ls -l /dev/umts* /dev/ipc* /dev/smd* /dev/drb /dev/ramdump_memshare /dev/mcu_ipc* /dev/oem_ipc* /dev/multipdp* 2>&1 | head -n 60
+ls: cannot access '/dev/ipc*': No such file or directory
+ls: cannot access '/dev/smd*': No such file or directory
+ls: cannot access '/dev/drb': No such file or directory
+ls: cannot access '/dev/ramdump_memshare': No such file or directory
+ls: cannot access '/dev/mcu_ipc*': No such file or directory
+ls: cannot access '/dev/oem_ipc*': No such file or directory
+crw------- 1 root root 10, 80 Nov 29 01:18 /dev/multipdp
+crw------- 1 root root 10, 81 Nov 29 01:18 /dev/multipdp_hiprio
+crw------- 1 root root 10, 79 Nov 29 01:18 /dev/umts_boot0
+crw------- 1 root root 10, 88 Nov 29 01:18 /dev/umts_cass
+crw------- 1 root root 10, 84 Nov 29 01:18 /dev/umts_csd
+crw------- 1 root root 10, 82 Nov 29 01:18 /dev/umts_dm0
+crw------- 1 root root 10, 87 Nov 29 01:18 /dev/umts_ipc0
+crw------- 1 root root 10, 86 Nov 29 01:18 /dev/umts_ipc1
+crw------- 1 root root 10, 78 Nov 29 01:18 /dev/umts_ramdump0
+crw------- 1 root root 10, 85 Nov 29 01:18 /dev/umts_rfs0
+crw------- 1 root root 10, 83 Nov 29 01:18 /dev/umts_router
+RC=0
+
+CMD: sh -c ip -br link | grep -v -E "^(lo|wlan|p2p|swlan|dummy|sit|ip6|ip_vti|ip6_vti|epdg|docker)" | sed -E "s/([0-9a-f]{2}:){5}[0-9a-f]{2}/<mac>/g"
+umts_dm0         DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet0           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet1           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet2           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet3           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet4           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet5           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet6           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet7           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+RC=0
+
+CMD: sh -c ls /sys/class/ | grep -i -E "modem|sec|ril|mif"; ls -d /sys/devices/platform/*mif* /sys/devices/platform/*shmem* /sys/devices/platform/*mcu_ipc* 2>/dev/null
+sec
+/sys/devices/platform/10000.mif_pdata
+/sys/devices/platform/11920000.mcu_ipc
+/sys/devices/platform/11a00000.mcu_ipc
+/sys/devices/platform/17000010.devfreq_mif
+/sys/devices/platform/shmem@F0000000
+RC=0
+
+M111_PROCESSES
+
+CMD: lxc-attach -n android -- /system/bin/sh -c for p in $(ps -A -o PID,NAME | grep -i -E "cbd|rild|ril-daemon|rfs|secril|modem" | grep -v grep | awk "{print \$1}"); do
+      e=$(readlink /proc/$p/exe); c=$(od -An -tx1 -j4 -N1 /proc/$p/exe 2>/dev/null | tr -d " ")
+      echo "PROC pid=$p user=$(stat -c %U /proc/$p) class=$c exe=$e cmd=$(tr "\0" " " < /proc/$p/cmdline | cut -c1-120)"
+  done
+PROC pid=241 user=radio class=02 exe=/vendor/bin/cbd cmd=/vendor/bin/cbd -d -tss310 -bm -mm -P by-name/radio
+PROC pid=242 user=radio class=02 exe=/vendor/bin/hw/rild cmd=/vendor/bin/hw/rild
+PROC pid=243 user=radio class=02 exe=/vendor/bin/hw/rild cmd=/vendor/bin/hw/rild -c 2
+RC=0
+
+M111_OPEN_FILES (names only)
+
+CMD: lxc-attach -n android -- /system/bin/sh -c for p in $(ps -A -o PID,NAME | grep -i -E "cbd|rild|ril-daemon|rfs|secril|modem" | grep -v grep | awk "{print \$1}"); do
+      echo "== pid $p $(cat /proc/$p/comm)"; ls -l /proc/$p/fd 2>/dev/null | sed -n "s/.* -> //p" | grep -E "efs|cpefs|radio|umts|ipc|smd|nv|modem|by-name|block" | sort -u
+  done
+== pid 241 cbd
+/dev/umts_boot0
+== pid 242 rild
+/dev/umts_ipc0
+/dev/umts_rfs0
+== pid 243 rild
+/dev/umts_ipc1
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c ls -l /mnt/vendor/efs /mnt/vendor/cpefs 2>&1 | awk "{print \$1, \$3, \$4, \$NF}" | head -n 60
+/mnt/vendor/cpefs:   /mnt/vendor/cpefs:
+total   20
+drwx------ root root lost+found
+
+/mnt/vendor/efs:   /mnt/vendor/efs:
+total   1132
+drwxrwxr-x system system DAK
+drwxrwx--- system bluetooth bluetooth
+-rw------- radio radio factory.prop
+drwx------ root root lost+found
+-rwx------ radio radio mps_code.dat
+-rw------- radio radio nv.log
+-rwx------ radio radio nv_data.bin
+-rwx------ radio radio nv_data.bin.md5
+drwxrwx--- system system prov
+drwxrwx--- system system prov_data
+drwx------ radio radio root
+drwxrwx--- system system taas
+drwx------ system system tee
+-rwx------ radio radio telephony.prop
+drwxr-xr-x wifi wifi wifi
+RC=0
+
+M111_KERNEL
+
+CMD: sh -c dmesg | grep -a -i -E 'mif:|modem|cp_|shmem|mcu_ipc|cpif|ss310|s337|smc' | head -n 120
+RC=0
+
+M111_DONE

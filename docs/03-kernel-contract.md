@@ -51,7 +51,7 @@ node and which ioctl numbers it issues (M1 task "contract capture").
 | `/dev/g2d`, `/dev/fimg2d` | `gpu/exynos/g2d` | HWC (2D blits) | Not required for measured single-layer M7 path; other paths unverified ([M7.4 decision](../reference/m74-g2d/decision.md)) |
 | `/dev/seiren`, ALSA cards, `/dev/ttyGS*` no | ABOX + tfa98xx | audio.primary/sec_primary | S6 |
 | `/dev/scsc_*`, `/dev/mx_*`, wlan netdev `swlan0`/`wlan0` | `misc/samsung/scsc*`, `net/wireless/scsc` | wifi HAL, wpa_supplicant, BT HAL (`scsc_h4_`) | S4, S8 |
-| `/dev/umts*`, `/dev/ipc`, `/dev/smd`, `/dev/drb`, `/dev/ramdump_memshare` | `misc/modem_v1`, `mcu_ipc`, `shm_ipc` | cbd (CP boot daemon), RIL | S7 |
+| `/dev/umts_{boot0,ipc0,ipc1,rfs0,csd,dm0,router,ramdump0,cass}`, `/dev/multipdp{,_hiprio}`; net `rmnet0-7`, `umts_dm0` (M11.1 stock reads; no `/dev/ipc`, `/dev/smd`, `/dev/drb` on stock) | `misc/modem_v1`, `mcu_ipc`, `shm_ipc` | cbd (CP boot daemon), RIL (both 64-bit) | S7 |
 | `/dev/ssp_*`, iio devices | sensorhub / nanohub | sensors HAL | stretch |
 | `/dev/video*`, `/dev/v4l-subdev*`, `/dev/media*` | fimc-is2, MFC, scaler | camera provider, OMX | stretch |
 | `/dev/tzdev`, `/dev/mobicore*` | TEE | keymaster, gatekeeper, TLC services | out of scope unless a DoD item needs it |
