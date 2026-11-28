@@ -195,6 +195,11 @@ Evidence: `log/2026-11-19-M9.3-wifi.md`, `log/2026-11-20-M9.4-bluetooth.md`.
 ## M10 — Audio (ABOX + TFA9872)
 DoD: S6. The M5 runtime mask of `a50-audio-route` is removed and multi-user is still reached. The ADR-0005
 PulseAudio overlay is removed and PulseAudio loads `module-droid-discover` with the ported drivers.
+Done 2026-11-29 (`log/2026-11-26-M10.4-audio-integration.md`).
+- The 32-bit Android services needed `CONFIG_COMPAT_32BIT_TIME` (also unblocks DRM, CAS, media.omx and
+  camera_service).
+- Plan change (2026-11-29, owner approved "Close, defer A2DP"): M10.4's regression check "Bluetooth A2DP still works"
+  stays open and runs as C7 on the next boot with the owner's speaker. S8 itself passed in M9.4.
 
 ## M11 — Modem (modem_v1, mcu_ipc, shm_ipc)
 DoD: S7. The M5 runtime masks of `rild` and `ofono` are removed and multi-user is still reached;

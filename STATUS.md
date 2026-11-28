@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M10.4: publication refreshed; C7 A2DP re-check prepared, needs the owner's Bluetooth speaker: "present, flash C7")
+Updated: 2026-11-29 (M10 done: audio through PulseAudio on the Android HAL (S6), ADR-0005 retired, reproduce/m10-audio published; A2DP re-check C7 deferred by owner. Next: M11 tickets)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,33 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-11-26, M10.3 closed; M10.4 started)
+## RESUME HERE (2026-11-29, M10 done; M11 not started)
+- **M10 closed 2026-11-29.** `tasks/M10.4-audio-integration.md` done; log `log/2026-11-26-M10.4-audio-integration.md`.
+  - S6: speaker heard via `paplay`; microphone via `parecord` (-57 dBFS ambient, not hiss).
+  - Earpiece audible in M10.3; headset/mic paths recorded vs stock.
+  - PulseAudio on `module-droid-discover` from boot; multi-user `running`, 0 failed units.
+  - ADR-0005 retired; ADR-0010 for CMGP clocks.
+- **Key fix found in M10.4:** `CONFIG_COMPAT_32BIT_TIME=y`. Without it every 32-bit Android service (audio HAL, CAS,
+  DRM, media.omx, camera_service) crash-looped on compat `clock_gettime` = ENOSYS. The vDSO falls back to the syscall
+  under ARM erratum 858921.
+- **Source:**
+  - Clean `src/m10/clean-kernel` `a50-audio` at `7e7c6cd6c`; tree `e40c5440…` = WIP `src/m10/b2-kernel`.
+  - Public profile `reproduce/m10-audio/`: 99 patches, I6 runtime. Its full public build's DTB/cpio equal the
+    phone-tested C6 build (`reference/m10-audio/publication-m104-validation.json`). The clean image itself is not
+    flashed.
+- **Test images for audio work:** `src/m10/boot-m104c6.img`/`dt-m104c6.img`: branch `a50-m10-m104c4-test` + I6
+  runtime; `tools/m10/build_m104c6.py`.
+- **Open items:**
+  - **A2DP regression re-check** deferred by the owner. C7 is ready: `tools/m10/run_m104c7.sh <stock-ip>`, needs
+    the speaker in pairing mode from ~150 s.
+  - Camera provider crash in `libexynoscamera3` (M13). ADR-0006 placeholder can go once media.omx is proven (M13).
+  - DSP and CPU DVFS (M12). Headset jack detection not ported. `abox_dump`/hwdep nodes left out.
+- **Phone:** stock, verified after C6 (pre-flight passed, fsck clean, calibration matches, Bluetooth off). Home Wi-Fi
+  192.168.0.171 (office 192.168.180.35). **No test active.**
+- **Next action:** write the M11 (modem) tickets in `tasks/` from `docs/05-plan.md`, after the owner's go-ahead. Do
+  not start M11 work before that.
+
+## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,
   widevine, media.omx, camera provider, camera_service) dying ~0.5 s after start with SIGSEGV/SEGV_MAPERR in the
   main thread; no tombstones. **C2:** the six crash-looping services are exactly the 32-bit hwbinder

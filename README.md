@@ -38,7 +38,7 @@ Current state and next action: [STATUS.md](STATUS.md).
 | M7 | Display/GPU: Lomiri UI on the Mali GPU | done with limits (G2D omitted, fixed GPU clock, light-load soak) |
 | M8 | Input: I2C, touch, keys, hall sensor and vibrator | done with limits (hall events, USB resets, memory review → M12) |
 | M9 | Wi-Fi/Bluetooth (SCSC) | done: Wi-Fi (S4) and Bluetooth pairing + A2DP audio (S8), factory addresses (ADR-0009) |
-| M10 | Audio: ABOX, codec, amplifier, PulseAudio | in progress: speaker and earpiece audible, PulseAudio on the Android audio HAL, microphone records; A2DP re-check and handoff pending |
+| M10 | Audio: ABOX, codec, amplifier, PulseAudio | done with limits: speaker/earpiece audible and microphone through PulseAudio on the Android audio HAL (S6); A2DP re-check deferred, no headset test, no DSP DVFS |
 | M11-M12 | Modem, power/charging | planned |
 
 Current bring-up limits (details in [the M6.4 log](log/2026-11-14-M6.4-runtime.md)):
@@ -52,7 +52,7 @@ Current bring-up limits (details in [the M6.4 log](log/2026-11-14-M6.4-runtime.m
   re-enumeration reproduced without keys; its cause remains unresolved (M12).
 - A per-boot read-only RC bind defers unported TEEGRIS startup, with vendor unchanged and no fake readiness. Secure heaps
   and security-dependent HALs are unsupported; only the measured normal system heap is implemented.
-- Audio (M10, in progress): ABOX DSP, RT5665 codec and TFA9872 amplifier are ported. The amplifier plays only with
+- Audio (M10, done with limits): ABOX DSP, RT5665 codec and TFA9872 amplifier are ported. The amplifier plays only with
   its stored factory calibration, which is never rewritten. PulseAudio uses the Android audio HAL from boot, and the
   owner heard the loudspeaker through `paplay` ([M10.4 log](log/2026-11-26-M10.4-audio-integration.md)).
   - The microphone records ambient sound.
