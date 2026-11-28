@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M10.4 C3: root cause of the 32-bit HAL crash loop = CONFIG_COMPAT_32BIT_TIME unset (clock_gettime ENOSYS). C4 = that one symbol, built; awaiting "present, flash C4")
+Updated: 2026-11-29 (M10.4 C4: CONFIG_COMPAT_32BIT_TIME=y fixes the 32-bit HAL crash loop; audio HAL runs. C5 = PulseAudio through the HAL for one boot, prepared; awaiting "present, flash C5")
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -14,8 +14,11 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   main thread; no tombstones. **C2:** the six crash-looping services are exactly the 32-bit hwbinder
   ones (32-bit plain-binder drmserver runs; 64-bit services fine). **C3:** strace shows compat `clock_gettime` = ENOSYS (vDSO falls back
   under erratum 858921), libc++ `system_error` loop, stack exhaustion. Cause: `CONFIG_COMPAT_32BIT_TIME` unset since
-  M2.2. **Prepared C4:** that symbol only (branch `a50-m10-m104c4-test`, `build_m104c4.py`);
-  `tools/m10/run_m104c4.sh 192.168.0.171` after "present, flash C4".
+  M2.2. **C4** (`CONFIG_COMPAT_32BIT_TIME=y`): audio HAL, CAS, DRM, media.omx,
+  camera_service run; audio HAL registers IDevicesFactory; 0 signal-11 restarts (camera provider still crashes in
+  libexynoscamera3, M13). **Prepared C5:** ADR-0005 overlay unmounted at runtime, PulseAudio restarted with
+  module-droid-discover, paplay tone (owner) + parecord; `tools/m10/run_m104c5.sh 192.168.0.171` after
+  "present, flash C5".
 - **M10.3 closed 2026-11-26** (`log/2026-11-22-M10.3-tfa9872.md`):
   - Earpiece audible (B2h2), loudspeaker audible through TFA9872 + ABOX speaker protection (B2b5).
   - Headset/mic paths recorded against stock (B2m).
