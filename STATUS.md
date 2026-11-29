@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M11.2 M2: modem probe stopped at the missing ACPM log window; cbd reached NV validation (no EFS) and umts_boot0. M2r fix built; awaiting "present, flash M2r"; ADR-0012 (hidden NV backups in the RAM copy) accepted)
+Updated: 2026-11-29 (M11.2: M2r umts nodes; M2s by-name links; M3 EFS RAM copy -> cbd "NV validation done"; M4 (radio read-only device-policy exception) running under standing owner authorization)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.

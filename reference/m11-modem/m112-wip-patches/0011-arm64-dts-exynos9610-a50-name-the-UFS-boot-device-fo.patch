@@ -1,0 +1,45 @@
+From bff3e21c0a6b1febb7b1665323f6a3fe45c57a7c Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 19:33:43 +0600
+Subject: [PATCH] arm64: dts: exynos9610-a50: name the UFS boot device for
+ Android
+
+Android ueventd only creates /dev/block/by-name links for the boot
+device. It falls back to the stock vendor fstab, whose
+/dev/block/platform/13520000.ufs paths do not match the 6.18 platform
+path soc@0/13520000.ufs. The links were missing in the container and
+the vendor cbd failed to open by-name/radio (M11.2 M2r). Set
+/firmware/android/boot_devices to the real path.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: If88553b25989194c96e1d0e8c5511715df76b947
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 41f005599..77a778e57 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -336,3 +336,18 @@ &wlbt {
+ 	memory-region = <&wlbt_mem>;
+ 	status = "okay";
+ };
++
++/ {
++	/*
++	 * Android ueventd creates /dev/block/by-name/* only for the boot device. Without this
++	 * it falls back to the vendor fstab ("13520000.ufs"), but on 6.18 UFS sits under soc@0,
++	 * so the platform path ueventd compares is "soc@0/13520000.ufs" and no links appear
++	 * (vendor cbd then cannot open by-name/radio). Name the real path here.
++	 */
++	firmware {
++		android {
++			compatible = "android,firmware";
++			boot_devices = "soc@0/13520000.ufs";
++		};
++	};
++};
+-- 
+2.56.1
+

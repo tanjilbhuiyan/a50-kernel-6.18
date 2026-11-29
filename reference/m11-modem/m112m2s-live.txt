@@ -1,0 +1,402 @@
+
+CMD: uname -r
+6.18.33-a50-diag+
+RC=0
+
+CMD: sh -c zcat /proc/config.gz 2>/dev/null | grep -E "SEC_SIPC_MODEM_IF|SEC_MODEM_SS310AP|MCU_IPC=|SHM_IPC"
+CONFIG_MCU_IPC=y
+CONFIG_SHM_IPC=y
+CONFIG_SEC_SIPC_MODEM_IF=y
+CONFIG_SEC_MODEM_SS310AP=y
+RC=0
+
+CMD: cat /proc/uptime
+150.10 1030.88
+RC=0
+
+M112M2S_NODES
+
+CMD: sh -c ls -l /dev/umts* /dev/multipdp* 2>&1; ip -br link | grep -E "rmnet|umts"
+crw------- 1 root root 10, 266 Apr 30  2026 /dev/multipdp
+crw------- 1 root root 10, 265 Apr 30  2026 /dev/multipdp_hiprio
+crw------- 1 root root 10, 267 Apr 30  2026 /dev/umts_boot0
+crw------- 1 root root 10, 258 Apr 30  2026 /dev/umts_cass
+crw------- 1 root root 10, 262 Apr 30  2026 /dev/umts_csd
+crw------- 1 root root 10, 264 Apr 30  2026 /dev/umts_dm0
+crw------- 1 root root 10, 259 Apr 30  2026 /dev/umts_ipc0
+crw------- 1 root root 10, 260 Apr 30  2026 /dev/umts_ipc1
+crw------- 1 root root 10, 268 Apr 30  2026 /dev/umts_ramdump0
+crw------- 1 root root 10, 261 Apr 30  2026 /dev/umts_rfs0
+crw------- 1 root root 10, 263 Apr 30  2026 /dev/umts_router
+umts_dm0         DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet0           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet1           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet2           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet3           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet4           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet5           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet6           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet7           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+RC=0
+
+M112M2S_KERNEL
+
+CMD: sh -c dmesg | grep -a -i -E 'mif:|modem|cp_|shmem|mcu_ipc|ss310|s337|smc|pmucal|return_value|NV|boot0|ramdump|crash' | grep -v -i -E 'mali|camera' | head -n 150
+[    0.000000] OF: reserved mem: 0x00000000ed000000..0x00000000f59fffff (141312 KiB) nomap non-reusable modem_if@ed000000
+[    0.000000] OF: reserved mem: 0x00000000f5a00000..0x00000000f77fffff (30720 KiB) nomap non-reusable cp_ram_logging@f5a00000
+[    0.000000] Kernel command line: androidboot.cp_reserved_mem=off skip_initramfs rootwait ro init=/init root
+[    0.060117] iommu: DMA domain TLB invalidation policy: strict mode
+[    0.074231] tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.151990] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe start.
+[    0.152168] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe done.
+[    0.152601] shm_ipc cp-shmem: shm_probe: shmem driver init
+[    0.152626] shm_ipc cp-shmem: CP shared memory 0xed000000 (+0x8a00000)
+[    0.152662] shm_ipc cp-shmem: cp_boot_offset: 0x320
+[    0.152684] shm_ipc cp-shmem: CP memory map verification: PASS!
+[    0.152699] shm_ipc cp-shmem: table_id_ver: MEM0
+[    0.152711] shm_ipc cp-shmem: bin_count: 4
+[    0.152723] shm_ipc cp-shmem: cp dram_size: 0x07900000
+[    0.152736] shm_ipc cp-shmem: ext_mem_size: 0x01100000
+[    0.152750] shm_ipc cp-shmem: VSS: 0x07900000: 0x00700000
+[    0.152764] shm_ipc cp-shmem: IPC: 0x08000000: 0x00800000
+[    0.152777] shm_ipc cp-shmem: VSS PARAM: 0x08800000: 0x00200000
+[    0.152791] shm_ipc cp-shmem: LOG: 0x08A00000: 0x01E00000
+[    0.152805] shm_ipc cp-shmem: paddr=0xED000000, total_size=0x08A00000, ipc_off=0x08000000, ipc_size=0x00800000, cp_size=0x07900000, vss_size=0x00700000
+[    0.152828] shm_ipc cp-shmem: zmb_off=0x00000000, zmb_size=0x00000000
+[    0.152842] shm_ipc cp-shmem: acpm_base=0x00000000, acpm_size=0x00000000
+[    0.153044] mif: modem_probe: mif_pdata: +++ ()
+[    0.153638] mif: ss310ap_init_modemctl_device: +++
+[    0.153776] mif: ss310ap_init_modemctl_device: ---
+[    0.153791] mif: shmem_create_link_device: +++
+[    0.153802] mif: shmem_create_link_device: MODEM:s337ap LINK:shmem
+[    0.153831] mif: shmem_create_link_device: shmem<->s337ap: LINK_ATTR_SBD_IPC
+[    0.153884] mif: shmem_create_link_device: shmem<->s337ap: LINK_ATTR_DPRAM_MAGIC
+[    0.153923] mif: shmem_create_link_device: boot_base=(____ptrval____), boot_size=134217728
+[    0.153947] mif: shmem_create_link_device: ipc_base=(____ptrval____), ipc_size=8388608
+[    0.154008] mif: shmem_create_link_device: vss_base=(____ptrval____)
+[    0.154095] mif: shmem_create_link_device: Parsing MIF table...
+[    0.154108] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.154122] mif: shmem_create_link_device: Parsing CL0 table...
+[    0.154135] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.154148] mif: shmem_create_link_device: Parsing CL1 table...
+[    0.154159] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.154173] mif: shmem_create_link_device: Parsing INT table...
+[    0.154183] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.154199] mif: shmem_create_link_device: packet log device create fail
+[    0.154244] mif: shmem_create_link_device: ---
+[    0.154255] mif: modem_probe: s337ap: shmem link created
+[    0.158934] mif: create_io_device: BOOT device = umts_boot0
+[    0.159228] mif: modem_probe: mif_pdata: done ---
+[    0.519513] ashmem_rust: Using Rust implementation.
+[    0.533767] samsung-abox 14a50000.abox: no modem: zeroed VSS scratch 0x00000008fc500000 (0x1000000 + 0x100000)
+[    0.574218] Initramfs unpacking failed: invalid magic at start of compressed archive
+[    0.637400] Alternate GPT is invalid, using primary GPT.
+[   16.018364]   with environment:
+[   23.672012] lxc[892]: android: start - ../src/lxc/start.c:start:2205 - Exec'ing "/system/bin/env"
+[   23.678648] lxc[874]: android: start - ../src/lxc/start.c:post_start:2216 - Started "/system/bin/env" with pid "892"
+[   23.903013] init: Failed to umount /debug_ramdisk: Invalid argument
+[   23.985055] init: Added '/init.environ.rc' to import list
+[   23.988643] init: Parsing file /init.environ.rc...
+[   23.989017] init: /init.environ.rc: 15: export requires 2 arguments
+[   24.027008] init: /vendor/etc/init/icd_over_five_vendor.rc: 10: Invalid keyword 'check_iof'
+[   24.074281] libprocessgroup: Failed to mount cpu cgroup: Invalid argument
+[   24.074499] libprocessgroup: Failed to mount cpuacct cgroup: Invalid argument
+[   24.076310] libprocessgroup: Failed to mount memory cgroup: Invalid argument
+[   24.076538] libprocessgroup: Failed to mount schedtune cgroup: Invalid argument
+[   24.181107] ueventd: /vendor/ueventd.rc: 167: invalid gid 'bridge_rw'
+[   24.346860] init: processing action (early-init) from (/init.environ.rc:2)
+[   24.636464] init: sys_prop: invalid command 2
+[   24.654212] init: sys_prop: invalid command 2
+[   24.776659] init: sys_prop: invalid command 2
+[   24.923944] init: sys_prop: invalid command 2
+[   25.058756] init: sys_prop: invalid command 2
+[   25.176982] init: sys_prop: invalid command 2
+[   25.305983] init: sys_prop: invalid command 2
+[   25.432923] init: sys_prop: invalid command 2
+[   25.558270] init: sys_prop: invalid command 2
+[   25.683966] init: sys_prop: invalid command 2
+[   25.813276] init: sys_prop: invalid command 2
+[   25.951677] init: sys_prop: invalid command 2
+[   26.090055] init: sys_prop: invalid command 2
+[   26.228406] init: sys_prop: invalid command 2
+[   26.366906] init: sys_prop: invalid command 2
+[   26.505420] init: sys_prop: invalid command 2
+[   26.643917] init: sys_prop: invalid command 2
+[   26.776132] init: sys_prop: invalid command 2
+[   26.914395] init: sys_prop: invalid command 2
+[   27.052740] init: sys_prop: invalid command 2
+[   27.191074] init: sys_prop: invalid command 2
+[   27.329234] init: sys_prop: invalid command 2
+[   27.467740] init: sys_prop: invalid command 2
+[   27.605611] init: sys_prop: invalid command 2
+[   27.740596] init: sys_prop: invalid command 2
+[   27.869880] init: sys_prop: invalid command 2
+[   28.008337] init: sys_prop: invalid command 2
+[   28.147319] init: sys_prop: invalid command 2
+[   28.286272] init: sys_prop: invalid command 2
+[   28.425103] init: sys_prop: invalid command 2
+[   28.564234] init: sys_prop: invalid command 2
+[   28.703494] init: sys_prop: invalid command 2
+[   28.835710] init: sys_prop: invalid command 2
+[   28.974251] init: sys_prop: invalid command 2
+[   29.112656] init: sys_prop: invalid command 2
+[   29.251339] init: sys_prop: invalid command 2
+[   29.389993] init: sys_prop: invalid command 2
+[   29.528186] init: sys_prop: invalid command 2
+[   29.666817] init: sys_prop: invalid command 2
+[   29.805327] init: sys_prop: invalid command 2
+[   29.946408] init: sys_prop: invalid command 2
+[   30.083279] init: sys_prop: invalid command 2
+[   30.481673] init: sys_prop: invalid command 2
+[   30.493458] init: sys_prop: invalid command 2
+[   30.504996] init: sys_prop: invalid command 2
+[   30.663782] lxc[874]: android: confile - ../src/lxc/confile.c:get_config_unsupported_key:170 - Invalid argument - Unsupported config key "lxc.seccomp"
+[   30.664038] init: sys_prop: invalid command 2
+[   30.690341] init: sys_prop: invalid command 2
+[   30.778214] init: sys_prop: invalid command 2
+[   30.823036] init: sys_prop: invalid command 2
+[   30.835612] lxc[874]: android: confile - ../src/lxc/confile.c:get_config_unsupported_key:170 - Invalid argument - Unsupported config key "lxc.seccomp"
+[   30.871649] init: Created socket '/dev/socket/tombstoned_crash', mode 666, user 1000, group 1000
+[   30.974558] init: sys_prop: invalid command 2
+[   30.991691] init: sys_prop: invalid command 2
+[   31.246251] init: sys_prop: invalid command 2
+[   31.290537] init: Command 'write /sys/fs/f2fs/${dev.mnt.blk.data}/cp_interval 200' action=boot (/system/etc/init/hw/init.rc:879) took 0ms and failed: property 'dev.mnt.blk.data' doesn't exist while expanding '/sys/fs/f2fs/${dev.mnt.blk.data}/cp_interval'
+[   31.304163] lxc[874]: android: confile - ../src/lxc/confile.c:get_config_unsupported_key:170 - Invalid argument - Unsupported config key "lxc.seccomp"
+[   31.363768] init: sys_prop: invalid command 2
+[   31.407331] init: sys_prop: invalid command 2
+[   31.617260] init: sys_prop: invalid command 2
+[   31.659450] init: sys_prop: invalid command 2
+[   31.890110] init: sys_prop: invalid command 2
+[   31.989971] mif: cbd: get_cmdline_str: find str androidboot.debug_level=0x4f4c form /proc/cmdline
+[   31.990021] mif: cbd: check_debug_level: androidboot.debug_level=0x4f4c, 0
+[   31.990047] mif: cbd: check_debug_level: debug level=0, cp_debug=0
+[   31.990068] mif: cbd: main: Start CP Boot Daemon (CBD)
+[   31.990091] mif: cbd: main: Daemon Mode
+[   31.990112] mif: cbd: main: SS310 modem
+[   31.990132] mif: cbd: main: boot SHMEM link
+[   31.990150] mif: cbd: main: main SHMEM link
+[   31.990169] mif: cbd: main: partition number : by-name/radio
+[   31.990189] mif: cbd: main: partition path : /dev/block/by-name/radio
+[   31.990277] mif: cbd: main: Call boot start
+[   31.990298] mif: cbd: main: Modem type = 12
+[   31.990316] mif: cbd: main: Boot link = 9
+[   31.990335] mif: cbd: main: Main link = 9
+[   31.990382] mif: cbd: check_board_revision: /proc/device-tree/model_info-system_rev open fail
+[   31.990404] mif: cbd: start_shannon310_boot: CP boot device = /dev/umts_boot0
+[   31.990424] mif: cbd: start_shannon310_boot: CP binary file = /dev/block/by-name/radio
+[   31.990444] mif: cbd: start_shannon310_boot: CP NV file = /mnt/vendor/efs/nv_data.bin
+[   31.990465] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   31.990483] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   32.121424] init: sys_prop: invalid command 2
+[   32.173585] init: sys_prop: invalid command 2
+[   32.754658] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_cfg_req_isr: SMC_CMD_CONN_IF run successfully : 0
+[   32.969611] mif: misc_open: umts_boot0 (opened 1) by MBM
+[   33.037831] systemd[1]: Starting openvpn.service - OpenVPN service...
+RC=0
+
+CMD: sh -c grep -i -E "mailbox|mif|modem" /proc/interrupts
+ 75:          0          0          0          0          0          0          0          0 GIC-0  72 Level     11920000.mailbox
+RC=0
+
+M112M2S_USERSPACE
+
+CMD: lxc-attach -n android -- /system/bin/sh -c cat /proc/device-tree/firmware/android/boot_devices; echo; ls -l /dev/block/by-name/radio /dev/block/by-name/efs 2>&1; echo "by-name links: $(ls /dev/block/by-name 2>/dev/null | wc -l)"; ls -d /dev/block/platform/*/* 2>&1 | head -n 4; ls -l /dev/umts_boot0 /dev/umts_ipc0 /dev/umts_rfs0 2>&1
+soc@0/13520000.ufs 
+lrwxrwxrwx 1 root root 15 2026-04-29 20:16 /dev/block/by-name/efs -> /dev/block/sda3
+lrwxrwxrwx 1 root root 16 2026-04-29 20:16 /dev/block/by-name/radio -> /dev/block/sda16
+by-name links: 38
+/dev/block/platform/soc@0/13520000.ufs
+crw-rw---- 1 system radio 10, 267 2026-04-29 20:16 /dev/umts_boot0
+crw-rw---- 1 system radio 10, 259 2026-04-29 20:16 /dev/umts_ipc0
+crw-rw---- 1 system radio 10, 261 2026-04-29 20:16 /dev/umts_rfs0
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c getprop init.svc.cpboot-daemon; getprop init.svc.ril-daemon; getprop init.svc.ril-daemon1
+stopping
+running
+running
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c for n in cbd rild; do for p in $(pidof $n); do echo "== $n $p"; ls -l /proc/$p/fd 2>/dev/null | sed -n "s/.* -> //p" | grep -E "umts|multipdp|efs|radio|block" | sort -u; done; done
+== cbd 251
+== rild 810
+/dev/umts_boot0
+== rild 811
+/dev/umts_boot0
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c logcat -d -b main,system,radio -v threadtime 2>/dev/null | grep -i -E "cbd|CP boot|nv_|NV valid|shannon|modem_boot|umts_boot" | tail -n 120
+11-29 13:39:18.431   251   251 D boot    : cbd: start_shannon310_boot: CP binary file = /dev/block/by-name/radio
+11-29 13:39:18.431   251   251 D boot    : cbd: start_shannon310_boot: CP NV file = /mnt/vendor/efs/nv_data.bin
+11-29 13:39:18.431   251   251 D boot    : cbd: start_shannon310_boot: BOOT link SHMEM
+11-29 13:39:18.431   251   251 D boot    : cbd: start_shannon310_boot: MAIN link SHMEM
+11-29 13:39:23.437   251   251 D boot    : cbd: start_shannon310_boot: NV validation TIMEOUT
+11-29 13:39:23.437   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_lock/ss310
+11-29 13:39:23.437   251   251 D boot    : cbd: start_shannon310_boot: Prepare arguments, read TOC, check NV
+11-29 13:39:23.437   251   251 D boot    : cbd: std_boot_prepare_args: DEV(/dev/umts_boot0) opened (fd 5)
+11-29 13:39:23.437   251   251 E boot    : cbd: (ERR! No such file or directory) prepare_boot_args: ERR! BIN(/dev/block/by-name/radio) open fail (No such file or directory)
+11-29 13:39:23.437   251   251 D boot    : cbd: start_shannon310_boot: ERR! prepare_boot_args fail
+11-29 13:39:23.437   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_unlock/ss310
+11-29 13:39:23.437   251   251 D boot    : cbd: main: start boot fail
+11-29 13:39:24.437   251   251 D boot    : cbd: main: Call boot start
+11-29 13:39:24.437   251   251 D boot    : cbd: main: Modem type = 12
+11-29 13:39:24.437   251   251 D boot    : cbd: main: Boot link = 9
+11-29 13:39:24.437   251   251 D boot    : cbd: main: Main link = 9
+11-29 13:39:24.438   251   251 E boot    : cbd: (ERR! No such file or directory) check_board_revision: /proc/device-tree/model_info-system_rev open fail
+11-29 13:39:24.438   251   251 D boot    : cbd: start_shannon310_boot: CP boot device = /dev/umts_boot0
+11-29 13:39:24.438   251   251 D boot    : cbd: start_shannon310_boot: CP binary file = /dev/block/by-name/radio
+11-29 13:39:24.438   251   251 D boot    : cbd: start_shannon310_boot: CP NV file = /mnt/vendor/efs/nv_data.bin
+11-29 13:39:24.438   251   251 D boot    : cbd: start_shannon310_boot: BOOT link SHMEM
+11-29 13:39:24.438   251   251 D boot    : cbd: start_shannon310_boot: MAIN link SHMEM
+11-29 13:39:29.443   251   251 D boot    : cbd: start_shannon310_boot: NV validation TIMEOUT
+11-29 13:39:29.443   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_lock/ss310
+11-29 13:39:29.443   251   251 D boot    : cbd: start_shannon310_boot: Prepare arguments, read TOC, check NV
+11-29 13:39:29.443   251   251 D boot    : cbd: std_boot_prepare_args: DEV(/dev/umts_boot0) opened (fd 5)
+11-29 13:39:29.443   251   251 E boot    : cbd: (ERR! No such file or directory) prepare_boot_args: ERR! BIN(/dev/block/by-name/radio) open fail (No such file or directory)
+11-29 13:39:29.443   251   251 D boot    : cbd: start_shannon310_boot: ERR! prepare_boot_args fail
+11-29 13:39:29.443   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_unlock/ss310
+11-29 13:39:29.443   251   251 D boot    : cbd: main: start boot fail
+11-29 13:39:30.443   251   251 D boot    : cbd: main: Call boot start
+11-29 13:39:30.444   251   251 D boot    : cbd: main: Modem type = 12
+11-29 13:39:30.444   251   251 D boot    : cbd: main: Boot link = 9
+11-29 13:39:30.444   251   251 D boot    : cbd: main: Main link = 9
+11-29 13:39:30.444   251   251 E boot    : cbd: (ERR! No such file or directory) check_board_revision: /proc/device-tree/model_info-system_rev open fail
+11-29 13:39:30.444   251   251 D boot    : cbd: start_shannon310_boot: CP boot device = /dev/umts_boot0
+11-29 13:39:30.444   251   251 D boot    : cbd: start_shannon310_boot: CP binary file = /dev/block/by-name/radio
+11-29 13:39:30.444   251   251 D boot    : cbd: start_shannon310_boot: CP NV file = /mnt/vendor/efs/nv_data.bin
+11-29 13:39:30.444   251   251 D boot    : cbd: start_shannon310_boot: BOOT link SHMEM
+11-29 13:39:30.444   251   251 D boot    : cbd: start_shannon310_boot: MAIN link SHMEM
+11-29 13:39:35.448   251   251 D boot    : cbd: start_shannon310_boot: NV validation TIMEOUT
+11-29 13:39:35.448   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_lock/ss310
+11-29 13:39:35.448   251   251 D boot    : cbd: start_shannon310_boot: Prepare arguments, read TOC, check NV
+11-29 13:39:35.449   251   251 D boot    : cbd: std_boot_prepare_args: DEV(/dev/umts_boot0) opened (fd 5)
+11-29 13:39:35.449   251   251 E boot    : cbd: (ERR! No such file or directory) prepare_boot_args: ERR! BIN(/dev/block/by-name/radio) open fail (No such file or directory)
+11-29 13:39:35.449   251   251 D boot    : cbd: start_shannon310_boot: ERR! prepare_boot_args fail
+11-29 13:39:35.449   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_unlock/ss310
+11-29 13:39:35.449   251   251 D boot    : cbd: main: start boot fail
+11-29 13:39:36.449   251   251 D boot    : cbd: main: Call boot start
+11-29 13:39:36.449   251   251 D boot    : cbd: main: Modem type = 12
+11-29 13:39:36.449   251   251 D boot    : cbd: main: Boot link = 9
+11-29 13:39:36.449   251   251 D boot    : cbd: main: Main link = 9
+11-29 13:39:36.449   251   251 E boot    : cbd: (ERR! No such file or directory) check_board_revision: /proc/device-tree/model_info-system_rev open fail
+11-29 13:39:36.449   251   251 D boot    : cbd: start_shannon310_boot: CP boot device = /dev/umts_boot0
+11-29 13:39:36.449   251   251 D boot    : cbd: start_shannon310_boot: CP binary file = /dev/block/by-name/radio
+11-29 13:39:36.449   251   251 D boot    : cbd: start_shannon310_boot: CP NV file = /mnt/vendor/efs/nv_data.bin
+11-29 13:39:36.449   251   251 D boot    : cbd: start_shannon310_boot: BOOT link SHMEM
+11-29 13:39:36.449   251   251 D boot    : cbd: start_shannon310_boot: MAIN link SHMEM
+11-29 13:39:41.453   251   251 D boot    : cbd: start_shannon310_boot: NV validation TIMEOUT
+11-29 13:39:41.453   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_lock/ss310
+11-29 13:39:41.453   251   251 D boot    : cbd: start_shannon310_boot: Prepare arguments, read TOC, check NV
+11-29 13:39:41.454   251   251 D boot    : cbd: std_boot_prepare_args: DEV(/dev/umts_boot0) opened (fd 5)
+11-29 13:39:41.454   251   251 E boot    : cbd: (ERR! No such file or directory) prepare_boot_args: ERR! BIN(/dev/block/by-name/radio) open fail (No such file or directory)
+11-29 13:39:41.454   251   251 D boot    : cbd: start_shannon310_boot: ERR! prepare_boot_args fail
+11-29 13:39:41.454   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_unlock/ss310
+11-29 13:39:41.454   251   251 D boot    : cbd: main: start boot fail
+11-29 13:39:42.454   251   251 D boot    : cbd: main: Call boot start
+11-29 13:39:42.454   251   251 D boot    : cbd: main: Modem type = 12
+11-29 13:39:42.454   251   251 D boot    : cbd: main: Boot link = 9
+11-29 13:39:42.454   251   251 D boot    : cbd: main: Main link = 9
+11-29 13:39:42.454   251   251 E boot    : cbd: (ERR! No such file or directory) check_board_revision: /proc/device-tree/model_info-system_rev open fail
+11-29 13:39:42.454   251   251 D boot    : cbd: start_shannon310_boot: CP boot device = /dev/umts_boot0
+11-29 13:39:42.454   251   251 D boot    : cbd: start_shannon310_boot: CP binary file = /dev/block/by-name/radio
+11-29 13:39:42.454   251   251 D boot    : cbd: start_shannon310_boot: CP NV file = /mnt/vendor/efs/nv_data.bin
+11-29 13:39:42.454   251   251 D boot    : cbd: start_shannon310_boot: BOOT link SHMEM
+11-29 13:39:42.454   251   251 D boot    : cbd: start_shannon310_boot: MAIN link SHMEM
+11-29 13:39:47.458   251   251 D boot    : cbd: start_shannon310_boot: NV validation TIMEOUT
+11-29 13:39:47.458   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_lock/ss310
+11-29 13:39:47.458   251   251 D boot    : cbd: start_shannon310_boot: Prepare arguments, read TOC, check NV
+11-29 13:39:47.459   251   251 D boot    : cbd: std_boot_prepare_args: DEV(/dev/umts_boot0) opened (fd 5)
+11-29 13:39:47.459   251   251 E boot    : cbd: (ERR! No such file or directory) prepare_boot_args: ERR! BIN(/dev/block/by-name/radio) open fail (No such file or directory)
+11-29 13:39:47.459   251   251 D boot    : cbd: start_shannon310_boot: ERR! prepare_boot_args fail
+11-29 13:39:47.459   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_unlock/ss310
+11-29 13:39:47.459   251   251 D boot    : cbd: main: start boot fail
+11-29 13:39:48.459   251   251 D boot    : cbd: main: Call boot start
+11-29 13:39:48.459   251   251 D boot    : cbd: main: Modem type = 12
+11-29 13:39:48.459   251   251 D boot    : cbd: main: Boot link = 9
+11-29 13:39:48.459   251   251 D boot    : cbd: main: Main link = 9
+11-29 13:39:48.459   251   251 E boot    : cbd: (ERR! No such file or directory) check_board_revision: /proc/device-tree/model_info-system_rev open fail
+11-29 13:39:48.459   251   251 D boot    : cbd: start_shannon310_boot: CP boot device = /dev/umts_boot0
+11-29 13:39:48.459   251   251 D boot    : cbd: start_shannon310_boot: CP binary file = /dev/block/by-name/radio
+11-29 13:39:48.459   251   251 D boot    : cbd: start_shannon310_boot: CP NV file = /mnt/vendor/efs/nv_data.bin
+11-29 13:39:48.459   251   251 D boot    : cbd: start_shannon310_boot: BOOT link SHMEM
+11-29 13:39:48.459   251   251 D boot    : cbd: start_shannon310_boot: MAIN link SHMEM
+11-29 13:39:53.463   251   251 D boot    : cbd: start_shannon310_boot: NV validation TIMEOUT
+11-29 13:39:53.463   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_lock/ss310
+11-29 13:39:53.463   251   251 D boot    : cbd: start_shannon310_boot: Prepare arguments, read TOC, check NV
+11-29 13:39:53.463   251   251 D boot    : cbd: std_boot_prepare_args: DEV(/dev/umts_boot0) opened (fd 5)
+11-29 13:39:53.464   251   251 E boot    : cbd: (ERR! No such file or directory) prepare_boot_args: ERR! BIN(/dev/block/by-name/radio) open fail (No such file or directory)
+11-29 13:39:53.464   251   251 D boot    : cbd: start_shannon310_boot: ERR! prepare_boot_args fail
+11-29 13:39:53.464   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_unlock/ss310
+11-29 13:39:53.464   251   251 D boot    : cbd: main: start boot fail
+11-29 13:39:54.464   251   251 D boot    : cbd: main: Call boot start
+11-29 13:39:54.464   251   251 D boot    : cbd: main: Modem type = 12
+11-29 13:39:54.464   251   251 D boot    : cbd: main: Boot link = 9
+11-29 13:39:54.464   251   251 D boot    : cbd: main: Main link = 9
+11-29 13:39:54.464   251   251 E boot    : cbd: (ERR! No such file or directory) check_board_revision: /proc/device-tree/model_info-system_rev open fail
+11-29 13:39:54.464   251   251 D boot    : cbd: start_shannon310_boot: CP boot device = /dev/umts_boot0
+11-29 13:39:54.464   251   251 D boot    : cbd: start_shannon310_boot: CP binary file = /dev/block/by-name/radio
+11-29 13:39:54.464   251   251 D boot    : cbd: start_shannon310_boot: CP NV file = /mnt/vendor/efs/nv_data.bin
+11-29 13:39:54.464   251   251 D boot    : cbd: start_shannon310_boot: BOOT link SHMEM
+11-29 13:39:54.464   251   251 D boot    : cbd: start_shannon310_boot: MAIN link SHMEM
+11-29 13:39:59.469   251   251 D boot    : cbd: start_shannon310_boot: NV validation TIMEOUT
+11-29 13:39:59.469   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_lock/ss310
+11-29 13:39:59.469   251   251 D boot    : cbd: start_shannon310_boot: Prepare arguments, read TOC, check NV
+11-29 13:39:59.469   251   251 D boot    : cbd: std_boot_prepare_args: DEV(/dev/umts_boot0) opened (fd 5)
+11-29 13:39:59.469   251   251 E boot    : cbd: (ERR! No such file or directory) prepare_boot_args: ERR! BIN(/dev/block/by-name/radio) open fail (No such file or directory)
+11-29 13:39:59.469   251   251 D boot    : cbd: start_shannon310_boot: ERR! prepare_boot_args fail
+11-29 13:39:59.469   251   251 D boot    : cbd: boot_wake_lock: /sys/power/wake_unlock/ss310
+11-29 13:39:59.469   251   251 D boot    : cbd: main: start boot fail
+RC=0
+
+CMD: sh -c dmesg | grep -a -E "Service '(cpboot-daemon|ril-daemon|ril-daemon1)'" | tail -n 12
+[   63.649782] init: Command 'restart cpboot-daemon5g' action=onrestart (<Service 'ril-daemon' onrestart>:2) took 0ms and failed: service cpboot-daemon5g not found
+[   63.649981] init: Command 'restart DIAG-daemon' action=onrestart (<Service 'ril-daemon' onrestart>:3) took 0ms and failed: service DIAG-daemon not found
+[   94.709851] init: Service 'ril-daemon' (pid 542) exited with status 255
+[   94.710655] init: Command 'restart cpboot-daemon5g' action=onrestart (<Service 'ril-daemon' onrestart>:2) took 0ms and failed: service cpboot-daemon5g not found
+[   94.710718] init: Command 'restart DIAG-daemon' action=onrestart (<Service 'ril-daemon' onrestart>:3) took 0ms and failed: service DIAG-daemon not found
+[   94.776637] init: Service 'ril-daemon1' (pid 543) exited with status 255
+[   94.777383] init: Command 'restart DIAG-daemon' action=onrestart (<Service 'ril-daemon1' onrestart>:2) took 0ms and failed: service DIAG-daemon not found
+[  125.821085] init: Service 'ril-daemon' (pid 677) exited with status 255
+[  125.821708] init: Command 'restart cpboot-daemon5g' action=onrestart (<Service 'ril-daemon' onrestart>:2) took 0ms and failed: service cpboot-daemon5g not found
+[  125.821771] init: Command 'restart DIAG-daemon' action=onrestart (<Service 'ril-daemon' onrestart>:3) took 0ms and failed: service DIAG-daemon not found
+[  125.833704] init: Service 'ril-daemon1' (pid 678) exited with status 255
+[  125.834339] init: Command 'restart DIAG-daemon' action=onrestart (<Service 'ril-daemon1' onrestart>:2) took 0ms and failed: service DIAG-daemon not found
+RC=0
+
+M112M2S_REGRESSION
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: sh -c timeout 15 runuser -u phablet -- env XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus pactl list short sinks | grep -E 'primary'
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/getprop init.svc.vendor.audio-hal
+running
+RC=0
+M112M2S_CALIBRATION matches the stock record (value not printed)
+
+CMD: sh -c nmcli -t -f DEVICE,STATE dev | head -n 6; ls /sys/class/bluetooth
+lo:connected (externally)
+wlan0:disconnected
+p2p-dev-wlan0:disconnected
+usb0:unmanaged
+sit0:unmanaged
+umts_dm0:unmanaged
+RC=0
+
+CMD: sh -c dmesg | grep -c -E 'Unable to handle|SError|Internal error|BUG:|WARNING:'
+4
+RC=0
+
+CMD: sh -c dmesg | grep -a -E 'Unable to handle|SError|Internal error|BUG:|WARNING:' | head -n 20
+[    0.000000] WARNING: x1-x3 nonzero in violation of boot protocol:
+[    0.135873] WARNING: CPU: 1 PID: 1 at drivers/iommu/iommu.c:612 __iommu_probe_device+0x1b4/0x464
+[    0.523677] WARNING: CPU: 1 PID: 1 at drivers/iommu/iommu.c:612 __iommu_probe_device+0x1b4/0x464
+[   19.892370] initrd: WARNING: Didn't find a device name. Is the Android system image mounted correctly?
+RC=0
+
+M112M2S_DONE
