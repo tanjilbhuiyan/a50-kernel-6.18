@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M11.1 closed. M11.2: mcu_ipc/shm_ipc ported, M1 test images built; awaiting "present, flash M1")
+Updated: 2026-11-29 (M11.2: mcu_ipc/shm_ipc + modem_v1 ported (build/link clean); M1 images ready, phone unreachable; next "present, flash M1", then M2)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -42,7 +42,8 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
     written.
   - Port boundary and boot plan M1-M3 written. M11.1 closed.
 - **M11.2 in progress** (`log/2026-11-29-M11.2-modem-ipc.md`): WIP `src/m11/wip-kernel` `a50-m11-wip` (mcu_ipc/shm_ipc
-  import, port, DT, defconfig). **Prepared M1:** `tools/m11/run_m112m1.sh 192.168.0.171` after "present, flash M1".
+  import, port, DT, defconfig) and modem_v1 (import, port incl. 9610 CP PMU sequences, mif_pdata DT, defconfig), builds and
+  links. **Prepared M1:** `tools/m11/run_m112m1.sh 192.168.0.171` after "present, flash M1"; M2 images next.
 
 ## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,

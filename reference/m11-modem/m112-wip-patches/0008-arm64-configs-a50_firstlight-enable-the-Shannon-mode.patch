@@ -1,0 +1,26 @@
+From 732a8297b659cf9883d65809b2552e39f0382143 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 11:49:05 +0600
+Subject: [PATCH 8/8] arm64: configs: a50_firstlight: enable the Shannon modem
+ interface
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I6dfe505da16d01b2e96c47164dbeb373c79cb4a9
+---
+ arch/arm64/configs/a50_firstlight_defconfig | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/arch/arm64/configs/a50_firstlight_defconfig b/arch/arm64/configs/a50_firstlight_defconfig
+index c3df74fc4..fdeaf30a7 100644
+--- a/arch/arm64/configs/a50_firstlight_defconfig
++++ b/arch/arm64/configs/a50_firstlight_defconfig
+@@ -150,3 +150,6 @@ CONFIG_COMPAT_32BIT_TIME=y
+ # Shannon modem IPC (M11): AP<->CP mailbox and CP shared memory.
+ CONFIG_MCU_IPC=y
+ CONFIG_SHM_IPC=y
++# Shannon SS310AP modem interface (M11): umts/multipdp/rmnet devices for cbd and rild.
++CONFIG_SEC_SIPC_MODEM_IF=y
++CONFIG_SEC_MODEM_SS310AP=y
+-- 
+2.56.1
+

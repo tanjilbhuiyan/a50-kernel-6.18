@@ -1,0 +1,1616 @@
+From e51c24d4ca0525b1cf6e6ec8c3191af03db7465f Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 11:47:56 +0600
+Subject: [PATCH 6/8] misc: modem_v1: build the Shannon SS310AP modem interface
+ on 6.18
+
+Port the imported SIPC modem interface for the Exynos 9610:
+- Resolve the stock-config branches for the A50 (SOC_EXYNOS9610,
+  CP_PMUCAL) in modem_ctrl_ss310ap.c and link_device_shmem.c, dropping
+  the other-SoC paths.
+- New modem_pmucal.c: the stock Exynos 9610 CP power tables (init,
+  reset assert/release, dump-PC) run over the PMU syscon regmap, with
+  CP_CTRL_NS/S only through the EL3 SiP call 0x82000700 as stock did.
+- modem_soc_compat.h: exynos_smc() over arm_smccc_smc(); no-op
+  debug-snapshot/ACPM-log hooks; Samsung class PM QoS replaced by a
+  request that only records the value (no DVFS on 6.18 yet).
+- Wakelocks -> wakeup sources; timespec -> timespec64; timer_setup,
+  hrtimer_setup, timer_delete; netif_napi_add_weight; alloc_netdev_dummy;
+  strscpy, eth_hw_addr_random, pde_data, local_clock, linux/stdarg.h.
+- No kernel file I/O: CP memory dumps to files report "not supported".
+- GRO receive via the Samsung napi_get_current()/GRO_DROP is replaced by
+  the plain receive path; the 6.18 select_queue signature uses queue 0
+  (skb->priomark was Samsung-only).
+- Board revision GPIOs via GPIO descriptors; drop the unused legacy GPIO
+  sysfs export and the CP_RST_N GPIO path the A50 DT never had.
+- Kconfig help syntax; ccflags-y; hook into drivers/misc.
+
+Builds and links; four missing-prototype warnings remain.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I067ad160a42d8013c8ffceebd0c076b2c7b4c7bb
+---
+ drivers/misc/Kconfig                          |   1 +
+ drivers/misc/Makefile                         |   1 +
+ drivers/misc/modem_v1/Kconfig                 |   6 +-
+ drivers/misc/modem_v1/Makefile                |   5 +-
+ drivers/misc/modem_v1/link_device_memory.h    |  12 +-
+ .../link_device_memory_flow_control.c         |   2 +-
+ .../modem_v1/link_device_memory_snapshot.c    |   4 +-
+ drivers/misc/modem_v1/link_device_shmem.c     | 116 ++++-----
+ drivers/misc/modem_v1/modem_ctrl_ss310ap.c    | 155 +++---------
+ drivers/misc/modem_v1/modem_io_device.c       |  42 ++--
+ drivers/misc/modem_v1/modem_main.c            |   8 +-
+ drivers/misc/modem_v1/modem_notifier.c        |   2 +-
+ drivers/misc/modem_v1/modem_pmucal.c          | 237 ++++++++++++++++++
+ drivers/misc/modem_v1/modem_prj.h             |   6 +-
+ drivers/misc/modem_v1/modem_soc_compat.h      |  62 +++++
+ drivers/misc/modem_v1/modem_utils.c           |  99 ++------
+ drivers/misc/modem_v1/modem_utils.h           |  10 +-
+ 17 files changed, 448 insertions(+), 320 deletions(-)
+ create mode 100644 drivers/misc/modem_v1/modem_pmucal.c
+ create mode 100644 drivers/misc/modem_v1/modem_soc_compat.h
+
+diff --git a/drivers/misc/Kconfig b/drivers/misc/Kconfig
+index d3935f4af..ef59eb44b 100644
+--- a/drivers/misc/Kconfig
++++ b/drivers/misc/Kconfig
+@@ -689,4 +689,5 @@ source "drivers/misc/keba/Kconfig"
+ source "drivers/misc/amd-sbi/Kconfig"
+ source "drivers/misc/rp1/Kconfig"
+ source "drivers/misc/mcu_ipc/Kconfig"
++source "drivers/misc/modem_v1/Kconfig"
+ endmenu
+diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
+index f68a1f358..6d8e39ee2 100644
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -80,3 +80,4 @@ obj-$(CONFIG_PKVM_SMC_FILTER)	+= pkvm-smc/
+ obj-$(CONFIG_PKVM_IOMMU_TEMPLATE)  += pkvm-iommu-temp/
+ obj-$(CONFIG_SCSC_CORE)		+= samsung/
+ obj-y				+= mcu_ipc/
++obj-$(CONFIG_SEC_SIPC_MODEM_IF)	+= modem_v1/
+diff --git a/drivers/misc/modem_v1/Kconfig b/drivers/misc/modem_v1/Kconfig
+index b053dd4da..74231562e 100644
+--- a/drivers/misc/modem_v1/Kconfig
++++ b/drivers/misc/modem_v1/Kconfig
+@@ -1,7 +1,7 @@
+ menuconfig SEC_SIPC_MODEM_IF
+ 	bool "Samsung Mobile SIPC Modem Interface"
+ 	default n
+-	---help---
++	help
+ 	  Samsung Modem Interface Driver
+ 
+ if SEC_SIPC_MODEM_IF
+@@ -121,14 +121,14 @@ config MODEM_IF_QOS
+ 	bool "Implement QoS for sbd"
+ 	depends on LINK_DEVICE_SHMEM
+ 	default n
+-	---help---
++	help
+ 	  This enables Qos for SBD model
+ 
+ config MODEM_IF_NET_GRO
+ 	bool "enable GRO feature"
+ 	depends on LINK_DEVICE_SHMEM
+ 	default n
+-	---help---
++	help
+ 	 This enables GRO(Generic Receive Offload) feature
+ 
+ config CP_ETDAC_OTP_WA
+diff --git a/drivers/misc/modem_v1/Makefile b/drivers/misc/modem_v1/Makefile
+index 896b8723a..e96b08651 100644
+--- a/drivers/misc/modem_v1/Makefile
++++ b/drivers/misc/modem_v1/Makefile
+@@ -1,7 +1,6 @@
+ # Makefile of modem_v1
+ 
+-EXTRA_CFLAGS += -Idrivers/misc/modem_v1 \
+-		-DCONFIG_OPTION_REGION=\"$(PROJECT_REGION)\"
++ccflags-y += -I$(srctree)/drivers/misc/modem_v1 -DCONFIG_OPTION_REGION=\"\"
+ 
+ obj-y += modem_main.o modem_variation.o modem_io_device.o modem_utils.o modem_dump.o
+ 
+@@ -18,7 +17,7 @@ obj-$(CONFIG_LINK_DEVICE_SHMEM) += link_device_shmem.o \
+ 
+ obj-$(CONFIG_DEBUG_KERNEL)	+= link_device_memory_debug.o
+ 
+-obj-$(CONFIG_UMTS_MODEM_SS310AP) += modem_ctrl_ss310ap.o
++obj-$(CONFIG_UMTS_MODEM_SS310AP) += modem_ctrl_ss310ap.o modem_pmucal.o
+ 
+ obj-$(CONFIG_LINK_CONTROL_MSG_IOSM) += link_ctrlmsg_iosm.o
+ obj-$(CONFIG_LINK_CONTROL_MSG_COMMAND) += link_ctrlmsg_command.o
+diff --git a/drivers/misc/modem_v1/link_device_memory.h b/drivers/misc/modem_v1/link_device_memory.h
+index cb2e444da..2e1cb82e0 100644
+--- a/drivers/misc/modem_v1/link_device_memory.h
++++ b/drivers/misc/modem_v1/link_device_memory.h
+@@ -198,7 +198,7 @@ struct mem_ipc_device {
+ 
+ struct __packed mem_snapshot {
+ 	/* Timestamp */
+-	struct timespec ts;
++	struct timespec64 ts;
+ 
+ 	/* Direction (TX or RX) */
+ 	enum direction dir;
+@@ -404,7 +404,7 @@ struct mem_link_device {
+ 	unsigned int irq_cp2ap_status;	/* INTR# for TX FLOWCTL */
+ 	unsigned int tx_flowctrl_cmd;
+ 
+-	struct wake_lock cp_wakelock;	/* Requested by CP */
++	struct wakeup_source *cp_wakelock;	/* Requested by CP */
+ 
+ 	/**
+ 	 * Member variables for TX & RX
+@@ -467,8 +467,8 @@ struct mem_link_device {
+ 
+ 	unsigned int gpio_ap_status;		/* AP-to-CP status GPIO */
+ 
+-	struct wake_lock ap_wlock;		/* locked by ap_wakeup */
+-	struct wake_lock cp_wlock;		/* locked by cp_status */
++	struct wakeup_source *ap_wlock;		/* locked by ap_wakeup */
++	struct wakeup_source *cp_wlock;		/* locked by cp_status */
+ 
+ 	struct workqueue_struct *pm_wq;
+ 	struct delayed_work cp_sleep_dwork;	/* to hold ap2cp_wakeup */
+@@ -500,7 +500,7 @@ struct mem_link_device {
+ 	unsigned int zeromemcpy_packet_count;
+ 
+ #ifdef CONFIG_LINK_DEVICE_NAPI
+-	struct net_device dummy_net;
++	struct net_device *dummy_net;
+ 	struct napi_struct mld_napi;
+ 	unsigned int rx_int_enable;
+ 	unsigned int rx_int_count;
+@@ -508,7 +508,7 @@ struct mem_link_device {
+ 	unsigned long long rx_int_disabled_time;
+ #endif /* CONFIG_LINK_DEVICE_NAPI */
+ #ifdef CONFIG_MODEM_IF_NET_GRO
+-	struct timespec flush_time;
++	struct timespec64 flush_time;
+ #endif
+ 
+ 	atomic_t forced_cp_crash;
+diff --git a/drivers/misc/modem_v1/link_device_memory_flow_control.c b/drivers/misc/modem_v1/link_device_memory_flow_control.c
+index 9b618b75c..76ae0cb93 100644
+--- a/drivers/misc/modem_v1/link_device_memory_flow_control.c
++++ b/drivers/misc/modem_v1/link_device_memory_flow_control.c
+@@ -21,7 +21,7 @@
+ #include <linux/delay.h>
+ #include <linux/wait.h>
+ #include <linux/sched.h>
+-#include <linux/wakelock.h>
++#include <linux/device.h>
+ #include <linux/vmalloc.h>
+ #include <linux/netdevice.h>
+ 
+diff --git a/drivers/misc/modem_v1/link_device_memory_snapshot.c b/drivers/misc/modem_v1/link_device_memory_snapshot.c
+index dd53fa879..662776630 100644
+--- a/drivers/misc/modem_v1/link_device_memory_snapshot.c
++++ b/drivers/misc/modem_v1/link_device_memory_snapshot.c
+@@ -174,7 +174,7 @@ void msb_queue_purge(struct mst_buff_head *list)
+ static void __take_sbd_status(struct mem_link_device *mld, enum direction dir,
+ 			      struct mem_snapshot *mst)
+ {
+-	getnstimeofday(&mst->ts);
++	ktime_get_real_ts64(&mst->ts);
+ 
+ 	mst->dir = dir;
+ 
+@@ -197,7 +197,7 @@ static void __take_mem_status(struct mem_link_device *mld, enum direction dir,
+ {
+ 	int i;
+ 
+-	getnstimeofday(&mst->ts);
++	ktime_get_real_ts64(&mst->ts);
+ 
+ 	mst->dir = dir;
+ 
+diff --git a/drivers/misc/modem_v1/link_device_shmem.c b/drivers/misc/modem_v1/link_device_shmem.c
+index 6c21d90a7..be1168193 100644
+--- a/drivers/misc/modem_v1/link_device_shmem.c
++++ b/drivers/misc/modem_v1/link_device_shmem.c
+@@ -16,7 +16,7 @@
+ #include <linux/time.h>
+ #include <linux/interrupt.h>
+ #include <linux/timer.h>
+-#include <linux/wakelock.h>
++#include <linux/device.h>
+ #include <linux/delay.h>
+ #include <linux/wait.h>
+ #include <linux/sched.h>
+@@ -33,12 +33,9 @@
+ #include <linux/exynos-pci-ctrl.h>
+ #endif
+ #if defined(CONFIG_ECT)
+-#include <soc/samsung/ect_parser.h>
+ #endif
+ 
+-#ifdef CONFIG_CP_PMUCAL
+-#include <soc/samsung/cal-if.h>
+-#endif
++#include "modem_soc_compat.h"
+ 
+ #include "modem_prj.h"
+ #include "modem_utils.h"
+@@ -328,9 +325,9 @@ static void shmem_handle_cp_crash(struct mem_link_device *mld,
+ 	clean_vss_magic_code();
+ }
+ 
+-static void handle_no_cp_crash_ack(unsigned long arg)
++static void handle_no_cp_crash_ack(struct timer_list *t)
+ {
+-	struct mem_link_device *mld = (struct mem_link_device *)arg;
++	struct mem_link_device *mld = timer_container_of(mld, t, crash_ack_timer);
+ 	struct link_device *ld = &mld->link_dev;
+ 	struct modem_ctl *mc = ld->mc;
+ 
+@@ -370,7 +367,7 @@ static void shmem_forced_cp_crash(struct mem_link_device *mld,
+ 	mif_set_snapshot(false);
+ 
+ 	mld->crash_reason.owner = crash_reason_owner;
+-	strlcpy(mld->crash_reason.string, crash_reason_string,
++	strscpy(mld->crash_reason.string, crash_reason_string,
+ 		CRASH_REASON_SIZE);
+ 
+ 	stop_net_ifaces(ld);
+@@ -383,7 +380,7 @@ static void shmem_forced_cp_crash(struct mem_link_device *mld,
+ 	 * handle_no_cp_crash_ack() will be executed.
+ 	 */
+ 	mif_add_timer(&mld->crash_ack_timer, FORCE_CRASH_ACK_TIMEOUT,
+-		      handle_no_cp_crash_ack, (unsigned long)mld);
++		      handle_no_cp_crash_ack);
+ 
+ 	/* Update crash type to msg box */
+ 	mbox_update_value(MCU_CP, ap_status, mld->crash_reason.owner,
+@@ -668,7 +665,7 @@ static void cmd_crash_exit_handler(struct mem_link_device *mld)
+ 	spin_unlock_irqrestore(&mld->state_lock, flags);
+ 
+ 	if (timer_pending(&mld->crash_ack_timer))
+-		del_timer(&mld->crash_ack_timer);
++		timer_delete(&mld->crash_ack_timer);
+ 
+ 	if (atomic_read(&mld->forced_cp_crash))
+ 		mif_err("%s<-%s: CP_CRASH_ACK\n", ld->name, mc->name);
+@@ -1469,7 +1466,7 @@ static struct sk_buff *rxq_read(struct mem_link_device *mld,
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Record the time-stamp */
+-	getnstimeofday(&skbpriv(skb)->ts);
++	ktime_get_real_ts64(&skbpriv(skb)->ts);
+ #endif
+ 
+ 	return skb;
+@@ -1553,9 +1550,6 @@ static int recv_ipc_frames(struct mem_link_device *mld,
+ 		struct mem_ipc_device *dev = mld->dev[i];
+ 		int rcvd;
+ 
+-#if 0
+-		print_dev_snapshot(mld, mst, dev);
+-#endif
+ 
+ 		if (req_ack_valid(dev, intr))
+ 			recv_req_ack(mld, dev, mst);
+@@ -2279,9 +2273,7 @@ static int shmem_security_request(struct link_device *ld, struct io_device *iod,
+ 	if (shm_get_use_cp_memory_map_flag() && msr.mode == 0)
+ 			msr.mode |= (unsigned int)shm_get_phys_base();
+ 
+-	if ((IS_ENABLED(CONFIG_SOC_EXYNOS9810) ||
+-			IS_ENABLED(CONFIG_SOC_EXYNOS9110) ||
+-			IS_ENABLED(CONFIG_SOC_EXYNOS9610)) && !cp_init_done) {
++	if (!cp_init_done) {
+ 		if (cal_cp_status() == 0) {
+ 			mif_err("CP first Init!\n");
+ 			cal_cp_init();
+@@ -2310,21 +2302,21 @@ module_param(gro_flush_time, long, 0644);
+ static void gro_flush_timer(struct link_device *ld)
+ {
+ 	struct mem_link_device *mld = to_mem_link_device(ld);
+-	struct timespec curr, diff;
++	struct timespec64 curr, diff;
+ 
+ 	if (!gro_flush_time) {
+-		napi_gro_flush(&mld->mld_napi, false);
++		/* 6.18: GRO is flushed by the NAPI core */
+ 		return;
+ 	}
+ 
+ 	if (unlikely(mld->flush_time.tv_sec == 0)) {
+-		getnstimeofday(&mld->flush_time);
++		ktime_get_real_ts64(&mld->flush_time);
+ 	} else {
+-		getnstimeofday(&(curr));
+-		diff = timespec_sub(curr, mld->flush_time);
++		ktime_get_real_ts64(&(curr));
++		diff = timespec64_sub(curr, mld->flush_time);
+ 		if ((diff.tv_sec > 0) || (diff.tv_nsec > gro_flush_time)) {
+-			napi_gro_flush(&mld->mld_napi, false);
+-			getnstimeofday(&mld->flush_time);
++			/* 6.18: GRO is flushed by the NAPI core */
++			ktime_get_real_ts64(&mld->flush_time);
+ 		}
+ 	}
+ }
+@@ -2420,7 +2412,7 @@ static void sync_net_dev(struct link_device *ld)
+ 	struct mem_link_device *mld = to_mem_link_device(ld);
+ 
+ 	napi_synchronize(&mld->mld_napi);
+-	mif_info("%s\n", netdev_name(&mld->dummy_net));
++	mif_info("%s\n", netdev_name(mld->dummy_net));
+ }
+ #endif /* CONFIG_LINK_DEVICE_NAPI */
+ 
+@@ -2530,7 +2522,7 @@ static void shmem_close_tx(struct link_device *ld)
+ 	spin_unlock_irqrestore(&mld->state_lock, flags);
+ 
+ 	if (timer_pending(&mld->crash_ack_timer))
+-		del_timer(&mld->crash_ack_timer);
++		timer_delete(&mld->crash_ack_timer);
+ 
+ 	stop_net_ifaces(ld);
+ 	purge_txq(mld);
+@@ -2586,14 +2578,6 @@ static u16 recv_cp2ap_status(struct mem_link_device *mld)
+ 
+ static void send_ap2cp_irq(struct mem_link_device *mld, u16 mask)
+ {
+-#if 0
+-	struct link_device *ld = &mld->link_dev;
+-	struct modem_ctl *mc = ld->mc;
+-
+-	if (!cp_online(mc))
+-		mif_err("%s: mask 0x%04X (%s.state == %s)\n", ld->name, mask,
+-			mc->name, mc_state(mc));
+-#endif
+ 	mbox_set_value(MCU_CP, mld->mbx_ap2cp_msg, mask);
+ 	mbox_set_interrupt(MCU_CP, mld->int_ap2cp_msg);
+ }
+@@ -2791,10 +2775,10 @@ static void shmem_irq_handler(void *data)
+ #endif /* CONFIG_LINK_DEVICE_NAPI */
+ }
+ 
+-static struct pm_qos_request pm_qos_req_mif;
+-static struct pm_qos_request pm_qos_req_cl0;
+-static struct pm_qos_request pm_qos_req_cl1;
+-static struct pm_qos_request pm_qos_req_int;
++static struct mif_qos_request pm_qos_req_mif;
++static struct mif_qos_request pm_qos_req_cl0;
++static struct mif_qos_request pm_qos_req_cl1;
++static struct mif_qos_request pm_qos_req_int;
+ 
+ static void shmem_qos_work_cpu(struct work_struct *work)
+ {
+@@ -2812,22 +2796,22 @@ static void shmem_qos_work_cpu(struct work_struct *work)
+ 		if (cpu_val > 0 && cpu_val <= mld->cl0_table.num_of_table) {
+ 			mif_err("Lock CL0[%d] : %u\n", cpu_val,
+ 					mld->cl0_table.freq[cpu_val - 1]);
+-			pm_qos_update_request(&pm_qos_req_cl0,
++			mif_qos_update_request(&pm_qos_req_cl0,
+ 				mld->cl0_table.freq[cpu_val - 1]);
+ 		} else {
+ 			mif_err("Unlock CL0(req_val : %d)\n", qos_val);
+-			pm_qos_update_request(&pm_qos_req_cl0, 0);
++			mif_qos_update_request(&pm_qos_req_cl0, 0);
+ 		}
+ 	} else {
+ 		/* CL1 - Little */
+ 		if (cpu_val > 0 && cpu_val <= mld->cl1_table.num_of_table) {
+ 			mif_err("Lock CL1[%d] : %u\n", cpu_val,
+ 					mld->cl1_table.freq[cpu_val - 1]);
+-			pm_qos_update_request(&pm_qos_req_cl1,
++			mif_qos_update_request(&pm_qos_req_cl1,
+ 				mld->cl1_table.freq[cpu_val - 1]);
+ 		} else {
+ 			mif_err("Unlock CL1(req_val : %d)\n", qos_val);
+-			pm_qos_update_request(&pm_qos_req_cl1, 0);
++			mif_qos_update_request(&pm_qos_req_cl1, 0);
+ 		}
+ 	}
+ }
+@@ -2846,10 +2830,10 @@ static void shmem_qos_work_mif(struct work_struct *work)
+ 	if (mif_val > 0 && mif_val <= mld->mif_table.num_of_table) {
+ 		mif_err("Lock MIF[%d] : %u\n", mif_val,
+ 				mld->mif_table.freq[mif_val - 1]);
+-		pm_qos_update_request(&pm_qos_req_mif, mld->mif_table.freq[mif_val - 1]);
++		mif_qos_update_request(&pm_qos_req_mif, mld->mif_table.freq[mif_val - 1]);
+ 	} else {
+ 		mif_err("Unlock MIF(req_val : %d)\n", qos_val);
+-		pm_qos_update_request(&pm_qos_req_mif, 0);
++		mif_qos_update_request(&pm_qos_req_mif, 0);
+ 	}
+ 
+ 	/* Save current mif_val */
+@@ -2870,10 +2854,10 @@ static void shmem_qos_work_int(struct work_struct *work)
+ 	if (int_val > 0 && int_val <= mld->int_table.num_of_table) {
+ 		mif_err("Lock INT[%d] : %u\n", int_val,
+ 				mld->int_table.freq[int_val - 1]);
+-		pm_qos_update_request(&pm_qos_req_int, mld->int_table.freq[int_val - 1]);
++		mif_qos_update_request(&pm_qos_req_int, mld->int_table.freq[int_val - 1]);
+ 	} else {
+ 		mif_err("Unlock INT(req_val : %d)\n", qos_val);
+-		pm_qos_update_request(&pm_qos_req_int, 0);
++		mif_qos_update_request(&pm_qos_req_int, 0);
+ 	}
+ }
+ 
+@@ -2911,17 +2895,17 @@ static void shmem_cp2ap_wakelock_handler(void *data)
+ 			mld->sbi_cp2ap_wakelock_mask, mld->sbi_cp2ap_wakelock_pos);
+ 
+ 	if (req == 0) {
+-	       if (wake_lock_active(&mld->cp_wakelock)) {
+-			wake_unlock(&mld->cp_wakelock);
++	       if ((mld->cp_wakelock && mld->cp_wakelock->active)) {
++			__pm_relax(mld->cp_wakelock);
+ 			mif_err("cp_wakelock unlocked\n");
+ 	       } else {
+ 			mif_err("cp_wakelock already unlocked\n");
+ 	       }
+ 	} else if (req == 1) {
+-	       if (wake_lock_active(&mld->cp_wakelock)) {
++	       if ((mld->cp_wakelock && mld->cp_wakelock->active)) {
+ 			mif_err("cp_wakelock already unlocked\n");
+ 	       } else {
+-			wake_lock(&mld->cp_wakelock);
++			__pm_stay_awake(mld->cp_wakelock);
+ 			mif_err("cp_wakelock locked\n");
+ 	       }
+ 	} else {
+@@ -2955,7 +2939,7 @@ void shmem_unlock_mif_freq(struct mem_link_device *mld)
+ 	if (mld) {
+ 		mif_err("Currnet MIF value: %d)\n", mld->current_mif_val);
+ 		mif_err("Unlock MIF\n");
+-		pm_qos_update_request(&pm_qos_req_mif, 0);
++		mif_qos_update_request(&pm_qos_req_mif, 0);
+ 	}
+ }
+ 
+@@ -2970,7 +2954,7 @@ void shmem_restore_mif_freq(struct mem_link_device *mld)
+ 		if (mif_val > 0 && mif_val <= mld->mif_table.num_of_table) {
+ 			mif_err("Lock MIF[%d] : %u\n", mif_val,
+ 					mld->mif_table.freq[mif_val - 1]);
+-			pm_qos_update_request(&pm_qos_req_mif, mld->mif_table.freq[mif_val - 1]);
++			mif_qos_update_request(&pm_qos_req_mif, mld->mif_table.freq[mif_val - 1]);
+ 		}
+ 	}
+ }
+@@ -3347,7 +3331,7 @@ static ssize_t rx_napi_list_show(struct device *dev,
+ 	ssize_t count = 0;
+ 
+ 	modem = (struct modem_data *)dev->platform_data;
+-	netdev = &modem->mld->dummy_net;
++	netdev = modem->mld->dummy_net;
+ 
+ 	count += sprintf(&buf[count], "[%s`s napi_list]\n", netdev_name(netdev));
+ 	list_for_each_entry(n, &netdev->napi_list, dev_list)
+@@ -3398,7 +3382,7 @@ static ssize_t rx_poll_count_show(struct device *dev,
+ 	modem = (struct modem_data *)dev->platform_data;
+ 	mld = modem->mld;
+ 
+-	count += sprintf(&buf[count], "%s: %d\n", netdev_name(&mld->dummy_net), mld->rx_poll_count);
++	count += sprintf(&buf[count], "%s: %d\n", netdev_name(mld->dummy_net), mld->rx_poll_count);
+ 	return count;
+ }
+ 
+@@ -3582,8 +3566,12 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
+ 	ld->enable_rx_int = shmem_enable_rx_int;
+ 	ld->disable_rx_int = shmem_disable_rx_int;
+ 
+-	init_dummy_netdev(&mld->dummy_net);
+-	netif_napi_add(&mld->dummy_net, &mld->mld_napi, mld_rx_int_poll, 64);
++	mld->dummy_net = alloc_netdev_dummy(0);
++	if (!mld->dummy_net) {
++		err = -ENOMEM;
++		goto error;
++	}
++	netif_napi_add_weight(mld->dummy_net, &mld->mld_napi, mld_rx_int_poll, 64);
+ 	napi_enable(&mld->mld_napi);
+ #endif /* CONFIG_LINK_DEVICE_NAPI */
+ 
+@@ -3621,8 +3609,7 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
+ 
+ 	tasklet_init(&mld->rx_tsk, shmem_rx_task, (unsigned long)mld);
+ 
+-	hrtimer_init(&mld->tx_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+-	mld->tx_timer.function = tx_timer_func;
++	hrtimer_setup(&mld->tx_timer, tx_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 
+ 	INIT_WORK(&mld->page_reclaim_work, shmem_oom_handler_work);
+ 
+@@ -3695,9 +3682,8 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
+ 	remap_4mb_map_to_ipc_dev(mld);
+ 
+ 	if (ld->sbd_ipc) {
+-		hrtimer_init(&mld->sbd_tx_timer,
++		hrtimer_setup(&mld->sbd_tx_timer, sbd_tx_timer_func,
+ 				CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+-		mld->sbd_tx_timer.function = sbd_tx_timer_func;
+ 
+ 		err = create_sbd_link_device(ld,
+ 				&mld->sbd_link_dev, mld->base, mld->size);
+@@ -3749,10 +3735,10 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
+ 	mld->int_clk_table = modem->mbx->int_clk_table;
+ 	mld->int_clk_cnt = modem->mbx->int_clk_cnt;
+ 
+-	pm_qos_add_request(&pm_qos_req_cl0, PM_QOS_CLUSTER0_FREQ_MIN, 0);
+-	pm_qos_add_request(&pm_qos_req_cl1, PM_QOS_CLUSTER1_FREQ_MIN, 0);
+-	pm_qos_add_request(&pm_qos_req_mif, PM_QOS_BUS_THROUGHPUT, 0);
+-	pm_qos_add_request(&pm_qos_req_int, PM_QOS_DEVICE_THROUGHPUT, 0);
++	mif_qos_add_request(&pm_qos_req_cl0, PM_QOS_CLUSTER0_FREQ_MIN, 0);
++	mif_qos_add_request(&pm_qos_req_cl1, PM_QOS_CLUSTER1_FREQ_MIN, 0);
++	mif_qos_add_request(&pm_qos_req_mif, PM_QOS_BUS_THROUGHPUT, 0);
++	mif_qos_add_request(&pm_qos_req_int, PM_QOS_DEVICE_THROUGHPUT, 0);
+ 
+ 	INIT_WORK(&mld->pm_qos_work_cpu, shmem_qos_work_cpu);
+ 	INIT_WORK(&mld->pm_qos_work_mif, shmem_qos_work_mif);
+@@ -3784,7 +3770,7 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
+ 	 */
+ 	mld->irq_cp2ap_wakelock = modem->mbx->irq_cp2ap_wakelock;
+ 
+-	wake_lock_init(&mld->cp_wakelock, WAKE_LOCK_SUSPEND, ld->name);
++	mld->cp_wakelock = wakeup_source_register(NULL, ld->name);
+ 
+ 	err = mbox_request_irq(MCU_CP, mld->irq_cp2ap_wakelock,
+ 			shmem_cp2ap_wakelock_handler, mld);
+diff --git a/drivers/misc/modem_v1/modem_ctrl_ss310ap.c b/drivers/misc/modem_v1/modem_ctrl_ss310ap.c
+index f03dc36c5..e78d0c9ad 100644
+--- a/drivers/misc/modem_v1/modem_ctrl_ss310ap.c
++++ b/drivers/misc/modem_v1/modem_ctrl_ss310ap.c
+@@ -19,22 +19,20 @@
+ #include <linux/platform_device.h>
+ #include <linux/delay.h>
+ #include <linux/of.h>
+-#include <linux/of_gpio.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/mcu_ipc.h>
+ #include <linux/shm_ipc.h>
+ #include <linux/smc.h>
+ #include <linux/modem_notifier.h>
+-#include <soc/samsung/exynos-pmu.h>
++#include "modem_soc_compat.h"
+ 
+ #include "modem_prj.h"
+ #include "modem_utils.h"
+ #include "link_device_memory.h"
+ #include "uart_switch.h"
+ 
+-#include <soc/samsung/cal-if.h>
+ 
+ #ifdef CONFIG_EXYNOS_BUSMONITOR
+-#include <linux/exynos-busmon.h>
+ #endif
+ 
+ #define MIF_INIT_TIMEOUT	(15 * HZ)
+@@ -73,11 +71,7 @@ static irqreturn_t cp_wdt_handler(int irq, void *arg)
+ 	/* Disable debug Snapshot */
+ 	mif_set_snapshot(false);
+ 
+-#ifdef CONFIG_CP_PMUCAL
+ 	cal_cp_reset_req_clear();
+-#else
+-	exynos_clear_cp_reset();
+-#endif
+ 	new_state = STATE_CRASH_WATCHDOG;
+ 
+ 	mif_err("new_state = %s\n", cp_state_str(new_state));
+@@ -92,11 +86,7 @@ static void cp_active_handler(void *arg)
+ {
+ 	struct modem_ctl *mc = (struct modem_ctl *)arg;
+ 	struct io_device *iod;
+-#ifdef CONFIG_CP_PMUCAL
+ 	int cp_on = cal_cp_status();
+-#else
+-	int cp_on = exynos_get_cp_power_status();
+-#endif
+ 	int cp_active = mbox_extract_value(MCU_CP, mc->mbx_cp_status,
+ 					mc->sbi_lte_active_mask, mc->sbi_lte_active_pos);
+ 	enum modem_state old_state = mc->phone_state;
+@@ -125,25 +115,32 @@ static void cp_active_handler(void *arg)
+ 	}
+ }
+ 
++/*
++ * Board revision for the CP, from the mif_pdata "gpios" (stock: gpg3 2..5,
++ * bit n = GPIO n). 6.18: GPIO descriptors instead of the legacy integer API.
++ */
+ static int get_system_rev(struct device_node *np)
+ {
+-	int value, cnt, gpio_cnt;
+-	unsigned int gpio_hw_rev, hw_rev = 0;
++	int cnt, gpio_cnt, value;
++	unsigned int hw_rev = 0;
+ 
+-	gpio_cnt = of_gpio_count(np);
++	gpio_cnt = of_count_phandle_with_args(np, "gpios", "#gpio-cells");
+ 	if (gpio_cnt < 0) {
+ 		mif_err("failed to get gpio_count from DT(%d)\n", gpio_cnt);
+ 		return gpio_cnt;
+ 	}
+ 
+ 	for (cnt = 0; cnt < gpio_cnt; cnt++) {
+-		gpio_hw_rev = of_get_gpio(np, cnt);
+-		if (!gpio_is_valid(gpio_hw_rev)) {
+-			mif_err("gpio_hw_rev%d: Invalied gpio\n", cnt);
+-			return -EINVAL;
+-		}
++		struct gpio_desc *desc;
+ 
+-		value = gpio_get_value(gpio_hw_rev);
++		desc = fwnode_gpiod_get_index(of_fwnode_handle(np), NULL, cnt,
++					      GPIOD_IN, "modem-hw-rev");
++		if (IS_ERR(desc)) {
++			mif_err("gpio_hw_rev%d: invalid gpio (%ld)\n", cnt, PTR_ERR(desc));
++			return PTR_ERR(desc);
++		}
++		value = gpiod_get_value(desc);
++		gpiod_put(desc);
+ 		hw_rev |= (value & 0x1) << cnt;
+ 	}
+ 
+@@ -233,41 +230,6 @@ static int init_mailbox_regs(struct modem_ctl *mc)
+ 		mif_dt_read_u32(np, "sbi_ds_det_mask", sbi_ds_det_mask);
+ 		mif_dt_read_u32(np, "sbi_ds_det_pos", sbi_ds_det_pos);
+ 
+-#if 0  /* There is no get_lcd_info() function in SLSI branch */
+-/*#if defined(CONFIG_SOC_EXYNOS8895) && defined(CONFIG_EXYNOS_DECON_FB)*/
+-		mif_dt_read_u32(np, "sbi_device_type_mask", sbi_device_type_mask);
+-		mif_dt_read_u32(np, "sbi_device_type_pos", sbi_device_type_pos);
+-
+-		dsp_connected = get_lcd_info("connected");
+-		if (dsp_connected < 0) {
+-			mif_err("Failed to get dsp_info(%d)\n", dsp_connected);
+-			value = DEFAULT_DSP_TYPE;
+-		} else {
+-			/* 1: dsp_connect, 0: dsp_disconnect */
+-			if (dsp_connected) {
+-				dsp_type = get_lcd_info("id");
+-				if (dsp_type < 0) {
+-					mif_err("Failed to get dsp_type(%d)\n", dsp_type);
+-					value = DEFAULT_DSP_TYPE;
+-				} else {
+-					/* [3:0] display type, [4] connected or not */
+-					value |= ((dsp_connected & 0x1) << 4);
+-					/* DSP ID1 value is located in [19:16] */
+-					value |= ((dsp_type >> 16) & 0xf);
+-				}
+-			} else {
+-				mif_err("display disconnected, set default value\n");
+-				value = DEFAULT_DSP_TYPE;
+-			}
+-		}
+-
+-		mbox_update_value(MCU_CP, mbx_ap_status, value,
+-			sbi_device_type_mask, sbi_device_type_pos);
+-
+-		mif_info("dsp_type:0x%x, conn:0x%x, get_val: 0x%x\n",
+-			dsp_type, dsp_connected,
+-			mbox_get_value(MCU_CP, mbx_ap_status));
+-#endif
+ 
+ 		sys_rev = get_system_rev(np);
+ 		if (sys_rev >= 0) {
+@@ -331,9 +293,7 @@ static int ss310ap_on(struct modem_ctl *mc)
+ 	mbox_update_value(MCU_CP, mc->mbx_ap_status, 1,
+ 			mc->sbi_pda_active_mask, mc->sbi_pda_active_pos);
+ 
+-	if (IS_ENABLED(CONFIG_SOC_EXYNOS9810) ||
+-			IS_ENABLED(CONFIG_SOC_EXYNOS9110) ||
+-			IS_ENABLED(CONFIG_SOC_EXYNOS9610)) {
++	/* Exynos 9610 */ {
+ 		void __iomem *AP2CP_CFG;
+ 		/* CP_INIT, AP_BAAW setting is executed in el3_mon when coldboot
+ 		 * If AP2CP_CFG is set, then CP_CPU will work
+@@ -350,23 +310,6 @@ static int ss310ap_on(struct modem_ctl *mc)
+ 		mif_err("__raw_readl(AP2CP_CFG): 0x%08x\n", __raw_readl(AP2CP_CFG));
+ 		mif_err("CP_CPU will work right now!!!\n");
+ 		devm_iounmap(mc->dev, AP2CP_CFG);
+-	} else {
+-#ifdef CONFIG_CP_PMUCAL
+-		if (cal_cp_status()) {
+-			mif_err("CP aleady Init, Just reset release!\n");
+-			cal_cp_reset_release();
+-		} else {
+-			mif_err("CP first Init!\n");
+-			cal_cp_init();
+-		}
+-#else
+-		if (exynos_get_cp_power_status() > 0) {
+-			mif_err("CP aleady Power on, Just start!\n");
+-			exynos_cp_release();
+-		} else {
+-			exynos_set_cp_power_onoff(CP_POWER_ON);
+-		}
+-#endif
+ 	}
+ 
+ 	msleep(300);
+@@ -388,9 +331,6 @@ static int ss310ap_off(struct modem_ctl *mc)
+ 
+ 	mbox_set_interrupt(MCU_CP, mc->int_cp_wakeup);
+ 	msleep(5);
+-#ifndef CONFIG_CP_PMUCAL
+-	exynos_set_cp_power_onoff(CP_POWER_OFF);
+-#endif
+ 
+ 	mif_err("---\n");
+ 	return 0;
+@@ -404,12 +344,7 @@ static int ss310ap_shutdown(struct modem_ctl *mc)
+ 
+ 	mif_err("+++\n");
+ 
+-#ifdef CONFIG_CP_PMUCAL
+ 	if (mc->phone_state == STATE_OFFLINE || cal_cp_status() == 0)
+-#else
+-	if (mc->phone_state == STATE_OFFLINE
+-		|| exynos_get_cp_power_status() <= 0)
+-#endif
+ 		goto exit;
+ 
+ 	reinit_completion(&mc->off_cmpl);
+@@ -424,9 +359,6 @@ static int ss310ap_shutdown(struct modem_ctl *mc)
+ exit:
+ 	mbox_set_interrupt(MCU_CP, mc->int_cp_wakeup);
+ 	msleep(5);
+-#ifndef CONFIG_CP_PMUCAL
+-	exynos_set_cp_power_onoff(CP_POWER_OFF);
+-#endif
+ 	mif_err("---\n");
+ 	return 0;
+ }
+@@ -452,24 +384,13 @@ static int ss310ap_reset(struct modem_ctl *mc)
+ 	/* Change phone state to OFFLINE */
+ 	mc->phone_state = STATE_OFFLINE;
+ 
+-#ifdef CONFIG_CP_PMUCAL
+ 	if (cal_cp_status()) {
+ 		mif_err("CP aleady Init, try reset\n");
+-#else
+-	if (exynos_get_cp_power_status() > 0) {
+-		mif_err("CP aleady Power on, try reset\n");
+-#endif
+ 		mbox_set_interrupt(MCU_CP, mc->int_cp_wakeup);
+ 		msleep(5);
+-#ifdef CONFIG_CP_PMUCAL
+ 		cal_cp_enable_dump_pc_no_pg();
+ 		cal_cp_reset_assert();
+-#if defined(CONFIG_SOC_EXYNOS9810)  || defined(CONFIG_SOC_EXYNOS9610) || defined(CONFIG_SOC_EXYNOS9110)
+ 		cal_cp_reset_release();
+-#endif
+-#else
+-		exynos_cp_reset();
+-#endif
+ 		mbox_sw_reset(MCU_CP);
+ 	}
+ 
+@@ -519,9 +440,7 @@ static int ss310ap_boot_off(struct modem_ctl *mc)
+ 	int err = 0;
+ 	mif_info("+++\n");
+ 
+-#ifdef CONFIG_CP_PMUCAL
+ 	cal_cp_disable_dump_pc_no_pg();
+-#endif
+ 	reinit_completion(&mc->init_cmpl);
+ 	remain = wait_for_completion_timeout(&mc->init_cmpl, MIF_INIT_TIMEOUT);
+ 	if (remain == 0) {
+@@ -650,9 +569,7 @@ static int ss310ap_dump_start(struct modem_ctl *mc)
+ 	if (err)
+ 		return err;
+ 
+-	if (IS_ENABLED(CONFIG_SOC_EXYNOS9810) ||
+-			IS_ENABLED(CONFIG_SOC_EXYNOS9110) ||
+-			IS_ENABLED(CONFIG_SOC_EXYNOS9610)) {
++	/* Exynos 9610 */ {
+ 		void __iomem *AP2CP_CFG;
+ 		/* CP_INIT, AP_BAAW setting is executed in el3_mon when coldboot
+ 		 * If AP2CP_CFG is set, then CP_CPU will work
+@@ -668,12 +585,6 @@ static int ss310ap_dump_start(struct modem_ctl *mc)
+ 		mif_err("__raw_readl(AP2CP_CFG): 0x%08x\n", __raw_readl(AP2CP_CFG));
+ 		mif_err("CP_CPU will work right now!!!\n");
+ 		devm_iounmap(mc->dev, AP2CP_CFG);
+-	} else {
+-#ifdef CONFIG_CP_PMUCAL
+-		cal_cp_reset_release();
+-#else
+-		exynos_cp_release();
+-#endif
+ 	}
+ 
+ 	while (mbox_extract_value(MCU_CP, mc->mbx_cp_status,
+@@ -800,10 +711,13 @@ int ss310ap_init_modemctl_device(struct modem_ctl *mc, struct modem_data *pdata)
+ 	struct resource *sysram_alive;
+ #endif
+ 	unsigned long flags = IRQF_NO_SUSPEND | IRQF_NO_THREAD;
+-	unsigned int cp_rst_n ;
+ 
+ 	mif_err("+++\n");
+ 
++	ret = modem_pmucal_init(&pdev->dev);
++	if (ret)
++		return ret;
++
+ 	/*test_pmu_setting(mc);*/
+ 
+ 	g_mc = mc;
+@@ -853,23 +767,10 @@ int ss310ap_init_modemctl_device(struct modem_ctl *mc, struct modem_data *pdata)
+ 	init_completion(&mc->off_cmpl);
+ 
+ 	/*
+-	** Get/set CP_RST_N
+-	*/
+-	if (np)	{
+-		cp_rst_n = of_get_named_gpio(np, "modem_ctrl,gpio_cp_rst_n", 0);
+-		if (gpio_is_valid(cp_rst_n)) {
+-			mif_err("cp_rst_n: %d\n", cp_rst_n);
+-			ret = gpio_request(cp_rst_n, "CP_RST_N");
+-			if (ret)	{
+-				mif_err("fail req gpio %s:%d\n", "CP_RST_N", ret);
+-				return -ENODEV;
+-			}
+-
+-			gpio_direction_output(cp_rst_n, 1);
+-		} else {
+-			mif_err("cp_rst_n: Invalied gpio pins\n");
+-		}
+-	} else {
++	 * CP_RST_N: the A50 DT has no "modem_ctrl,gpio_cp_rst_n" (stock logged
++	 * "Invalied gpio pins" and continued); the CP reset is the PMU sequence.
++	 */
++	if (!np) {
+ 		mif_err("cannot find device_tree for pmu_cu!\n");
+ 		return -ENODEV;
+ 	}
+diff --git a/drivers/misc/modem_v1/modem_io_device.c b/drivers/misc/modem_v1/modem_io_device.c
+index 174d8d0dd..29e6b4d79 100644
+--- a/drivers/misc/modem_v1/modem_io_device.c
++++ b/drivers/misc/modem_v1/modem_io_device.c
+@@ -168,8 +168,8 @@ static struct device_attribute attr_txlink =
+ 
+ static inline void iodev_lock_wlock(struct io_device *iod)
+ {
+-	wake_lock_timeout(&iod->wakelock,
+-		iod->waketime ?: msecs_to_jiffies(200));
++	__pm_wakeup_event(iod->wakelock,
++		jiffies_to_msecs(iod->waketime ?: msecs_to_jiffies(200)));
+ }
+ 
+ static int queue_skb_to_iod(struct sk_buff *skb, struct io_device *iod)
+@@ -369,15 +369,11 @@ static int rx_multi_pdp(struct sk_buff *skb)
+ 	skb_reset_network_header(skb);
+ 	skb_reset_mac_header(skb);
+ 
+-	if (check_gro_support(skb)) {
+-		ret = napi_gro_receive(napi_get_current(), skb);
+-		if (ret == GRO_DROP) {
+-			ndev->stats.rx_dropped++;
+-		}
+-
+-		if (ld->gro_flush)
+-			ld->gro_flush(ld);
+-	} else {
++	/*
++	 * 6.18: the Samsung napi_get_current() hook and GRO_DROP are gone; GRO is
++	 * an optimisation, so every packet takes the plain receive path.
++	 */
++	{
+ #ifdef CONFIG_LINK_DEVICE_NAPI
+ 		ret = netif_receive_skb(skb);
+ #else /* !CONFIG_LINK_DEVICE_NAPI */
+@@ -955,12 +951,12 @@ static ssize_t misc_write(struct file *filp, const char __user *data,
+ 	/* 64bit prevent */
+ 	unsigned int cnt = (unsigned int)count;
+ #ifdef DEBUG_MODEM_IF
+-	struct timespec ts;
++	struct timespec64 ts;
+ #endif
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Record the timestamp */
+-	getnstimeofday(&ts);
++	ktime_get_real_ts64(&ts);
+ #endif
+ 
+ 	if (iod->format <= IPC_RFS && iod->id == 0)
+@@ -1028,7 +1024,7 @@ static ssize_t misc_write(struct file *filp, const char __user *data,
+ 
+ #ifdef DEBUG_MODEM_IF
+ 		/* Copy the timestamp to the skb */
+-		memcpy(&skbpriv(skb)->ts, &ts, sizeof(struct timespec));
++		memcpy(&skbpriv(skb)->ts, &ts, sizeof(struct timespec64));
+ #endif
+ #ifdef DEBUG_MODEM_IF_IODEV_TX
+ 		mif_pkt(iod->id, "IOD-TX", skb);
+@@ -1204,12 +1200,12 @@ static int vnet_xmit(struct sk_buff *skb, struct net_device *ndev)
+ 	unsigned int tailroom;
+ 	unsigned int tx_bytes;
+ #ifdef DEBUG_MODEM_IF
+-	struct timespec ts;
++	struct timespec64 ts;
+ #endif
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Record the timestamp */
+-	getnstimeofday(&ts);
++	ktime_get_real_ts64(&ts);
+ #endif
+ 
+ 	if (unlikely(!cp_online(mc))) {
+@@ -1262,7 +1258,7 @@ static int vnet_xmit(struct sk_buff *skb, struct net_device *ndev)
+ 
+ #ifdef DEBUG_MODEM_IF
+ 	/* Copy the timestamp to the skb */
+-	memcpy(&skbpriv(skb_new)->ts, &ts, sizeof(struct timespec));
++	memcpy(&skbpriv(skb_new)->ts, &ts, sizeof(struct timespec64));
+ #endif
+ #if defined(DEBUG_MODEM_IF_IODEV_TX) && defined(DEBUG_MODEM_IF_PS_DATA)
+ 	mif_pkt(iod->id, "IOD-TX", skb_new);
+@@ -1346,10 +1342,14 @@ static int vnet_xmit(struct sk_buff *skb, struct net_device *ndev)
+ }
+ 
+ #if defined(CONFIG_MODEM_IF_LEGACY_QOS) || defined(CONFIG_MODEM_IF_QOS)
++/*
++ * 6.18: the Samsung-only skb->priomark is gone; send everything on queue 0
++ * until a stock-equivalent high-priority marking is needed.
++ */
+ static u16 vnet_select_queue(struct net_device *dev, struct sk_buff *skb,
+-		void *accel_priv, select_queue_fallback_t fallback)
++		struct net_device *sb_dev)
+ {
+-	return (skb && skb->priomark == RAW_HPRIO) ? 1 : 0;
++	return 0;
+ }
+ #endif
+ 
+@@ -1392,7 +1392,7 @@ static void vnet_setup_ether(struct net_device *ndev)
+ 	ndev->type = ARPHRD_ETHER;
+ 	ndev->flags = IFF_POINTOPOINT | IFF_NOARP | IFF_MULTICAST | IFF_SLAVE;
+ 	ndev->addr_len = ETH_ALEN;
+-	random_ether_addr(ndev->dev_addr);
++	eth_hw_addr_random(ndev);
+ 	ndev->hard_header_len = 0;
+ 	ndev->tx_queue_len = 1000;
+ 	ndev->mtu = ETH_DATA_LEN;
+@@ -1595,7 +1595,7 @@ void sipc5_deinit_io_device(struct io_device *iod)
+ {
+ 	mif_err("%s: io_typ=%d\n", iod->name, iod->io_typ);
+ 
+-	wake_lock_destroy(&iod->wakelock);
++	wakeup_source_unregister(iod->wakelock);
+ 
+ 	/* De-register misc or net device */
+ 	switch (iod->io_typ) {
+diff --git a/drivers/misc/modem_v1/modem_main.c b/drivers/misc/modem_v1/modem_main.c
+index e1bcf992b..4cd0468e9 100644
+--- a/drivers/misc/modem_v1/modem_main.c
++++ b/drivers/misc/modem_v1/modem_main.c
+@@ -36,10 +36,10 @@
+ #include <linux/of_gpio.h>
+ #endif
+ #include <linux/delay.h>
+-#include <linux/wakelock.h>
++#include <linux/device.h>
+ #include <linux/mfd/syscon.h>
+ #include <linux/of_reserved_mem.h>
+-#include <linux/dma-contiguous.h>
++#include "modem_soc_compat.h"
+ 
+ #ifdef CONFIG_LINK_DEVICE_SHMEM
+ #include <linux/shm_ipc.h>
+@@ -236,7 +236,7 @@ static int attach_devices(struct io_device *iod, enum modem_link tx_link)
+ 		BUG();
+ 	}
+ 
+-	wake_lock_init(&iod->wakelock, WAKE_LOCK_SUSPEND, iod->name);
++	iod->wakelock = wakeup_source_register(NULL, iod->name);
+ 
+ 	switch (iod->id) {
+ 	case SIPC5_CH_ID_FMT_0 ... SIPC5_CH_ID_FMT_9:
+@@ -659,7 +659,7 @@ static int simslot_count(struct seq_file *m, void *v)
+ 
+ static int simslot_count_open(struct inode *inode, struct file *file)
+ {
+-	return single_open(file, simslot_count, PDE_DATA(inode));
++	return single_open(file, simslot_count, pde_data(inode));
+ }
+ 
+ static const struct file_operations simslot_count_fops = {
+diff --git a/drivers/misc/modem_v1/modem_notifier.c b/drivers/misc/modem_v1/modem_notifier.c
+index 0c2d68a55..c319afc6c 100644
+--- a/drivers/misc/modem_v1/modem_notifier.c
++++ b/drivers/misc/modem_v1/modem_notifier.c
+@@ -12,7 +12,7 @@
+  *
+  */
+ 
+-#include <stdarg.h>
++#include <linux/stdarg.h>
+ #include <linux/string.h>
+ #include <linux/init.h>
+ #include <linux/module.h>
+diff --git a/drivers/misc/modem_v1/modem_pmucal.c b/drivers/misc/modem_v1/modem_pmucal.c
+new file mode 100644
+index 000000000..d5a0239af
+--- /dev/null
++++ b/drivers/misc/modem_v1/modem_pmucal.c
+@@ -0,0 +1,237 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Exynos 9610 CP power sequences for the Shannon modem (6.18 port).
++ *
++ * Stock 4.14 ran these through Samsung CAL (cal_cp_* -> pmucal_cp.c ->
++ * pmucal_rae.c) with the table drivers/soc/samsung/cal-if/exynos9610/
++ * pmucal_cp_exynos9610.h. Every step targets the PMU at 0x11860000: plain
++ * accesses go through the PMU syscon regmap (shared with the rest of the
++ * kernel), and CP_CTRL_NS (0x30) / CP_CTRL_S (0x34) only through the EL3 SiP
++ * call 0x82000700 (read 3 / write 4, 16-bit halves), exactly as stock did.
++ */
++#include <linux/delay.h>
++#include <linux/device.h>
++#include <linux/mfd/syscon.h>
++#include <linux/of.h>
++#include <linux/printk.h>
++#include <linux/regmap.h>
++
++#include "modem_soc_compat.h"
++
++#define PMU_CP_CTRL_NS		0x30
++#define PMU_CP_CTRL_S		0x34
++#define SMC_ID_CP_CTRL		0x82000700
++#define CP_CTRL_READ		0x3
++#define CP_CTRL_WRITE		0x4
++#define CP_CTRL_S_IDX		0	/* stock enum cp_control */
++#define CP_CTRL_NS_IDX		1
++
++enum seq_op { SEQ_WRITE, SEQ_READ, SEQ_WAIT, SEQ_DELAY };
++
++struct cp_seq {
++	enum seq_op op;
++	const char *name;
++	u32 offset;
++	u32 mask;
++	u32 value;	/* SEQ_DELAY: microseconds */
++};
++
++/* pmucal_cp_exynos9610.h (A505FDDS9CWA2), base 0x11860000 throughout */
++static const struct cp_seq cp_init_seq[] = {
++	{ SEQ_WRITE, "CP_CTRL_NS__MASK_PWR_REQ", 0x0030, BIT(18), BIT(18) },
++	{ SEQ_WRITE, "CP_CTRL_S__CP_START", 0x0034, BIT(0), BIT(0) },
++	{ SEQ_WAIT, "RESET_SEQUENCER_STATUS", 0x0504, 0x7, 0x5 },
++	{ SEQ_WAIT, "PMU_SHARED_PWR_REQ_CP_CONTROL__STATUS", 0x8004, BIT(0), BIT(0) },
++	{ SEQ_WRITE, "CP_CTRL_NS__MASK_TCXO_REQ", 0x0030, BIT(20), 0 },
++	{ SEQ_WRITE, "CP_CTRL_NS__MASK_PWR_REQ", 0x0030, BIT(18), 0 },
++};
++static const struct cp_seq cp_reset_assert_seq[] = {
++	{ SEQ_WRITE, "CENTRAL_SEQ_CP_CONFIGURATION", 0x0280, BIT(16), 0 },
++	{ SEQ_WRITE, "RESET_AHEAD_CP_SYS_PWR_REG", 0x1320, 0x3, 0 },
++	{ SEQ_WRITE, "CLEANY_BUS_CP_SYS_PWR_REG", 0x1324, BIT(0), 0 },
++	{ SEQ_WRITE, "LOGIC_RESET_CP_SYS_PWR_REG", 0x1328, 0x3, 0 },
++	{ SEQ_WRITE, "TCXO_GATE_CP_SYS_PWR_REG", 0x132c, BIT(0), 0 },
++	{ SEQ_WRITE, "CP_DISABLE_ISO_SYS_PWR_REG", 0x1330, BIT(0), BIT(0) },
++	{ SEQ_WRITE, "CP_RESET_ISO_SYS_PWR_REG", 0x1334, BIT(0), 0 },
++	{ SEQ_WRITE, "CP_DUMP_PC_SYS_PWR_REG", 0x1338, BIT(0), 0 },
++	{ SEQ_WRITE, "CP_CTRL_NS__CP_RESET_SET", 0x0030, BIT(0), BIT(0) },
++	{ SEQ_DELAY, "DELAY", 0, 0, 4000 },
++	{ SEQ_WAIT, "CENTRAL_SEQ_CP_STATUS__STATES", 0x0284, 0xff << 16, 0x80 << 16 },
++};
++static const struct cp_seq cp_reset_release_seq[] = {
++	{ SEQ_WRITE, "CP_CTRL_NS__CP_PWRON", 0x0030, BIT(18), BIT(18) },
++	{ SEQ_WRITE, "CP_CTRL_NS__MASK_TCXO_REQ", 0x0030, BIT(20), BIT(20) },
++	{ SEQ_WRITE, "CP_CTRL_NS__SWEEPER_BYPASS_DATA_EN", 0x0030, BIT(16), BIT(16) },
++	{ SEQ_WRITE, "CP_CTRL_NS__CP_RESET_SET", 0x0030, BIT(0), 0 },
++	{ SEQ_WAIT, "CENTRAL_SEQ_CP_STATUS__STATES", 0x0284, 0xff << 16, 0 },
++	{ SEQ_WRITE, "CLEANY_BUS_CP_CONFIGURATION", 0x3920, BIT(0), BIT(0) },
++	{ SEQ_WAIT, "CLEANY_BUS_CP_STATUS", 0x3924, 0x3 << 16, 0 },
++	{ SEQ_WRITE, "CP_CTRL_NS__SWEEPER_BYPASS_DATA_EN", 0x0030, BIT(16), 0 },
++	{ SEQ_WRITE, "CP_CTRL_NS__MASK_TCXO_REQ", 0x0030, BIT(20), 0 },
++	{ SEQ_WRITE, "CP_CTRL_NS__CP_PWRON", 0x0030, BIT(18), 0 },
++};
++static const struct cp_seq cp_enable_dump_pc_no_pg_seq[] = {
++	{ SEQ_WRITE, "CP_CTRL_NS__MASK_TCXO_REQ", 0x0030, BIT(20), BIT(20) },
++	{ SEQ_WRITE, "CP_CTRL_NS__MASK_PWR_REQ", 0x0030, BIT(18), BIT(18) },
++	{ SEQ_WRITE, "CP_CTRL_NS", 0x0030, BIT(17), BIT(17) },
++};
++static const struct cp_seq cp_disable_dump_pc_no_pg_seq[] = {
++	{ SEQ_WRITE, "CP_CTRL_NS", 0x0030, BIT(17), 0 },
++	{ SEQ_WRITE, "CP_CTRL_NS__MASK_TCXO_REQ", 0x0030, BIT(20), 0 },
++	{ SEQ_WRITE, "CP_CTRL_NS__MASK_PWR_REQ", 0x0030, BIT(18), 0 },
++};
++
++static struct regmap *pmu;
++
++int modem_pmucal_init(struct device *dev)
++{
++	pmu = syscon_regmap_lookup_by_phandle(dev->of_node, "samsung,pmu-syscon");
++	if (IS_ERR(pmu)) {
++		int err = PTR_ERR(pmu);
++
++		pmu = NULL;
++		dev_err(dev, "no PMU syscon for the CP sequences (%d)\n", err);
++		return err;
++	}
++	return 0;
++}
++
++static bool cp_ctrl_reg(u32 offset, unsigned long *idx)
++{
++	if (offset == PMU_CP_CTRL_S)
++		*idx = CP_CTRL_S_IDX;
++	else if (offset == PMU_CP_CTRL_NS)
++		*idx = CP_CTRL_NS_IDX;
++	else
++		return false;
++	return true;
++}
++
++/* CP_CTRL via EL3: two 16-bit halves; status in the low 16 bits of a0. */
++static int cp_ctrl_read(unsigned long idx, u32 *val)
++{
++	unsigned long lo = exynos_smc(SMC_ID_CP_CTRL, CP_CTRL_READ, 0, idx);
++	unsigned long hi = exynos_smc(SMC_ID_CP_CTRL, CP_CTRL_READ, 1, idx);
++
++	if ((lo & 0xffff) || (hi & 0xffff)) {
++		pr_err("pmucal: CP_CTRL[%lu] read failed (%lx/%lx)\n", idx, lo & 0xffff, hi & 0xffff);
++		return -EIO;
++	}
++	*val = ((hi >> 16) << 16) | ((lo >> 16) & 0xffff);
++	return 0;
++}
++
++static int cp_reg_read(u32 offset, u32 *val)
++{
++	unsigned long idx;
++
++	if (cp_ctrl_reg(offset, &idx))
++		return cp_ctrl_read(idx, val);
++	return regmap_read(pmu, offset, val);
++}
++
++static int cp_reg_update(const struct cp_seq *s)
++{
++	unsigned long idx;
++	u32 cur;
++	int err;
++
++	if (!cp_ctrl_reg(s->offset, &idx))
++		return regmap_update_bits(pmu, s->offset, s->mask, s->value);
++
++	err = cp_ctrl_read(idx, &cur);
++	if (err)
++		return err;
++	cur = (cur & ~s->mask) | s->value;
++	err = exynos_smc(SMC_ID_CP_CTRL, CP_CTRL_WRITE, cur, idx);
++	if (err > 0) {
++		pr_err("pmucal: CP_CTRL[%lu] write failed (%d)\n", idx, err);
++		return -EIO;
++	}
++	return 0;
++}
++
++static int cp_run(const char *what, const struct cp_seq *seq, size_t n)
++{
++	size_t i;
++	int err;
++
++	if (!pmu) {
++		pr_err("pmucal: %s: no PMU regmap\n", what);
++		return -ENODEV;
++	}
++	for (i = 0; i < n; i++) {
++		const struct cp_seq *s = &seq[i];
++		u32 val;
++		int t;
++
++		switch (s->op) {
++		case SEQ_WRITE:
++			err = cp_reg_update(s);
++			if (err)
++				return err;
++			break;
++		case SEQ_WAIT:
++			for (t = 0; t <= 1000; t++) {	/* stock: 1000 x 1 us */
++				err = cp_reg_read(s->offset, &val);
++				if (err)
++					return err;
++				if ((val & s->mask) == s->value)
++					break;
++				udelay(1);
++			}
++			if (t > 1000) {
++				pr_err("pmucal: %s: %s timed out (0x%08x)\n", what, s->name, val);
++				return -ETIMEDOUT;
++			}
++			break;
++		case SEQ_DELAY:
++			udelay(s->value);
++			break;
++		case SEQ_READ:
++			break;
++		}
++	}
++	pr_info("pmucal: %s done\n", what);
++	return 0;
++}
++
++void cal_cp_init(void)
++{
++	cp_run("cp_init", cp_init_seq, ARRAY_SIZE(cp_init_seq));
++}
++
++int cal_cp_status(void)
++{
++	u32 val;
++
++	if (!pmu || regmap_read(pmu, 0x0504, &val))	/* RESET_SEQUENCER_STATUS */
++		return 0;
++	return (val & 0x7) == 0x5;
++}
++
++void cal_cp_reset_assert(void)
++{
++	cp_run("cp_reset_assert", cp_reset_assert_seq, ARRAY_SIZE(cp_reset_assert_seq));
++}
++
++void cal_cp_reset_release(void)
++{
++	cp_run("cp_reset_release", cp_reset_release_seq, ARRAY_SIZE(cp_reset_release_seq));
++}
++
++/* No cp_active_clear / cp_reset_req_clear sequence on Exynos 9610 (stock tables). */
++void cal_cp_active_clear(void) { }
++void cal_cp_reset_req_clear(void) { }
++
++void cal_cp_enable_dump_pc_no_pg(void)
++{
++	cp_run("cp_enable_dump_pc_no_pg", cp_enable_dump_pc_no_pg_seq,
++	       ARRAY_SIZE(cp_enable_dump_pc_no_pg_seq));
++}
++
++void cal_cp_disable_dump_pc_no_pg(void)
++{
++	cp_run("cp_disable_dump_pc_no_pg", cp_disable_dump_pc_no_pg_seq,
++	       ARRAY_SIZE(cp_disable_dump_pc_no_pg_seq));
++}
+diff --git a/drivers/misc/modem_v1/modem_prj.h b/drivers/misc/modem_v1/modem_prj.h
+index f6a36d6b8..ffc45f158 100644
+--- a/drivers/misc/modem_v1/modem_prj.h
++++ b/drivers/misc/modem_v1/modem_prj.h
+@@ -22,7 +22,7 @@
+ #include <linux/skbuff.h>
+ #include <linux/wait.h>
+ #include <linux/completion.h>
+-#include <linux/wakelock.h>
++#include <linux/device.h>
+ #include <linux/spinlock.h>
+ #include <linux/cdev.h>
+ #include <linux/gpio.h>
+@@ -262,7 +262,7 @@ struct skbuff_private {
+ 	struct link_device *ld;
+ 
+ 	/* for time-stamping */
+-	struct timespec ts;
++	struct timespec64 ts;
+ 
+ 	u32 sipc_ch:8,	/* SIPC Channel Number			*/
+ 	    frm_ctrl:8,	/* Multi-framing control		*/
+@@ -389,7 +389,7 @@ struct io_device {
+ 	struct modem_ctl *mc;
+ 	struct modem_shared *msd;
+ 
+-	struct wake_lock wakelock;
++	struct wakeup_source *wakelock;
+ 	long waketime;
+ 
+ 	/* DO NOT use __current_link directly
+diff --git a/drivers/misc/modem_v1/modem_soc_compat.h b/drivers/misc/modem_v1/modem_soc_compat.h
+new file mode 100644
+index 000000000..0b80750c8
+--- /dev/null
++++ b/drivers/misc/modem_v1/modem_soc_compat.h
+@@ -0,0 +1,62 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * 6.18 replacements for the Samsung 4.14 SoC interfaces modem_v1 used
++ * (exynos-pmu, cal-if, ect_parser, acpm_ipc_ctrl, debug-snapshot, busmon,
++ * pm_qos classes).
++ */
++#ifndef MODEM_SOC_COMPAT_H
++#define MODEM_SOC_COMPAT_H
++
++#include <linux/arm-smccc.h>
++#include <linux/types.h>
++
++struct device;
++
++/* Samsung SiP calls to the EL3 monitor (CP boot/verify, SSS clock, CP_CTRL). */
++static inline unsigned long exynos_smc(unsigned long cmd, unsigned long arg1,
++				       unsigned long arg2, unsigned long arg3)
++{
++	struct arm_smccc_res res;
++
++	arm_smccc_smc(cmd, arg1, arg2, arg3, 0, 0, 0, 0, &res);
++	return res.a0;
++}
++
++/* CP power sequences (stock CAL PMUCAL tables for Exynos 9610; modem_pmucal.c). */
++int modem_pmucal_init(struct device *dev);
++void cal_cp_init(void);
++int cal_cp_status(void);
++void cal_cp_reset_assert(void);
++void cal_cp_reset_release(void);
++void cal_cp_active_clear(void);
++void cal_cp_reset_req_clear(void);
++void cal_cp_enable_dump_pc_no_pg(void);
++void cal_cp_disable_dump_pc_no_pg(void);
++
++/* No debug-snapshot or ACPM log control on 6.18. */
++static inline int dbg_snapshot_set_enable(const char *name, int en) { return 0; }
++static inline void acpm_stop_log(void) { }
++
++/*
++ * Samsung class-based PM QoS (CPU cluster / bus frequency floors) does not
++ * exist on 6.18, which has no DVFS here yet (M12): record the requested value.
++ */
++#define PM_QOS_CLUSTER0_FREQ_MIN	0
++#define PM_QOS_CLUSTER1_FREQ_MIN	1
++#define PM_QOS_BUS_THROUGHPUT		2
++#define PM_QOS_DEVICE_THROUGHPUT	3
++struct mif_qos_request {
++	int pm_qos_class;
++	s32 value;
++};
++static inline void mif_qos_add_request(struct mif_qos_request *req, int pm_qos_class, s32 value)
++{
++	req->pm_qos_class = pm_qos_class;
++	req->value = value;
++}
++static inline void mif_qos_update_request(struct mif_qos_request *req, s32 value)
++{
++	req->value = value;
++}
++
++#endif
+diff --git a/drivers/misc/modem_v1/modem_utils.c b/drivers/misc/modem_v1/modem_utils.c
+index c0ee9df4c..84eee9209 100644
+--- a/drivers/misc/modem_v1/modem_utils.c
++++ b/drivers/misc/modem_v1/modem_utils.c
+@@ -12,7 +12,8 @@
+  *
+  */
+ 
+-#include <stdarg.h>
++#include <linux/stdarg.h>
++#include <linux/sched/clock.h>
+ #include <linux/string.h>
+ #include <linux/init.h>
+ #include <linux/module.h>
+@@ -38,13 +39,12 @@
+ #include <linux/irq.h>
+ #include <linux/gpio.h>
+ #include <linux/delay.h>
+-#include <linux/wakelock.h>
+-#include <linux/debug-snapshot.h>
++#include <linux/device.h>
+ #include <linux/bitops.h>
+ #include <linux/smc.h>
+ #include <soc/samsung/exynos-modem-ctrl.h>
+ 
+-#include <soc/samsung/acpm_ipc_ctrl.h>
++#include "modem_soc_compat.h"
+ #include "modem_prj.h"
+ #include "modem_utils.h"
+ 
+@@ -88,11 +88,11 @@ static struct raw_notifier_head cp_crash_notifier;
+ 
+ struct mif_buff_mng *g_mif_buff_mng = NULL;
+ 
+-static inline void ts2utc(struct timespec *ts, struct utc_time *utc)
++static inline void ts2utc(struct timespec64 *ts, struct utc_time *utc)
+ {
+ 	struct tm tm;
+ 
+-	time_to_tm((ts->tv_sec - (sys_tz.tz_minuteswest * 60)), 0, &tm);
++	time64_to_tm((ts->tv_sec - (sys_tz.tz_minuteswest * 60)), 0, &tm);
+ 	utc->year = 1900 + (u32)tm.tm_year;
+ 	utc->mon = 1 + tm.tm_mon;
+ 	utc->day = tm.tm_mday;
+@@ -104,8 +104,8 @@ static inline void ts2utc(struct timespec *ts, struct utc_time *utc)
+ 
+ void get_utc_time(struct utc_time *utc)
+ {
+-	struct timespec ts;
+-	getnstimeofday(&ts);
++	struct timespec64 ts;
++	ktime_get_real_ts64(&ts);
+ 	ts2utc(&ts, utc);
+ }
+ 
+@@ -144,7 +144,7 @@ static unsigned long long get_kernel_time(void)
+ 	raw_local_irq_save(flags);
+ 
+ 	this_cpu = smp_processor_id();
+-	time = cpu_clock(this_cpu);
++	time = local_clock();
+ 
+ 	preempt_enable();
+ 	raw_local_irq_restore(flags);
+@@ -221,7 +221,7 @@ void _mif_com_log(enum mif_log_id id,
+ }
+ 
+ void _mif_time_log(enum mif_log_id id, struct modem_shared *msd,
+-	struct timespec epoch, const char *data, size_t len)
++	struct timespec64 epoch, const char *data, size_t len)
+ {
+ 	struct mif_time_block *block;
+ 	unsigned long int flags;
+@@ -237,7 +237,7 @@ void _mif_time_log(enum mif_log_id id, struct modem_shared *msd,
+ 
+ 	block->id = id;
+ 	block->time = get_kernel_time();
+-	memcpy(&block->epoch, &epoch, sizeof(struct timespec));
++	memcpy(&block->epoch, &epoch, sizeof(struct timespec64));
+ 
+ 	if (data)
+ 		memcpy(block->buff, data,
+@@ -583,7 +583,7 @@ __be32 ipv4str_to_be32(const char *ipv4str, size_t count)
+ 	char *next = ipstr;
+ 	int i;
+ 
+-	strlcpy(ipstr, ipv4str, ARRAY_SIZE(ipstr));
++	strscpy(ipstr, ipv4str, ARRAY_SIZE(ipstr));
+ 
+ 	for (i = 0; i < 4; i++) {
+ 		char *p;
+@@ -597,16 +597,13 @@ __be32 ipv4str_to_be32(const char *ipv4str, size_t count)
+ }
+ 
+ void mif_add_timer(struct timer_list *timer, unsigned long expire,
+-		   void (*function)(unsigned long), unsigned long data)
++		void (*function)(struct timer_list *))
+ {
+ 	if (timer_pending(timer))
+ 		return;
+ 
+-	init_timer(timer);
+-	timer->expires = jiffies + expire;
+-	timer->function = function;
+-	timer->data = data;
+-	add_timer(timer);
++	timer_setup(timer, function, 0);
++	mod_timer(timer, jiffies + expire);
+ }
+ 
+ void mif_print_data(const u8 *data, int len)
+@@ -1142,76 +1139,22 @@ void mif_disable_irq_sync(struct modem_irq *irq)
+ 		irq->name, irq->num, CALLER);
+ }
+ 
++/*
++ * 6.18: no kernel-side file I/O (set_fs is gone, and the project keeps the
++ * kernel out of the filesystem). CP memory dumps to files are not supported.
++ */
+ struct file *mif_open_file(const char *path)
+ {
+-	struct file *fp;
+-	mm_segment_t old_fs;
+-
+-	old_fs = get_fs();
+-	set_fs(get_ds());
+-
+-	fp = filp_open(path, O_RDWR|O_CREAT|O_APPEND, 0666);
+-
+-	set_fs(old_fs);
+-
+-	if (IS_ERR(fp))
+-		return NULL;
+-
+-	return fp;
++	mif_err("kernel file dumps are not supported (%s)\n", path);
++	return NULL;
+ }
+ 
+ void mif_save_file(struct file *fp, const char *buff, size_t size)
+ {
+-	int ret;
+-	mm_segment_t old_fs;
+-
+-	old_fs = get_fs();
+-	set_fs(get_ds());
+-
+-	ret = fp->f_op->write(fp, buff, size, &fp->f_pos);
+-	if (ret < 0)
+-		mif_err("ERR! write fail\n");
+-
+-	set_fs(old_fs);
+ }
+ 
+ void mif_close_file(struct file *fp)
+ {
+-	mm_segment_t old_fs;
+-
+-	old_fs = get_fs();
+-	set_fs(get_ds());
+-
+-	filp_close(fp, NULL);
+-
+-	set_fs(old_fs);
+-}
+-
+-int board_gpio_export(struct device *dev,
+-		unsigned gpio, bool dir, const char *name)
+-{
+-	int ret = 0;
+-
+-	if (!gpio_is_valid(gpio)) {
+-		mif_err("invalid gpio pins - %s\n", name);
+-		return -EINVAL;
+-	}
+-
+-	ret = gpio_export(gpio, dir);
+-	if (ret) {
+-		mif_err("%s: failed to export gpio (%d)\n", name, ret);
+-		return ret;
+-	}
+-
+-	ret = gpio_export_link(dev, name, gpio);
+-	if (ret) {
+-		mif_err("%s: failed to export link_gpio (%d)\n", name, ret);
+-		return ret;
+-	}
+-
+-	mif_info("%s exported\n", name);
+-
+-	return 0;
+ }
+ 
+ void make_gpio_floating(unsigned int gpio, bool floating)
+diff --git a/drivers/misc/modem_v1/modem_utils.h b/drivers/misc/modem_v1/modem_utils.h
+index 5470b8d6c..080d9d6c5 100644
+--- a/drivers/misc/modem_v1/modem_utils.h
++++ b/drivers/misc/modem_v1/modem_utils.h
+@@ -46,7 +46,7 @@
+ 	 - sizeof(unsigned long long))
+ #define MAX_TIM_LOG_SIZE \
+ 	(MAX_LOG_SIZE - sizeof(enum mif_log_id) \
+-	 - sizeof(unsigned long long) - sizeof(struct timespec))
++	 - sizeof(unsigned long long) - sizeof(struct timespec64))
+ 
+ enum mif_log_id {
+ 	MIF_IPC_RL2AP = 1,
+@@ -98,7 +98,7 @@ struct mif_common_block {
+ struct mif_time_block {
+ 	enum mif_log_id id;
+ 	unsigned long long time;
+-	struct timespec epoch;
++	struct timespec64 epoch;
+ 	char buff[MAX_TIM_LOG_SIZE];
+ };
+ 
+@@ -297,7 +297,7 @@ void _mif_irq_log(enum mif_log_id,
+ void _mif_com_log(enum mif_log_id,
+ 	struct modem_shared *, const char *, ...);
+ void _mif_time_log(enum mif_log_id,
+-	struct modem_shared *, struct timespec, const char *, size_t);
++	struct modem_shared *, struct timespec64, const char *, size_t);
+ 
+ static inline struct link_device *find_linkdev(struct modem_shared *msd,
+ 		enum modem_link link_type)
+@@ -399,7 +399,7 @@ void rawdevs_set_tx_link(struct modem_shared *msd, enum modem_link link_type);
+ __be32 ipv4str_to_be32(const char *ipv4str, size_t count);
+ 
+ void mif_add_timer(struct timer_list *timer, unsigned long expire,
+-		void (*function)(unsigned long), unsigned long data);
++		void (*function)(struct timer_list *));
+ 
+ /* debug helper functions for sipc4, sipc5 */
+ void mif_print_data(const u8 *data, int len);
+@@ -495,8 +495,6 @@ struct file *mif_open_file(const char *path);
+ void mif_save_file(struct file *fp, const char *buff, size_t size);
+ void mif_close_file(struct file *fp);
+ 
+-int board_gpio_export(struct device *dev,
+-		unsigned gpio, bool dir, const char *name);
+ 
+ void make_gpio_floating(unsigned int gpio, bool floating);
+ 
+-- 
+2.56.1
+
