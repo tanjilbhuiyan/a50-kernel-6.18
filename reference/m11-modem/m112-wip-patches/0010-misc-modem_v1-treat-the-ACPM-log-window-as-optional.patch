@@ -1,0 +1,48 @@
+From 3411a93d38fb7d42daa11fa827077f8cc90d1248 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 15:21:17 +0600
+Subject: [PATCH] misc: modem_v1: treat the ACPM log window as optional
+
+The shared-memory link device refused to probe when the ACPM log window
+could not be mapped. That window (stock DT acpm_ipc dump-base/dump-size)
+is only read for CP crash dumps, which already handle its absence, and
+the A50 6.18 DT does not expose the ACPM firmware SRAM. Log and continue
+(M11.2 M2: modem_probe failed with 'Failed to vmap acpm_region', so no
+umts devices were created).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ieebb20633306f39ee9fedeb66a446ecfcc687a4f
+---
+ drivers/misc/modem_v1/link_device_shmem.c | 16 ++++++++++------
+ 1 file changed, 10 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/misc/modem_v1/link_device_shmem.c b/drivers/misc/modem_v1/link_device_shmem.c
+index be1168193..23d70412e 100644
+--- a/drivers/misc/modem_v1/link_device_shmem.c
++++ b/drivers/misc/modem_v1/link_device_shmem.c
+@@ -3672,12 +3672,16 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
+ 	 */
+ 	mld->acpm_base = shm_get_acpm_region();
+ 	mld->acpm_size = shm_get_acpm_size();
+-	if (!mld->acpm_base) {
+-		mif_err("Failed to vmap acpm_region\n");
+-		goto error;
+-	}
+-	mif_err("acpm_base=%pK acpm_size:0x%X\n", mld->acpm_base,
+-			mld->acpm_size);
++	/*
++	 * 6.18: the ACPM log window (stock DT acpm_ipc dump-base/size) is only
++	 * read for CP crash dumps (modem_dump.c handles its absence); the A50
++	 * 6.18 DT does not expose the ACPM firmware SRAM, so continue without it.
++	 */
++	if (!mld->acpm_base)
++		mif_info("no ACPM log window; CP crash dumps exclude it\n");
++	else
++		mif_err("acpm_base=%pK acpm_size:0x%X\n", mld->acpm_base,
++				mld->acpm_size);
+ 
+ 	remap_4mb_map_to_ipc_dev(mld);
+ 
+-- 
+2.56.1
+

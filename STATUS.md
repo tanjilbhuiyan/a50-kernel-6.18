@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M11.2: M1 passed; M2 (modem_v1) ready; M3 images (ADR-0011 RAM copy, I7 runtime) built; awaiting "present, flash M2")
+Updated: 2026-11-29 (M11.2 M2: modem probe stopped at the missing ACPM log window; cbd reached NV validation (no EFS) and umts_boot0. M2r fix built; awaiting "present, flash M2r"; ADR-0012 (hidden NV backups in the RAM copy) accepted)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -45,7 +45,9 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   import, port, DT, defconfig) and modem_v1 (import, port incl. 9610 CP PMU sequences, mif_pdata DT, defconfig), builds and
   links. **M1 passed** (mailbox + CP shmem probe, bootloader CP memory map MEM0 verified, no regressions). **Prepared M2:**
   `tools/m11/run_m112m2.sh 192.168.0.171` after "present, flash M2" (cbd attempts a CP boot; NV expected to fail until M3;
-  it first lists stock EFS names incl. hidden). M3 images built (I7 runtime = I6 + ADR-0011 `a50-modem-efs.service`).
+  stock EFS names listed). **M2:** probe aborted at the ACPM log window (no umts devices); cbd: NV TIMEOUT, umts_boot0
+  open fail. **Prepared M2r** (ACPM window optional): `tools/m11/run_m112m2r.sh 192.168.0.171`. M3 (I7 runtime) to be
+  rebuilt on M2r. ADR-0012 accepted: the RAM copy also takes `.nv_data.bak`, `.nv_data.bak.md5`, `.nv_state`.
 
 ## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,

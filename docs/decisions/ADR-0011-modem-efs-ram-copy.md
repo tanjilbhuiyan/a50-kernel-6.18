@@ -41,3 +41,7 @@ On 6.18, until M11 is replaced by a newer ADR:
   calibration value: names only, never contents.
 - Implementation belongs to M11.2/M11.3 (runtime hook in the next runtime version). The exact container path and
   ordering against `cbd` are verified there.
+
+## Later decisions
+- [ADR-0012](ADR-0012-modem-efs-hidden-nv-files.md) (2026-11-29) extends decision item 2 to the three hidden radio-owned
+  NV files (`.nv_data.bak`, `.nv_data.bak.md5`, `.nv_state`): nine files in total. Everything else here is unchanged.
