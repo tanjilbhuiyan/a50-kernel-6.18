@@ -1,0 +1,56 @@
+From 64084a02467f2825ccbb8751bd090a57205183e3 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 11:29:19 +0600
+Subject: [PATCH 3/4] arm64: dts: exynos9610-a50: add the Shannon modem mailbox
+ and shared memory
+
+Describe the AP<->CP mailbox (mcu_ipc@11920000, SPI 40) and the CP
+shared-memory layout (CP 0x7900000, VSS 0x700000, IPC at 0x8000000 of
+0x800000) from stock DTBO 5, with the CP carve-out referenced as the
+existing no-map reserved region modem_if@ed000000. The GNSS mailbox
+stays out until GNSS work.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ib9791213580e0aaea325c3909341c9acf5bc164b
+---
+ .../boot/dts/exynos/exynos9610-a50-sysmmu.dts | 27 +++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index a71b96367..ab2e9777a 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -603,3 +603,30 @@ synchronized-ipc {
+ 		abox = <&abox>;
+ 	};
+ };
++
++/*
++ * Shannon modem IPC (M11): the AP<->CP mailbox and the CP shared memory, from
++ * stock DTBO 5 (mcu_ipc@11920000, shmem@F0000000). The CP carve-out is the
++ * no-map reserved region modem_if@ed000000; the GNSS mailbox (11a00000) is M13.
++ */
++/ {
++	cp_shmem: cp-shmem {
++		compatible = "samsung,exynos-shm_ipc";
++		memory-region = <&{/reserved-memory/modem_if@ed000000}>;
++		shmem,cp_size = <0x7900000>;
++		shmem,vss_size = <0x700000>;
++		shmem,ipc_offset = <0x8000000>;
++		shmem,ipc_size = <0x800000>;
++	};
++
++	soc@0 {
++		mcu_ipc_cp: mailbox@11920000 {
++			compatible = "samsung,exynos-shd-ipc-mailbox";
++			reg = <0x11920000 0x180>;
++			interrupts = <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>;
++			mcu,name = "mcu_ipc_cp";
++			mcu,id = <0>;
++			mcu,irq_affinity_mask = <0x3>;
++		};
++	};
++};
+-- 
+2.56.1
+

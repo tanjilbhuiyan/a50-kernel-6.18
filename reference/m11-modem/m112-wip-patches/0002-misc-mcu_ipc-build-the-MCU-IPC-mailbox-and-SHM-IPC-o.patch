@@ -1,0 +1,370 @@
+From 687c4231abc5807f91c0ecd7566c9818964d35d9 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 11:29:18 +0600
+Subject: [PATCH 2/4] misc: mcu_ipc: build the MCU IPC mailbox and SHM IPC on
+ 6.18
+
+Port the imported Samsung mailbox and shared-memory drivers:
+- shm_ipc: take the CP carve-out from the device's memory-region
+  (of_reserved_mem_lookup) instead of an early RESERVEDMEM_OF_DECLARE
+  hook, and map regions with ioremap_wc instead of vmap() over the
+  pages of a no-map region (the zero-copy region used phys_to_virt,
+  which has no linear mapping there). Read the CP boot TOC with
+  memcpy_fromio and bound it to the first page; fall back to the DT
+  sizes. platform remove now returns void.
+- mcu_ipc: include <linux/mcu_ipc.h> for the exported prototypes, keep
+  enum mcu_ipc_region in that header only (the private header shared
+  the include guard), void remove. Argos IRQ-affinity hooks stay under
+  CONFIG_ARGOS, which 6.18 does not have.
+- Hook drivers/misc/mcu_ipc into the misc Kconfig/Makefile.
+
+Builds without warnings. CP RAM logging stays off, as on stock.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ie87de13656a313d710b7c341c2f28937c58a2d76
+---
+ drivers/misc/Kconfig           |   1 +
+ drivers/misc/Makefile          |   1 +
+ drivers/misc/mcu_ipc/mcu_ipc.c |   6 +-
+ drivers/misc/mcu_ipc/mcu_ipc.h |  11 +--
+ drivers/misc/mcu_ipc/shm_ipc.c | 160 ++++++++++++++-------------------
+ include/linux/mcu_ipc.h        |   1 +
+ include/linux/shm_ipc.h        |   2 +
+ 7 files changed, 77 insertions(+), 105 deletions(-)
+
+diff --git a/drivers/misc/Kconfig b/drivers/misc/Kconfig
+index 4018ae03a..d3935f4af 100644
+--- a/drivers/misc/Kconfig
++++ b/drivers/misc/Kconfig
+@@ -688,4 +688,5 @@ source "drivers/misc/mchp_pci1xxxx/Kconfig"
+ source "drivers/misc/keba/Kconfig"
+ source "drivers/misc/amd-sbi/Kconfig"
+ source "drivers/misc/rp1/Kconfig"
++source "drivers/misc/mcu_ipc/Kconfig"
+ endmenu
+diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
+index 0e63aff87..f68a1f358 100644
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -79,3 +79,4 @@ obj-$(CONFIG_MISC_RP1)		+= rp1/
+ obj-$(CONFIG_PKVM_SMC_FILTER)	+= pkvm-smc/
+ obj-$(CONFIG_PKVM_IOMMU_TEMPLATE)  += pkvm-iommu-temp/
+ obj-$(CONFIG_SCSC_CORE)		+= samsung/
++obj-y				+= mcu_ipc/
+diff --git a/drivers/misc/mcu_ipc/mcu_ipc.c b/drivers/misc/mcu_ipc/mcu_ipc.c
+index ef45fa59a..0f4faf194 100644
+--- a/drivers/misc/mcu_ipc/mcu_ipc.c
++++ b/drivers/misc/mcu_ipc/mcu_ipc.c
+@@ -21,6 +21,7 @@
+ #include <linux/delay.h>
+ #include <linux/bitops.h>
+ 
++#include <linux/mcu_ipc.h>
+ #include "regs-mcu_ipc.h"
+ #include "mcu_ipc.h"
+ 
+@@ -496,10 +497,9 @@ static int mcu_ipc_probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static int __exit mcu_ipc_remove(struct platform_device *pdev)
++static void mcu_ipc_remove(struct platform_device *pdev)
+ {
+-	/* TODO */
+-	return 0;
++	/* suppress_bind_attrs: never unbound at runtime */
+ }
+ 
+ #ifdef CONFIG_PM
+diff --git a/drivers/misc/mcu_ipc/mcu_ipc.h b/drivers/misc/mcu_ipc/mcu_ipc.h
+index 08ddbe6f4..49d448018 100644
+--- a/drivers/misc/mcu_ipc/mcu_ipc.h
++++ b/drivers/misc/mcu_ipc/mcu_ipc.h
+@@ -10,18 +10,15 @@
+  * option) any later version.
+ */
+ 
+-#ifndef MCU_IPC_H
+-#define MCU_IPC_H
++#ifndef MCU_IPC_PRIV_H
++#define MCU_IPC_PRIV_H
+ 
+ /* FIXME: will be removed */
+ /* Shared register with 64 * 32 words */
+ #define MAX_MBOX_NUM	64
+ 
+-enum mcu_ipc_region {
+-	MCU_CP,
+-	MCU_GNSS,
+-	MCU_MAX,
+-};
++/* enum mcu_ipc_region comes from <linux/mcu_ipc.h> */
++#include <linux/mcu_ipc.h>
+ 
+ struct mcu_ipc_ipc_handler {
+ 	void *data;
+diff --git a/drivers/misc/mcu_ipc/shm_ipc.c b/drivers/misc/mcu_ipc/shm_ipc.c
+index 5187fcebe..fe6a2df59 100644
+--- a/drivers/misc/mcu_ipc/shm_ipc.c
++++ b/drivers/misc/mcu_ipc/shm_ipc.c
+@@ -332,36 +332,20 @@ int shm_get_security_param2(unsigned long mode, u32 bl_size, unsigned long *para
+ 
+ void __iomem *shm_request_region(unsigned long sh_addr, unsigned size)
+ {
+-	int i;
+-	unsigned int num_pages = (size >> PAGE_SHIFT);
+-	pgprot_t prot = pgprot_writecombine(PAGE_KERNEL);
+-	struct page **pages;
+-	void *v_addr;
++	void __iomem *v_addr;
+ 
+-	if (!sh_addr)
++	/*
++	 * 6.18: the modem_if carve-out is no-map, so it has no linear mapping;
++	 * map it write-combined as an I/O region instead of vmap()ing its pages.
++	 */
++	if (!sh_addr || !size)
+ 		return NULL;
+ 
+-	if (size > (num_pages << PAGE_SHIFT))
+-		num_pages++;
+-
+-	pages = kmalloc(sizeof(struct page *) * num_pages, GFP_ATOMIC);
+-	if (!pages) {
+-		pr_err("%s: pages allocation fail!\n", __func__);
+-		return NULL;
+-	}
+-
+-	for (i = 0; i < (num_pages); i++) {
+-		pages[i] = phys_to_page(sh_addr);
+-		sh_addr += PAGE_SIZE;
+-	}
+-
+-	v_addr = vmap(pages, num_pages, VM_MAP, prot);
+-	if (v_addr == NULL)
+-		pr_err("%s: Failed to vmap pages\n", __func__);
+-
+-	kfree(pages);
++	v_addr = ioremap_wc(sh_addr, PAGE_ALIGN(size));
++	if (!v_addr)
++		pr_err("%s: failed to map 0x%lx (+0x%x)\n", __func__, sh_addr, size);
+ 
+-	return (void __iomem *)v_addr;
++	return v_addr;
+ }
+ 
+ void __iomem *shm_get_boot_region(void)
+@@ -384,7 +368,8 @@ void __iomem *shm_get_ipc_region(void)
+ void __iomem *shm_get_zmb_region(void)
+ {
+ 	if (!pdata.v_zmb)
+-		pdata.v_zmb = (void __iomem *)phys_to_virt(pdata.p_addr + pdata.zmb_off);
++		pdata.v_zmb = shm_request_region(pdata.p_addr + pdata.zmb_off,
++				pdata.zmb_size);
+ 
+ 	return pdata.v_zmb;
+ }
+@@ -435,30 +420,28 @@ void __iomem *shm_get_cplog_region(void)
+ 
+ void shm_release_region(void *v_addr)
+ {
+-	vunmap(v_addr);
++	if (v_addr)
++		iounmap((void __iomem *)v_addr);
+ }
+ 
+ void shm_release_regions(void)
+ {
+ 	if (pdata.v_boot)
+-		vunmap(pdata.v_boot);
++		iounmap(pdata.v_boot);
+ 
+ 	if (pdata.v_ipc)
+-		vunmap(pdata.v_ipc);
++		iounmap(pdata.v_ipc);
+ 
+ 	if (pdata.v_vss)
+-		vunmap(pdata.v_vss);
++		iounmap(pdata.v_vss);
+ 
+ 	if (pdata.v_acpm)
+-		vunmap(pdata.v_acpm);
++		iounmap(pdata.v_acpm);
+ 
+ 	if (pdata.v_zmb)
+-		vunmap(pdata.v_zmb);
++		iounmap(pdata.v_zmb);
+ 
+-#ifdef CONFIG_CP_RAM_LOGGING
+-	if (pdata.v_cplog)
+-		vunmap(pdata.v_cplog);
+-#endif
++	pdata.v_boot = pdata.v_ipc = pdata.v_vss = pdata.v_acpm = pdata.v_zmb = NULL;
+ }
+ 
+ #ifdef CONFIG_CP_RAM_LOGGING
+@@ -477,48 +460,32 @@ static void shm_free_reserved_mem(unsigned long addr, unsigned size)
+ }
+ #endif
+ 
+-#ifdef CONFIG_OF_RESERVED_MEM
+-static int __init modem_if_reserved_mem_setup(struct reserved_mem *remem)
+-{
+-   pdata.p_addr = remem->base;
+-   pdata.t_size = remem->size;
+-
+-   pr_err("%s: memory reserved: paddr=%lu, t_size=%u\n",
+-        __func__, pdata.p_addr, pdata.t_size);
+-
+-   return 0;
+-}
+-RESERVEDMEM_OF_DECLARE(modem_if, "exynos,modem_if", modem_if_reserved_mem_setup);
+-
+-#ifdef CONFIG_CP_RAM_LOGGING
+-static int __init modem_if_reserved_cplog_setup(struct reserved_mem *remem)
+-{
+-   pdata.p_cplog_addr = remem->base;
+-   pdata.cplog_size = remem->size;
+-
+-   pr_err("%s: cplog memory reserved: paddr=%lu, t_size=%u\n",
+-        __func__, pdata.p_cplog_addr, pdata.cplog_size);
+-
+-   return 0;
++/*
++ * 6.18: the CP carve-out is the DT reserved-memory node referenced by this
++ * device's "memory-region" (stock used an early RESERVEDMEM_OF_DECLARE hook on
++ * "exynos,modem_if"). CP RAM logging and "deliver_cp" are not used on the A50.
++ */
++static int shm_lookup_reserved_mem(struct device *dev)
++{
++	struct device_node *np;
++	struct reserved_mem *rmem;
++
++	np = of_parse_phandle(dev->of_node, "memory-region", 0);
++	if (!np) {
++		dev_err(dev, "no memory-region\n");
++		return -ENODEV;
++	}
++	rmem = of_reserved_mem_lookup(np);
++	of_node_put(np);
++	if (!rmem) {
++		dev_err(dev, "memory-region not reserved\n");
++		return -ENODEV;
++	}
++	pdata.p_addr = rmem->base;
++	pdata.t_size = rmem->size;
++	dev_info(dev, "CP shared memory 0x%lx (+0x%x)\n", pdata.p_addr, pdata.t_size);
++	return 0;
+ }
+-RESERVEDMEM_OF_DECLARE(cp_ram_logging, "exynos,cp_ram_logging",
+-		modem_if_reserved_cplog_setup);
+-#endif
+-
+-#if !defined (CONFIG_SOC_EXYNOS7570)
+-static int __init deliver_cp_reserved_mem_setup(struct reserved_mem *remem)
+-{
+-   pdata.p_sysram_addr = remem->base;
+-   pdata.t_sysram_size = remem->size;
+-
+-   pr_err("%s: memory reserved: paddr=%u, t_size=%u\n",
+-        __func__, (u32)remem->base, (u32)remem->size);
+-
+-   return 0;
+-}
+-RESERVEDMEM_OF_DECLARE(deliver_cp, "exynos,deliver_cp", deliver_cp_reserved_mem_setup);
+-#endif
+-#endif
+ 
+ #ifdef CONFIG_CP_RAM_LOGGING
+ static int __init console_setup(char *str)
+@@ -592,23 +559,28 @@ static int shm_probe(struct platform_device *pdev)
+ 	char *ptr;
+ 	struct device_node *np_acpm = of_find_node_by_name(NULL, "acpm_ipc");
+ 	void __iomem *cp_mem_base;
+-	struct cp_toc_element *cp_toc_info;
+ 	char table_id_ver[5];
+ 
+-	dev_err(dev, "%s: shmem driver init\n", __func__);
+-
+-	cp_mem_base = shm_request_region(pdata.p_addr, PAGE_SIZE);
+-	dev_info(dev, "cp_mem_base: 0x%lx, 0x%pK\n", pdata.p_addr, cp_mem_base);
+-
+-	/* get 2nd TOC table : BOOT bin info */
+-	cp_toc_info = (struct cp_toc_element *)(cp_mem_base + sizeof(struct cp_toc_element));
+-	dev_info(dev, "cp_boot_offset: 0x%lx\n", cp_toc_info->b_offset);
++	dev_info(dev, "%s: shmem driver init\n", __func__);
+ 
+-	/* 0xa0: cp memory map offset */
+-	memcpy(&cp_mem_map, cp_mem_base + cp_toc_info->b_offset + 0xa0, sizeof(struct cp_reserved_map_table));
++	ret = shm_lookup_reserved_mem(dev);
++	if (ret)
++		return ret;
+ 
++	memset(&cp_mem_map, 0, sizeof(cp_mem_map));
++	cp_mem_base = shm_request_region(pdata.p_addr, PAGE_SIZE);
+ 	if (cp_mem_base) {
+-		vunmap(cp_mem_base);
++		struct cp_toc_element toc;
++
++		/* 2nd TOC entry: BOOT binary; its memory map sits at +0xa0 */
++		memcpy_fromio(&toc, cp_mem_base + sizeof(struct cp_toc_element), sizeof(toc));
++		dev_info(dev, "cp_boot_offset: 0x%x\n", toc.b_offset);
++		if (toc.b_offset + 0xa0 + sizeof(cp_mem_map) <= PAGE_SIZE)
++			memcpy_fromio(&cp_mem_map, cp_mem_base + toc.b_offset + 0xa0,
++				      sizeof(cp_mem_map));
++		else
++			dev_info(dev, "CP memory map beyond the first page; using DT sizes\n");
++		iounmap(cp_mem_base);
+ 		cp_mem_base = NULL;
+ 	}
+ 
+@@ -699,6 +671,7 @@ static int shm_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	if (np_acpm) {
++		of_node_put(np_acpm);
+ 		ret = of_property_read_u32(np_acpm, "dump-base",
+ 				&pdata.p_acpm_addr);
+ 		if (ret)
+@@ -737,12 +710,9 @@ static int shm_probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static int shm_remove(struct platform_device *pdev)
++static void shm_remove(struct platform_device *pdev)
+ {
+-#ifdef CONFIG_CP_RAM_LOGGING
+-	destroy_memshare_device();
+-#endif
+-	return 0;
++	shm_release_regions();
+ }
+ 
+ static const struct of_device_id exynos_shm_dt_match[] = {
+diff --git a/include/linux/mcu_ipc.h b/include/linux/mcu_ipc.h
+index 4072cf100..c25374222 100644
+--- a/include/linux/mcu_ipc.h
++++ b/include/linux/mcu_ipc.h
+@@ -55,5 +55,6 @@ void mbox_update_value(enum mcu_ipc_region id, u32 mbx_num,
+ u32 mbox_extract_value(enum mcu_ipc_region id, u32 mbx_num, u32 mask, u32 pos);
+ void mbox_sw_reset(enum mcu_ipc_region id);
+ void mcu_ipc_clear_all_interrupt(enum mcu_ipc_region id);
++void mcu_ipc_reg_dump(enum mcu_ipc_region id);
+ 
+ #endif
+diff --git a/include/linux/shm_ipc.h b/include/linux/shm_ipc.h
+index b4dddb185..d2928ae04 100644
+--- a/include/linux/shm_ipc.h
++++ b/include/linux/shm_ipc.h
+@@ -19,6 +19,8 @@ struct shdmem_info {
+ 
+ #if IS_ENABLED(CONFIG_SHM_IPC)
+ unsigned long shm_get_phys_base(void);
++unsigned long shm_get_sysram_base(void);
++unsigned shm_get_sysram_size(void);
+ unsigned shm_get_phys_size(void);
+ unsigned shm_get_boot_size(void);
+ unsigned shm_get_ipc_rgn_offset(void);
+-- 
+2.56.1
+

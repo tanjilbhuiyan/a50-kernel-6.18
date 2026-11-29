@@ -1,0 +1,26 @@
+From 6b6e2ad164e439a7ca338fe0a6f89262592bc386 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 11:29:19 +0600
+Subject: [PATCH 4/4] arm64: configs: a50_firstlight: enable the modem mailbox
+ and shared memory
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ib878eb8a28b31456ceea5593905c4a428ddf97a8
+---
+ arch/arm64/configs/a50_firstlight_defconfig | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/arch/arm64/configs/a50_firstlight_defconfig b/arch/arm64/configs/a50_firstlight_defconfig
+index 52283fc8b..c3df74fc4 100644
+--- a/arch/arm64/configs/a50_firstlight_defconfig
++++ b/arch/arm64/configs/a50_firstlight_defconfig
+@@ -147,3 +147,6 @@ CONFIG_HIGH_RES_TIMERS=y
+ # 32-bit Android userspace (Android 11 vendor HALs) still calls the 32-bit time_t syscalls (clock_gettime);
+ # the vDSO falls back to them on this SoC (ARM erratum 858921 traps CNTVCT). Kconfig default with COMPAT; ACK: y.
+ CONFIG_COMPAT_32BIT_TIME=y
++# Shannon modem IPC (M11): AP<->CP mailbox and CP shared memory.
++CONFIG_MCU_IPC=y
++CONFIG_SHM_IPC=y
+-- 
+2.56.1
+
