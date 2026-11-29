@@ -1,0 +1,677 @@
+
+CMD: uname -r
+6.18.33-a50-diag+
+RC=0
+
+CMD: sh -c zcat /proc/config.gz 2>/dev/null | grep -E "SEC_SIPC_MODEM_IF|SEC_MODEM_SS310AP|MCU_IPC=|SHM_IPC"
+CONFIG_MCU_IPC=y
+CONFIG_SHM_IPC=y
+CONFIG_SEC_SIPC_MODEM_IF=y
+CONFIG_SEC_MODEM_SS310AP=y
+RC=0
+
+CMD: cat /proc/uptime
+150.29 1036.26
+RC=0
+
+M112M5_EFS
+
+CMD: sh -c dmesg | grep -a 'a50-modem-efs'
+[   23.112749] systemd[1]: Starting a50-modem-efs.service - A50 6.18: RAM copy of the modem EFS files from read-only EFS (ADR-0011)...
+[   23.423062] a50-modem-efs: efs mounted read-only, 9 modem files copied to RAM (2104400 bytes), unmounted
+[   23.558636] systemd[1]: Finished a50-modem-efs.service - A50 6.18: RAM copy of the modem EFS files from read-only EFS (ADR-0011).
+[   61.615821] A50M64: | `-/android/mnt/vendor/efs                           a50-modem-efs                                             tmpfs  rw,nosuid,nodev,noexec,relatime,size=4096k,mode=771,uid=1001,gid=1000
+[  120.961865] A50M64: | `-/android/mnt/vendor/efs                           a50-modem-efs                                             tmpfs  rw,nosuid,nodev,noexec,relatime,size=4096k,mode=771,uid=1001,gid=1000
+RC=0
+
+CMD: systemctl show a50-modem-efs.service -p ActiveState -p Result -p ExecMainStatus
+Result=success
+ExecMainStatus=0
+ActiveState=active
+RC=0
+
+CMD: sh -c findmnt -n -o TARGET,SOURCE,FSTYPE,OPTIONS /var/lib/lxc/android/rootfs/mnt/vendor/efs; grep -c " /dev/sda3 \|^/dev/sda3 " /proc/mounts
+/var/lib/lxc/android/rootfs/mnt/vendor/efs a50-modem-efs tmpfs rw,nosuid,nodev,noexec,relatime,size=4096k,mode=771,uid=1001,gid=1000
+0
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c grep " /mnt/vendor/efs " /proc/self/mountinfo | cut -d" " -f5,9-; ls -la /mnt/vendor/efs | awk "{print \$1, \$3, \$4, \$5, \$NF}"
+grep: /proc/self/mountinfo: Invalid argument
+/mnt/vendor/efs - tmpfs a50-modem-efs rw,size=4096k,mode=771,uid=1001,gid=1000
+total    2080
+drwxrwx--x radio system 340 .
+drwxr-xr-x root root 100 ..
+-rwx------ radio radio 1048576 .nv_data.bak
+-rwx------ radio radio 32 .nv_data.bak.md5
+-rw------- radio radio 1 .nv_state
+drwxrwxr-x system system 40 DAK
+drwxrwx--- system bluetooth 40 bluetooth
+-rw------- radio radio 96 factory.prop
+-rwx------ radio radio 3 mps_code.dat
+-rw------- radio radio 7054 nv.log
+-rwx------ radio radio 1048576 nv_data.bin
+-rwx------ radio radio 32 nv_data.bin.md5
+drwxrwx--- system system 40 prov
+drwxrwx--- system system 60 prov_data
+drwx------ radio radio 40 root
+-rwx------ radio radio 30 telephony.prop
+drwxr-xr-x wifi wifi 60 wifi
+RC=0
+
+M112M5_BLOCK
+
+CMD: sh -c journalctl -b --no-pager -o cat | grep -a 'A50M64: installed\|A50M64: radio' | tail -n 3; grep -E '^lxc.cgroup2.devices' /var/lib/lxc/android/config
+lxc.cgroup2.devices.deny = a
+lxc.cgroup2.devices.allow = c *:* rwm
+lxc.cgroup2.devices.allow = b 259:0 rm
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c ls -l /dev/block/by-name/radio /dev/block/sda16 /dev/block/sda3 /dev/block/sda 2>&1; echo "block nodes: $(ls /dev/block | wc -l)"; ls /dev/block | head -n 60 | tr "\n" " "; echo; for p in $(pidof cbd); do echo "== cbd $p"; ls -l /proc/$p/root; grep -E " /dev | /dev/block " /proc/$p/mountinfo | cut -d" " -f5,9-; done; ls -l /dev/block/by-name | head -n 8
+ls: /dev/block/sda3: No such file or directory
+ls: /dev/block/sda: No such file or directory
+lrwxrwxrwx 1 root   root        16 2026-04-29 20:16 /dev/block/by-name/radio -> /dev/block/sda16
+brw-rw---- 1 system radio 259,   0 2026-04-29 20:16 /dev/block/sda16
+block nodes: 7
+NAD_REFER by-name persistent platform sda16 steady vold
+== cbd 249
+lrwxrwxrwx 1 root root 0 2026-11-29 14:09 /proc/249/root -> /
+grep: /proc/249/mountinfo: Invalid argument
+/dev tmpfs tmpfs rw,mode=755
+total 0
+lrwxrwxrwx 1 root root 16 2026-04-29 20:16 boot -> /dev/block/sda14
+lrwxrwxrwx 1 root root 15 2026-04-29 20:16 bota0 -> /dev/block/sda1
+lrwxrwxrwx 1 root root 15 2026-04-29 20:16 bota1 -> /dev/block/sda2
+lrwxrwxrwx 1 root root 15 2026-04-29 20:16 bota2 -> /dev/block/sda8
+lrwxrwxrwx 1 root root 16 2026-04-29 20:16 bota3 -> /dev/block/sda24
+lrwxrwxrwx 1 root root 16 2026-04-29 20:16 cache -> /dev/block/sda28
+lrwxrwxrwx 1 root root 16 2026-04-29 20:16 cp_debug -> /dev/block/sda30
+RC=0
+
+CMD: sh -c ls -l /dev/sda16 /dev/sda3; cat /sys/class/block/sda16/dev /sys/class/block/sda16/uevent 2>&1 | grep -v -i serial
+brw-rw---- 1 root disk 259, 0 Apr 30  2026 /dev/sda16
+brw-rw---- 1 root disk   8, 3 Apr 30  2026 /dev/sda3
+259:0
+MAJOR=259
+MINOR=0
+DEVNAME=sda16
+DEVTYPE=partition
+DISKSEQ=9
+PARTN=16
+PARTNAME=radio
+PARTUUID=52444e41-494f-2044-7261-64696f000000
+RC=0
+
+CMD: sh -c dmesg | grep -a -E 'ueventd' | grep -v 'Cannot get SELinux label' | head -n 40
+[   24.606342] init: starting service 'ueventd'...
+[   24.607727] init: createProcessGroup(0, 25) failed for service 'ueventd': Read-only file system
+[   24.633541] ueventd: ueventd started!
+[   24.638555] ueventd: Parsing file /system/etc/ueventd.rc...
+[   24.640530] ueventd: Parsing file /vendor/ueventd.rc...
+[   24.641644] ueventd: /vendor/ueventd.rc: 167: invalid gid 'bridge_rw'
+[   24.641829] ueventd: /vendor/ueventd.rc: 224: /sys/ lines must have 5 entries
+[   24.641872] ueventd: Parsing file /odm/ueventd.rc...
+[   24.641895] ueventd: Unable to read config file '/odm/ueventd.rc': open() failed: No such file or directory
+[   24.641917] ueventd: Parsing file /ueventd.exynos9610.rc...
+[   24.641936] ueventd: Unable to read config file '/ueventd.exynos9610.rc': open() failed: No such file or directory
+[   24.875680] ueventd: Coldboot took 0.233 seconds
+RC=0
+
+CMD: sh -c dmesg | grep -a -c 'Cannot get SELinux label'; dmesg | grep -a 'Cannot get SELinux label' | grep -a -E 'block|sda' | head -n 10
+11
+[   25.482927] ueventd: Cannot get SELinux label on '/dev/block/sda16' device: No data available
+RC=0
+
+M112M5_NODES
+
+CMD: sh -c ls -l /dev/umts* /dev/multipdp* 2>&1; ip -br link | grep -E "rmnet|umts"
+crw------- 1 root root 10, 266 Apr 30  2026 /dev/multipdp
+crw------- 1 root root 10, 265 Apr 30  2026 /dev/multipdp_hiprio
+crw------- 1 root root 10, 267 Apr 30  2026 /dev/umts_boot0
+crw------- 1 root root 10, 258 Apr 30  2026 /dev/umts_cass
+crw------- 1 root root 10, 262 Apr 30  2026 /dev/umts_csd
+crw------- 1 root root 10, 264 Apr 30  2026 /dev/umts_dm0
+crw------- 1 root root 10, 259 Apr 30  2026 /dev/umts_ipc0
+crw------- 1 root root 10, 260 Apr 30  2026 /dev/umts_ipc1
+crw------- 1 root root 10, 268 Apr 30  2026 /dev/umts_ramdump0
+crw------- 1 root root 10, 261 Apr 30  2026 /dev/umts_rfs0
+crw------- 1 root root 10, 263 Apr 30  2026 /dev/umts_router
+umts_dm0         DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet0           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet1           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet2           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet3           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet4           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet5           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet6           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+rmnet7           DOWN           <POINTOPOINT,MULTICAST,NOARP>
+RC=0
+
+M112M5_KERNEL
+
+CMD: sh -c dmesg | grep -a -i -E 'mif:|modem|cp_|shmem|mcu_ipc|ss310|s337|smc|pmucal|return_value|NV|boot0|ramdump|crash' | grep -v -i -E 'mali|camera' | head -n 120; echo ...; dmesg | grep -a -i -E 'mif:|modem|cp_|shmem|mcu_ipc|ss310|s337|smc|pmucal|return_value|boot0|crash|online|offline' | grep -v -i -E 'mali|camera|cbd:' | tail -n 160
+[    0.000000] OF: reserved mem: 0x00000000ed000000..0x00000000f59fffff (141312 KiB) nomap non-reusable modem_if@ed000000
+[    0.000000] OF: reserved mem: 0x00000000f5a00000..0x00000000f77fffff (30720 KiB) nomap non-reusable cp_ram_logging@f5a00000
+[    0.000000] Kernel command line: androidboot.cp_reserved_mem=off skip_initramfs rootwait ro init=/init root
+[    0.064793] iommu: DMA domain TLB invalidation policy: strict mode
+[    0.085589] tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.131038] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe start.
+[    0.131132] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe done.
+[    0.131328] shm_ipc cp-shmem: shm_probe: shmem driver init
+[    0.131339] shm_ipc cp-shmem: CP shared memory 0xed000000 (+0x8a00000)
+[    0.131351] shm_ipc cp-shmem: cp_boot_offset: 0x320
+[    0.131362] shm_ipc cp-shmem: CP memory map verification: PASS!
+[    0.131368] shm_ipc cp-shmem: table_id_ver: MEM0
+[    0.131374] shm_ipc cp-shmem: bin_count: 4
+[    0.131379] shm_ipc cp-shmem: cp dram_size: 0x07900000
+[    0.131385] shm_ipc cp-shmem: ext_mem_size: 0x01100000
+[    0.131391] shm_ipc cp-shmem: VSS: 0x07900000: 0x00700000
+[    0.131397] shm_ipc cp-shmem: IPC: 0x08000000: 0x00800000
+[    0.131404] shm_ipc cp-shmem: VSS PARAM: 0x08800000: 0x00200000
+[    0.131410] shm_ipc cp-shmem: LOG: 0x08A00000: 0x01E00000
+[    0.131417] shm_ipc cp-shmem: paddr=0xED000000, total_size=0x08A00000, ipc_off=0x08000000, ipc_size=0x00800000, cp_size=0x07900000, vss_size=0x00700000
+[    0.131427] shm_ipc cp-shmem: zmb_off=0x00000000, zmb_size=0x00000000
+[    0.131434] shm_ipc cp-shmem: acpm_base=0x00000000, acpm_size=0x00000000
+[    0.131503] mif: modem_probe: mif_pdata: +++ ()
+[    0.131777] mif: ss310ap_init_modemctl_device: +++
+[    0.131835] mif: ss310ap_init_modemctl_device: ---
+[    0.131842] mif: shmem_create_link_device: +++
+[    0.131847] mif: shmem_create_link_device: MODEM:s337ap LINK:shmem
+[    0.131862] mif: shmem_create_link_device: shmem<->s337ap: LINK_ATTR_SBD_IPC
+[    0.131891] mif: shmem_create_link_device: shmem<->s337ap: LINK_ATTR_DPRAM_MAGIC
+[    0.131908] mif: shmem_create_link_device: boot_base=(____ptrval____), boot_size=134217728
+[    0.131921] mif: shmem_create_link_device: ipc_base=(____ptrval____), ipc_size=8388608
+[    0.131950] mif: shmem_create_link_device: vss_base=(____ptrval____)
+[    0.131983] mif: shmem_create_link_device: Parsing MIF table...
+[    0.131989] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.131996] mif: shmem_create_link_device: Parsing CL0 table...
+[    0.132001] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.132007] mif: shmem_create_link_device: Parsing CL1 table...
+[    0.132011] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.132018] mif: shmem_create_link_device: Parsing INT table...
+[    0.132022] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.132028] mif: shmem_create_link_device: packet log device create fail
+[    0.132047] mif: shmem_create_link_device: ---
+[    0.132052] mif: modem_probe: s337ap: shmem link created
+[    0.134156] mif: create_io_device: BOOT device = umts_boot0
+[    0.134321] mif: modem_probe: mif_pdata: done ---
+[    0.488798] ashmem_rust: Using Rust implementation.
+[    0.497711] samsung-abox 14a50000.abox: no modem: zeroed VSS scratch 0x00000008fc500000 (0x1000000 + 0x100000)
+[    0.524775] Alternate GPT is invalid, using primary GPT.
+[   15.920890]   with environment:
+[   23.112749] systemd[1]: Starting a50-modem-efs.service - A50 6.18: RAM copy of the modem EFS files from read-only EFS (ADR-0011)...
+[   23.423062] a50-modem-efs: efs mounted read-only, 9 modem files copied to RAM (2104400 bytes), unmounted
+[   23.550203] systemd[1]: run-a50\x2defs\x2dmodem.mount: Deactivated successfully.
+[   23.558636] systemd[1]: Finished a50-modem-efs.service - A50 6.18: RAM copy of the modem EFS files from read-only EFS (ADR-0011).
+[   24.361972] lxc[941]: android: start - ../src/lxc/start.c:start:2205 - Exec'ing "/system/bin/env"
+[   24.366603] lxc[937]: android: start - ../src/lxc/start.c:post_start:2216 - Started "/system/bin/env" with pid "941"
+[   24.484580] init: Failed to umount /debug_ramdisk: Invalid argument
+[   24.521892] init: Added '/init.environ.rc' to import list
+[   24.523682] init: Parsing file /init.environ.rc...
+[   24.523889] init: /init.environ.rc: 15: export requires 2 arguments
+[   24.538613] init: /vendor/etc/init/icd_over_five_vendor.rc: 10: Invalid keyword 'check_iof'
+[   24.555879] libprocessgroup: Failed to mount cpu cgroup: Invalid argument
+[   24.555970] libprocessgroup: Failed to mount cpuacct cgroup: Invalid argument
+[   24.556683] libprocessgroup: Failed to mount memory cgroup: Invalid argument
+[   24.556777] libprocessgroup: Failed to mount schedtune cgroup: Invalid argument
+[   24.641644] ueventd: /vendor/ueventd.rc: 167: invalid gid 'bridge_rw'
+[   24.865607] init: processing action (early-init) from (/init.environ.rc:2)
+[   25.110174] init: sys_prop: invalid command 2
+[   25.142745] init: sys_prop: invalid command 2
+[   25.283291] init: sys_prop: invalid command 2
+[   25.419739] init: sys_prop: invalid command 2
+[   25.558302] init: sys_prop: invalid command 2
+[   25.680919] init: sys_prop: invalid command 2
+[   25.808393] init: sys_prop: invalid command 2
+[   25.933274] init: sys_prop: invalid command 2
+[   26.051062] init: sys_prop: invalid command 2
+[   26.176070] init: sys_prop: invalid command 2
+[   26.293856] init: sys_prop: invalid command 2
+[   26.411495] init: sys_prop: invalid command 2
+[   26.529059] init: sys_prop: invalid command 2
+[   26.648377] init: sys_prop: invalid command 2
+[   26.767134] init: sys_prop: invalid command 2
+[   26.892504] init: sys_prop: invalid command 2
+[   27.015151] init: sys_prop: invalid command 2
+[   27.146642] init: sys_prop: invalid command 2
+[   27.278191] init: sys_prop: invalid command 2
+[   27.406055] init: sys_prop: invalid command 2
+[   27.524760] init: sys_prop: invalid command 2
+[   27.643605] init: sys_prop: invalid command 2
+[   27.762346] init: sys_prop: invalid command 2
+[   27.881209] init: sys_prop: invalid command 2
+[   27.999945] init: sys_prop: invalid command 2
+[   28.118618] init: sys_prop: invalid command 2
+[   28.244222] init: sys_prop: invalid command 2
+[   28.369701] init: sys_prop: invalid command 2
+[   28.492540] init: sys_prop: invalid command 2
+[   28.620742] init: sys_prop: invalid command 2
+[   28.743275] init: sys_prop: invalid command 2
+[   28.875002] init: sys_prop: invalid command 2
+[   29.006859] init: sys_prop: invalid command 2
+[   29.134950] init: sys_prop: invalid command 2
+[   29.257578] init: sys_prop: invalid command 2
+[   29.389406] init: sys_prop: invalid command 2
+[   29.521063] init: sys_prop: invalid command 2
+[   29.648970] init: sys_prop: invalid command 2
+[   29.771483] init: sys_prop: invalid command 2
+[   29.903248] init: sys_prop: invalid command 2
+[   30.035219] init: sys_prop: invalid command 2
+[   30.162686] init: sys_prop: invalid command 2
+[   30.285275] init: sys_prop: invalid command 2
+[   30.413741] init: sys_prop: invalid command 2
+[   31.011473] init: Created socket '/dev/socket/tombstoned_crash', mode 666, user 1000, group 1000
+[   31.149089] init: Command 'write /sys/fs/f2fs/${dev.mnt.blk.data}/cp_interval 200' action=boot (/system/etc/init/hw/init.rc:879) took 0ms and failed: property 'dev.mnt.blk.data' doesn't exist while expanding '/sys/fs/f2fs/${dev.mnt.blk.data}/cp_interval'
+[   31.223015] init: sys_prop: invalid command 2
+[   31.255669] init: sys_prop: invalid command 2
+[   31.284702] init: sys_prop: invalid command 2
+[   31.444562] init: sys_prop: invalid command 2
+[   31.454214] lxc[937]: android: confile - ../src/lxc/confile.c:get_config_unsupported_key:170 - Invalid argument - Unsupported config key "lxc.seccomp"
+[   31.527096] init: sys_prop: invalid command 2
+[   31.572858] init: sys_prop: invalid command 2
+[   31.591303] init: sys_prop: invalid command 2
+...
+[    0.085589] tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.131038] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe start.
+[    0.131132] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe done.
+[    0.131328] shm_ipc cp-shmem: shm_probe: shmem driver init
+[    0.131339] shm_ipc cp-shmem: CP shared memory 0xed000000 (+0x8a00000)
+[    0.131351] shm_ipc cp-shmem: cp_boot_offset: 0x320
+[    0.131362] shm_ipc cp-shmem: CP memory map verification: PASS!
+[    0.131368] shm_ipc cp-shmem: table_id_ver: MEM0
+[    0.131374] shm_ipc cp-shmem: bin_count: 4
+[    0.131379] shm_ipc cp-shmem: cp dram_size: 0x07900000
+[    0.131385] shm_ipc cp-shmem: ext_mem_size: 0x01100000
+[    0.131391] shm_ipc cp-shmem: VSS: 0x07900000: 0x00700000
+[    0.131397] shm_ipc cp-shmem: IPC: 0x08000000: 0x00800000
+[    0.131404] shm_ipc cp-shmem: VSS PARAM: 0x08800000: 0x00200000
+[    0.131410] shm_ipc cp-shmem: LOG: 0x08A00000: 0x01E00000
+[    0.131417] shm_ipc cp-shmem: paddr=0xED000000, total_size=0x08A00000, ipc_off=0x08000000, ipc_size=0x00800000, cp_size=0x07900000, vss_size=0x00700000
+[    0.131427] shm_ipc cp-shmem: zmb_off=0x00000000, zmb_size=0x00000000
+[    0.131434] shm_ipc cp-shmem: acpm_base=0x00000000, acpm_size=0x00000000
+[    0.131503] mif: modem_probe: mif_pdata: +++ ()
+[    0.131777] mif: ss310ap_init_modemctl_device: +++
+[    0.131835] mif: ss310ap_init_modemctl_device: ---
+[    0.131842] mif: shmem_create_link_device: +++
+[    0.131847] mif: shmem_create_link_device: MODEM:s337ap LINK:shmem
+[    0.131862] mif: shmem_create_link_device: shmem<->s337ap: LINK_ATTR_SBD_IPC
+[    0.131891] mif: shmem_create_link_device: shmem<->s337ap: LINK_ATTR_DPRAM_MAGIC
+[    0.131908] mif: shmem_create_link_device: boot_base=(____ptrval____), boot_size=134217728
+[    0.131921] mif: shmem_create_link_device: ipc_base=(____ptrval____), ipc_size=8388608
+[    0.131950] mif: shmem_create_link_device: vss_base=(____ptrval____)
+[    0.131983] mif: shmem_create_link_device: Parsing MIF table...
+[    0.131989] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.131996] mif: shmem_create_link_device: Parsing CL0 table...
+[    0.132001] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.132007] mif: shmem_create_link_device: Parsing CL1 table...
+[    0.132011] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.132018] mif: shmem_create_link_device: Parsing INT table...
+[    0.132022] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.132028] mif: shmem_create_link_device: packet log device create fail
+[    0.132047] mif: shmem_create_link_device: ---
+[    0.132052] mif: modem_probe: s337ap: shmem link created
+[    0.134156] mif: create_io_device: BOOT device = umts_boot0
+[    0.134321] mif: modem_probe: mif_pdata: done ---
+[    0.488798] ashmem_rust: Using Rust implementation.
+[    0.497711] samsung-abox 14a50000.abox: no modem: zeroed VSS scratch 0x00000008fc500000 (0x1000000 + 0x100000)
+[   23.112749] systemd[1]: Starting a50-modem-efs.service - A50 6.18: RAM copy of the modem EFS files from read-only EFS (ADR-0011)...
+[   23.423062] a50-modem-efs: efs mounted read-only, 9 modem files copied to RAM (2104400 bytes), unmounted
+[   23.550203] systemd[1]: run-a50\x2defs\x2dmodem.mount: Deactivated successfully.
+[   23.558636] systemd[1]: Finished a50-modem-efs.service - A50 6.18: RAM copy of the modem EFS files from read-only EFS (ADR-0011).
+[   31.011473] init: Created socket '/dev/socket/tombstoned_crash', mode 666, user 1000, group 1000
+[   31.147664] systemd[1]: Started e2scrub_all.timer - Periodic ext4 Online Metadata Check for All Filesystems.
+[   31.149089] init: Command 'write /sys/fs/f2fs/${dev.mnt.blk.data}/cp_interval 200' action=boot (/system/etc/init/hw/init.rc:879) took 0ms and failed: property 'dev.mnt.blk.data' doesn't exist while expanding '/sys/fs/f2fs/${dev.mnt.blk.data}/cp_interval'
+[   31.465481] systemd[1]: Starting e2scrub_reap.service - Remove Stale Online ext4 Metadata Check Snapshots...
+[   32.720336] systemd[1]: Finished e2scrub_reap.service - Remove Stale Online ext4 Metadata Check Snapshots.
+[   33.050824] mif: misc_open: umts_boot0 (opened 1) by cbd
+[   33.053268] mif: shmem_ioctl: shmem: cmd 0x00006F45
+[   33.053555] mif: shmem_security_request: CP first Init!
+[   33.054189] pmucal: cp_init done
+[   33.054196] mif: shmem_security_request: mode=2, size=0x0, addr=0x0, cp_base_addr=0xed000000
+[   33.108432] mif: misc_open: umts_boot0 (opened 2) by MBM
+[   33.339776] mif: shmem_security_request: mode=<digits>, size=0x1cd0, addr=0x21f8688, cp_base_addr=0xed000000
+[   33.371174] mif: misc_open: umts_boot0 (opened 3) by MBM
+[   33.488717] mif: misc_ioctl: umts_boot0: IOCTL_MODEM_ON
+[   33.488734] mif: ss310ap_on: +++
+[   33.488744] mif: ss310ap_on: cp_active:0 cp_status:0
+[   33.488963] mif: init_mailbox_regs: System Revision 6
+[   33.488986] mif: init_mailbox_regs: SIM Socket Detection 1
+[   33.489024] mif: ss310ap_on: __raw_readl(AP2CP_CFG): 0x00000000
+[   33.489042] mif: ss310ap_on: __raw_readl(AP2CP_CFG): 0x00000001
+[   33.489054] mif: ss310ap_on: CP_CPU will work right now!!!
+[   33.624400] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_cfg_req_isr: SMC_CMD_CONN_IF run successfully : 0
+[   33.794924] mif: ss310ap_on: change_mr_reset -> 0
+[   33.795147] mif: misc_ioctl: umts_boot0: IOCTL_MODEM_BOOT_ON
+[   33.795169] mif: io_dev_modem_state_changed: s337ap->state changed (OFFLINE -> BOOTING)
+[   33.795188] mif: modem_notify_event: event notify (3) ++
+[   33.795201] mif: modem_notify_event: event notify (3) --
+[   33.795215] mif: mif_disable_irq: cp_wdt(#76) is not active <(%pf?)>
+[   33.795316] mif: shmem_start_download: shmem: magic == 0x424F4F54
+[   33.795883] mif: misc_ioctl: umts_boot0: IOCTL_MODEM_BOOT_OFF
+[   33.795961] pmucal: cp_disable_dump_pc_no_pg done
+[   34.593010] mif: cmd_init_start_handler: shmem: INIT_START <- s337ap (s337ap.state:BOOTING cp_boot_done:0)
+[   34.593050] mif: setup_desc_rgn: SHMEM {base:0x<digits> size:8388608}
+[   34.593060] mif: setup_desc_rgn: G_DESC_OFFSET = 2048(0x<digits>)
+[   34.593068] mif: setup_desc_rgn: RB_CH_OFFSET = 2060 (0x<digits>)
+[   34.593076] mif: setup_desc_rgn: RBD_PAIR_OFFSET = 2572 (0x<digits>)
+[   34.593084] mif: setup_desc_rgn: RBP_SET_OFFSET = 3852 (0x<digits>)
+[   34.593092] mif: setup_desc_rgn: Complete!!
+[   34.593100] mif: setup_sbd_rb: RB[0:35][UL] buff_rgn {addr:0x<digits> offset:65536 size:32768}
+[   34.593112] mif: setup_sbd_rb: RB[0:35][DL] buff_rgn {addr:0x<digits> offset:98304 size:32768}
+[   34.593123] mif: setup_sbd_rb: RB[1:235][UL] buff_rgn {addr:0x<digits> offset:131072 size:65536}
+[   34.593135] mif: setup_sbd_rb: RB[1:235][DL] buff_rgn {addr:0x<digits> offset:196608 size:131072}
+[   34.593146] mif: setup_sbd_rb: RB[2:236][UL] buff_rgn {addr:0x<digits> offset:327680 size:65536}
+[   34.593158] mif: setup_sbd_rb: RB[2:236][DL] buff_rgn {addr:0x<digits> offset:393216 size:131072}
+[   34.593169] mif: setup_sbd_rb: RB[3:245][UL] buff_rgn {addr:0x<digits> offset:524288 size:32768}
+[   34.593186] mif: setup_sbd_rb: RB[3:245][DL] buff_rgn {addr:0x<digits> offset:557056 size:1048576}
+[   34.593204] mif: setup_sbd_rb: RB[4:1][UL] buff_rgn {addr:0x<digits> offset:1605632 size:65536}
+[   34.593217] mif: setup_sbd_rb: RB[4:1][DL] buff_rgn {addr:0x<digits> offset:1671168 size:131072}
+[   34.593229] mif: setup_sbd_rb: RB[5:25][UL] buff_rgn {addr:0x<digits> offset:1802240 size:32768}
+[   34.593240] mif: setup_sbd_rb: RB[5:25][DL] buff_rgn {addr:0x<digits> offset:1835008 size:32768}
+[   34.593265] mif: setup_sbd_rb: RB[6:28][UL] buff_rgn {addr:0x<digits> offset:1867776 size:32768}
+[   34.593281] mif: setup_sbd_rb: RB[6:28][DL] buff_rgn {addr:0x<digits> offset:1900544 size:262144}
+[   34.593296] mif: setup_sbd_rb: RB[7:10][UL] buff_rgn {addr:0x<digits> offset:2162688 size:524288}
+[   34.593314] mif: setup_sbd_rb: RB[7:10][DL] buff_rgn {addr:0x<digits> offset:2686976 size:524288}
+[   34.593333] mif: setup_sbd_rb: RB[8:11][UL] buff_rgn {addr:0x<digits> offset:3211264 size:1048576}
+[   34.593362] mif: setup_sbd_rb: RB[8:11][DL] buff_rgn {addr:0x<digits> offset:4259840 size:2097152}
+[   34.593387] mif: SBD_IPC {shmem_base:0x<digits> shmem_size:8388608}
+[   34.593395] mif: SBD_IPC {version:1 num_channels:9 rbps_offset:3852}
+[   34.593403] mif: RB_DESC[0 ][UL](offset:2572) = {id:0  ch:35  dir:UL} {sbdv_offset:3924  rb_len:16 } {buff_size:2048 payload_offset:0}
+[   34.593416] mif: RB_DESC[0 ][DL](offset:2592) = {id:0  ch:35  dir:DL} {sbdv_offset:4052  rb_len:16 } {buff_size:2048 payload_offset:0}
+[   34.593429] mif: RB_DESC[1 ][UL](offset:2612) = {id:1  ch:235 dir:UL} {sbdv_offset:4180  rb_len:16 } {buff_size:4096 payload_offset:0}
+[   34.593441] mif: RB_DESC[1 ][DL](offset:2632) = {id:1  ch:235 dir:DL} {sbdv_offset:4308  rb_len:32 } {buff_size:4096 payload_offset:0}
+[   34.593454] mif: RB_DESC[2 ][UL](offset:2652) = {id:2  ch:236 dir:UL} {sbdv_offset:4564  rb_len:16 } {buff_size:4096 payload_offset:0}
+[   34.593466] mif: RB_DESC[2 ][DL](offset:2672) = {id:2  ch:236 dir:DL} {sbdv_offset:4692  rb_len:32 } {buff_size:4096 payload_offset:0}
+[   34.593478] mif: RB_DESC[3 ][UL](offset:2692) = {id:3  ch:245 dir:UL} {sbdv_offset:4948  rb_len:16 } {buff_size:2048 payload_offset:0}
+[   34.593490] mif: RB_DESC[3 ][DL](offset:2712) = {id:3  ch:245 dir:DL} {sbdv_offset:5076  rb_len:512} {buff_size:2048 payload_offset:0}
+[   34.593502] mif: RB_DESC[4 ][UL](offset:2732) = {id:4  ch:1   dir:UL} {sbdv_offset:9172  rb_len:32 } {buff_size:2048 payload_offset:0}
+[   34.593515] mif: RB_DESC[4 ][DL](offset:2752) = {id:4  ch:1   dir:DL} {sbdv_offset:9428  rb_len:64 } {buff_size:2048 payload_offset:0}
+[   34.593527] mif: RB_DESC[5 ][UL](offset:2772) = {id:5  ch:25  dir:UL} {sbdv_offset:9940  rb_len:16 } {buff_size:2048 payload_offset:0}
+[   34.593539] mif: RB_DESC[5 ][DL](offset:2792) = {id:5  ch:25  dir:DL} {sbdv_offset:10068 rb_len:16 } {buff_size:2048 payload_offset:0}
+[   34.593551] mif: RB_DESC[6 ][UL](offset:2812) = {id:6  ch:28  dir:UL} {sbdv_offset:10196 rb_len:16 } {buff_size:2048 payload_offset:0}
+[   34.593564] mif: RB_DESC[6 ][DL](offset:2832) = {id:6  ch:28  dir:DL} {sbdv_offset:10324 rb_len:128} {buff_size:2048 payload_offset:0}
+[   34.593576] mif: RB_DESC[7 ][UL](offset:2852) = {id:7  ch:10  dir:UL} {sbdv_offset:11348 rb_len:256} {buff_size:2048 payload_offset:0}
+[   34.593588] mif: RB_DESC[7 ][DL](offset:2872) = {id:7  ch:10  dir:DL} {sbdv_offset:13396 rb_len:256} {buff_size:2048 payload_offset:0}
+[   34.593601] mif: RB_DESC[8 ][UL](offset:2892) = {id:8  ch:11  dir:UL} {sbdv_offset:15444 rb_len:512} {buff_size:2048 payload_offset:0}
+[   34.593613] mif: RB_DESC[8 ][DL](offset:2912) = {id:8  ch:11  dir:DL} {sbdv_offset:19540 rb_len:1024} {buff_size:2048 payload_offset:0}
+[   34.593626] mif: cmd_init_start_handler: shmem: PIF_INIT_DONE -> s337ap
+[   34.593913] mif: cmd_phone_start_handler: shmem: CP_START <- s337ap (s337ap.state:BOOTING cp_boot_done:0)
+[   34.593943] mif: rild_ready: shmem: umts_ipc0.opened=0, umts_rfs0.opened=0
+[   34.593960] mif: modem_notify_event: event notify (4) ++
+[   34.593967] mif: modem_notify_event: event notify (4) --
+[   34.594014] mif: io_dev_modem_state_changed: s337ap->state changed (BOOTING -> ONLINE)
+[   34.594043] mif: shmem_ioctl: shmem: cmd 0x00006F48
+[   34.594332] mif: misc_release: umts_boot0 (opened 2) by cbd
+[   34.610318] mif: misc_open: umts_boot0 (opened 3) by cbd
+[   34.693814] mif: cmd_phone_start_handler: shmem: CP_START <- s337ap (s337ap.state:ONLINE cp_boot_done:0)
+[   34.693853] mif: rild_ready: shmem: umts_ipc0.opened=0, umts_rfs0.opened=0
+[   34.710712] mif: misc_release: umts_boot0 (opened 2) by MBM
+[   34.710810] mif: shmem_init_comm: shmem: umts_ipc1->INIT_END->s337ap
+[   34.710818] mif: misc_open: umts_ipc1 (opened 1) by MBM
+[   34.772088] mif: misc_release: umts_boot0 (opened 1) by MBM
+[   34.772173] mif: misc_open: umts_ipc0 (opened 1) by MBM
+[   34.772201] mif: misc_open: umts_rfs0 (opened 1) by MBM
+[   36.201757] mif: rx_demux: shmem: ERR! umts_cass is not opened
+[   36.201790] mif: io_dev_recv_skb_single_from_link_dev: umts_cass<-shmem: ERR! rx_demux fail (err -19)
+[   36.201805] mif: pass_skb_to_demux: shmem: umts_cass<-s337ap: ERR! umts_cass->recv_skb fail (-19)
+[   37.861342] samsung-abox 14a50000.abox: pm qos request mif: 676000Hz
+[   40.024966] mif: vnet_open: rmnet4 (opened 1) by ESAR
+[   40.032259] NetworkManager[1743]: <warn>  [<digits>.8081] device (ril_1): retrieving IP configuration failed: modem IP method unsupported
+[   43.442761] samsung-abox 14a50000.abox: pm qos request mif: 420000Hz
+[   43.554266] samsung-abox 14a50000.abox: pm qos request mif: 420000Hz
+[   46.201602] mif: rx_demux: shmem: ERR! umts_cass is not opened
+[   46.201633] mif: io_dev_recv_skb_single_from_link_dev: umts_cass<-shmem: ERR! rx_demux fail (err -19)
+[   46.201648] mif: pass_skb_to_demux: shmem: umts_cass<-s337ap: ERR! umts_cass->recv_skb fail (-19)
+[   54.675957] mif: vnet_stop: rmnet4 (opened 0) by NetworkManager
+[   55.846917] samsung-abox 14a50000.abox: pm qos request mif: 676000Hz
+[   56.200908] mif: rx_demux: shmem: ERR! umts_cass is not opened
+[   56.200940] mif: io_dev_recv_skb_single_from_link_dev: umts_cass<-shmem: ERR! rx_demux fail (err -19)
+[   56.200954] mif: pass_skb_to_demux: shmem: umts_cass<-s337ap: ERR! umts_cass->recv_skb fail (-19)
+[   60.955840] samsung-abox 14a50000.abox: pm qos request mif: 420000Hz
+[   61.050594] samsung-abox 14a50000.abox: pm qos request mif: 420000Hz
+[   61.615821] A50M64: | `-/android/mnt/vendor/efs                           a50-modem-efs                                             tmpfs  rw,nosuid,nodev,noexec,relatime,size=4096k,mode=771,uid=1001,gid=1000
+[  120.961865] A50M64: | `-/android/mnt/vendor/efs                           a50-modem-efs                                             tmpfs  rw,nosuid,nodev,noexec,relatime,size=4096k,mode=771,uid=1001,gid=1000
+RC=0
+
+CMD: sh -c grep -i -E "mailbox|mif|modem" /proc/interrupts
+ 75:        425          0          0          0          0          0          0          0 GIC-0  72 Level     11920000.mailbox
+RC=0
+
+M112M5_USERSPACE
+
+CMD: lxc-attach -n android -- /system/bin/sh -c cat /proc/device-tree/firmware/android/boot_devices; echo; ls -l /dev/block/by-name/radio /dev/block/by-name/efs 2>&1; echo "by-name links: $(ls /dev/block/by-name 2>/dev/null | wc -l)"; ls -d /dev/block/platform/*/* 2>&1 | head -n 4; ls -l /dev/umts_boot0 /dev/umts_ipc0 /dev/umts_rfs0 2>&1
+soc@0/13520000.ufs 
+lrwxrwxrwx 1 root root 15 2026-04-29 20:16 /dev/block/by-name/efs -> /dev/block/sda3
+lrwxrwxrwx 1 root root 16 2026-04-29 20:16 /dev/block/by-name/radio -> /dev/block/sda16
+by-name links: 38
+/dev/block/platform/soc@0/13520000.ufs
+crw-rw---- 1 system radio 10, 267 2026-04-29 20:16 /dev/umts_boot0
+crw-rw---- 1 system radio 10, 259 2026-04-29 20:16 /dev/umts_ipc0
+crw-rw---- 1 system radio 10, 261 2026-04-29 20:16 /dev/umts_rfs0
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c getprop init.svc.cpboot-daemon; getprop init.svc.ril-daemon; getprop init.svc.ril-daemon1
+running
+running
+running
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c getprop | grep -E "ril.cbd|vendor.ril.cbd|cp.boot|modem|ril.RildInit|ril.cp" | head -n 20
+[ril.RildInit]: [1,1]
+[ril.cpreset]: [0]
+[ril.modem.board]: [SHANNON337]
+[ril.modem.board2]: [SHANNON337]
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c for n in cbd rild; do for p in $(pidof $n); do echo "== $n $p"; ls -l /proc/$p/fd 2>/dev/null | sed -n "s/.* -> //p" | grep -E "umts|multipdp|efs|radio|block" | sort -u; done; done
+== cbd 249
+/dev/umts_boot0
+== rild 250
+/dev/umts_ipc0
+/dev/umts_rfs0
+== rild 251
+/dev/umts_ipc1
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c logcat -d -b main,system,radio -v threadtime 2>/dev/null | grep -i -E "cbd|CP boot|nv_|NV valid|shannon|modem_boot|umts_boot" | tail -n 120
+11-29 14:07:25.018   249   249 E boot    : cbd: (ERR! Invalid argument) get_cmdline_str: find str androidboot.debug_level=0x4f4c form /proc/cmdline
+11-29 14:07:25.018   249   249 D boot    : cbd: check_debug_level: androidboot.debug_level=0x4f4c, 0
+11-29 14:07:25.018   249   249 D boot    : cbd: check_debug_level: debug level=0, cp_debug=0
+11-29 14:07:25.018   249   249 D boot    : cbd: main: Start CP Boot Daemon (CBD)
+11-29 14:07:25.018   249   249 D boot    : cbd: main: Daemon Mode
+11-29 14:07:25.018   249   249 D boot    : cbd: main: SS310 modem
+11-29 14:07:25.018   249   249 D boot    : cbd: main: boot SHMEM link
+11-29 14:07:25.018   249   249 D boot    : cbd: main: main SHMEM link
+11-29 14:07:25.018   249   249 D boot    : cbd: main: partition number : by-name/radio
+11-29 14:07:25.018   249   249 D boot    : cbd: main: partition path : /dev/block/by-name/radio
+11-29 14:07:25.018   249   249 D boot    : cbd: main: Call boot start
+11-29 14:07:25.018   249   249 D boot    : cbd: main: Modem type = 12
+11-29 14:07:25.019   249   249 D boot    : cbd: main: Boot link = 9
+11-29 14:07:25.019   249   249 D boot    : cbd: main: Main link = 9
+11-29 14:07:25.019   249   249 E boot    : cbd: (ERR! No such file or directory) check_board_revision: /proc/device-tree/model_info-system_rev open fail
+11-29 14:07:25.019   249   249 D boot    : cbd: start_shannon310_boot: CP boot device = /dev/umts_boot0
+11-29 14:07:25.019   249   249 D boot    : cbd: start_shannon310_boot: CP binary file = /dev/block/by-name/radio
+11-29 14:07:25.019   249   249 D boot    : cbd: start_shannon310_boot: CP NV file = /mnt/vendor/efs/nv_data.bin
+11-29 14:07:25.019   249   249 D boot    : cbd: start_shannon310_boot: BOOT link SHMEM
+11-29 14:07:25.019   249   249 D boot    : cbd: start_shannon310_boot: MAIN link SHMEM
+11-29 14:07:25.825   249   249 D boot    : cbd: start_shannon310_boot: NV validation done
+11-29 14:07:25.826   249   249 D boot    : cbd: boot_wake_lock: /sys/power/wake_lock/ss310
+11-29 14:07:25.826   249   249 D boot    : cbd: start_shannon310_boot: Prepare arguments, read TOC, check NV
+11-29 14:07:25.826   249   249 D boot    : cbd: std_boot_prepare_args: DEV(/dev/umts_boot0) opened (fd 5)
+11-29 14:07:25.826   249   249 D boot    : cbd: prepare_boot_args: BIN(/dev/block/by-name/radio) opened (fd 6)
+11-29 14:07:25.828   249   249 D boot    : cbd: prepare_boot_args: toc[1].name = BOOT, b_off=0x00000320, m_off=0x40000000, size=0x00001cd0
+11-29 14:07:25.828   249   249 D boot    : cbd: prepare_boot_args: toc[2].name = MAIN, b_off=0x00002000, m_off=0x40010000, size=0x021f8688
+11-29 14:07:25.829   249   249 D boot    : cbd: prepare_boot_args: toc[3].name = VSS, b_off=0x021fa6a0, m_off=0x47900000, size=0x0056e808
+11-29 14:07:25.829   249   249 D boot    : cbd: prepare_boot_args: toc[4].name = NV, b_off=0x00000000, m_off=0x47300000, size=0x00100000
+11-29 14:07:25.829   249   249 D boot    : cbd: prepare_boot_args: NV(/mnt/vendor/efs/nv_data.bin) opened (fd 7)
+11-29 14:07:25.829   249   249 D boot    : cbd: build_std_dload_control: stage=1, name:BOOT b_off=0x00000320, m_offset=0x00000000 b_size=0x00001cd0
+11-29 14:07:25.829   249   249 D boot    : cbd: build_std_dload_control: stage=2, name:MAIN b_off=0x00002000, m_offset=0x00010000 b_size=0x021f8688
+11-29 14:07:25.829   249   249 D boot    : cbd: build_std_dload_control: stage=3, name:VSS b_off=0x021fa6a0, m_offset=0x07900000 b_size=0x0056e808
+11-29 14:07:25.829   249   249 D boot    : cbd: build_std_dload_control: stage=4, name:NV b_off=0x00000000, m_offset=0x07300000 b_size=0x00100000
+11-29 14:07:25.829   249   249 D boot    : cbd: check_srinfo_last: check_srinfo_last: full_path: /data/vendor/log/cbd/err/last_sr_info_umts
+11-29 14:07:25.829   249   249 E boot    : cbd: (ERR! Invalid argument) alloc_srinfo: Crash info string was invalid(0/5245564a)
+11-29 14:07:25.829   249   249 D boot    : cbd: store_srinfo: alloc srinfo fail
+11-29 14:07:25.829   249   249 D boot    : cbd: get_modem_state: modem_status: 0
+11-29 14:07:25.829   249   249 D boot    : cbd: start_shannon310_boot: Request Security : non-secure mode
+11-29 14:07:25.829   249   249 D boot    : cbd: std_security_req: security_req: 2:0:0:0
+11-29 14:07:25.829   249   249 D boot    : cbd: std_security_req: orig cpu_set[0]=0x000000ff
+11-29 14:07:25.829   249   249 D boot    : cbd: std_security_req: new cpu_set[0]=0x000000fe
+11-29 14:07:25.830   249   249 D boot    : cbd: std_security_req: ERR! IOCTL_CHECK_SECURITY fail (11)
+11-29 14:07:25.833   249   249 D boot    : cbd: std_security_req: restore cpu_set[0]=0x000000ff
+11-29 14:07:25.833   249   249 D boot    : cbd: start_shannon310_boot: Send BIN
+11-29 14:07:25.834   249   249 E boot    : cbd: (ERR! Invalid argument) shannon310_boot_xmit_bin: stage=1(1), b_off=0x00000320, m_off=0x00000000, b_size=0x00001cd0, mode=0x00000000
+11-29 14:07:25.834   249   249 D boot    : cbd: shannon310_boot_xmit_bin: 1 stage complelte
+11-29 14:07:25.835   249   249 D boot    : cbd: shannon310_boot_xmit_bin: stage=2(2), b_off=0x00002000, m_off=0x00010000, b_size=0x021f8688, mode=0x00000000
+11-29 14:07:26.083   249   249 D boot    : cbd: shannon310_boot_xmit_bin: 2 stage complelte
+11-29 14:07:26.083   249   249 D boot    : cbd: shannon310_boot_xmit_bin: stage=3(3), b_off=0x021fa6a0, m_off=0x07900000, b_size=0x0056e808, mode=0x00000000
+11-29 14:07:26.113   249   249 D boot    : cbd: shannon310_boot_xmit_bin: 3 stage complelte
+11-29 14:07:26.113   249   249 D boot    : cbd: shannon310_boot_xmit_bin: stage=4(4), b_off=0x00000000, m_off=0x07300000, b_size=0x00100000, mode=0x00000000
+11-29 14:07:26.114   249   249 D boot    : cbd: shannon310_boot_xmit_bin: 4 stage complelte
+11-29 14:07:26.115   249   249 D boot    : cbd: start_shannon310_boot: Request Security : secure mode
+11-29 14:07:26.115   249   249 D boot    : cbd: std_security_req: security_req: 0:1cd0:21f8688:0
+11-29 14:07:26.115   249   249 D boot    : cbd: std_security_req: orig cpu_set[0]=0x000000ff
+11-29 14:07:26.115   249   249 D boot    : cbd: std_security_req: new cpu_set[0]=0x000000fe
+11-29 14:07:26.264   249   249 D boot    : cbd: std_security_req: restore cpu_set[0]=0x000000ff
+11-29 14:07:26.264   249   249 D boot    : cbd: get_factory_prop: full path:/mnt/vendor/efs/factory.prop
+11-29 14:07:26.264   249   249 D boot    : cbd: get_factory_prop: sim_count: 2
+11-29 14:07:26.264   249   249 D boot    : cbd: set_sim_configuration: sim count: 2 (echo to ds_detect file)
+11-29 14:07:26.264   249   249 E boot    : cbd: (ERR! No such file or directory) set_sim_configuration: SIM conf: open failed(No such file or directory)
+11-29 14:07:26.264   249   249 D boot    : cbd: start_shannon310_boot: MODEM ON : pda_active 1, cp power on
+11-29 14:07:26.571   249   249 D boot    : cbd: start_shannon310_boot: BOOT ON : change modem state, irq, wait cp state
+11-29 14:07:26.571   249   249 D boot    : cbd: start_shannon310_boot: BOOT START : reset ipcmap, set magic code
+11-29 14:07:26.571   249   249 D boot    : cbd: start_shannon310_boot: HANDSHAKE COMMAND : send & recv boot_done, fin message
+11-29 14:07:26.571   249   249 D boot    : cbd: std_udl_req_resp: request:0x0000900D
+11-29 14:07:26.571   249   249 D boot    : cbd: std_udl_req_resp: expected:0x0000A00D
+11-29 14:07:26.571   249   249 D boot    : cbd: std_udl_req_resp: OK!! resp 0xA00D == exp
+11-29 14:07:26.571   249   249 D boot    : cbd: std_udl_req_resp: request:0x00009F00
+11-29 14:07:26.571   249   249 D boot    : cbd: std_udl_req_resp: expected:0x0000AF00
+11-29 14:07:26.571   249   249 D boot    : cbd: std_udl_req_resp: OK!! resp 0xAF00 == exp
+11-29 14:07:26.571   249   249 D boot    : cbd: start_shannon310_boot: BOOT OFF : wait completion, irq
+11-29 14:07:27.370   249   249 D boot    : cbd: open_srinfo_last: open last_sr_info file - /data/vendor/log/cbd/err/last_sr_info_umts
+11-29 14:07:27.370   249   249 E boot    : cbd: (ERR! No such file or directory) open_srinfo_last: last_sr_info open fail(-1)
+11-29 14:07:27.370   249   249 D boot    : cbd: restore_srinfo: sr_info_last open fail(-1)
+11-29 14:07:27.386   249   249 D boot    : cbd: boot_wake_lock: /sys/power/wake_unlock/ss310
+11-29 14:07:27.386   249   249 D boot    : cbd: main: Boot up process done!!!
+11-29 14:07:27.386   249   249 D boot    : cbd: status_loop: CP status_loop start (modem = 12)
+11-29 14:07:27.422   249   249 D boot    : cbd: status_loop: Wait event from modem 12
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/sh -c logcat -d -b radio -v threadtime 2>/dev/null | grep -i -E "RADIO_POWER|RadioState|RADIO_STATE|RIL_Init|rild|CP_STATE|modem|ONLINE|OFFLINE" | grep -v -i -E "cell|lac|tac|cid|plmn|mcc|mnc|imsi|imei|iccid|msisdn|number|operator|gps|location" | tail -n 60
+11-29 14:07:31.206   251   317 E RILD2   : OnGsmSetCBActivationDone():__
+11-29 14:07:31.240   251   251 D rild    : ConvertRadioAccessFamilyToNetworkType - Can't convert 0x3CE0E to correct network type
+11-29 14:07:31.240   251   317 E RILD2   : ReqSetPreferredNetworkType: no need to Send Ims
+11-29 14:07:31.247   251   317 E RILD2   : HalIoChannel::Write: mSehChannelImpl->mSehChannelCallback == NULL [imsd2]
+11-29 14:07:31.248   251   317 E RILD2   : IO channel write error.
+11-29 14:07:31.248   251   317 E RILD2   : Can't send SSAC info to IMS
+11-29 14:07:32.429   251   317 E RILD2   : HalIoChannel::Write: mSehChannelImpl->mSehChannelCallback == NULL [imsd2]
+11-29 14:07:32.429   251   317 E RILD2   : IO channel write error.
+11-29 14:07:32.429   251   317 E RILD2   : Can't send SSAC info to IMS
+11-29 14:07:32.429   251   317 E RILD2   : HalIoChannel::Write: mSehChannelImpl->mSehChannelCallback == NULL [imsd2]
+11-29 14:07:32.429   251   317 E RILD2   : IO channel write error.
+11-29 14:07:32.429   251   317 E RILD2   : Can't send SSAC info to IMS
+11-29 14:07:32.437   251   317 E RILD2   : HalIoChannel::Write: mSehChannelImpl->mSehChannelCallback == NULL [imsd2]
+11-29 14:07:32.437   251   317 E RILD2   : IO channel write error.
+11-29 14:07:32.437   251   317 E RILD2   : Can't send SSAC info to IMS
+11-29 14:07:32.438   251   317 E RILD2   : HalIoChannel::Write: mSehChannelImpl->mSehChannelCallback == NULL [epdgd2]
+11-29 14:07:32.438   251   317 E RILD2   : IO channel write error.
+11-29 14:07:32.438   251   317 E RILD2   : DoDataNetRegState - Can't read ePDG state
+11-29 14:07:32.438   251   317 E RILD2   : DoDataNetRegState - Delete message
+11-29 14:07:32.550   250   374 E RILD    : OpenSystemInfoNode: failed to open 2(No such file or directory)
+11-29 14:07:32.550   250   374 E RILD    : Failed to open sys info node, possibly not supported
+11-29 14:07:32.550   250   374 E RILD    : SystemInfoNodeReader poller stopped
+11-29 14:07:32.747   251   368 E RILD2   : Can't open kernel file (/dev/drb)
+11-29 14:07:32.747   251   317 E RILD2   : HalIoChannel::Write: mSehChannelImpl->mSehChannelCallback == NULL [imsd2]
+11-29 14:07:32.747   251   317 E RILD2   : IO channel write error.
+11-29 14:07:32.747   251   317 E RILD2   : Can't send SSAC info to IMS
+11-29 14:07:32.748   251   368 E RILD2   : ProcessSingleIpcMessageReceived() - There is no IpcHistoryRecord
+11-29 14:07:32.749   251   368 E RILD2   : ProcessSingleIpcMessageReceived() - There is no IpcHistoryRecord
+11-29 14:07:32.749   251   368 E RILD2   : ProcessSingleIpcMessageReceived() - There is no IpcHistoryRecord
+11-29 14:07:32.750   251   317 E RILD2   : HalIoChannel::Write: mSehChannelImpl->mSehChannelCallback == NULL [imsd2]
+11-29 14:07:32.750   251   317 E RILD2   : IO channel write error.
+11-29 14:07:32.750   251   317 E RILD2   : Can't send SSAC info to IMS
+11-29 14:07:32.757   251   317 E RILD2   : HalIoChannel::Write: mSehChannelImpl->mSehChannelCallback == NULL [epdgd2]
+11-29 14:07:32.757   251   317 E RILD2   : IO channel write error.
+11-29 14:07:32.757   251   317 E RILD2   : DoDataNetRegState - Can't read ePDG state
+11-29 14:07:32.758   251   317 E RILD2   : DoDataNetRegState - Delete message
+11-29 14:07:32.792   251   317 E RILD2   : SecGetFd: GetFd -1
+11-29 14:07:32.792   251   317 E RILD2   : SecGetFd: GetFd -1
+11-29 14:07:32.792   251   317 E RILD2   : GetMtuFromApnInfoXml(): Open filed /data/user_de/0/com.android.providers.telephony/databases/apninfo.xml
+11-29 14:07:32.797   251   317 E RILD2   : SecGetFd: GetFd -1
+11-29 14:07:32.797   251   317 E RILD2   : SecGetFd: GetFd -1
+11-29 14:07:32.797   251   317 E RILD2   : GetMtuFromApnInfoXml(): Open filed /data/user_de/0/com.android.providers.telephony/databases/apninfo.xml
+11-29 14:07:32.802   251   317 E RILD2   : SecGetFd: GetFd -1
+11-29 14:07:32.802   251   317 E RILD2   : LoadForceFdPreference(): Open filed /data/user_de/0/com.android.phone/shared_prefs/fdormancy.preferences_name.xml
+11-29 14:07:32.802   251   317 E RILD2   : SecGetFd: GetFd -1
+11-29 14:07:32.802   251   317 E RILD2   : LoadFdTimeFromXml(): Open filed /data/user_de/0/com.android.providers.telephony/databases/fastdormancy.xml
+11-29 14:07:32.802   251   317 E RILD2   : LoadFdSetting(): Failed to query DB.
+11-29 14:07:34.736   251   317 E RILD2   : DoGetSmscAddress():__
+11-29 14:07:34.736   251   368 E RILD2   : ProcessSingleIpcMessageReceived() - There is no IpcHistoryRecord
+11-29 14:07:34.738   251   317 E RILD2   : OnGetSmscAddressDone():__
+11-29 14:07:34.738   251   317 E RILD2   : GetDigitStr(): index 8 - upper digit 15 is larger than 9
+11-29 14:07:34.738   251   317 E RILD2   : SMSC: <digits>
+11-29 14:07:34.738   251   317 E RILD2   : DoGetSmscAddress():__
+11-29 14:07:34.741   251   317 E RILD2   : OnGetSmscAddressDone():__
+11-29 14:07:34.741   251   317 E RILD2   : GetDigitStr(): index 8 - upper digit 15 is larger than 9
+11-29 14:07:34.741   251   317 E RILD2   : SMSC: <digits>
+11-29 14:07:47.459   251   368 E RILD2   : Data call end reason(/0)
+11-29 14:07:47.478   251   317 E RILD2   : ReadPacketsFromIfaces(): SecReadPacketBytes failed
+11-29 14:08:17.829   250   375 E RILD    : nv::ProcessOpenFile: open failed No such file or directory(2)
+11-29 14:08:17.832   250   375 E RILD    : ProcessSingleIpcMessageReceived() - There is no IpcHistoryRecord
+RC=0
+
+CMD: sh -c dmesg | grep -a -E "Service '(cpboot-daemon|ril-daemon|ril-daemon1)'" | tail -n 12
+RC=0
+
+M112M5_REGRESSION
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: sh -c timeout 15 runuser -u phablet -- env XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus pactl list short sinks | grep -E 'primary'
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/getprop init.svc.vendor.audio-hal
+running
+RC=0
+M112M5_CALIBRATION matches the stock record (value not printed)
+
+CMD: sh -c nmcli -t -f DEVICE,STATE dev | head -n 6; ls /sys/class/bluetooth
+lo:connected (externally)
+ril_1:disconnected
+wlan0:disconnected
+p2p-dev-wlan0:disconnected
+ril_0:unavailable
+usb0:unmanaged
+RC=0
+
+CMD: sh -c dmesg | grep -c -E 'Unable to handle|SError|Internal error|BUG:|WARNING:'
+76
+RC=0
+
+CMD: sh -c dmesg | grep -a -E 'Unable to handle|SError|Internal error|BUG:|WARNING:' | head -n 20
+[    0.000000] WARNING: x1-x3 nonzero in violation of boot protocol:
+[    0.123075] WARNING: CPU: 7 PID: 1 at drivers/iommu/iommu.c:612 __iommu_probe_device+0x1b4/0x464
+[    0.490797] WARNING: CPU: 7 PID: 1 at drivers/iommu/iommu.c:612 __iommu_probe_device+0x1b4/0x464
+[   19.445462] initrd: WARNING: Didn't find a device name. Is the Android system image mounted correctly?
+[   43.239854] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Interface "org.freedesktop.Telepathy.Protocol.Interface.Addressing" plugged
+[   43.251522] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Protocol "ofono" added to CM
+[   43.252260] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Registering protocol "ofono" at path "/org/freedesktop/Telepathy/ConnectionManager/ofono/ofono" for CM "/org/freedesktop/Telepathy/ConnectionManager/ofono" at bus name "org.freedesktop.Telepathy.ConnectionManager.ofono"
+[   43.254446] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Registered object "/org/freedesktop/Telepathy/ConnectionManager/ofono/ofono" at bus name "org.freedesktop.Telepathy.ConnectionManager.ofono"
+[   43.255166] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Registering CM "/org/freedesktop/Telepathy/ConnectionManager/ofono" at bus name "org.freedesktop.Telepathy.ConnectionManager.ofono"
+[   43.256295] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Registered object "/org/freedesktop/Telepathy/ConnectionManager/ofono" at bus name "org.freedesktop.Telepathy.ConnectionManager.ofono"
+[   43.385070] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Interface "org.freedesktop.Telepathy.Connection.Interface.Requests" plugged
+[   43.385299] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Interface "org.freedesktop.Telepathy.Connection.Interface.SimplePresence" plugged
+[   43.385429] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Interface "com.lomiri.Telephony.EmergencyMode" plugged
+[   43.385583] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Interface "com.lomiri.Telephony.Voicemail" plugged
+[   43.386211] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Interface "com.lomiri.Telephony.USSD" plugged
+[   43.391099] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Interface "org.freedesktop.Telepathy.Connection.Interface.Contacts" plugged
+[   43.391400] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: cmName:  "ofono"  escapedProtocolName:  "ofono"  name: "connection_<redacted>"
+[   43.391581] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: busName:  "org.freedesktop.Telepathy.Connection.ofono.ofono.connection_<redacted>"  objectName:  "/org/freedesktop/Telepathy/Connection/ofono/ofono/connection_<redacted>"
+[   43.391743] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Connection: registering interfaces  at  Tp::DBusObject(0xaaaadd1200c0)
+[   43.399110] org.freedesktop.Telepathy.ConnectionManager.ofono[2820]: tp-qt 0.9.8 DEBUG: Registered object "/org/freedesktop/Telepathy/Connection/ofono/ofono/connection_<redacted>" at bus name "org.freedesktop.Telepathy.Connection.ofono.ofono.connection_<redacted>"
+RC=0
+M112M5_EFS_HASH equal across the session (value not printed)
+
+M112M5_DONE

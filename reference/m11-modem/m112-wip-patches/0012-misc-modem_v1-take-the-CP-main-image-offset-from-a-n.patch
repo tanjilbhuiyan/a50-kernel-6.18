@@ -1,0 +1,118 @@
+From 7bf51dd06dbe5121d5583d72fcc7db5fcf278101 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 20:04:05 +0600
+Subject: [PATCH] misc: modem_v1: take the CP main image offset from a named DT
+ property
+
+4.14 read the CP MAIN image offset in the boot region as a fake
+zero-size reg (stock DTBO mif_pdata: reg = <0x0 0x10000 0x0>) through
+platform_get_resource(). The 6.18 DT has no such reg, so syscp_info was
+NULL and shmem_xmit_boot() oopsed when cbd sent the BOOT stage
+(M11.2 M4). Read samsung,cp-main-offset (default 0x10000, the stock
+value: TOC MAIN m_off 0x40010000 - BOOT 0x40000000) into a u32.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I58c689ee78c716a20bb50f55888aff3a825089d6
+---
+ .../boot/dts/exynos/exynos9610-a50-sysmmu.dts   |  4 +++-
+ drivers/misc/modem_v1/link_device_memory.h      |  2 +-
+ drivers/misc/modem_v1/link_device_shmem.c       | 17 ++++++++++-------
+ 3 files changed, 14 insertions(+), 9 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index 7c733048d..0c4ab876b 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -635,13 +635,15 @@ mcu_ipc_cp: mailbox@11920000 {
+  * Shannon SS310AP modem interface (M11, modem_v1): stock DTBO 5 mif_pdata
+  * (fragment@model) verbatim except the interrupt specifier, the PMU syscon
+  * for the CP power sequences, the board-revision GPIOs from the second stock
+- * fragment, and no placeholder reg. 22 io_device children = the stock
++ * fragment, and samsung,cp-main-offset instead of the stock zero-size reg. 22 io_device children = the stock
+  * /dev/umts_*, multipdp and rmnet devices.
+  */
+ / {
+ 	mif_pdata {
+ 		compatible = "sec_modem,modem_pdata";
+ 		samsung,pmu-syscon = <&pmu_system_controller>;
++		/* CP MAIN image offset in the boot region (stock: reg = <0x0 0x10000 0x0>) */
++		samsung,cp-main-offset = <0x10000>;
+ 		/* board revision for the CP (stock fragment: gpg3 2..5) */
+ 		gpios = <&gpg3 2 GPIO_ACTIVE_HIGH>, <&gpg3 3 GPIO_ACTIVE_HIGH>,
+ 			<&gpg3 4 GPIO_ACTIVE_HIGH>, <&gpg3 5 GPIO_ACTIVE_HIGH>;
+diff --git a/drivers/misc/modem_v1/link_device_memory.h b/drivers/misc/modem_v1/link_device_memory.h
+index 2e1cb82e0..e8d1cf463 100644
+--- a/drivers/misc/modem_v1/link_device_memory.h
++++ b/drivers/misc/modem_v1/link_device_memory.h
+@@ -332,7 +332,7 @@ struct mem_link_device {
+ 	 * (u32 *) syscp_alive[1] = CP Reserved Size
+ 	 * (u32 *) syscp_alive[2] = Shared Mem Size
+ 	 */
+-	struct resource *syscp_info;
++	u32 cp_main_offset;
+ 
+ 	/**
+ 	 * Actual logical IPC devices (for IPC_MAP_FMT, IPC_MAP_NORM_RAW...)
+diff --git a/drivers/misc/modem_v1/link_device_shmem.c b/drivers/misc/modem_v1/link_device_shmem.c
+index 23d70412e..b2fa057e6 100644
+--- a/drivers/misc/modem_v1/link_device_shmem.c
++++ b/drivers/misc/modem_v1/link_device_shmem.c
+@@ -12,6 +12,7 @@
+  *
+  */
+ 
++#include <linux/of.h>
+ #include <linux/irq.h>
+ #include <linux/time.h>
+ #include <linux/interrupt.h>
+@@ -2151,7 +2152,6 @@ static int shmem_xmit_boot(struct link_device *ld, struct io_device *iod,
+ 		     unsigned long arg)
+ {
+ 	struct mem_link_device *mld = to_mem_link_device(ld);
+-	struct resource *cpmem_info = mld->syscp_info;
+ 	void __iomem *dst;
+ 	void __user *src;
+ 	int err;
+@@ -2189,10 +2189,8 @@ static int shmem_xmit_boot(struct link_device *ld, struct io_device *iod,
+ 	dst = (void __iomem *)(v_base + mf.m_offset);
+ 	src = (void __user *)((unsigned long)mf.binary);
+ 
+-	if (mf.m_offset == (u32)cpmem_info->start)
+-	{
++	if (mf.m_offset == mld->cp_main_offset)
+ 		mld->cp_binary_size = mf.size;
+-	}
+ 
+ 	err = copy_from_user(dst, src, mf.len);
+ 	if (err) {
+@@ -2224,11 +2222,10 @@ unsigned long shmem_calculate_CRC32(const unsigned char *buf, unsigned long len)
+ void shmem_check_modem_binary_crc(struct link_device *ld)
+ {
+ 	struct mem_link_device *mld = to_mem_link_device(ld);
+-	struct resource *cpmem_info = mld->syscp_info;
+ 	unsigned char * data;
+ 	unsigned long CRC;
+ 
+-	data = (unsigned char *)mld->boot_base + (u32)cpmem_info->start;
++	data = (unsigned char *)mld->boot_base + mld->cp_main_offset;
+ 
+ 	CRC = shmem_calculate_CRC32(data, mld->cp_binary_size);
+ 
+@@ -3839,7 +3836,13 @@ struct link_device *shmem_create_link_device(struct platform_device *pdev)
+ 	if (!mld->pktlog)
+ 		mif_err("packet log device create fail\n");
+ 
+-	mld->syscp_info = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++	/*
++	 * Offset of the CP MAIN image in the boot region. 4.14 read it as a fake zero-size "reg" (stock DTBO:
++	 * <0x0 0x10000 0x0>); on 6.18 it is a named property.
++	 */
++	if (of_property_read_u32(pdev->dev.of_node, "samsung,cp-main-offset", &mld->cp_main_offset))
++		mld->cp_main_offset = 0x10000;
++	mif_info("CP main offset 0x%x\n", mld->cp_main_offset);
+ 
+ 	/* register reboot notifier */
+ 	mld->reboot_nb.notifier_call = shm_reboot_notifier;
+-- 
+2.56.1
+

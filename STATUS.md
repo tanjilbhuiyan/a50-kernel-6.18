@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M11.2: M2r umts nodes; M2s by-name links; M3 EFS RAM copy -> cbd "NV validation done"; M4 (radio read-only device-policy exception) running under standing owner authorization)
+Updated: 2026-11-29 (M11.2 done: CP online on 6.18 (M5), cbd/rild running; next M11.3 needs the owner with the SIM)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,7 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-11-29, M10 done; M11 not started)
+## RESUME HERE (2026-11-29, M11.2 done; next M11.3)
 - **M10 closed 2026-11-29.** `tasks/M10.4-audio-integration.md` done; log `log/2026-11-26-M10.4-audio-integration.md`.
   - S6: speaker heard via `paplay`; microphone via `parecord` (-57 dBFS ambient, not hiss).
   - Earpiece audible in M10.3; headset/mic paths recorded vs stock.
@@ -41,13 +41,24 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   - **ADR-0011:** the modem gets a RAM copy of its six EFS files from a transient read-only mount; EFS is never
     written.
   - Port boundary and boot plan M1-M3 written. M11.1 closed.
-- **M11.2 in progress** (`log/2026-11-29-M11.2-modem-ipc.md`): WIP `src/m11/wip-kernel` `a50-m11-wip` (mcu_ipc/shm_ipc
-  import, port, DT, defconfig) and modem_v1 (import, port incl. 9610 CP PMU sequences, mif_pdata DT, defconfig), builds and
-  links. **M1 passed** (mailbox + CP shmem probe, bootloader CP memory map MEM0 verified, no regressions). **Prepared M2:**
-  `tools/m11/run_m112m2.sh 192.168.0.171` after "present, flash M2" (cbd attempts a CP boot; NV expected to fail until M3;
-  stock EFS names listed). **M2:** probe aborted at the ACPM log window (no umts devices); cbd: NV TIMEOUT, umts_boot0
-  open fail. **Prepared M2r** (ACPM window optional): `tools/m11/run_m112m2r.sh 192.168.0.171`. M3 (I7 runtime) to be
-  rebuilt on M2r. ADR-0012 accepted: the RAM copy also takes `.nv_data.bak`, `.nv_data.bak.md5`, `.nv_state`.
+- **M11.2 done 2026-11-29** (`log/2026-11-29-M11.2-modem-ipc.md`, `tasks/M11.2-modem-ipc-core.md`):
+  - **CP online on 6.18 (boot test M5):** `s337ap->state changed (BOOTING -> ONLINE)`, `cbd: Boot up process done!!!`.
+    cbd, rild and rild1 are running; rild holds `umts_ipc0`/`umts_rfs0`, rild1 holds `umts_ipc1`; `rmnet4` is open.
+    No faults or regressions; EFS hash unchanged; stock restored, fsck clean.
+  - Path there: M1 mailbox/shmem → M2 ACPM window → M2r umts nodes → M2s DT `boot_devices` (by-name links) →
+    M3 ADR-0011/0012 EFS RAM copy (`NV validation done`) → M4 device-policy radio exception (oops) →
+    M5 `samsung,cp-main-offset`.
+  - **Source:** clean WIP `src/m11/wip-kernel` `a50-m11-wip` = `a50-audio` `7e7c6cd6c` + 12 commits
+    (`reference/m11-modem/m112-wip-patches/0001-0012`). Full build OK; modem_v1 has 41 style warnings (mcu_ipc 0).
+  - **Test images:** `src/m10/boot-m112m5.img` / `dt-m112m5.img` (branch `a50-m11-m5-test` + I8 runtime;
+    `tools/m11/build_m112m5.py`, `run_m112m5.sh`).
+  - **I8 runtime** (`tools/m11/make_i8_runtime.py`): I6 + `a50-modem-efs.service` (ADR-0011/0012) + device policy
+    `tools/m11/prepare_policy.sh` (allowlist: all char devices, read+mknod of the audited radio partition only).
+- **Next: M11.3** (RIL/ofono, S7: LTE registration, one call, one SMS). The owner provides the SIM and places/answers
+  the call and SMS. The ofono/telepathy stack already starts on M5. Open: `umts_cass` unopened; M5 radio logs were not
+  examined (privacy filter). The standing flash authorization ended with M11.2 (owner: "stop after completing current
+  task").
+- **Phone:** stock, verified after M5 (pre-flight passed, fsck clean, calibration matches). **No test active.**
 
 ## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,
