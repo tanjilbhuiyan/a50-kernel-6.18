@@ -30,6 +30,11 @@ ssh -o BatchMode=yes -o ConnectTimeout=6 root@"$ip" \
     'nmcli -t -f NAME con show; grep -h "^ssid=" /etc/NetworkManager/system-connections/* 2>/dev/null | cut -d= -f2-' \
     | grep -v -E '^(lo|ril_[0-9]+|rndis0|)$' | sort -u > "$raw/.redact" || exit 1
 chmod 600 "$raw/.redact"; echo "redaction terms: $(wc -l < "$raw/.redact")"
+# Read-only: names (incl. hidden) of the stock EFS entries, for the ADR-0011 file list (M3). Never contents.
+ssh -o BatchMode=yes -o ConnectTimeout=6 root@"$ip" \
+    "lxc-attach -n android -- /system/bin/sh -c 'ls -la /mnt/vendor/efs' | awk '{print \$1, \$3, \$4, \$5, \$NF}'" \
+    > "$raw/stock-efs-names.txt" 2>&1
+echo "stock EFS entries listed: $(grep -c . "$raw/stock-efs-names.txt") (names/owners/sizes only)"
 options=(-o BatchMode=yes -o ConnectTimeout=6 -o ServerAliveInterval=5
     -o ServerAliveCountMax=2 -o StrictHostKeyChecking=yes -o HostKeyAlias=192.168.0.171)
 python3 -I tools/m54/watch_ssh.py "$raw/ssh.txt" 260 > "$raw/watch.txt" 2>&1 &

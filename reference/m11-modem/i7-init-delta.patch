@@ -1,0 +1,28 @@
+--- halium-init-runtime (I6)
++++ halium-init-runtime (I7)
+@@ -440,6 +440,25 @@
+ After=a50-efs-addresses.service
+ A50M94_UNIT
+ done
++# M11.2 I7 (ADR-0011): RAM copy of the modem EFS files for cbd/rild, from a transient read-only EFS mount.
++mkdir -p "${rootmnt}/run/a50-m11" "${rootmnt}/run/systemd/system/lxc-android-config.service.d"
++busybox cp /a50/m11/efs_modem_copy.sh "${rootmnt}/run/a50-m11/"
++cat > "${rootmnt}/run/systemd/system/a50-modem-efs.service" <<'A50M11_UNIT'
++[Unit]
++Description=A50 6.18: RAM copy of the modem EFS files from read-only EFS (ADR-0011)
++DefaultDependencies=no
++After=mount-android-partitions.service
++Before=lxc-android-config.service
++[Service]
++Type=oneshot
++RemainAfterExit=yes
++ExecStart=/bin/sh /run/a50-m11/efs_modem_copy.sh
++A50M11_UNIT
++cat > "${rootmnt}/run/systemd/system/lxc-android-config.service.d/91-a50-modem-efs.conf" <<'A50M11_UNIT'
++[Unit]
++Wants=a50-modem-efs.service
++After=a50-modem-efs.service
++A50M11_UNIT
+ exec busybox switch_root ${rootmnt} ${init} "$@" </dev/null >/dev/kmsg 2>&1
+ echo "Something went badly wrong in the initramfs."
+ panic "Please file a bug on initramfs-tools."
