@@ -1,0 +1,138 @@
+
+CMD: uname -r
+6.18.33-a50-diag+
+RC=0
+
+CMD: sh -c zcat /proc/config.gz 2>/dev/null | grep -E "MCU_IPC|SHM_IPC|COMPAT_32BIT_TIME"
+CONFIG_COMPAT_32BIT_TIME=y
+CONFIG_MCU_IPC=y
+# CONFIG_MCU_IPC_TEST is not set
+CONFIG_SHM_IPC=y
+RC=0
+
+CMD: cat /proc/uptime
+150.93 1030.41
+RC=0
+
+M112M1_PROBE
+
+CMD: sh -c dmesg | grep -a -i -E 'mcu_ipc|shm_ipc|shmem|cp_mem|CP memory map|cp_boot_offset|table_id_ver|bin_count|dram_size|IPC:|VSS|CP shared memory|paddr=|zmb_off|acpm_base|modem|11920000' | grep -v -i -E 'mali' | head -n 60
+[    0.000000] OF: reserved mem: 0x00000000ed000000..0x00000000f59fffff (141312 KiB) nomap non-reusable modem_if@ed000000
+[    0.130012] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe start.
+[    0.130097] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe done.
+[    0.130279] shm_ipc cp-shmem: shm_probe: shmem driver init
+[    0.130289] shm_ipc cp-shmem: CP shared memory 0xed000000 (+0x8a00000)
+[    0.130300] shm_ipc cp-shmem: cp_boot_offset: 0x320
+[    0.130311] shm_ipc cp-shmem: CP memory map verification: PASS!
+[    0.130318] shm_ipc cp-shmem: table_id_ver: MEM0
+[    0.130323] shm_ipc cp-shmem: bin_count: 4
+[    0.130329] shm_ipc cp-shmem: cp dram_size: 0x07900000
+[    0.130334] shm_ipc cp-shmem: ext_mem_size: 0x01100000
+[    0.130341] shm_ipc cp-shmem: VSS: 0x07900000: 0x00700000
+[    0.130347] shm_ipc cp-shmem: IPC: 0x08000000: 0x00800000
+[    0.130353] shm_ipc cp-shmem: VSS PARAM: 0x08800000: 0x00200000
+[    0.130360] shm_ipc cp-shmem: LOG: 0x08A00000: 0x01E00000
+[    0.130366] shm_ipc cp-shmem: paddr=0xED000000, total_size=0x08A00000, ipc_off=0x08000000, ipc_size=0x00800000, cp_size=0x07900000, vss_size=0x00700000
+[    0.130376] shm_ipc cp-shmem: zmb_off=0x00000000, zmb_size=0x00000000
+[    0.130382] shm_ipc cp-shmem: acpm_base=0x00000000, acpm_size=0x00000000
+[    0.482907] ashmem_rust: Using Rust implementation.
+[    0.491877] samsung-abox 14a50000.abox: no modem: zeroed VSS scratch 0x00000008fc500000 (0x1000000 + 0x100000)
+[    0.496771] samsung-abox-synchronized-ipc 14a50000.abox:synchronized-ipc: TFA external DSP transport ready (8 KiB windows)
+[   31.323442] mif: cbd: main: SS310 modem
+[   31.323509] mif: cbd: main: boot SHMEM link
+[   31.323571] mif: cbd: main: main SHMEM link
+[   31.327102] mif: cbd: main: Modem type = 12
+[   31.329065] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   31.329176] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   37.341970] mif: cbd: main: Modem type = 12
+[   37.342160] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   37.342177] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   43.349005] mif: cbd: main: Modem type = 12
+[   43.349404] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   43.349420] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   49.358212] mif: cbd: main: Modem type = 12
+[   49.358558] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   49.358599] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   55.375644] mif: cbd: main: Modem type = 12
+[   55.375811] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   55.375828] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   61.383425] mif: cbd: main: Modem type = 12
+[   61.383580] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   61.383595] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   67.388408] mif: cbd: main: Modem type = 12
+[   67.388580] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   67.388597] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   73.393327] mif: cbd: main: Modem type = 12
+[   73.393499] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   73.393515] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   79.398416] mif: cbd: main: Modem type = 12
+[   79.398594] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   79.398609] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   85.403534] mif: cbd: main: Modem type = 12
+[   85.403823] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   85.403843] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   91.408690] mif: cbd: main: Modem type = 12
+[   91.408886] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   91.408901] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+[   97.414217] mif: cbd: main: Modem type = 12
+[   97.414414] mif: cbd: start_shannon310_boot: BOOT link SHMEM
+[   97.414430] mif: cbd: start_shannon310_boot: MAIN link SHMEM
+RC=0
+
+CMD: sh -c ls /sys/bus/platform/drivers/mcu_ipc /sys/bus/platform/drivers/shm_ipc 2>&1
+/sys/bus/platform/drivers/mcu_ipc:
+11920000.mailbox
+uevent
+
+/sys/bus/platform/drivers/shm_ipc:
+cp-shmem
+uevent
+RC=0
+
+CMD: sh -c grep -i -E "mcu_ipc|11920000" /proc/interrupts
+ 75:          0          0          0          0          0          0          0          0 GIC-0  72 Level     11920000.mailbox
+RC=0
+
+CMD: sh -c grep -i -E "ed000000|modem" /proc/iomem; grep -E "^ *[0-9a-f]+-[0-9a-f]+ : reserved" /proc/iomem | head -n 0
+ed000000-f77fffff : reserved
+RC=0
+
+M112M1_REGRESSION
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: sh -c timeout 15 runuser -u phablet -- env XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus pactl list short sinks | grep -E 'primary|fast'
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+2	sink.fast	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/getprop init.svc.vendor.audio-hal
+running
+RC=0
+M112M1_CALIBRATION matches the stock record (value not printed)
+
+CMD: sh -c grep -E "^N:" /proc/bus/input/devices | head -n 12; nmcli -t -f DEVICE,STATE dev | head -n 4; ls /sys/class/bluetooth
+N: Name="MELFAS MIP4 Touchscreen"
+N: Name="gpio-keys"
+N: Name="Hall sensors"
+lo:connected (externally)
+wlan0:disconnected
+p2p-dev-wlan0:disconnected
+usb0:unmanaged
+RC=0
+
+CMD: sh -c dmesg | grep -c -E 'Unable to handle|SError|Internal error|BUG:|WARNING:'
+4
+RC=0
+
+CMD: sh -c dmesg | grep -a -E 'Unable to handle|SError|Internal error|BUG:|WARNING:' | head -n 20
+[    0.000000] WARNING: x1-x3 nonzero in violation of boot protocol:
+[    0.120499] WARNING: CPU: 7 PID: 1 at drivers/iommu/iommu.c:612 __iommu_probe_device+0x1b4/0x464
+[    0.484882] WARNING: CPU: 7 PID: 1 at drivers/iommu/iommu.c:612 __iommu_probe_device+0x1b4/0x464
+[   18.939606] initrd: WARNING: Didn't find a device name. Is the Android system image mounted correctly?
+RC=0
+
+M112M1_DONE

@@ -1,0 +1,30 @@
+From 488f1f54a5875b2ec6eded2422dd5415459009a9 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 29 Nov 2026 11:54:35 +0600
+Subject: [PATCH] misc: modem_v1: do not build the 4.14 memory-link debug
+ helpers
+
+link_device_memory_debug.c was built whenever DEBUG_KERNEL was set; it
+is unported 4.14 debug code and nothing in the A50 build uses it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I0eea0f8832c7dc972b1886026825bbd5bb1777b9
+---
+ drivers/misc/modem_v1/Makefile | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/drivers/misc/modem_v1/Makefile b/drivers/misc/modem_v1/Makefile
+index e96b08651..53f3d25a7 100644
+--- a/drivers/misc/modem_v1/Makefile
++++ b/drivers/misc/modem_v1/Makefile
+@@ -15,7 +15,6 @@ obj-$(CONFIG_LINK_DEVICE_SHMEM) += link_device_shmem.o \
+ 				   link_device_memory_sbd.o \
+ 				   modem_notifier.o
+ 
+-obj-$(CONFIG_DEBUG_KERNEL)	+= link_device_memory_debug.o
+ 
+ obj-$(CONFIG_UMTS_MODEM_SS310AP) += modem_ctrl_ss310ap.o modem_pmucal.o
+ 
+-- 
+2.56.1
+
