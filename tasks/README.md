@@ -73,5 +73,5 @@ later milestones get tickets when we reach them (evidence first, Rule 1).
 | M10.4 | Audio integration and M10 DoD (S6) | yes | M10.3 | done (log/2026-11-26-M10.4-audio-integration.md; M10 DoD met, ADR-0005 retired, reproduce/m10-audio; A2DP re-check C7 deferred by owner) |
 | M11.1 | Modem source, firmware and consumer contract (incl. EFS decision) | yes (read-only) | M10 | done (log/2026-11-29-M11.1-modem-contract.md; ADR-0011) |
 | M11.2 | Shannon CP IPC core (mcu_ipc, shm_ipc, modem_v1) on 6.18 | build no / test yes | M11.1 | done (log/2026-11-29-M11.2-modem-ipc.md; CP online, M5) |
-| M11.3 | RIL and ofono: LTE registration, one call, one SMS (S7) | yes | M11.2 | todo |
+| M11.3 | RIL and ofono: LTE registration, one call, one SMS (S7) | yes | M11.2 | in-progress |
 | M11.4 | Modem integration and M11 DoD (S7) | yes | M11.3 | todo |

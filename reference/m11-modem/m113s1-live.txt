@@ -1,0 +1,418 @@
+
+M113S1_STATE_120
+
+CMD: cat /proc/uptime
+120.59 790.92
+RC=0
+
+CMD: systemctl show ofono.service -p ActiveState -p NRestarts -p ExecMainStartTimestampMonotonic
+NRestarts=0
+ExecMainStartTimestampMonotonic=31517361
+ActiveState=active
+RC=0
+running
+running
+running
+
+CMD: sh -c dmesg | grep -a -E 'state changed|Boot up process done|cp_crash|CRASH|OFFLINE' | tail -n 8
+[   33.187306] mif: io_dev_modem_state_changed: s337ap->state changed (OFFLINE -> BOOTING)
+[   33.990499] mif: io_dev_modem_state_changed: s337ap->state changed (BOOTING -> ONLINE)
+[   33.996793] mif: cbd: main: Boot up process done!!!
+RC=0
+== modem /ril_1
+'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'>
+'Interfaces': <['RadioSettings', 'NetworkMonitor', 'IpMultimediaSystem', 'SupplementaryServices', 'NetworkRegistration', 'CallSettings', 'CallVolume', 'CellBroadcast', 'SimToolkit', 'Phonebook', 'ConnectionManager', 'SmartMessaging', 'PushNotification', 'MessageManager', 'CallBarring', 'CallForwarding', 'NetworkTime', 'SmsHistory', 'SimAuthentication', 'MessageWaiting', 'AllowedAccessPoints', 'VoiceCallManager', 'SimManager', 'org.nemomobile.ofono.CellInfo', 'org.nemomobile.ofono.SimInfo']>
+  sim: 'Present': <true> 'PinRequired': <'none'>
+  netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'lte'> 'Name': <'Grameenphone'> 'Strength': <byte 0x24>
+  data: 'Attached': <true> 'Bearer': <'none'> 'RoamingAllowed': <false> 'Powered': <true>
+  calls:
+
+M113S1_READY (owner: call and SMS now)
+T=121.33 'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'> | sim: 'Present': <true> 'PinRequired': <'none'> | netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'lte'> 'Name': <'Grameenphone'> | calls: |
+T=357.49 'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'> | sim: 'Present': <true> 'PinRequired': <'none'> | netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'lte'> 'Name': <'Grameenphone'> | calls: 'State': <'dialing'> |
+T=360.76 'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'> | sim: 'Present': <true> 'PinRequired': <'none'> | netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'gsm'> 'Name': <'Grameenphone'> | calls: 'State': <'dialing'> |
+T=364.00 'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'> | sim: 'Present': <true> 'PinRequired': <'none'> | netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'gsm'> 'Name': <'Grameenphone'> | calls: 'State': <'alerting'> |
+T=370.47 'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'> | sim: 'Present': <true> 'PinRequired': <'none'> | netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'gsm'> 'Name': <'Grameenphone'> | calls: 'State': <'active'> |
+
+M113S1_CALL_ACTIVE_SNAPSHOT T=370.48
+/proc/asound/card0/pcm10c/sub0/status state: RUNNING
+/proc/asound/card0/pcm11c/sub0/status state: RUNNING
+/proc/asound/card0/pcm4p/sub0/status state: RUNNING
+[    0.159074] shm_ipc cp-shmem: VSS PARAM: 0x08800000: 0x00200000
+[    0.159135] shm_ipc cp-shmem: paddr=0xED000000, total_size=0x08A00000, ipc_off=0x08000000, ipc_size=0x00800000, cp_size=0x07900000, vss_size=0x00700000
+[    0.160405] mif: shmem_create_link_device: vss_base=(____ptrval____)
+[    0.160609] clean_vss_magic_code: set vss magic code as 0
+[    0.540604] samsung-abox 14a50000.abox: no modem: zeroed VSS scratch 0x00000008fc500000 (0x1000000 + 0x100000)
+[    0.592044] samsung-abox 14a50000.abox: Direct firmware load for calliope_sram.bin failed with error -2
+[    0.987874] samsung_abox_log_late_initcall
+[    0.987888] samsung_abox_late_initcall
+[   23.112374] samsung-abox 14a50000.abox: calliope_dram.bin is loaded
+[   23.159263] samsung-abox 14a50000.abox: Calliope is ready to sing (version:rSK1)
+[   32.474889] mif: cbd: prepare_boot_args: toc[3].name = VSS, b_off=0x021fa6a0, m_off=0x47900000, size=0x0056e808
+[   32.475032] mif: cbd: build_std_dload_control: stage=3, name:VSS b_off=0x021fa6a0, m_offset=0x07900000 b_size=0x0056e808
+0	sink.fake.sco	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+2	sink.fast	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+0	sink.fake.sco.monitor	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+1	source.fake.sco	module-null-source.c	s16le 1ch 8000Hz	SUSPENDED
+2	sink.primary-out.monitor	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+3	sink.fast.monitor	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+4	source.primary-in	module-droid-card.c	s16le 2ch 44100Hz	SUSPENDED
+M113S1_CALL_SNAPSHOT_END
+T=425.73 'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'> | sim: 'Present': <true> 'PinRequired': <'none'> | netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'lte'> 'Name': <'Grameenphone'> | calls: |
+
+M113S1_SIGNALS
+SIG 46.94 NameAcquired
+SIG 46.96 NameLost
+SIGARG 46.99 Status
+SIGARG 47.01 registered
+SIGARG 47.02 Technology
+SIGARG 47.03 lte
+SIG 47.05 NetworkTimeChanged
+SIGARG 47.06 Attached
+SIGARG 47.08 Online
+SIGARG 47.10 Powered
+SIGARG 47.12 Online
+SIGARG 47.14 Powered
+SIGARG 47.17 Online
+SIGARG 47.18 Powered
+SIGARG 47.20 Online
+SIGARG 47.21 Powered
+SIGARG 47.24 Online
+SIGARG 47.25 Powered
+SIGARG 47.26 Online
+SIGARG 47.27 Powered
+SIG 47.28 AddMatch
+SIG 47.30 'NameOwnerChanged',arg0=':1.82'"
+SIGARG 47.33 Online
+SIGARG 47.35 Powered
+SIGARG 47.36 Online
+SIGARG 47.37 Powered
+SIGARG 47.38 Online
+SIGARG 47.40 Powered
+SIGARG 47.42 Online
+SIGARG 47.44 Powered
+SIGARG 47.46 Online
+SIGARG 47.48 Powered
+SIGARG 47.50 Online
+SIGARG 47.51 Powered
+SIGARG 47.53 Online
+SIGARG 47.56 Powered
+SIGARG 47.57 Online
+SIGARG 47.58 Powered
+SIGARG 47.59 Online
+SIGARG 47.61 Powered
+SIGARG 47.62 Online
+SIGARG 47.65 Powered
+SIGARG 47.66 Online
+SIGARG 47.67 Powered
+SIGARG 47.69 Online
+SIGARG 47.70 Powered
+SIGARG 47.72 Online
+SIGARG 47.74 Powered
+SIGARG 47.76 Online
+SIGARG 47.77 Powered
+SIGARG 47.80 Online
+SIGARG 47.83 Powered
+SIGARG 47.85 Online
+SIGARG 47.87 Powered
+SIGARG 47.89 Online
+SIGARG 47.91 Powered
+SIGARG 47.94 Online
+SIGARG 47.95 Powered
+SIGARG 47.96 Online
+SIGARG 47.98 Powered
+SIGARG 48.00 Online
+SIGARG 48.01 Powered
+SIGARG 48.02 Online
+SIGARG 48.04 Powered
+SIGARG 48.05 Online
+SIGARG 48.07 Powered
+SIGARG 48.09 Online
+SIGARG 48.10 Powered
+SIGARG 48.12 Online
+SIGARG 48.13 Powered
+SIGARG 48.14 Online
+SIGARG 48.15 Powered
+SIGARG 48.17 Online
+SIGARG 48.18 Powered
+SIGARG 48.19 Online
+SIGARG 48.20 Powered
+SIGARG 48.21 Online
+SIGARG 48.23 Powered
+SIGARG 48.25 Online
+SIGARG 48.26 Powered
+SIGARG 48.27 Online
+SIGARG 48.29 Powered
+SIGARG 48.30 Online
+SIGARG 48.32 Powered
+SIGARG 48.33 Online
+SIGARG 48.34 Powered
+SIGARG 48.35 Online
+SIGARG 48.37 Powered
+SIGARG 48.38 Online
+SIGARG 48.39 Powered
+SIGARG 48.40 Online
+SIGARG 48.42 Powered
+SIGARG 48.43 Online
+SIGARG 48.45 Powered
+SIGARG 48.47 Online
+SIGARG 48.48 Powered
+SIGARG 48.49 Online
+SIGARG 48.50 Powered
+SIGARG 48.51 Online
+SIGARG 48.52 Powered
+SIGARG 48.53 Online
+SIGARG 48.55 Powered
+SIGARG 48.56 Online
+SIGARG 48.57 Powered
+SIGARG 48.58 Online
+SIGARG 48.59 Powered
+SIGARG 48.60 Online
+SIGARG 48.61 Powered
+SIGARG 48.62 Online
+SIGARG 48.63 Powered
+SIGARG 48.65 Online
+SIGARG 48.67 Powered
+SIGARG 48.69 Online
+SIGARG 48.70 Powered
+SIGARG 48.72 Online
+SIGARG 48.74 Powered
+SIGARG 48.75 Online
+SIGARG 48.76 Powered
+SIGARG 48.77 Status
+SIGARG 48.79 registered
+SIGARG 48.81 Technology
+SIGARG 48.83 lte
+SIGARG 48.84 Online
+SIGARG 48.86 Powered
+SIGARG 48.87 Online
+SIGARG 48.88 Powered
+SIGARG 48.90 Online
+SIGARG 48.91 Powered
+SIGARG 48.93 Online
+SIGARG 48.95 Powered
+SIGARG 48.97 Online
+SIGARG 48.98 Powered
+SIGARG 49.00 Online
+SIGARG 49.01 Powered
+SIGARG 49.02 State
+SIGARG 49.04 Online
+SIGARG 49.06 Powered
+SIGARG 49.08 Online
+SIGARG 49.09 Powered
+SIGARG 49.11 Online
+SIGARG 49.13 Powered
+SIGARG 49.15 Online
+SIGARG 49.16 Powered
+SIGARG 49.18 Online
+SIGARG 49.19 Powered
+SIGARG 49.21 Online
+SIGARG 49.23 Powered
+SIGARG 49.25 Powered
+SIGARG 49.27 Online
+SIGARG 49.29 Powered
+SIGARG 49.31 Online
+SIGARG 49.33 Powered
+SIG 49.35 AddMatch
+SIG 49.36 'NameOwnerChanged',arg0=':1.91'"
+SIGARG 49.39 Online
+SIGARG 49.41 Powered
+SIGARG 49.44 Online
+SIGARG 49.46 Powered
+SIGARG 49.47 Status
+SIGARG 49.48 registered
+SIGARG 49.50 Technology
+SIGARG 49.51 lte
+SIGARG 49.52 Attached
+SIGARG 49.54 Powered
+SIGARG 121.32 Online
+SIGARG 121.34 Powered
+SIGARG 121.35 Online
+SIGARG 121.37 Powered
+SIGARG 121.39 Online
+SIGARG 121.40 Powered
+SIGARG 121.42 Online
+SIGARG 121.44 Powered
+SIGARG 121.45 Online
+SIGARG 121.47 Powered
+SIGARG 121.49 Online
+SIGARG 121.50 Powered
+SIGARG 121.51 Online
+SIGARG 121.53 Powered
+SIGARG 121.55 Online
+SIGARG 121.56 Powered
+SIGARG 121.58 Online
+SIGARG 121.60 Powered
+SIGARG 121.61 Online
+SIGARG 121.63 Powered
+SIGARG 121.64 Online
+SIGARG 121.65 Powered
+SIGARG 121.67 Online
+SIGARG 121.69 Powered
+SIGARG 121.71 Online
+SIGARG 121.73 Powered
+SIGARG 121.74 Online
+SIGARG 121.75 Powered
+SIGARG 121.76 Status
+SIGARG 121.77 Status
+SIGARG 121.78 registered
+SIGARG 121.80 Technology
+SIGARG 121.82 lte
+SIGARG 121.83 Attached
+SIGARG 121.84 Powered
+SIGARG 121.85 Attached
+SIGARG 121.86 Powered
+SIGARG 121.88 Online
+SIGARG 121.89 Powered
+SIGARG 121.90 Online
+SIGARG 121.91 Powered
+SIGARG 121.92 Online
+SIGARG 121.94 Powered
+SIGARG 121.95 Online
+SIGARG 121.97 Powered
+SIGARG 121.99 Online
+SIGARG 122.00 Powered
+SIGARG 122.02 Online
+SIGARG 122.03 Powered
+SIGARG 122.04 Status
+SIGARG 122.06 registered
+SIGARG 122.07 Technology
+SIGARG 122.09 lte
+SIGARG 122.11 Attached
+SIGARG 122.12 Powered
+SIGARG 122.14 Online
+SIGARG 122.15 Powered
+SIGARG 122.17 Online
+SIGARG 122.19 Powered
+SIGARG 122.21 Status
+SIGARG 122.23 registered
+SIGARG 122.25 Technology
+SIGARG 122.27 lte
+SIGARG 122.29 Attached
+SIGARG 122.31 Powered
+SIGARG 134.04 Online
+SIGARG 134.05 Powered
+SIGARG 134.07 Online
+SIGARG 134.09 Powered
+SIGARG 134.11 Status
+SIGARG 134.12 registered
+SIGARG 134.14 Technology
+SIGARG 134.16 lte
+SIGARG 134.18 Attached
+SIGARG 134.19 Powered
+SIGARG 134.20 Online
+SIGARG 134.22 Powered
+SIGARG 134.24 Online
+SIGARG 134.25 Powered
+SIGARG 134.26 Status
+SIGARG 134.28 registered
+SIGARG 134.29 Technology
+SIGARG 134.30 lte
+SIGARG 134.31 Attached
+SIGARG 134.32 Powered
+SIGARG 134.33 Online
+SIGARG 134.35 Powered
+SIGARG 134.36 Online
+SIGARG 134.37 Powered
+SIGARG 134.38 Status
+SIGARG 134.40 registered
+SIGARG 134.41 Technology
+SIGARG 134.43 lte
+SIGARG 134.44 Attached
+SIGARG 134.46 Powered
+SIGARG 134.47 Online
+SIGARG 134.48 Powered
+SIGARG 143.86 Online
+SIGARG 143.88 Powered
+SIGARG 143.89 Status
+SIGARG 143.90 registered
+SIGARG 143.92 Technology
+SIGARG 143.94 lte
+SIGARG 143.95 Attached
+SIGARG 143.97 Powered
+SIGARG 143.99 Online
+SIGARG 144.00 Powered
+SIGARG 144.02 Online
+SIGARG 144.03 Powered
+SIGARG 144.04 Status
+SIGARG 144.05 registered
+SIGARG 144.07 Technology
+SIGARG 144.09 lte
+SIGARG 144.10 Attached
+SIGARG 144.11 Powered
+SIGARG 144.13 Online
+SIGARG 144.14 Powered
+SIGARG 144.15 Online
+SIGARG 144.16 Powered
+SIGARG 144.18 Status
+SIGARG 144.20 registered
+SIGARG 144.21 Technology
+SIGARG 144.22 lte
+SIGARG 144.23 Attached
+SIGARG 144.25 Powered
+SIGARG 144.27 Online
+SIGARG 144.28 Powered
+SIGARG 144.29 Online
+SIGARG 144.30 Powered
+SIGARG 153.59 Status
+SIGARG 153.60 registered
+SIGARG 153.61 Technology
+SIGARG 153.62 lte
+SIGARG 153.63 Attached
+SIGARG 153.65 Powered
+SIGARG 153.66 Online
+
+M113S1_STATE_END
+
+CMD: systemctl show ofono.service -p ActiveState -p NRestarts
+NRestarts=0
+ActiveState=active
+RC=0
+running
+running
+running
+
+CMD: sh -c dmesg | grep -a -E "Service '(cpboot-daemon|ril-daemon|ril-daemon1)'" | tail -n 10
+RC=0
+
+CMD: sh -c dmesg | grep -a -E 'state changed|cp_crash|CRASH|OFFLINE|silent reset' | tail -n 10
+[   33.187306] mif: io_dev_modem_state_changed: s337ap->state changed (OFFLINE -> BOOTING)
+[   33.990499] mif: io_dev_modem_state_changed: s337ap->state changed (BOOTING -> ONLINE)
+RC=0
+== modem /ril_1
+'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'>
+'Interfaces': <['RadioSettings', 'NetworkMonitor', 'IpMultimediaSystem', 'SupplementaryServices', 'NetworkRegistration', 'CallSettings', 'CallVolume', 'CellBroadcast', 'SimToolkit', 'Phonebook', 'ConnectionManager', 'SmartMessaging', 'PushNotification', 'MessageManager', 'CallBarring', 'CallForwarding', 'NetworkTime', 'SmsHistory', 'SimAuthentication', 'MessageWaiting', 'AllowedAccessPoints', 'VoiceCallManager', 'SimManager', 'org.nemomobile.ofono.CellInfo', 'org.nemomobile.ofono.SimInfo']>
+  sim: 'Present': <true> 'PinRequired': <'none'>
+  netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'lte'> 'Name': <'Grameenphone'> 'Strength': <byte 0x2c>
+  data: 'Attached': <true> 'Bearer': <'none'> 'RoamingAllowed': <false> 'Powered': <true>
+  calls:
+
+M113S1_RIL
+
+CMD: sh -c journalctl -b -u ofono --no-pager -o cat | grep -a -i -E 'error|fail|warn|binder|radio|slot' | grep -v -i -E 'imei|imsi|iccid|msisdn|number' | tail -n 40
+ofonod[1691]: Initializing RIL binder transport plugin.
+Initializing RIL binder transport plugin.
+ofonod[1691]: pin retry query error PASSWORD_INCORRECT
+pin retry query error PASSWORD_INCORRECT
+ofonod[1691]: export_entries_one_storage_cb with ME failed
+export_entries_one_storage_cb with ME failed
+RC=0
+
+M113S1_REGRESSION
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=2
+SystemState=degraded
+RC=0
+
+CMD: lxc-attach -n android -- /system/bin/getprop init.svc.vendor.audio-hal
+running
+RC=0
+M113S1_CALIBRATION matches the stock record (value not printed)
+
+CMD: sh -c dmesg | grep -a -E 'Unable to handle|SError|Internal error|kernel BUG|Kernel panic' | head -n 20
+RC=0
+M113S1_EFS_HASH equal across the session (value not printed)
+
+M113S1_DONE

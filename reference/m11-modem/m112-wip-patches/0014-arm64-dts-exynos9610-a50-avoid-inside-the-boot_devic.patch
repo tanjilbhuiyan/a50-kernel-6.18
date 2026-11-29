@@ -1,0 +1,28 @@
+From 08f0c6e979189d2ed7558fee35613214e958f17a Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 30 Nov 2026 02:12:11 +0600
+Subject: [PATCH] arm64: dts: exynos9610-a50: avoid '/*' inside the
+ boot_devices comment
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Id5cd9af3bdc5cbfff5abecc060ba54ca12985b53
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 77a778e57..fb4ffc6f1 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -339,7 +339,7 @@ &wlbt {
+ 
+ / {
+ 	/*
+-	 * Android ueventd creates /dev/block/by-name/* only for the boot device. Without this
++	 * Android ueventd creates the /dev/block/by-name links only for the boot device. Without this
+ 	 * it falls back to the vendor fstab ("13520000.ufs"), but on 6.18 UFS sits under soc@0,
+ 	 * so the platform path ueventd compares is "soc@0/13520000.ufs" and no links appear
+ 	 * (vendor cbd then cannot open by-name/radio). Name the real path here.
+-- 
+2.56.1
+

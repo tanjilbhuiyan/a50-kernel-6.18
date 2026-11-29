@@ -1,0 +1,141 @@
+From 29a4b4bbd2af60b270470caef61575f0103333a3 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 30 Nov 2026 02:12:11 +0600
+Subject: [PATCH] ASoC: samsung: abox: enable the voice call (VSS) path with
+ the 6.18 modem
+
+The VSS path was disabled in M10 (depends on BROKEN) because the modem
+shared memory did not exist. With shm_ipc and modem_v1 ported (M11.2,
+CP online), voice calls reached 'active' but carried no audio in either
+direction: ABOX logged 'no modem: zeroed VSS scratch' and never started
+VSS (M11.3 S1).
+
+- Kconfig: depend on SHM_IPC && SEC_SIPC_MODEM_IF instead of BROKEN.
+- Build abox_vss only; abox_vdma has no users (no stock DT nodes).
+- The CP region is no-map: use the shm_ipc mapping instead of
+  phys_to_virt() for the VSS magic word, the ext-bin area 2 and the
+  IOMMU bookkeeping pointer.
+- Restore the shm_ipc and modem_notifier includes for the VSS code;
+  abox_modem_notifier() starts VSS on MODEM_EVENT_ONLINE.
+- DT: the stock abox_vss child (magic_offset 0x600000).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I1cf68311f7f51a75b1113fdf1625e3a191857d0a
+---
+ .../arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts |  6 ++++++
+ sound/soc/samsung/abox/Kconfig                      |  9 +++++----
+ sound/soc/samsung/abox/Makefile                     |  2 +-
+ sound/soc/samsung/abox/abox.c                       | 13 ++++++++-----
+ sound/soc/samsung/abox/abox_vss.c                   |  7 +++++--
+ 5 files changed, 25 insertions(+), 12 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index 0c4ab876b..cf80ca857 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -602,6 +602,12 @@ synchronized-ipc {
+ 		compatible = "samsung,abox-synchronized-ipc";
+ 		abox = <&abox>;
+ 	};
++
++	/* Voice call (M11.3): stock abox_vss@0, VSS magic word offset in the CP VSS region. */
++	vss {
++		compatible = "samsung,abox-vss";
++		magic_offset = <0x600000>;
++	};
+ };
+ 
+ /*
+diff --git a/sound/soc/samsung/abox/Kconfig b/sound/soc/samsung/abox/Kconfig
+index e8e8e62c7..f49a082b3 100644
+--- a/sound/soc/samsung/abox/Kconfig
++++ b/sound/soc/samsung/abox/Kconfig
+@@ -17,11 +17,12 @@ config SND_SOC_SAMSUNG_ABOX_DUMP
+ 	  Second ALSA card exposing ABOX internal capture points for debugging.
+ 
+ config SND_SOC_SAMSUNG_ABOX_VSS
+-	bool "ABOX voice call path through the modem (not ported)"
+-	depends on BROKEN
++	bool "ABOX voice call path through the modem"
++	depends on SHM_IPC && SEC_SIPC_MODEM_IF
+ 	help
+-	  Voice call audio through the CP shared memory (shm_ipc). Needs the
+-	  modem drivers (plan M11).
++	  Voice call audio through the CP shared memory: maps the CP voice
++	  (VSS) firmware and parameter regions into the ABOX IOMMU and starts
++	  VSS when the modem reports online.
+ 
+ config SND_SOC_SAMSUNG_ABOX_BT
+ 	bool "ABOX Bluetooth SCO through the WLBT mailbox (not ported)"
+diff --git a/sound/soc/samsung/abox/Makefile b/sound/soc/samsung/abox/Makefile
+index 1f12a3e73..acd61a19a 100644
+--- a/sound/soc/samsung/abox/Makefile
++++ b/sound/soc/samsung/abox/Makefile
+@@ -1,6 +1,6 @@
+ obj-$(CONFIG_SND_SOC_SAMSUNG_ABOX) += abox_util.o abox_dbg.o abox_log.o abox_gic.o abox.o abox_rdma.o abox_wdma.o abox_if.o abox_effect.o abox_failsafe.o
+ obj-$(CONFIG_SND_SOC_SAMSUNG_ABOX_DUMP) += abox_dump.o
+-obj-$(CONFIG_SND_SOC_SAMSUNG_ABOX_VSS) += abox_vss.o abox_vdma.o
++obj-$(CONFIG_SND_SOC_SAMSUNG_ABOX_VSS) += abox_vss.o
+ obj-$(CONFIG_SND_SOC_SAMSUNG_ABOX_BT) += abox_bt.o
+ obj-$(CONFIG_SND_SOC_SAMSUNG_ABOX_MMAPFD) += abox_mmapfd.o
+ obj-$(CONFIG_SEC_SND_SYNCHRONIZED_IPC) += abox_synchronized_ipc.o
+diff --git a/sound/soc/samsung/abox/abox.c b/sound/soc/samsung/abox/abox.c
+index a00809ff8..a481212a9 100644
+--- a/sound/soc/samsung/abox/abox.c
++++ b/sound/soc/samsung/abox/abox.c
+@@ -42,6 +42,10 @@
+ #include "abox_util.h"
+ #include "abox_dbg.h"
+ #include "abox_log.h"
++#if IS_ENABLED(CONFIG_SND_SOC_SAMSUNG_ABOX_VSS)
++#include <linux/shm_ipc.h>
++#include <linux/modem_notifier.h>
++#endif
+ #include "abox_dump.h"
+ #include "abox_gic.h"
+ #include "abox_failsafe.h"
+@@ -5175,7 +5179,7 @@ static void abox_download_extra_firmware(struct abox_data *data)
+ 			break;
+ #if IS_ENABLED(CONFIG_SND_SOC_SAMSUNG_ABOX_VSS)
+ 		case 2:
+-			base = phys_to_virt(shm_get_vss_base());
++			base = (__force void *)shm_get_vss_region();
+ 			size = shm_get_vss_size();
+ 			break;
+ #endif
+@@ -6062,11 +6066,10 @@ static int samsung_abox_probe(struct platform_device *pdev)
+ 
+ #if IS_ENABLED(CONFIG_SND_SOC_SAMSUNG_ABOX_VSS)
+ 	paddr = shm_get_vss_base();
+-	dev_info(&pdev->dev, "%s(%pa) is mapped on %p with size of %d\n",
+-			"vss firmware", &paddr, phys_to_virt(paddr),
+-			shm_get_vss_size());
++	dev_info(&pdev->dev, "%s(%pa) is mapped with size of %d\n",
++			"vss firmware", &paddr, shm_get_vss_size());
+ 	abox_iommu_map(dev, IOVA_VSS_FIRMWARE, paddr, shm_get_vss_size(),
+-			shm_get_vss_region());
++			(__force void *)shm_get_vss_region());
+ 
+ 	paddr = shm_get_vparam_base();
+ 	dev_info(dev, "%s(%#x) alloc\n", "vss parameter",
+diff --git a/sound/soc/samsung/abox/abox_vss.c b/sound/soc/samsung/abox/abox_vss.c
+index 8e4e9b1e8..6cb837c05 100644
+--- a/sound/soc/samsung/abox/abox_vss.c
++++ b/sound/soc/samsung/abox/abox_vss.c
+@@ -29,8 +29,11 @@ static int samsung_abox_vss_probe(struct platform_device *pdev)
+ 
+ 	of_property_read_u32(np, "magic_offset", &VSS_MAGIC_OFFSET);
+ 	dev_info(dev, "magic_offset = 0x%08X\n", VSS_MAGIC_OFFSET);
+-	magic_addr = phys_to_virt(shm_get_vss_base() + VSS_MAGIC_OFFSET);
+-	writel(0, magic_addr);
++	/* The CP shared memory is a no-map region; use the shm_ipc mapping. */
++	magic_addr = shm_get_vss_region();
++	if (!magic_addr || VSS_MAGIC_OFFSET + 4 > shm_get_vss_size())
++		return dev_err_probe(dev, -ENODEV, "no VSS region\n");
++	writel(0, magic_addr + VSS_MAGIC_OFFSET);
+ 	return 0;
+ }
+ 
+-- 
+2.56.1
+

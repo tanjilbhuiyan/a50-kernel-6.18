@@ -1,0 +1,54 @@
+From 99a855419178ec06fe05bf0749bfcc27b5af049e Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 30 Nov 2026 02:05:47 +0600
+Subject: [PATCH] Input: melfas_mip4 - also use the DT event format when the
+ firmware reports an unknown one
+
+The A50 MSS100 firmware sometimes answers the event-format query with
+garbage instead of a zero size (M11.3 S1: format 65534, size 1). The
+device-tree fallback only applied for size 0, so packets were parsed
+with a bogus format and touch stopped working (M8.2 had seen size 0 and
+worked). Use melfas,event-format/-size whenever the reported format is
+unsupported or the size is out of range, and log when it applies.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I04e8781169514d81f8a9f5b17a665b09c1d9af38
+---
+ drivers/input/touchscreen/melfas_mip4.c | 13 ++++++++-----
+ 1 file changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/input/touchscreen/melfas_mip4.c b/drivers/input/touchscreen/melfas_mip4.c
+index 69fa0b364..80e2e53f8 100644
+--- a/drivers/input/touchscreen/melfas_mip4.c
++++ b/drivers/input/touchscreen/melfas_mip4.c
+@@ -359,9 +359,12 @@ static int mip4_query_device(struct mip4_ts *ts)
+ 
+ 	/*
+ 	 * Some firmware (Samsung MSS100) does not report its event format and
+-	 * size; the device tree may then provide them.
++	 * size, or reports garbage when queried early (A50: format 65534, size
++	 * 1); the device tree may then provide them.
+ 	 */
+-	if (!ts->event_size) {
++	if (!ts->event_size || ts->event_size > MIP4_BUF_SIZE ||
++	    ts->event_format == 2 ||
++	    (ts->event_format > 3 && ts->event_format != 8)) {
+ 		u32 format, size;
+ 
+ 		if (!device_property_read_u32(&ts->client->dev,
+@@ -371,9 +374,9 @@ static int mip4_query_device(struct mip4_ts *ts)
+ 		    size > 0 && size <= MIP4_BUF_SIZE) {
+ 			ts->event_format = format;
+ 			ts->event_size = size;
+-			dev_dbg(&ts->client->dev,
+-				"event format %u, size %u from device tree\n",
+-				format, size);
++			dev_info(&ts->client->dev,
++				 "event format %u, size %u from device tree\n",
++				 format, size);
+ 		}
+ 	}
+ 
+-- 
+2.56.1
+

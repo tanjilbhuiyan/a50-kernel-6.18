@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-29 (M11.2 done: CP online on 6.18 (M5), cbd/rild running; next M11.3 needs the owner with the SIM)
+Updated: 2026-11-30 (M11.3 S1: LTE registered, call active, SMS sent/received on 6.18; no call voice (ABOX VSS, S3) and touch regression (S2); S2/S3 built)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,7 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-11-29, M11.2 done; next M11.3)
+## RESUME HERE (2026-11-30, M11.3 in progress)
 - **M10 closed 2026-11-29.** `tasks/M10.4-audio-integration.md` done; log `log/2026-11-26-M10.4-audio-integration.md`.
   - S6: speaker heard via `paplay`; microphone via `parecord` (-57 dBFS ambient, not hiss).
   - Earpiece audible in M10.3; headset/mic paths recorded vs stock.
@@ -54,11 +54,14 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
     `tools/m11/build_m112m5.py`, `run_m112m5.sh`).
   - **I8 runtime** (`tools/m11/make_i8_runtime.py`): I6 + `a50-modem-efs.service` (ADR-0011/0012) + device policy
     `tools/m11/prepare_policy.sh` (allowlist: all char devices, read+mknod of the audited radio partition only).
-- **Next: M11.3** (RIL/ofono, S7: LTE registration, one call, one SMS). The owner provides the SIM and places/answers
-  the call and SMS. The ofono/telepathy stack already starts on M5. Open: `umts_cass` unopened; M5 radio logs were not
-  examined (privacy filter). The standing flash authorization ended with M11.2 (owner: "stop after completing current
-  task").
-- **Phone:** stock, verified after M5 (pre-flight passed, fsck clean, calibration matches). **No test active.**
+- **M11.3 in progress** (`log/2026-11-30-M11.3-ril-ofono.md`):
+  - **S1** (M5 build, dump timer 900 s): LTE registered (Grameenphone) as stock. Outgoing call `active`; SMS `sent`
+    and 2 `IncomingMessage`. No call voice (ABOX VSS off). Touch broken (MIP4 format regression).
+    2 failed boot units (`systemd-remount-fs` exit 32, `machine-id-commit`), new.
+  - **Prepared S2** (touch fix): `tools/m11/run_m113s2.sh 192.168.0.171 m113s2`.
+  - **Prepared S3** (S2 + ABOX VSS voice path): `tools/m11/run_m113s3.sh 192.168.0.171 m113s3`. Each needs
+    "present, flash Sx".
+- **Phone:** stock, verified after M11.3 S1 (pre-flight passed, fsck clean, calibration matches). **No test active.**
 
 ## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,
