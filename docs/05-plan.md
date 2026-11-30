@@ -219,7 +219,8 @@ masks), multi-user `running` with 0 failed units, audio on the droid card, Wi-Fi
 stock restored and verified after every boot, publication profile `reproduce/m11-modem/` validated (DTB/I9 cpio/I9 init
 equal the phone-tested build).
 Plan change (2026-11-30 evening, owner): **M11 is closed before the A2DP C7 re-check**; the owner runs C7 with a
-Bluetooth speaker at home as a post-M11 follow-up (runner ready: `tools/m11/run_m114c7.sh`). R13 mitigation merged
+Bluetooth speaker at home as a post-M11 follow-up. **Done 2026-12-01** on the final M11 (S9) images — pass, owner heard
+the tone through the paired speaker (`log/2026-12-01-post-M11-c7-a2dp.md`, `reference/m11-modem/m114c7s9c-*`). R13 mitigation merged
 (rate-limited + deferred SysMMU fault report); the DSP-stop containment and the ABOX fault-worker print throttle are
 carried into M12 with risk R13.
 

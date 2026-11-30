@@ -1,0 +1,83 @@
+
+CMD: uname -r
+6.18.33-a50-diag+
+RC=0
+
+CMD: cat /proc/uptime
+140.61 949.77
+RC=0
+
+M104C7_STATE
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: systemctl show bluetooth.service bluebinder.service -p Id -p ActiveState -p SubState -p NRestarts
+NRestarts=0
+Id=bluetooth.service
+ActiveState=active
+SubState=running
+
+NRestarts=0
+Id=bluebinder.service
+ActiveState=inactive
+SubState=dead
+RC=0
+NRestarts=0
+ActiveState=active
+0	sink.fake.sco	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+2	sink.fast	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+RC=0
+M104C7_CALIBRATION matches the stock record (value not printed)
+
+M104C7_GATE ok
+
+M104C7_A2DP uptime=150.23 (owner: speaker in pairing mode)
+urfkill_unblock=(true,)
+hci0_after_s=0
+Changing power on succeeded
+devices_seen=4 audio_sink_found=yes after_s=12
+[[0;93mCHG[0m] Device <mac> ServicesResolved: yes
+[[0;93mCHG[0m] Device <mac> Paired: yes
+Pairing successful
+Changing <mac> trust succeeded
+Attempting to connect to <mac>
+Connection successful
+M104C7_A2DP_SINK present=yes
+a2dp tone start uptime=171.61
+sine_module=23
+a2dp tone end uptime=174.72
+	Sample Specification: s16le 2ch 44100Hz
+Disconnection successful
+Device has been removed
+urfkill_block_at_end=Error: GDBus.Error:org.freedesktop.DBus.Error.NoReply: Message recipient disconnected from message bus without replying
+M104C7_CALIBRATION_AFTER matches the stock record
+
+M104C7_AFTER
+
+CMD: systemctl show bluetooth.service -p ActiveState -p NRestarts
+NRestarts=0
+ActiveState=active
+RC=0
+
+CMD: sh -c dmesg | grep -a -E 'M104C7|scsc_bt|hci|data abort|received signal 11' | tail -n 40
+[    0.000000] Kernel command line: printk.devkmsg=on ess_setup=0xf9000000 sec_avc_log=0x40000@0x91202000 sec_tsp_log=0x40000@0x91244000 sec_disp_log=0x100000@0x91286000 sec_debug_next=0x800000@0x91388000 charging_mode=0x3000 s3cfb.bootloaderfb=0xca000000 lcdtype=9453571 androidboot.carrierid.param.offset=7340608 androidboot.carrierid=BKD consoleblank=0 ehci_hcd.park=3 oops=panic pmic_info=27 ccic_info=1 fg_reset=0 androidboot.emmc_checksum=3 androidboot.sales.param.offset=7340572 sales_code=BKD androidboot.odin_download=1 androidboot.bootloader=A505FDDS9CWA2 androidboot.selinux=enforcing androidboot.product.model=SM-A505F androidboot.ucs_mode=0 androidboot.revision=6 androidboot.hardware=exynos9610 androidboot.warranty_bit=1 androidboot.wb.hs=0e03 androidboot.rp=9 androidboot.wb.snapQB=CUSTOM sec_debug.bin=A androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC0 androidboot.serialno=<redacted> androidboot.ap_serial=<redacted> snd_soc_core.pmdown_time=1000 androidboot.cp_reserved_mem=off skip_initramfs \
+[    0.121475] wlbt: [BT_COMMON]: scsc_bt_module_init: SCSC MX BT Driver -devel (C) Samsung Electronics Co., Ltd
+[  150.263967] wlbt: [BT_COMMON]: scsc_bt_h4_open: (h4_users=0)
+[  150.270437] Bluetooth: hci0: unexpected event for opcode 0x0000
+[  171.607801] M104C7: a2dp tone start
+[  174.718651] M104C7: a2dp tone end
+[  177.141054] wlbt: [BT_H4]: scsc_bt_shm_h4_read_kernel: BT_READ_OP_HCI_EVT_ERROR
+[  177.141158] wlbt: [BT_COMMON]: scsc_bt_h4_release:
+[  177.282348] URfkill[1418]: device_changed_cb: hci0
+[  177.284067] URfkill[1418]: removing killswitch idx 2 hci0
+RC=0
+
+CMD: sh -c dmesg | grep -c -E 'Unable to handle|SError|Internal error|BUG:'
+70
+RC=0
+
+M104C7_DONE

@@ -30,9 +30,11 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
 - **Test-procedure lesson from X1:** never stream a test tone to the primary sink unmuted (the 440 Hz sine was loud on
   the loudspeaker; the owner asked to stop it). Use a muted sink or a null sink for injection tests. The device
   auto-restored: stock `4.14.194` up 19:20:34, pre-flight passed, fsck clean 7271 files, calibration matches.
-- **Post-M11 follow-ups:** (1) **A2DP C7** — the owner runs `tools/m11/run_m114c7.sh 192.168.180.177` at home with the
-  Bluetooth speaker (S7 images + I9 runtime; pairing window ~150 s); (2) uplink call voice is **recorded as working**
-  by owner decision (revisit only if a problem appears); (3) Wi-Fi power-save/latency tuning.
+- **Post-M11 follow-ups:** (1) **A2DP C7 — DONE 2026-12-01** at home on the S9 images: paired, sink present, 3 s tone,
+  **owner heard it** (`log/2026-12-01-post-M11-c7-a2dp.md`, `reference/m11-modem/m114c7s9c-*`; stock restored, pre-flight
+  passed, fsck clean 7274 files). Two harness bugs found and fixed on the way (gate matched `BUG:` inside `DEBUG:`
+  lines; dump wait 540 s < the 900 s timer, fixed to 1080 s, plus one manual baseline restore via heimdall).
+  (2) uplink call voice is **recorded as working** by owner decision; (3) Wi-Fi power-save/latency tuning.
 - **Recorded reminder (owner, 2026-11-30):** do **not** repeat the X1 fault injection with the current images. Carried as ticket `tasks/M12.1-r13-storm-containment.md` — throttle the ABOX fault-worker report, contain the DSP stop (no unmap on `RDMA disable timeout` / force-stop / reset), then one **muted** injection boot with a test-only hook (never unbind a live ABOX parent; no audible tone). Plan note in `docs/05-plan.md` (M12), risk R13 updated.
 - **Next milestone:** **M12 — power, battery/charger, suspend, devfreq, USB modes.** Tickets are not written yet; the
   plan's M12 scope (remove the three power masks, CMU_PERI/CMU_CMGP real clocks replacing ADR-0007/0010, touch
