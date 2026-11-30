@@ -1,0 +1,43 @@
+{
+  "test": "M11.4 S9",
+  "reason": "R13 fix step 2: one kernel commit reports SysMMU faults through printk_deferred on top of the rate limit. Same config/runtime/dump timer as S8; soak and closing checks only. If the intermittent storm occurs, the log should show the contained fault (no CPU stall, full context).",
+  "owner_presence": "flash requires explicit confirmation",
+  "files": {
+    "src/m10/boot-m114s9.img": {
+      "size": 33470464,
+      "sha256": "e3ff92abd15afd3fb264b6b416946b82914223e7bef6105f01996ee8e170c293"
+    },
+    "src/m10/dt-m114s9.img": {
+      "size": 8388608,
+      "sha256": "453003147941bee17345a8b6846f9f9b72a5c4580eba34745193d5227f8009c7"
+    },
+    "tools/m32_run_test.sh": {
+      "size": 4701,
+      "sha256": "fb03aa8a9411f6d5a4292a23342a18b24a0b597ba568c7c9def703d44bfc7235"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m11/run_m114s9.sh": {
+      "size": 7251,
+      "sha256": "36ce4c965e93a0d3f14ab9c849628d155c2c9d7cb534f665eacef34c42a4b379"
+    },
+    "tools/m11/collect_m114s9.sh": {
+      "size": 4293,
+      "sha256": "86b411c535c66d6c8c9e1b3ec1f5d80d3bec1cd40455227a310376727e2f45e0"
+    },
+    "tools/m11/build_m114s9.py": {
+      "size": 4450,
+      "sha256": "e08d9e93d03493193855d7793764856ece6f1b21e03ac0e48d01497d05d6fe31"
+    },
+    "reference/m11-modem/m114s9-build-results.json": {
+      "size": 20874,
+      "sha256": "10d2f7d4ae21873f8c6ae379ca91fe9af8fa2c2fe1d3983cf6dc746e28be02be"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
