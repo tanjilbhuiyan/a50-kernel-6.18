@@ -33,6 +33,7 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
 - **Post-M11 follow-ups:** (1) **A2DP C7** — the owner runs `tools/m11/run_m114c7.sh 192.168.180.177` at home with the
   Bluetooth speaker (S7 images + I9 runtime; pairing window ~150 s); (2) uplink call voice is **recorded as working**
   by owner decision (revisit only if a problem appears); (3) Wi-Fi power-save/latency tuning.
+- **Recorded reminder (owner, 2026-11-30):** do **not** repeat the X1 fault injection with the current images. Carried as ticket `tasks/M12.1-r13-storm-containment.md` — throttle the ABOX fault-worker report, contain the DSP stop (no unmap on `RDMA disable timeout` / force-stop / reset), then one **muted** injection boot with a test-only hook (never unbind a live ABOX parent; no audible tone). Plan note in `docs/05-plan.md` (M12), risk R13 updated.
 - **Next milestone:** **M12 — power, battery/charger, suspend, devfreq, USB modes.** Tickets are not written yet; the
   plan's M12 scope (remove the three power masks, CMU_PERI/CMU_CMGP real clocks replacing ADR-0007/0010, touch
   power-down, hall transitions, USB re-enumeration, app open/close memory review, CPU/AUD DVFS) plus the R13 items

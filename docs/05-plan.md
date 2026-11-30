@@ -234,6 +234,13 @@ Moved from M8 (2026-11-19): hall SW_LID/SW_MACHINE_COVER transitions verified wi
 USB re-enumeration (M8.3, M8.5 S1 trace) diagnosed and fixed or dispositioned under S5; a controlled app open/close
 cycle with a long idle tail shows DMA-BUF objects and Lomiri RSS returning to a stable level.
 
+Carried in from M11 (2026-11-30, owner decision): **R13 storm containment — ticket `tasks/M12.1-r13-storm-containment.md`.**
+Throttle the ABOX fault-worker report (`ABOX IOMMU fault at …`) so a storm cannot saturate the console (the SysMMU
+report is already rate-limited and deferred, M11.4 S8/S9); contain the DSP stop (`RDMA disable timeout` -> no unmap /
+force-stop / reset, ADR if the stock 4.14 `hw_free` sequence changes); then one **muted** injection boot with a
+test-only hook to prove containment. **Do not repeat the X1 injection before those fixes** — it would only re-show the
+known fault-worker print.
+
 ## M13 — Stretch: camera, MFC, sensors, GNSS, Waydroid
 MFC: the ADR-0006 `libgsthybris.so` placeholder is removed once `vendor.media.omx` stays running.
 DoD per item, optional.

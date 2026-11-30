@@ -75,3 +75,4 @@ later milestones get tickets when we reach them (evidence first, Rule 1).
 | M11.2 | Shannon CP IPC core (mcu_ipc, shm_ipc, modem_v1) on 6.18 | build no / test yes | M11.1 | done (log/2026-11-29-M11.2-modem-ipc.md; CP online, M5) |
 | M11.3 | RIL and ofono: LTE registration, one call, one SMS (S7) | yes | M11.2 | done (log/2026-11-30-M11.3-ril-ofono.md; call voice via ABOX VSS) |
 | M11.4 | Modem integration and M11 DoD (S7) | yes | M11.3 | done (log/2026-11-30-M11.4-modem-integration.md; A2DP C7 deferred to a post-M11 check, R13 mitigation merged) |
+| M12.1 | R13 storm containment and a safe fault-injection test | yes (one muted boot) | M11.4 | todo (do not repeat the X1 injection before the fault-worker throttle + DSP-stop containment) |
