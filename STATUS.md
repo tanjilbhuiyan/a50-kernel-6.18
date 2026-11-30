@@ -27,9 +27,10 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
     `LoadState`/`NRestarts`, ofono/modem, multi-user, audio/Wi-Fi/Bluetooth/input/userdata regression, calibration,
     EFS hash, store-only 6.18); inputs pinned in `reference/m11-modem/m114s7-inputs.json` (14 hashes). Build record
     `reference/m11-modem/m114s7-build-results.json`; build log `src/m11/s7-build/build.log`.
-- **Outer Git:** `main` `03fb8f2`; these M11.4 tools/evidence/ticket edits are **uncommitted**. Kernel worktrees:
-  `src/m10/a2-kernel` on `a50-m11-s7-test` `486ffe163` (clean, built into `src/m10/m114s7-out`), `src/ack-6.18/common`
-  `a50-usb/4fbb731f5`, `src/m10/clean-kernel` `a50-audio/7e7c6cd6c`, `src/m11/wip-kernel` `a50-m11-wip` `29a4b4bbd`.
+- **Outer Git:** `main` **b974b98** (pushed to origin/main; parent 03fb8f2) records this M11.4 host prep. Kernel
+  worktrees: `src/m10/a2-kernel` on `a50-m11-s7-test` `486ffe163` (clean, built into `src/m10/m114s7-out`),
+  `src/ack-6.18/common` `a50-usb/4fbb731f5`, `src/m10/clean-kernel` `a50-audio/7e7c6cd6c`, `src/m11/wip-kernel`
+  `a50-m11-wip` `29a4b4bbd`.
 - **Next action:** owner says "present, flash S7" -> `tools/m11/run_m114s7.sh 192.168.180.177` (stock restore and
   publication are inside the runner). Then: C7 A2DP re-check on the S7 images (`tools/m11/run_m114c7.sh
   192.168.180.177`, owner's speaker in pairing mode from ~150 s), M11 reproduce profile, M11 DoD evaluation, handoff.
