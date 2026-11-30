@@ -35,7 +35,7 @@ options=(-o BatchMode=yes -o ConnectTimeout=6 -o ServerAliveInterval=5
     -o ServerAliveCountMax=2 -o StrictHostKeyChecking=yes -o HostKeyAlias=192.168.0.171)
 python3 -I tools/m54/watch_ssh.py "$raw/ssh.txt" 260 > "$raw/watch.txt" 2>&1 &
 watch_pid=$!
-DT_IMG=src/m10/dt-m12r1b.img tools/m32_run_test.sh src/m10/boot-m12r1b.img "$raw/dump.txt" "$ip" 1080 > "$raw/run.txt" 2>&1 &
+DT_IMG=src/m10/dt-m12r1.img tools/m32_run_test.sh src/m10/boot-m12r1.img "$raw/dump.txt" "$ip" 1080 > "$raw/run.txt" 2>&1 &
 runner_pid=$!
 wait "$watch_pid"; watch_rc=$?
 soak_started=1

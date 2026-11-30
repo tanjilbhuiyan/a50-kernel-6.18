@@ -1,6 +1,6 @@
 # ADR-0013 — Contain the ABOX fault storm at its source (RDMA stop timeout) and remove the console amplifier
 
-Status: **Proposed** (2026-12-01) · Affects: M12.1 (R13), M10.3 audio, M12.7 suspend · Owner decision needed
+Status: **Proposed** (2026-12-01; updated after the R1/R1b containment boot) · Affects: M12.1 (R13), M10.3 audio, M12.7 suspend · Owner decision needed
 
 ## Context
 M11.4 identified risk R13: an intermittent ABOX SysMMU fault storm (2 of 8 natural boots) and a diagnostic panic.
@@ -58,11 +58,28 @@ Evidence capture is unchanged (`/proc/last_kmsg`, `dmesg`), but no slow framebuf
 - Cons: no on-screen kernel log during boot (the phone still shows the UT splash/UI); needs one boot to confirm the ram
   console still captures the same content (expected: it does — `ignore_loglevel` stays).
 
+## Measurement (2026-12-01, R1/R1b — `log/2026-12-01-m12.1-containment-boot.md`)
+- **D is validated:** with `console=tty0` removed the kernel console list is `ram` only and the timed dump is complete
+  (970 KB, `dump_after=900`); evidence capture is unchanged.
+- **Throttling works:** a deliberate unmap of a live RDMA ring produced **27,407,753 faults in ~48 s (≈570k/s)** but
+  only **55** printed report lines (rate limit + `printk_deferred`), each carrying the running count.
+- **C as written is ineffective:** `ABOX CPU halted after an IOMMU fault` fired 5 s into the storm and the DSP kept
+  faulting (2.7M → 27.4M). `abox_cpu_enable(false)` cannot stop a wedged DSP/DMA.
+- **The panic is IRQ starvation, not console:** `soft lockup - CPU#0 stuck for 46s [irq/81-dwc3]` → panic, with
+  `console=tty0` already gone and only 55 lines printed. ~570k SysMMU/ABOX fault IRQs per second on CPU0 starve the
+  USB IRQ thread (the fault handler is per-fault, blocking/unblocking the SysMMU).
+- The A-path was not exercised in R1b: `pactl unload-module module-sine` does not close the HAL's ALSA stream, so no
+  STOP/`hw_free` ran with the forced timeout.
+
 ## Recommendation
-**A + D**, with **C** as a follow-up hardening step once A/D are in place:
-- A prevents the storm;
-- D removes the stall amplifier for all future printk floods;
-- C then becomes a cheap safety net for any other unhandled fault, testable once D makes a storm survivable.
+**A + D**, and replace C with a containment that stops the *master*, not the DSP core (call it **E**):
+- **A (mandatory):** prevents the storm. Nothing else saves the machine once a live ring is unmapped.
+- **D (validated):** removes the framebuffer console from every printk path; keep it.
+- **E (instead of C):** on the first ABOX IOMMU fault, quiesce the master's transactions — mask/disable that master's
+  SysMMU fault IRQ and/or force the ABOX DMA block off (reset), so a wedged DSP cannot generate hundreds of thousands
+  of IRQs per second. `abox_cpu_enable(false)` is not enough. Also consider the SysMMU fault IRQ affinity so one bad
+  master cannot starve the USB IRQ thread.
+- The A-path test must close a real ALSA stream (kill PulseAudio or use `aplay` directly), not unload `module-sine`.
 
 B is not recommended: it depends on undocumented registers and is riskier than preventing the unmap.
 

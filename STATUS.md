@@ -44,6 +44,11 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   passed, fsck clean 7274 files). Two harness bugs found and fixed on the way (gate matched `BUG:` inside `DEBUG:`
   lines; dump wait 540 s < the 900 s timer, fixed to 1080 s, plus one manual baseline restore via heimdall).
   (2) uplink call voice is **recorded as working** by owner decision; (3) Wi-Fi power-save/latency tuning.
+- **M12.1 in progress (2026-12-01):** ADR-0013 A+D implemented and booted; D validated (console=ram only, full dump),
+  reporting fixes validated (27.4M faults → 55 lines). The deliberate live-ring unmap still panics by **IRQ
+  starvation** (CPU0, ~570k faults/s), not console; the ABOX CPU halt does not stop it. Next: quiesce the master's
+  transactions on the first fault (new ADR option **E**), and exercise the A-path with a real stream close. Harness
+  fixes recorded (tag substitution, USB watch). Phone: stock, verified, idle.
 - **Recorded reminder (owner, 2026-11-30):** do **not** repeat the X1 fault injection with the current images. Carried as ticket `tasks/M12.1-r13-storm-containment.md` — throttle the ABOX fault-worker report, contain the DSP stop (no unmap on `RDMA disable timeout` / force-stop / reset), then one **muted** injection boot with a test-only hook (never unbind a live ABOX parent; no audible tone). Plan note in `docs/05-plan.md` (M12), risk R13 updated.
 - **Next milestone:** **M12 — power, battery/charger, suspend, devfreq, USB modes.** Tickets written 2026-12-01 (see above); the
   plan's M12 scope (remove the three power masks, CMU_PERI/CMU_CMGP real clocks replacing ADR-0007/0010, touch

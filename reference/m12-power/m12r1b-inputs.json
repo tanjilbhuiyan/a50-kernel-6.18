@@ -1,6 +1,6 @@
 {
   "test": "M12.1 R1b",
-  "reason": "Retry of the ADR-0013 A+D containment boot after an instrumentation bug: the RDMA id parser took the digits of both the channel and the trigger value (\"01\"), so the forced timeout and the deliberate unmap hit RDMA 1 while PulseAudio used RDMA 0 \u2014 no A-path evidence and 0 faults. The collector now parses the channel only and forces/injects on channels 0-3 (inactive channels are harmless). Silent: sink muted.",
+  "reason": "Retry of the ADR-0013 A+D containment boot after an instrumentation bug: the RDMA id parser took the digits of both the channel and the trigger value (\"01\"), so the forced timeout and the deliberate unmap hit RDMA 1 while PulseAudio used RDMA 0 \u2014 no A-path evidence and 0 faults. The collector now parses the channel only and forces/injects on channels 0-3 (inactive channels are harmless). Silent: sink muted. The first launch failed before flashing anything: the tag substitution also renamed the image paths in the runner (boot-m12r1b.img does not exist); fixed. The phone stayed in Download mode on the baseline.",
   "owner_presence": "flash requires explicit confirmation; the tone is muted by design",
   "files": {
     "src/m10/boot-m12r1.img": {
@@ -20,8 +20,8 @@
       "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
     },
     "tools/m12/run_m12r1b.sh": {
-      "size": 7209,
-      "sha256": "8662eaba91a584dcda2df18f6b352647b91ee4861fd1aca99f5471a8619f12f6"
+      "size": 7207,
+      "sha256": "833d72d7ba3eda85785f116bc085e816be7f336bbf89477ff4e87ab7c0184882"
     },
     "tools/m12/collect_m12r1.sh": {
       "size": 5527,
