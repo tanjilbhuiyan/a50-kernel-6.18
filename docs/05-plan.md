@@ -241,6 +241,10 @@ report is already rate-limited and deferred, M11.4 S8/S9); contain the DSP stop 
 force-stop / reset, ADR if the stock 4.14 `hw_free` sequence changes); then one **muted** injection boot with a
 test-only hook to prove containment. **Do not repeat the X1 injection before those fixes** — it would only re-show the
 known fault-worker print.
+Tickets (2026-12-01): M12.1 R13 containment; M12.2 contract and stock baseline; M12.3 CMU_PERI/CMU_CMGP real clocks;
+M12.4 battery/charger/fuel gauge; M12.5 USB-C role and USB modes (S5, re-enumeration); M12.6 blanking power (repowerd,
+touch, hall); M12.7 system suspend and automatic suspend; M12.8 CPU DVFS/devfreq (disposition allowed, not a DoD line);
+M12.9 integration, memory review and DoD. Wi-Fi power-save tuning stays outside M12 unless the plan is changed.
 
 ## M13 — Stretch: camera, MFC, sensors, GNSS, Waydroid
 MFC: the ADR-0006 `libgsthybris.so` placeholder is removed once `vendor.media.omx` stays running.

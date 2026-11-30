@@ -76,3 +76,11 @@ later milestones get tickets when we reach them (evidence first, Rule 1).
 | M11.3 | RIL and ofono: LTE registration, one call, one SMS (S7) | yes | M11.2 | done (log/2026-11-30-M11.3-ril-ofono.md; call voice via ABOX VSS) |
 | M11.4 | Modem integration and M11 DoD (S7) | yes | M11.3 | done (log/2026-11-30-M11.4-modem-integration.md; R13 mitigation merged; post-M11 A2DP C7 passed 2026-12-01) |
 | M12.1 | R13 storm containment and a safe fault-injection test | yes (one muted boot) | M11.4 | todo (do not repeat the X1 injection before the fault-worker throttle + DSP-stop containment) |
+| M12.2 | Power source, firmware and consumer contract (incl. stock baseline) | yes (read-only) | M11 | todo |
+| M12.3 | CMU_PERI and CMU_CMGP as real clocks (replace ADR-0007/0010) | build no / test yes | M12.2 | todo |
+| M12.4 | Battery, charger and fuel gauge (SM5713, S9 battery part) | build no / test yes | M12.2 | todo |
+| M12.5 | USB-C role/VBUS detection and USB modes (S5) | yes | M12.2, M12.4 | todo |
+| M12.6 | Screen blanking power: repowerd, touch power-down, hall transitions | yes | M12.2 (M12.3) | todo |
+| M12.7 | System suspend/resume and automatic suspend (S9 suspend part) | yes | M12.1, M12.3, M12.4, M12.6 | todo |
+| M12.8 | CPU DVFS (ACPM) and devfreq | build no / test yes | M12.2 (M12.7) | todo |
+| M12.9 | Power integration, memory review and M12 DoD (S5, S9) | yes | M12.1–M12.8 | todo |

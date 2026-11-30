@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-30 (M11 CLOSED: S7 met, publication 116 patches validated, R13 mitigations merged; next M12 + owner A2DP check)
+Updated: 2026-12-01 (M11 CLOSED incl. post-M11 A2DP C7; M12 tickets M12.1–M12.9 written; next M12.1 + M12.2 on owner go)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,16 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-11-30 late, M11 CLOSED; next: M12, plus the owner's C7 A2DP check at home)
+## RESUME HERE (2026-12-01, M11 CLOSED; M12 tickets written; next: M12.1 and M12.2 when the owner says so)
+- **2026-12-01 M11 completeness check:** all M11.1–M11.4 criteria ticked with log evidence, kernel trees clean, A2DP C7
+  passed; stale "C7 open" text fixed in `tasks/M11.4` and `tasks/M10.4`. Leftovers with no ticket by design: modem_v1's
+  41 style warnings (M11.2), `umts_cass` unopened (benign), Wi-Fi power-save tuning (outside M12 unless the plan changes).
+- **M12 tickets written** (`tasks/README.md`): M12.1 R13 containment (existing), M12.2 contract + stock baseline (read-only,
+  first), M12.3 CMU_PERI/CMGP real clocks, M12.4 battery/charger/fuel gauge, M12.5 USB-C role + USB modes, M12.6 blanking
+  power (repowerd, touch, hall), M12.7 suspend + autosuspend, M12.8 CPU DVFS/devfreq, M12.9 integration + DoD.
+  M12.1 (host code) and M12.2 (host reads, then read-only stock reads with the owner) can run first, in parallel.
+
+## Previous RESUME HERE (2026-11-30 late, M11 CLOSED)
 - **M11 closed 2026-11-30** (owner: "do fault-injection boot and close 11.4 and total M11"). DoD **S7 met** with
   evidence: CP online, `cbd`/`rild`/`rild1`, LTE registration, outgoing/incoming calls with voice (ABOX VSS), SMS both
   ways, `ofono`/`rild`/`a50-audio-route` masks absent and `bluebinder` masked at runtime, built-in command line = the
@@ -36,7 +45,7 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   lines; dump wait 540 s < the 900 s timer, fixed to 1080 s, plus one manual baseline restore via heimdall).
   (2) uplink call voice is **recorded as working** by owner decision; (3) Wi-Fi power-save/latency tuning.
 - **Recorded reminder (owner, 2026-11-30):** do **not** repeat the X1 fault injection with the current images. Carried as ticket `tasks/M12.1-r13-storm-containment.md` — throttle the ABOX fault-worker report, contain the DSP stop (no unmap on `RDMA disable timeout` / force-stop / reset), then one **muted** injection boot with a test-only hook (never unbind a live ABOX parent; no audible tone). Plan note in `docs/05-plan.md` (M12), risk R13 updated.
-- **Next milestone:** **M12 — power, battery/charger, suspend, devfreq, USB modes.** Tickets are not written yet; the
+- **Next milestone:** **M12 — power, battery/charger, suspend, devfreq, USB modes.** Tickets written 2026-12-01 (see above); the
   plan's M12 scope (remove the three power masks, CMU_PERI/CMU_CMGP real clocks replacing ADR-0007/0010, touch
   power-down, hall transitions, USB re-enumeration, app open/close memory review, CPU/AUD DVFS) plus the R13 items
   above is the starting point. Start it only when the owner says so.
