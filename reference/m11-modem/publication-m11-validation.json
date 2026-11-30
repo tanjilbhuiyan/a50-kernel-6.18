@@ -1,21 +1,22 @@
 {
-  "profile": "Experimental M11 modem: Shannon CP IPC (mcu_ipc, shm_ipc, modem_v1, SIPC), stock RIL/ofono on 6.18, ABOX VSS voice path, runtime bluebinder mask; I9 runtime (I6 + ADR-0011/0012 modem EFS RAM copy + M11 device policy + bluebinder runtime mask)",
+  "profile": "Experimental M11 modem: Shannon CP IPC (mcu_ipc, shm_ipc, modem_v1, SIPC), stock RIL/ofono on 6.18, ABOX VSS voice path, runtime bluebinder mask; I9 runtime (I6 + ADR-0011/0012 modem EFS RAM copy + M11 device policy + bluebinder runtime mask); R13 mitigations: rate-limited + deferred SysMMU fault report",
   "command": "python3 -I tools/reproduce_m11_modem.py --jobs 16 --cache src/reproduce-m10-audio/ack --assets src/reproduce-assets",
   "workspace": "src/reproduce-m11-modem",
-  "kernel_tree": "6b643fe14dc1e1aab4c3e66c7202f7c1df01a463",
-  "patches": 114,
-  "tracked_inputs_verified": 144,
+  "kernel_tree": "4ad9fb53eee72612d6dfa22f9f6296ac51a08892",
+  "clean_source_commit": "3afe1e18b9ee93fbe77cfd3f6de4ea42920bdbc5",
+  "patches": 116,
+  "tracked_inputs_verified": 146,
   "expected_locked": {
     "halium-init-runtime": "85d666fd23bd36b16bb579d15937b003fe9c10f65b46b07e35225bbede724a00",
     "initramfs_data.cpio": "c32744b348a8c7dca7d6512c5b46ca8f0ec6e31aaa33998a0979edbd15f9bd52",
     "dtb": "9d5a74f1d4459842d25382f962a804c128ad41ab779286ba7460709c07494b47"
   },
   "built": {
-    "out/arch/arm64/boot/Image": "d3a8dd9d1a66a2b80b546c71dd80aa8cb0bb6b4559d53d7098e8a6131385893f",
+    "out/arch/arm64/boot/Image": "4398c22c5a1ea9f58cb29a7b47a950074043bf429ba1f3b5388316a5308ae5af",
     "out/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dtb": "9d5a74f1d4459842d25382f962a804c128ad41ab779286ba7460709c07494b47",
     "out/.config": "437ba471b3230321cb9b3b0a32a13655c73b6db4677a0a9c7c890f6268f6fce6",
     "out/usr/initramfs_data.cpio": "c32744b348a8c7dca7d6512c5b46ca8f0ec6e31aaa33998a0979edbd15f9bd52",
-    "boot.img": "6bc415e6771a1725cc95d27e297019fcde4c752b5db090bc18917a12814a81c2"
+    "boot.img": "1913ac5bd3743e97b04887b33947d2180ce1e69c2b24425ced91ff534d92143e"
   },
   "phone_tested_s7": {
     "dtb": "9d5a74f1d4459842d25382f962a804c128ad41ab779286ba7460709c07494b47",
@@ -27,7 +28,7 @@
     "cpio_equal_to_phone_tested": true,
     "i9_init_equal_to_phone_tested": true,
     "image_equal_to_phone_tested": false,
-    "image_note": "the phone-tested build additionally carried the project diagnostics (-a50-diag, the 900 s timed dump, debug symbols); the public Image is not hash-locked"
+    "image_note": "the phone-tested build carried the project diagnostics (-a50-diag, 900 s timed dump, debug symbols) and predates the two R13 iommu commits; the public Image is not hash-locked"
   },
   "checks": {
     "patch_replay_tree_matches_lock": true,
@@ -43,6 +44,6 @@
     "sleep.target"
   ],
   "localversion": "-a50-m11",
-  "clean_image_flashed": false,
-  "host": "bs01808 (16 jobs)"
+  "includes_r13_mitigations": true,
+  "clean_image_flashed": false
 }

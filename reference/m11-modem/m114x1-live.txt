@@ -1,0 +1,29 @@
+X1_START uptime=39
+
+CMD: cat /proc/uptime
+200.34 1406.96
+RC=0
+
+X1_PRE
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+mask_words=systemd.mask=a50-enable-autosuspend.service systemd.mask=repowerd.service systemd.mask=sleep.target
+faults_before=0
+
+X1_STREAM
+sine_module=22
+
+CMD: sh -c dmesg | grep -a -E 'abox_rdma_trigger|abox_iommu_map|RDMA' | tail -n 6
+[  200.562035] samsung-abox 14a50000.abox: abox_iommu_map(0x91700000, 0x00000000e1a30000, 0x2000, <digits>a)
+[  200.562181] samsung-abox-rdma 14a51700.abox-rdma: abox_rdma_trigger[7](1)
+[  200.562404] samsung-abox 14a50000.abox: abox_iommu_map(0x92300000, 0x00000000e1a40000, 0x2000, <digits>d56bf2)
+[  200.562771] samsung-abox 14a50000.abox: abox_iommu_map(0x92400000, 0x00000000e1ac0000, 0x2000, 00000000c839ba62)
+[  200.563258] samsung-abox 14a50000.abox: abox_iommu_map(0x91000000, 0x00000000e19c0000, 0x4000, <digits>b0)
+[  200.563891] samsung-abox-rdma 14a51000.abox-rdma: abox_rdma_trigger[0](1)
+RC=0
+
+X1_INJECT uptime=203
+unbind 14a50000.abox:

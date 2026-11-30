@@ -1,0 +1,57 @@
+From 10121008dad56b4dc23bc5156cc90fa67416ece6 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 30 Nov 2026 18:25:20 +0600
+Subject: [PATCH 1/2] iommu: exynos: rate-limit the SysMMU fault report
+
+A malfunctioning master can fault on every access, and the unthrottled
+dev_err/dev_dbg in show_fault_information is emitted from interrupt or
+softirq context. The ABOX faulted 3339 times on the same address (R13)
+and printing those reports from the modem IPC softirq held CPU0 for 44 s,
+which the diagnostic softlockup setting turned into a panic that also
+wrapped the 2 MiB last_kmsg capture.
+
+Rate-limit the per-fault report and its page-table details so a storm stays
+visible, keeps the ring-buffer context for diagnosis and cannot stall a CPU.
+No change to fault handling, the IOMMU fault reporting to the master or the
+unrecoverable-fault panic.
+
+Change-Id: I7639b8a5c2f8f010cae374ac69d8993cbcdef5d6
+---
+ drivers/iommu/exynos-iommu.c | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
+index ce9e935cb..3d92deadd 100644
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -551,16 +551,23 @@ static void show_fault_information(struct sysmmu_drvdata *data,
+ {
+ 	sysmmu_pte_t *ent;
+ 
+-	dev_err(data->sysmmu, "%s: [%s] %s FAULT occurred at %#x\n",
++	/*
++	 * A malfunctioning master can fault on every access. Unthrottled reporting from an interrupt or softirq context
++	 * then floods the console and can hold a CPU long enough for the lockup detector to panic (observed: the ABOX
++	 * faulted 3339 times on the same address and printing it from the modem IPC softirq stalled CPU0 for 44 s).
++	 * Rate-limit the report so a storm stays visible, keeps the ring-buffer context for diagnosis and cannot lock
++	 * the machine up on its own.
++	 */
++	dev_err_ratelimited(data->sysmmu, "%s: [%s] %s FAULT occurred at %#x\n",
+ 		dev_name(data->master),
+ 		fault->type == IOMMU_FAULT_READ ? "READ" : "WRITE",
+ 		fault->name, fault->addr);
+-	dev_dbg(data->sysmmu, "Page table base: %pa\n", &data->pgtable);
++	dev_dbg_ratelimited(data->sysmmu, "Page table base: %pa\n", &data->pgtable);
+ 	ent = section_entry(phys_to_virt(data->pgtable), fault->addr);
+-	dev_dbg(data->sysmmu, "\tLv1 entry: %#x\n", *ent);
++	dev_dbg_ratelimited(data->sysmmu, "\tLv1 entry: %#x\n", *ent);
+ 	if (lv1ent_page(ent)) {
+ 		ent = page_entry(ent, fault->addr);
+-		dev_dbg(data->sysmmu, "\t Lv2 entry: %#x\n", *ent);
++		dev_dbg_ratelimited(data->sysmmu, "\t Lv2 entry: %#x\n", *ent);
+ 	}
+ }
+ 
+-- 
+2.56.1
+

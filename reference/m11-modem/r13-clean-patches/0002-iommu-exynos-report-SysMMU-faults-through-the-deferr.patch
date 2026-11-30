@@ -1,0 +1,74 @@
+From d705229fbba95db532d4a2a77bdd063b0201d764 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 30 Nov 2026 18:45:28 +0600
+Subject: [PATCH 2/2] iommu: exynos: report SysMMU faults through the deferred
+ printk path
+
+The S8 boot reproduced the ABOX fault storm with the report rate-limited and
+the full context captured: RDMA2's stop timed out ("RDMA disable timeout"),
+the driver unmapped IOVA 0x91200000 anyway and the DSP kept reading
+0x91200500. Even 110 rate-limited reports (instead of 3339) held CPU0 for
+46 s: each report still flushed a large console backlog from softirq context,
+and the diagnostic softlockup setting turned that into a panic.
+
+Report the fault (with the page-table entries folded into the same line)
+through printk_deferred, so the console write is offloaded and the fault
+context never flushes consoles itself. The record still reaches the ring
+buffer, /dev/kmsg and the ram console. Rate limiting stays. Fault handling,
+report_iommu_fault and the unrecoverable-fault panic are unchanged.
+
+Change-Id: I8a0d3b3fa45475722b770af4d507b84ee4d6ae86
+---
+ drivers/iommu/exynos-iommu.c | 31 +++++++++++++++++--------------
+ 1 file changed, 17 insertions(+), 14 deletions(-)
+
+diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
+index 3d92deadd..26654c2cc 100644
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -550,25 +550,28 @@ static void show_fault_information(struct sysmmu_drvdata *data,
+ 				   const struct sysmmu_fault *fault)
+ {
+ 	sysmmu_pte_t *ent;
++	unsigned int lv1 = 0, lv2 = 0;
+ 
+ 	/*
+-	 * A malfunctioning master can fault on every access. Unthrottled reporting from an interrupt or softirq context
+-	 * then floods the console and can hold a CPU long enough for the lockup detector to panic (observed: the ABOX
+-	 * faulted 3339 times on the same address and printing it from the modem IPC softirq stalled CPU0 for 44 s).
+-	 * Rate-limit the report so a storm stays visible, keeps the ring-buffer context for diagnosis and cannot lock
+-	 * the machine up on its own.
++	 * A malfunctioning master can fault on every access, and this runs in interrupt or softirq context. Printing
++	 * directly from there flushes the consoles in that context: the ABOX faulted on the same address thousands of
++	 * times (R13) and a single report could flush a large console backlog, holding CPU0 for ~45 s until the lockup
++	 * detector panicked and the capture wrapped. Keep the report, but
++	 *  - rate-limit it so a storm cannot flood the ring buffer, and
++	 *  - hand the console output to the deferred printk path, so the fault context never writes to a console.
++	 * The record still lands in the ring buffer (/dev/kmsg, ram console) for diagnosis; the page-table details are
++	 * folded into the one line to avoid extra messages.
+ 	 */
+-	dev_err_ratelimited(data->sysmmu, "%s: [%s] %s FAULT occurred at %#x\n",
++	if (!printk_ratelimit())
++		return;
++	ent = section_entry(phys_to_virt(data->pgtable), fault->addr);
++	lv1 = *ent;
++	if (lv1ent_page(ent))
++		lv2 = *page_entry(ent, fault->addr);
++	printk_deferred(KERN_ERR "%s: [%s] %s FAULT occurred at %#x (pgtable %pa lv1 %#x lv2 %#x)\n",
+ 		dev_name(data->master),
+ 		fault->type == IOMMU_FAULT_READ ? "READ" : "WRITE",
+-		fault->name, fault->addr);
+-	dev_dbg_ratelimited(data->sysmmu, "Page table base: %pa\n", &data->pgtable);
+-	ent = section_entry(phys_to_virt(data->pgtable), fault->addr);
+-	dev_dbg_ratelimited(data->sysmmu, "\tLv1 entry: %#x\n", *ent);
+-	if (lv1ent_page(ent)) {
+-		ent = page_entry(ent, fault->addr);
+-		dev_dbg_ratelimited(data->sysmmu, "\t Lv2 entry: %#x\n", *ent);
+-	}
++		fault->name, fault->addr, &data->pgtable, lv1, lv2);
+ }
+ 
+ static irqreturn_t exynos_sysmmu_irq(int irq, void *dev_id)
+-- 
+2.56.1
+

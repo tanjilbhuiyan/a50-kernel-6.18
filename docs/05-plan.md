@@ -211,6 +211,18 @@ instead of panicking, and continues the RDMA2 `hw_free` lifetime diagnosis on to
 same day: uplink call voice is recorded as working (revisit only if a problem appears), and M11 closes after the
 deferred A2DP C7 re-check (needs the owner's speaker) and the R13 fix are done.
 
+Done 2026-11-30 (`log/2026-11-29-M11.1-modem-contract.md`, `2026-11-29-M11.2-modem-ipc.md`, `2026-11-30-M11.3-ril-ofono.md`,
+`2026-11-30-M11.4-modem-integration.md`). S7 met with evidence: CP online, `cbd`/`rild`/`rild1` running, LTE
+registration, outgoing/incoming calls with voice through the ABOX VSS path, SMS sent and received, `ofono`/`rild`/`a50-audio-route`
+masks absent and `bluebinder` disabled by a runtime mask (built-in command line carries only the three M12 power
+masks), multi-user `running` with 0 failed units, audio on the droid card, Wi-Fi association proven on the same stack,
+stock restored and verified after every boot, publication profile `reproduce/m11-modem/` validated (DTB/I9 cpio/I9 init
+equal the phone-tested build).
+Plan change (2026-11-30 evening, owner): **M11 is closed before the A2DP C7 re-check**; the owner runs C7 with a
+Bluetooth speaker at home as a post-M11 follow-up (runner ready: `tools/m11/run_m114c7.sh`). R13 mitigation merged
+(rate-limited + deferred SysMMU fault report); the DSP-stop containment and the ABOX fault-worker print throttle are
+carried into M12 with risk R13.
+
 ## M12 — Power: battery/charger, suspend, devfreq, USB modes
 DoD: S5, S9; 10 suspend/resume cycles; charge state correct. The runtime masks of `repowerd.service`,
 `a50-enable-autosuspend.service` and `sleep.target` are removed with automatic suspend working, and

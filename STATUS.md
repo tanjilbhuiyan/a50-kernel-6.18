@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-30 (M11.4: S7 + S7w passed, publication `reproduce/m11-modem/` validated; A2DP C7 needs the speaker; R13 decision open)
+Updated: 2026-11-30 (M11 CLOSED: S7 met, publication 116 patches validated, R13 mitigations merged; next M12 + owner A2DP check)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,42 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-11-30 S7 done; next: C7 A2DP re-check on the S7 images, then publication)
+## RESUME HERE (2026-11-30 late, M11 CLOSED; next: M12, plus the owner's C7 A2DP check at home)
+- **M11 closed 2026-11-30** (owner: "do fault-injection boot and close 11.4 and total M11"). DoD **S7 met** with
+  evidence: CP online, `cbd`/`rild`/`rild1`, LTE registration, outgoing/incoming calls with voice (ABOX VSS), SMS both
+  ways, `ofono`/`rild`/`a50-audio-route` masks absent and `bluebinder` masked at runtime, built-in command line = the
+  three M12 power masks only, multi-user `running`/0 failed, audio on the droid card, Wi-Fi association proven on the
+  same stack, stock restored+verified after every boot. Logs: `log/2026-11-29-M11.1-modem-contract.md`,
+  `2026-11-29-M11.2-modem-ipc.md`, `2026-11-30-M11.3-ril-ofono.md`, `2026-11-30-M11.4-modem-integration.md`.
+- **Publication:** `reproduce/m11-modem/` now **116 patches** (114 + the two R13 commits),
+  `clean_source_commit 3afe1e18b`, tree `4ad9fb53…`; rebuilt and validated today — **DTB, I9 cpio and I9 init still
+  equal the phone-tested S7 build**, config resolves without drift, guard/sense pass, masks correct, `-a50-m11`.
+  Record: `reference/m11-modem/publication-m11-validation.json`. The clean Image is not hash-locked and not flashed.
+- **R13 (ABOX fault storm):** root cause confirmed (RDMA2 `RDMA disable timeout` -> `hw_free` unmaps
+  `IOVA_RDMA_BUFFER(2)` -> DSP reads `0x91200500`). Two mitigations merged: rate-limited report (S8) + deferred
+  `printk` with the page-table entries folded in (S9), on clean `a50-m11-wip` (`3105ffc94`, `3afe1e18b`) and in the
+  publication. **Containment is not proven:** the X1 fault-injection boot produced 50 rate-limited deferred reports (the
+  report path no longer stampedes) but the ABOX **fault worker still prints one unthrottled `dev_err` per fault**, the
+  console stalled and the diagnostic softlockup setting panicked at 336 s; the injection (unbinding a live ABOX parent)
+  also blocked ~2 min inside the driver, so it is too invasive a method. **M12 items:** throttle the fault-worker
+  report, contain the DSP stop (no unmap on timeout / force-stop / reset), and find a safer injection.
+- **Test-procedure lesson from X1:** never stream a test tone to the primary sink unmuted (the 440 Hz sine was loud on
+  the loudspeaker; the owner asked to stop it). Use a muted sink or a null sink for injection tests. The device
+  auto-restored: stock `4.14.194` up 19:20:34, pre-flight passed, fsck clean 7271 files, calibration matches.
+- **Post-M11 follow-ups:** (1) **A2DP C7** — the owner runs `tools/m11/run_m114c7.sh 192.168.180.177` at home with the
+  Bluetooth speaker (S7 images + I9 runtime; pairing window ~150 s); (2) uplink call voice is **recorded as working**
+  by owner decision (revisit only if a problem appears); (3) Wi-Fi power-save/latency tuning.
+- **Next milestone:** **M12 — power, battery/charger, suspend, devfreq, USB modes.** Tickets are not written yet; the
+  plan's M12 scope (remove the three power masks, CMU_PERI/CMU_CMGP real clocks replacing ADR-0007/0010, touch
+  power-down, hall transitions, USB re-enumeration, app open/close memory review, CPU/AUD DVFS) plus the R13 items
+  above is the starting point. Start it only when the owner says so.
+- **Kernel trees:** clean `src/m11/wip-kernel` **`a50-m11-wip` `3afe1e18b`** (tree `4ad9fb53…`, clean);
+  `src/m10/a2-kernel` on `a50-m11-s9-test` `d705229fb` (clean); `src/ack-6.18/common` `a50-usb/4fbb731f5`;
+  `src/m10/clean-kernel` `a50-audio/7e7c6cd6c`.
+- **References:** `reference/m11-modem/` holds the per-boot inputs/results (m114s7, m114s7w, m114c7, m114s8, m114s9,
+  m114x1), the two clean R13 patches (`r13-clean-patches/`), the I9 init deltas and the publication validation.
+
+## S7/S7w session (2026-11-30, superseded by the M11 closure above)
 - **S7 (M11 DoD boot test) done 2026-11-30 16:31–16:48.** Log `log/2026-11-30-M11.4-modem-integration.md`. One
   variable against S3: the bluebinder disable mechanism (built-in cmdline mask -> runtime mask, I9).
   - Boot dump's command line carries **only** the three M12 power masks; `M114S7_BUILTIN_BLUEBINDER_MASK=absent`.
