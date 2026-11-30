@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-30 (M11.3 S1: LTE registered, call active, SMS sent/received on 6.18; no call voice (ABOX VSS, S3) and touch regression (S2); S2/S3 built)
+Updated: 2026-11-30 (M11.3: S1 + S2 pass registration/call/SMS; S2 fixes touch; S3 (ABOX VSS call voice) next)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -58,10 +58,12 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   - **S1** (M5 build, dump timer 900 s): LTE registered (Grameenphone) as stock. Outgoing call `active`; SMS `sent`
     and 2 `IncomingMessage`. No call voice (ABOX VSS off). Touch broken (MIP4 format regression).
     2 failed boot units (`systemd-remount-fs` exit 32, `machine-id-commit`), new.
-  - **Prepared S2** (touch fix): `tools/m11/run_m113s2.sh 192.168.0.171 m113s2`.
-  - **Prepared S3** (S2 + ABOX VSS voice path): `tools/m11/run_m113s3.sh 192.168.0.171 m113s3`. Each needs
-    "present, flash Sx".
-- **Phone:** stock, verified after M11.3 S1 (pre-flight passed, fsck clean, calibration matches). **No test active.**
+  - **S2** (touch fix): **touch works** (DT event format 8/12). The owner placed the call from the dialer (`active`)
+    and sent/received SMS from the messaging app. 0 failed units. Office phone address 192.168.180.177 (host key
+    verified).
+  - **Next: S3** (S2 + ABOX VSS voice path): `tools/m11/run_m113s3.sh <stock-ip> m113s3` after
+    "present, flash S3". The owner checks call voice in both directions.
+- **Phone:** stock, verified after M11.3 S2 (pre-flight passed, fsck clean, calibration matches). **No test active.**
 
 ## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,
