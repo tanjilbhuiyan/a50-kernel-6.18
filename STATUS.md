@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-30 (M11.3: S1 + S2 pass registration/call/SMS; S2 fixes touch; S3 (ABOX VSS call voice) next)
+Updated: 2026-11-30 (M11.3 done: LTE, calls (outgoing/incoming) with voice, SMS on 6.18; next M11.4 (M11 DoD))
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,7 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-11-30, M11.3 in progress)
+## RESUME HERE (2026-11-30, M11.3 done; next M11.4)
 - **M10 closed 2026-11-29.** `tasks/M10.4-audio-integration.md` done; log `log/2026-11-26-M10.4-audio-integration.md`.
   - S6: speaker heard via `paplay`; microphone via `parecord` (-57 dBFS ambient, not hiss).
   - Earpiece audible in M10.3; headset/mic paths recorded vs stock.
@@ -54,16 +54,29 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
     `tools/m11/build_m112m5.py`, `run_m112m5.sh`).
   - **I8 runtime** (`tools/m11/make_i8_runtime.py`): I6 + `a50-modem-efs.service` (ADR-0011/0012) + device policy
     `tools/m11/prepare_policy.sh` (allowlist: all char devices, read+mknod of the audited radio partition only).
-- **M11.3 in progress** (`log/2026-11-30-M11.3-ril-ofono.md`):
-  - **S1** (M5 build, dump timer 900 s): LTE registered (Grameenphone) as stock. Outgoing call `active`; SMS `sent`
-    and 2 `IncomingMessage`. No call voice (ABOX VSS off). Touch broken (MIP4 format regression).
-    2 failed boot units (`systemd-remount-fs` exit 32, `machine-id-commit`), new.
-  - **S2** (touch fix): **touch works** (DT event format 8/12). The owner placed the call from the dialer (`active`)
-    and sent/received SMS from the messaging app. 0 failed units. Office phone address 192.168.180.177 (host key
-    verified).
-  - **Next: S3** (S2 + ABOX VSS voice path): `tools/m11/run_m113s3.sh <stock-ip> m113s3` after
-    "present, flash S3". The owner checks call voice in both directions.
-- **Phone:** stock, verified after M11.3 S2 (pre-flight passed, fsck clean, calibration matches). **No test active.**
+- **M11.3 done 2026-11-30** (`log/2026-11-30-M11.3-ril-ofono.md`):
+  - **S1** (M5 build, dump timer 900 s): LTE as stock. Outgoing call `active`; SMS sent and received. No call voice;
+    touch broken.
+  - **S2** (MIP4 DT event-format fallback): touch works; call from the dialer; SMS from the messaging app.
+  - **S3** (ABOX VSS voice path):
+    - VSS mapped; `ABOX_START_VSS` on modem online;
+    - outgoing and incoming calls `active`;
+    - the owner hears the far end (earpiece and loudspeaker);
+    - uplink apparently works (phones held together; stock fails, M0.5; re-check with the phones apart).
+    0 failed units; EFS hash equal.
+  - **Images:** `src/m10/boot-m113s3.img` / `dt-m113s3.img` (branch `a50-m11-s3-test` + I8 runtime;
+    `tools/m11/build_m113s3.py`, `run_m113s3.sh`).
+  - **Clean WIP** `src/m11/wip-kernel` `a50-m11-wip` = `a50-audio` + 15 patches (`reference/m11-modem/m112-wip-patches`).
+  - Office phone address 192.168.180.177 (host key verified); home 192.168.0.171.
+- **Next: M11.4** (M11 DoD, `tasks/M11.4-modem-integration.md`):
+  - The built-in command line still has `systemd.mask=bluebinder.service` (ADR-0008), the last M5 HAL mask. Replace
+    it with a runtime unit mask, or record a plan change. The `repowerd` / autosuspend / `sleep.target` masks stay
+    until M12.
+  - Regression boot: multi-user with the modem; audio, Wi-Fi, Bluetooth, and the deferred A2DP re-check (C7, owner's
+    speaker).
+  - Publication refresh: a public reproduce profile for M11 (clean WIP + I8 runtime).
+  - Optional: uplink re-check with the phones apart.
+- **Phone:** stock, verified after M11.3 S3 (pre-flight passed, fsck clean, calibration matches). **No test active.**
 
 ## M10.4 handoff (2026-11-26 to 2026-11-29, closed)
 - **Active ticket:** `tasks/M10.4-audio-integration.md`, log `log/2026-11-26-M10.4-audio-integration.md`. **C1** (2026-11-29): vendor.audio-hal is one of six services (with cas,
