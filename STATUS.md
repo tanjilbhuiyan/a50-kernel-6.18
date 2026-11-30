@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-30 (M11.4 S7 boot test done: bluebinder masked at runtime, no built-in HAL masks; C7 A2DP next)
+Updated: 2026-11-30 (M11.4: S7 + S7w passed — runtime bluebinder mask, modem, audio, Wi-Fi; A2DP C7 still needs the speaker; new risk R13)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -24,9 +24,19 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
     out (`late=124`, 420 s budget < time to uptime 850) — dump + rerun cover the end of the boot.
   - **Restore:** rollback 16:48:09, stock 4.14.194 16:48:23, pre-flight passed, fsck clean 7269 files,
     post-restore calibration matches, battery 99%. **No test active.**
-- **Next action:** owner with the Bluetooth speaker -> `tools/m11/run_m114c7.sh 192.168.180.177` (deferred M10.4 C7
-  A2DP on the S7 images; speaker in pairing mode from ~150 s). Add a Wi-Fi association check in that boot to close
-  the Wi-Fi half of "no regression". Then the M11 reproduce profile, M11 DoD evaluation, handoff.
+- **S7w 17:44–18:01 (Wi-Fi regression half, same images): passed.** Saved profiles unbound from `swlan0` in
+  NetworkManager memory only; `wlan0` associated 162.6 s (5 GHz, -38 dBm, 150/200 Mbit/s), IP present, gateway
+  reachable. Modem/bluebinder/soak unchanged (9 heartbeats, 0 failed), late snapshot at 850 s reached (780 s
+  budget now correct), timed dump at 900 s with 0 faults, stock restored, pre-flight passed, fsck clean 7267 files.
+  Log section "S7w"; inputs `reference/m11-modem/m114s7w-inputs.json`.
+- **Remote session (C7 attempt 17:24, owner had no speaker): panicked at 88 s** before any C7/Wi-Fi step —
+  3339 ABOX `[READ]` faults at `IOVA_RDMA_BUFFER(2)+0x180`, printed from the modem IPC softirq, held CPU0 44 s;
+  `BOOTPARAM_SOFTLOCKUP_PANIC` dumped and reset; stock restored automatically. **Risk R13**; the storm did not
+  recur in S7w (2 clean boots since). Proposed: rate-limit the SysMMU fault report, then diagnose the RDMA2
+  `hw_free` lifetime — needs an owner decision on scope.
+- **Next action:** (1) M11 reproduce profile (host-only, no phone); (2) when a speaker is available,
+  `tools/m11/run_m114c7.sh 192.168.180.177` for the deferred M10.4 A2DP check; (3) the R13 fix decision; then the
+  M11 DoD evaluation and handoff.
 - **Outer Git:** `main` **b974b98** (parent 03fb8f2) holds the M11.4 host prep; the S7 run evidence/tools are being
   committed next. Kernel worktrees: `src/m10/a2-kernel` on `a50-m11-s7-test` `486ffe163` (clean),
   `src/ack-6.18/common` `a50-usb/4fbb731f5`, `src/m10/clean-kernel` `a50-audio/7e7c6cd6c`, `src/m11/wip-kernel`
