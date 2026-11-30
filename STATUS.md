@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-30 (M11.4: S7 + S7w passed — runtime bluebinder mask, modem, audio, Wi-Fi; A2DP C7 still needs the speaker; new risk R13)
+Updated: 2026-11-30 (M11.4: S7 + S7w passed, publication `reproduce/m11-modem/` validated; A2DP C7 needs the speaker; R13 decision open)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -34,9 +34,13 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   `BOOTPARAM_SOFTLOCKUP_PANIC` dumped and reset; stock restored automatically. **Risk R13**; the storm did not
   recur in S7w (2 clean boots since). Proposed: rate-limit the SysMMU fault report, then diagnose the RDMA2
   `hw_free` lifetime — needs an owner decision on scope.
-- **Next action:** (1) M11 reproduce profile (host-only, no phone); (2) when a speaker is available,
-  `tools/m11/run_m114c7.sh 192.168.180.177` for the deferred M10.4 A2DP check; (3) the R13 fix decision; then the
-  M11 DoD evaluation and handoff.
+- **Publication (18:07–18:13, host-only):** `reproduce/m11-modem/` added (114 patches, I9 runtime, resolved config);
+  `python3 -I tools/reproduce_m11_modem.py --jobs 16` reconstructs tree `6b643fe1…` and **DTB / I9 cpio / I9 init
+  equal the phone-tested S7 build** (`reference/m11-modem/publication-m11-validation.json`). The clean Image is
+  not hash-locked (the tested build had diagnostics) and is not flashed. Shared `tools/reproduce_m8.py` untouched.
+- **Next action:** (1) when a speaker is available, `tools/m11/run_m114c7.sh 192.168.180.177` for the deferred
+  M10.4 A2DP check (this is the last functional M11 item); (2) the R13 decision — rate-limit the SysMMU fault report
+  and then diagnose the RDMA2 `hw_free` lifetime, or defer to M12; (3) M11 DoD evaluation and handoff.
 - **Outer Git:** `main` **b974b98** (parent 03fb8f2) holds the M11.4 host prep; the S7 run evidence/tools are being
   committed next. Kernel worktrees: `src/m10/a2-kernel` on `a50-m11-s7-test` `486ffe163` (clean),
   `src/ack-6.18/common` `a50-usb/4fbb731f5`, `src/m10/clean-kernel` `a50-audio/7e7c6cd6c`, `src/m11/wip-kernel`
