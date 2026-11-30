@@ -1,0 +1,43 @@
+{
+  "test": "M12.1 R1b",
+  "reason": "Retry of the ADR-0013 A+D containment boot after an instrumentation bug: the RDMA id parser took the digits of both the channel and the trigger value (\"01\"), so the forced timeout and the deliberate unmap hit RDMA 1 while PulseAudio used RDMA 0 \u2014 no A-path evidence and 0 faults. The collector now parses the channel only and forces/injects on channels 0-3 (inactive channels are harmless). Silent: sink muted.",
+  "owner_presence": "flash requires explicit confirmation; the tone is muted by design",
+  "files": {
+    "src/m10/boot-m12r1.img": {
+      "size": 33470464,
+      "sha256": "cbb39720d8724543e417f73ef11042da538117c1ae502d70620bfec56be9c422"
+    },
+    "src/m10/dt-m12r1.img": {
+      "size": 8388608,
+      "sha256": "453003147941bee17345a8b6846f9f9b72a5c4580eba34745193d5227f8009c7"
+    },
+    "tools/m32_run_test.sh": {
+      "size": 4701,
+      "sha256": "fb03aa8a9411f6d5a4292a23342a18b24a0b597ba568c7c9def703d44bfc7235"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/run_m12r1b.sh": {
+      "size": 7209,
+      "sha256": "8662eaba91a584dcda2df18f6b352647b91ee4861fd1aca99f5471a8619f12f6"
+    },
+    "tools/m12/collect_m12r1.sh": {
+      "size": 5527,
+      "sha256": "56250b6d7d45086695a8a8312d82c8f16b48f86da51b6f05e4c892c5d5314006"
+    },
+    "tools/m11/build_m12r1.py": {
+      "size": 5354,
+      "sha256": "338686acb94aa78dcdf1c2289a3e9451e8749f08a7f7233a62b24523d49a4a27"
+    },
+    "reference/m12-power/m12r1-build-results.json": {
+      "size": 1830,
+      "sha256": "1cd8f5da8a4532c5bb8e9482de36ad1be12a15693fb4dc7e9fc05270a9eff485"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}

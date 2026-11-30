@@ -1,0 +1,94 @@
+M12R1_START uptime=36
+
+CMD: cat /proc/uptime
+200.29 1413.84
+RC=0
+
+M12R1_CONSOLES
+
+CMD: cat /proc/consoles
+RC=0
+
+M12R1_CMDLINE
+console=ram
+consoleblank=0
+ignore_loglevel
+loglevel=4
+loglevel=7
+systemd.mask=a50-enable-autosuspend.service
+systemd.mask=repowerd.service
+systemd.mask=sleep.target
+
+M12R1_PRE
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: sh -c ls -l /sys/kernel/debug/abox/test 2>&1
+--w------- 1 root root 0 Jan  1  1970 /sys/kernel/debug/abox/test
+RC=0
+
+CMD: sh -c dmesg | grep -a -c 'PAGE FAULT'; dmesg | grep -a -c -E 'soft lockup|Kernel panic'
+0
+0
+RC=0
+M12R1_CALIBRATION matches the stock record (value not printed)
+
+M12R1_MUTE
+0	sink.fake.sco	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+2	sink.fast	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+
+M12R1_A_START uptime=201
+sine_module=22
+rdma_id=01
+M12R1_A_FORCE uptime=204 id=01
+sine_module=23
+M12R1_A_CLOSE uptime=207 (the stop must time out and keep the mapping)
+
+CMD: sh -c dmesg | grep -a -E 'RDMA did not stop|keeping the IOMMU mapping|RDMA disable timeout' | tail -n 6
+RC=0
+
+CMD: sh -c dmesg | grep -a -c 'PAGE FAULT'
+0
+RC=0
+M12R1_A_REOPEN uptime=211
+sine_module=24
+
+CMD: sh -c dmesg | grep -a -E 'cleared the mapping kept after a stop timeout|still running after a stop timeout' | tail -n 3
+RC=0
+
+CMD: sh -c dmesg | grep -a -c 'PAGE FAULT'
+0
+RC=0
+
+M12R1_STORM_START uptime=216
+sine_module=25
+rdma_id=01 faults_before=0
+M12R1_STORM_INJECTED uptime=219
+T=234 faults=0 lockup_lines=0 state=running failed=0
+T=249 faults=0 lockup_lines=0 state=running failed=0
+T=265 faults=0 lockup_lines=0 state=running failed=0
+T=280 faults=0 lockup_lines=0 state=running failed=0
+T=295 faults=0 lockup_lines=0 state=running failed=0
+T=311 faults=0 lockup_lines=0 state=running failed=0
+
+M12R1_STORM_LOG
+[    0.000000] Kernel command line: loglevel=7 ignore_loglevel clk_ignore_unused printk.devkmsg=on systemd.log_target=kmsg systemd.journald.forward_to_kmsg=1 systemd.show_status=1 systemd.mask=repowerd.service systemd.mask=a50-enable-autosuspend.service systemd.mask=sleep.target firmware_class.path=/vendor/firmware,/vendor/etc/wifi log_buf_len=4M console=ram loglevel=4 sec_debug.pcb_offset=7346944 sec_debug.smd_offset=7348992 sec_debug.lpddr4_size=4 sec_debug.dram_info=01,06,01,4G sec_debug.pwrsrc_rs=0x<digits> sec_debug.reset_reason=7 sec_reset.reset_reason=7 sec_debug.reset_rwc=1 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c androidboot.force_upload=0x0 softdog.soft_margin=100 softdog.soft_panic=1 sec_debug.dump_sink=0x0 sec_debug.upload_count=0 androidboot.dram_info=01,06,01,4G androidboot.fmm_lock=0 sec_debug.fmm_lock_offset=7340600 sec_debug.sjl=1 androidboot.sn.param.offset=7343024 androidboot.prototype.param.offset=7351040 androidboot.recovery_offset=7355136 printk.devkmsg=on \
+[    0.000000] Kernel command line: ess_setup=0xf9000000 sec_avc_log=0x40000@0x91202000 sec_tsp_log=0x40000@0x91244000 sec_disp_log=0x100000@0x91286000 sec_debug_next=0x800000@0x91388000 charging_mode=0x3000 s3cfb.bootloaderfb=0xca000000 lcdtype=9453571 androidboot.carrierid.param.offset=7340608 androidboot.carrierid=BKD consoleblank=0 ehci_hcd.park=3 oops=panic pmic_info=27 ccic_info=1 fg_reset=0 androidboot.emmc_checksum=3 androidboot.sales.param.offset=7340572 sales_code=BKD androidboot.odin_download=1 androidboot.bootloader=A505FDDS9CWA2 androidboot.selinux=enforcing androidboot.product.model=SM-A505F androidboot.ucs_mode=0 androidboot.revision=6 androidboot.hardware=exynos9610 androidboot.warranty_bit=1 androidboot.wb.hs=0e03 androidboot.rp=9 androidboot.wb.snapQB=CUSTOM sec_debug.bin=A androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC0 androidboot.serialno=<redacted> androidboot.ap_serial=<redacted> snd_soc_core.pmdown_time=1000 androidboot.cp_reserved_mem=off skip_initramfs rootwait ro \
+[   31.205150] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_irq_reg_reset_request_handler: Registering mif reset_request int handler panicmon_isr+0x0/0x28 in <digits>a78fe 00000000d11e5282
+[  204.477570] samsung-abox 14a50000.abox: TEST: RDMA 1 will report a stop timeout
+[  219.346789] samsung-abox 14a50000.abox: TEST: unmapping the RDMA 1 ring (IOVA 0x91100000)
+
+M12R1_AFTER uptime=312
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+M12R1_EFS_HASH equal across the session (value not printed)
+M12R1_CONTAINED=no faults=0 lockup_lines=0 alive_at=312
+
+M12R1_DONE uptime=312

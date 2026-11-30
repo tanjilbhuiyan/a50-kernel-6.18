@@ -22,7 +22,7 @@ UENV="XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/us
 pa() { timeout 15 runuser -u phablet -- env $UENV "$@" 2>&1; }
 sine_start() { pa pactl load-module module-sine sink=sink.primary-out frequency=440; }
 sine_stop() { [ -n "$1" ] && pa pactl unload-module "$1"; }
-rdma_id() { dmesg | grep -a -o 'abox_rdma_trigger\[[0-9]*\](1)' | tail -n 1 | tr -dc '0-9'; }
+rdma_id() { dmesg | grep -a -o 'abox_rdma_trigger\[[0-9]*\](1)' | tail -n 1 | sed -E 's/.*\[([0-9]+)\]\(1\)/\1/'; }
 h1=$(sha256sum /dev/sda3 2>/dev/null | cut -d' ' -f1)
 
 printf 'M12R1_START uptime=%s\n' "$(up)"
@@ -52,8 +52,8 @@ id=$(rdma_id); echo "rdma_id=$id"
 sine_stop "$m"; sleep 1
 
 if [ -n "$id" ]; then
-    printf 'M12R1_A_FORCE uptime=%s id=%s\n' "$(up)" "$id"
-    echo "stoptimeout $id" > /sys/kernel/debug/abox/test
+    printf 'M12R1_A_FORCE uptime=%s id=%s (forcing on all RDMA channels)\n' "$(up)" "$id"
+    for c in 0 1 2 3; do echo "stoptimeout $c" > /sys/kernel/debug/abox/test; done
     m=$(sine_start); echo "sine_module=$m"; sleep 3
     printf 'M12R1_A_CLOSE uptime=%s (the stop must time out and keep the mapping)\n' "$(up)"
     sine_stop "$m"; sleep 3
@@ -74,8 +74,8 @@ f0=$(faults)
 m=$(sine_start); echo "sine_module=$m"; sleep 2
 id=$(rdma_id); echo "rdma_id=$id faults_before=$f0"
 if [ -n "$id" ]; then
-    echo "unmap $id" > /sys/kernel/debug/abox/test
-    printf 'M12R1_STORM_INJECTED uptime=%s\n' "$(up)"
+    for c in 0 1 2 3; do echo "unmap $c" > /sys/kernel/debug/abox/test; done
+    printf 'M12R1_STORM_INJECTED uptime=%s id=%s (all RDMA channels)\n' "$(up)" "$id"
     for i in 1 2 3 4 5 6; do
         sleep 15
         printf 'T=%s faults=%s lockup_lines=%s state=%s failed=%s\n' "$(up)" "$(faults)" "$(lockups)" \
