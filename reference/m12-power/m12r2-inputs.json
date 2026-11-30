@@ -1,0 +1,43 @@
+{
+  "test": "M12.1 R2",
+  "reason": "R1 + ADR-0013 E (SysMMU fault-storm containment: past 1000 faults/s the fault stays pending and the IRQ is disabled, so the master stalls; re-armed on the next SysMMU enable). Kernel a50-m12-r131-test 55d53e603. Config, DT image and initramfs identical to R1. A-path now closes the stream by suspending the sink. Silent: sink muted.",
+  "owner_presence": "flash requires explicit confirmation; the tone is muted by design",
+  "files": {
+    "src/m10/boot-m12r2.img": {
+      "size": 33470464,
+      "sha256": "4ab0f376ee1bc8bc8ab1aa68ec9bee7ab3b67edd75bd85bc3b5e9dcdebaa2c0d"
+    },
+    "src/m10/dt-m12r2.img": {
+      "size": 8388608,
+      "sha256": "453003147941bee17345a8b6846f9f9b72a5c4580eba34745193d5227f8009c7"
+    },
+    "tools/m32_run_test.sh": {
+      "size": 4701,
+      "sha256": "fb03aa8a9411f6d5a4292a23342a18b24a0b597ba568c7c9def703d44bfc7235"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/run_m12r2.sh": {
+      "size": 7708,
+      "sha256": "31b4418b16283f07c368d658a829faeaf43b20fd952cfd1063eeb2c3418320fb"
+    },
+    "tools/m12/collect_m12r2.sh": {
+      "size": 6636,
+      "sha256": "1d08168a22e4e956a93b273e9f77748aa058dd0c6fac2c464876a736d001e05a"
+    },
+    "tools/m11/build_m12r1.py": {
+      "size": 5354,
+      "sha256": "338686acb94aa78dcdf1c2289a3e9451e8749f08a7f7233a62b24523d49a4a27"
+    },
+    "reference/m12-power/m12r2-build-results.json": {
+      "size": 20855,
+      "sha256": "4923898f748e97ebda40b432f91529c6dbec167116bfa076ad978eb2f1f14b8f"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}

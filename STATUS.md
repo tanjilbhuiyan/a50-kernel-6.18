@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-01 (M11 CLOSED incl. post-M11 A2DP C7; M12 tickets M12.1–M12.9 written; next M12.1 + M12.2 on owner go)
+Updated: 2026-12-01 (M12 in progress: M12.1 R1/R1b done, option E next; M12.2 contract + wall-charger baseline done)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,25 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-12-01, M11 CLOSED; M12 tickets written; next: M12.1 and M12.2 when the owner says so)
+## RESUME HERE (2026-12-01, M12 in progress: M12.1 and M12.2)
+- **M12.1 in progress (2026-12-01):** ADR-0013 A+D implemented and booted; D validated (console=ram only, full dump),
+  reporting fixes validated (27.4M faults → 55 lines). The deliberate live-ring unmap still panics by **IRQ
+  starvation** (CPU0, ~570k faults/s), not console; the ABOX CPU halt does not stop it. Next: quiesce the master's
+  transactions on the first fault (new ADR option **E**), and exercise the A-path with a real stream close. Harness
+  fixes recorded (tag substitution, USB watch). Phone: stock, verified, idle.
+- **M12.2 in progress (2026-12-01):** `reference/m12-power/contract.md` (inventory, ABI, port boundary, boot-test
+  order) and the stock baseline in the wall-charger/full state (`tools/m12/collect_m122_stock.sh`, read-only). Open:
+  on-battery and laptop USB-C states, an idle `suspend_stats`/wakeup window, power-key/hall wake (owner, cable changes,
+  no flashing); consumer property mapping; sm5713 I2C bus mapping.
+- **ADR-0013 is still Proposed** although A+D are coded and booted on the test branch; acceptance needs the owner.
+- **M12.1 R2 ready, not flashed:** E coded (`a50-m12-r131-test` `55d53e603`: past 1000 faults/s the SysMMU fault stays
+  pending and its IRQ is disabled, so the master stalls; re-armed on the next SysMMU enable). Images
+  `src/m10/boot-m12r2.img` **4ab0f376ee1bc8bc** / `dt-m12r2.img` **453003147941bee1** (= R1); config and cpio equal R1.
+  Run: `tools/m12/run_m12r2.sh <stock-ip>` (inputs `reference/m12-power/m12r2-inputs.json`; harness fixes: fixed names,
+  USB watch after the flash starts, done-marker prefix match). Needs the owner present and a "present, flash" go.
+- **M12.2 update:** consumer mapping (health HAL/upower/repowerd/usb_moded, all 64-bit) and the sm5713 (`i2c_1`
+  13840000) / usbpd (`i2c_0` 13830000) bus mapping done host-side; criteria 1, 2, 4 ticked, only the owner's
+  cable-state reads remain. The vendor health HAL reads/writes `/efs/Battery` and `/efs/FactoryApp` (fails on 6.18 today).
 - **2026-12-01 M11 completeness check:** all M11.1–M11.4 criteria ticked with log evidence, kernel trees clean, A2DP C7
   passed; stale "C7 open" text fixed in `tasks/M11.4` and `tasks/M10.4`. Leftovers with no ticket by design: modem_v1's
   41 style warnings (M11.2), `umts_cass` unopened (benign), Wi-Fi power-save tuning (outside M12 unless the plan changes).
@@ -44,11 +62,6 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   passed, fsck clean 7274 files). Two harness bugs found and fixed on the way (gate matched `BUG:` inside `DEBUG:`
   lines; dump wait 540 s < the 900 s timer, fixed to 1080 s, plus one manual baseline restore via heimdall).
   (2) uplink call voice is **recorded as working** by owner decision; (3) Wi-Fi power-save/latency tuning.
-- **M12.1 in progress (2026-12-01):** ADR-0013 A+D implemented and booted; D validated (console=ram only, full dump),
-  reporting fixes validated (27.4M faults → 55 lines). The deliberate live-ring unmap still panics by **IRQ
-  starvation** (CPU0, ~570k faults/s), not console; the ABOX CPU halt does not stop it. Next: quiesce the master's
-  transactions on the first fault (new ADR option **E**), and exercise the A-path with a real stream close. Harness
-  fixes recorded (tag substitution, USB watch). Phone: stock, verified, idle.
 - **Recorded reminder (owner, 2026-11-30):** do **not** repeat the X1 fault injection with the current images. Carried as ticket `tasks/M12.1-r13-storm-containment.md` — throttle the ABOX fault-worker report, contain the DSP stop (no unmap on `RDMA disable timeout` / force-stop / reset), then one **muted** injection boot with a test-only hook (never unbind a live ABOX parent; no audible tone). Plan note in `docs/05-plan.md` (M12), risk R13 updated.
 - **Next milestone:** **M12 — power, battery/charger, suspend, devfreq, USB modes.** Tickets written 2026-12-01 (see above); the
   plan's M12 scope (remove the three power masks, CMU_PERI/CMU_CMGP real clocks replacing ADR-0007/0010, touch

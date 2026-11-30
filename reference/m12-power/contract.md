@@ -39,32 +39,40 @@ available; **none of the sm5713/sec-battery/muic/ccic drivers exist** in `driver
   standard typec attributes (`data_role`, `power_role`, `port_type`, `power_operation_mode`, `usb_power_delivery_revision`)
   and `port0-partner`.
 - **Android side (vendor health HAL)**: `init.svc.health-hal-2-1-samsung` and `init.svc.healthd` run; `dumpsys battery`
-  is unavailable in this container (`Can't find service: battery`) → the HAL's property reads must be taken from its
-  source/binary or from `power_supply` reads under `lxc-attach`. **Unverified** which properties the HAL uses.
-- **UT side**: which of the above upower/repowerd/usb-moded actually read is **not yet recorded** (needs a check of the
-  UT packages and/or an inotify/strace style observation; `docs/03-kernel-contract.md` lists the intended set).
-
-## 3. Stock baseline measured read-only (2026-12-01, owner present)
-
-State: **wall charger connected, battery Full**, uptime 6.5 min, no suspend yet in this boot.
-
-| Item | Value |
-|---|---|
-| AC | online, 5 V / 3 A max, temp 36.9 °C |
-| Battery | Full, 100 %, 4.316 V, 0 mA, 34.9 °C, charge_full 4.0 Ah, counter 3.746 Ah, Li-ion, Good |
-| USB / OTG / PS | usb offline, otg offline, power-sharing offline |
-| Type-C | `port0`: power_role `source [sink]`, data_role `host [device]`, no partner device |
-| Suspend | `/sys/power/state = freeze mem`, `autosleep` empty, `suspend_stats` all 0 (nothing suspended yet) |
-| Wakeup sources | `gpio_keys` (0 events), `muic_wake` (3), `sm5713-charger` (1), `charger-aicl` (0), `rtc-s2mp` (0) |
-| cpufreq | `exynos_cpufreq`, governor `energy_adaptive`; LITTLE max 1.742 GHz (13 steps from 403 MHz), big max 2.314 GHz; current 0.936–1.742 GHz |
-| devfreq | mif 2.093 GHz, int 100 MHz, intcam 650 MHz, disp 167 MHz, cam 640 MHz, aud 394 MHz; governor `simple_interactive` |
-| Thermal | BIG 43 °C, LITTLE 42 °C, G3D 43 °C, ISP 42 °C, ac 36.9 °C, battery 34.9 °C |
-| Clocks | stock has **no** `/sys/kernel/debug/clk` → clock state must come from our 6.18 register reads (M8.1 R1/T3, M10.3 B2C) and ADR-0007/0010 evidence |
-| DT (live) | `/proc/device-tree` is present but the sm5713/usbpd/battery/sec-battery/exynos-pm nodes were **not found** by name at depth ≤ 6 (stock flattens overlays differently) — the authoritative node text is the extracted `reference/stock-dt/dtbo.0.dts` |
-
-**Still to measure (owner, cable changes):** on battery (idle, screen on and off), laptop USB-C (the PD-as-charger
-defect, UD7 in `docs/02-baseline.md`), and a fixed idle window for `suspend_stats` + wakeup counters; power-key and
-hall wake. Current state is the wall-charger one only.
+  is unavailable in this container (`Can't find service: battery`). Measured 2026-12-01 from the stock binaries
+  (read-only copies as `phablet`, kept outside the repo; `strings`):
+  - `/vendor/bin/hw/android.hardware.health@2.1-service-samsung` and `/vendor/lib64/hw/android.hardware.health@2.0-impl-2.1-samsung.so`:
+    **64-bit** (aarch64, Android 30). Paths are built at run time from `/sys/class/power_supply/<name>/<attr>`; the
+    lookup table (from its "…Path not found" messages) is: standard `capacity`, `capacity_level`, `status`, `health`,
+    `present`, `online`, `technology`, `temp`, `voltage_now`, `current_now`, `current_avg`, `cycle_count`,
+    `charge_full`, `charge_full_design` (µAh), `charge_type`, `time_to_full_now`; Samsung `batt_type`, `capacity_max`,
+    `hv_charger_status`-style high-voltage charger, power sharing (`ps`), `sec_event`/current event, the `cisd_*`
+    set (`cisd_data`, `cisd_wire_count`, cable/event/pd/power/tx/wc data) and `wc_param_info`. Supply types it
+    understands: `Battery`, `Mains`, `USB`, `USB_PD`, `Wireless`. A missing attribute only logs "… not found"
+    (non-fatal).
+  - **It reads and writes EFS files**: `/efs/Battery/batt_capacity_max` (read at start, written back), and creates/
+    writes `/efs/FactoryApp/{prev_batt_data, batt_cable_count, batt_temp_charge, rtc_status, cisd_data,
+    cisd_cable_data, cisd_event_data, cisd_pd_data, cisd_power_data, cisd_tx_data, cisd_wc_data}`; it also writes the
+    sysfs attributes back (`fileWriteString`, e.g. `cisd_wire_count`, capacity max). Also `/sys/class/sec/rtc/rtc_status`,
+    `/sys/power/rtc_status`.
+  - **On 6.18 today** (`reference/m12-power/m12r1-dump.txt` ~29.5 s): `healthd` and `health-hal-2-1-samsung` start,
+    log `No battery devices found`, `battery none chg=`, and fail to open `/efs/FactoryApp/batt_cable_count` and
+    `/efs/FactoryApp/batt_temp_charge` (ENOENT): the real EFS is never mounted writable (rule 5; ADR-0011/0012 copy only
+    the modem files into a tmpfs). Where the container's `/efs` resolves on 6.18 is **unverified** (no `/efs` in the
+    container rootfs tree as seen from the host).
+- **UT side** (same method, `/usr/libexec/upowerd`, `/usr/sbin/repowerd`, `/usr/sbin/usb_moded`, all **64-bit**):
+  - **upowerd** (Linux backend): `type`, `online`, `present`, `status`, `capacity`, `capacity_level`, `technology`,
+    `temp`, `voltage_now`, `current_now`, `power_now`, `energy_now/full/full_design/avg`, `charge_now/full/full_design`,
+    `charge_types`, `charge_control_start/end_threshold`, `cycle_count`, `usb_type`, `manufacturer`, `model_name`,
+    `serial_number` (the last one must never be published). Standard properties only.
+  - **repowerd**: no `power_supply` sysfs reads (power state comes over D-Bus from upower); suspend through libsuspend
+    (`/sys/power/autosleep`, `earlysuspend` `wait_for_fb_sleep/wake`, `wake_lock`/`wake_unlock`, `wakeup_count`,
+    `state`) or Android `ISystemSuspend`; `CLOCK_REALTIME_ALARM` timerfd for wake-ups (needs an RTC alarm wakeup);
+    `/sys/class/leds/lcd-backlight` and `/sys/class/backlight` for blanking; listens to ofono `VoiceCall`.
+  - **usb_moded**: udev `power_supply` events with `POWER_SUPPLY_ONLINE`, `TYPE`, `REAL_TYPE`, `PRESENT`, `STATUS`,
+    `CAPACITY`, on **`/sys/class/power_supply/usb`**, plus `/sys/class/udc` and `/sys/power/wake_lock`. This explains
+    the stock laptop defect (UD7): the PC cable sets `ac online=1` and `usb online=0`, so usb_moded sees no USB host.
+    On 6.18 the `usb` supply must report `online=1` with an SDP/CDP type when a PC is attached.
 
 ## 4. Port boundary proposal (modern-first)
 
@@ -81,6 +89,15 @@ hall wake. Current state is the wall-charger one only.
 6. **DVFS**: ACPM DVFS tables from the firmware; exynos-devfreq domains; M12.8 may close on "no safe path" by owner
    decision (not a DoD line).
 
+Decisions/ADRs needed during M12 (none may be taken without the owner):
+- **ADR-0013** (Proposed): ABOX DSP-stop containment (M12.1) — acceptance, plus option E.
+- **New ADR superseding ADR-0007 and ADR-0010**: CMU_PERI/CMU_CMGP real clocks in a validated mode (M12.3).
+- **Charger write path** (M12.4): only stock DT/battery values; owner approval, ADR if it goes beyond the bootloader state.
+- **Health HAL EFS files** (M12.4): leave failing (today) or a read-only RAM copy of `/efs/Battery/batt_capacity_max`
+  (would extend ADR-0011/0012 → new ADR). The `/efs/FactoryApp` writes stay failing or land in RAM only.
+- **Suspend path** (M12.7): PSCI `SYSTEM_SUSPEND` vs the Exynos PM/flexpmu sequence — ADR if a firmware-call sequence
+  is copied from the 4.14 source.
+
 ## 5. Boot-test order
 
 1. **M12.2** finish the stock baseline (cable states + idle suspend window) — no flashing, phone on stock.
@@ -95,6 +112,13 @@ hall wake. Current state is the wall-charger one only.
 
 - Which Samsung-only battery attributes does the vendor health HAL read, and which does UT/repowerd read? (measure)
 - Does the A50 use the wireless-charging (`wc_*`) and C I S D paths at all? (hardware capability)
-- The exact I2C bus/clock for `sm5713@49` and `usbpd-5713@33` in our DT (stock DTBO says which bus; must be mapped to
-  the 6.18 i2c controllers, ADR-0007/0010 clock dependencies).
+- ~~The exact I2C bus/clock for `sm5713@49` and `usbpd-5713@33`~~ **resolved 2026-12-01**: stock DTBO `__fixups__`
+  (`dtbo.0.dts:4451`, `:4524`) map `fragment@42` (`sm5713@49`) to label `i2c_1` and `fragment@41` (`usbpd-5713@33`)
+  to `i2c_0`; the base DT `__symbols__` (`dt.dtb.0.dts:6402-6403`) give `i2c_0 = /i2c@13830000`, `i2c_1 =
+  /i2c@13840000` (`samsung,s3c2440-i2c`, SPI 247/248, clocks `0x22b`/`0x22c` = `GATE_I2C_0_QCH`/`GATE_I2C_1_QCH`,
+  `CLK_PERI_BASE+5/+6` — CMU_PERI). Our 6.18 DT already enables both (`exynos9610-a50.dts` `&i2c_0`, `&i2c_1`, 400 kHz,
+  `peri_bus_bootclk` 66.625 MHz fixed clock, ADR-0007) with no children yet. M12.4/M12.5 can start on the fixed
+  clock; M12.3 moves them to `GATE_I2C_0/1_QCH`.
+- Whether the health HAL should get `/efs/Battery/batt_capacity_max` (capacity scaling) on 6.18 — only as a read-only
+  RAM copy, which would need a new ADR like ADR-0012; it must never reach the real EFS writable.
 - Whether a mainline `sbs`/`max17xxx`-style fuel-gauge driver fits the sm5713 register map, or a vendor port is needed.
