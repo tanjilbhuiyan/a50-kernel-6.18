@@ -38,9 +38,20 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   `python3 -I tools/reproduce_m11_modem.py --jobs 16` reconstructs tree `6b643fe1…` and **DTB / I9 cpio / I9 init
   equal the phone-tested S7 build** (`reference/m11-modem/publication-m11-validation.json`). The clean Image is
   not hash-locked (the tested build had diagnostics) and is not flashed. Shared `tools/reproduce_m8.py` untouched.
-- **Next action:** (1) when a speaker is available, `tools/m11/run_m114c7.sh 192.168.180.177` for the deferred
-  M10.4 A2DP check (this is the last functional M11 item); (2) the R13 decision — rate-limit the SysMMU fault report
-  and then diagnose the RDMA2 `hw_free` lifetime, or defer to M12; (3) M11 DoD evaluation and handoff.
+- **R13 work done 18:32–19:09 (owner "work on it"):**
+  - **Root cause confirmed** (S8, with the rate limit keeping the full log): RDMA2 STOP returns
+    `RDMA disable timeout[2]` (the DSP never clears the enable bit), then `hw_free` unmaps `0x91200000` and the
+    DSP keeps reading `0x91200500` (110 faults). The panic is a console-flush stall: even 110 reports held CPU0
+    46 s, so message count was not the amplifier — the console flush from softirq was.
+  - Two kernel commits on `a50-m11-s9-test` (S8 `10121008d`, S9 `d705229fb`): rate-limit the report, then report
+    through `printk_deferred` with the page-table entries folded in. Images `boot-m114s8.img` (`c5d545d5..`,
+    panicked at 88 s, storm reproduced) and `boot-m114s9.img` (`e3ff92ab..`).
+  - **S9 boot clean to 900 s** (soak, late snapshot, 0 faults, stock restored, fsck clean 7265 files), but the
+    storm did not occur (it is intermittent, 2 of 8 boots), so storm containment is not yet observed. Options
+    recorded: deliberate fault-injection boot, workqueue-based report, or DSP-stop containment (M12 candidate).
+- **Next action:** (1) A2DP C7 at home with the speaker (`tools/m11/run_m114c7.sh 192.168.180.177`) — the last
+  functional M11 item; (2) optionally validate storm containment (fault injection or more soak boots); (3) then
+  close M11.4 / M11 and record the DoD evaluation.
 - **Outer Git:** `main` **b974b98** (parent 03fb8f2) holds the M11.4 host prep; the S7 run evidence/tools are being
   committed next. Kernel worktrees: `src/m10/a2-kernel` on `a50-m11-s7-test` `486ffe163` (clean),
   `src/ack-6.18/common` `a50-usb/4fbb731f5`, `src/m10/clean-kernel` `a50-audio/7e7c6cd6c`, `src/m11/wip-kernel`

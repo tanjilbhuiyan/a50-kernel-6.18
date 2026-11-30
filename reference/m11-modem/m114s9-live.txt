@@ -1,0 +1,56 @@
+M114S9_START uptime=38
+T=200 cmdline_bluebinder_masks=0 bluebinder NRestarts=0 LoadState=masked ActiveState=inactive UnitFileState=masked-runtime  runtime_mask_link=/dev/null  NFailedUnits=0 SystemState=running  'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'> | sim: 'Present': <false> | netreg: | calls: |
+T=241 heartbeat SystemState=running failed=0
+T=303 heartbeat SystemState=running failed=0
+T=364 heartbeat SystemState=running failed=0
+T=426 heartbeat SystemState=running failed=0
+T=487 heartbeat SystemState=running failed=0
+T=549 heartbeat SystemState=running failed=0
+T=610 heartbeat SystemState=running failed=0
+T=672 heartbeat SystemState=running failed=0
+T=734 heartbeat SystemState=running failed=0
+
+M114S9_STATE_END uptime=796 fault=0
+bluebinder NRestarts=0 LoadState=masked ActiveState=inactive UnitFileState=masked-runtime
+runtime_mask_link=/dev/null
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: systemctl --failed --no-legend --plain
+RC=0
+
+CMD: sh -c systemctl is-active multi-user.target ofono.service bluetooth.service
+active
+active
+active
+RC=0
+== modem /ril_0
+'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'>
+  sim: 'Present': <false>
+  netreg:
+  data:
+  calls:
+
+CMD: sh -c runuser -u phablet -- env XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus pactl list short sinks 2>&1 | head -n 4
+0	sink.fake.sco	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+2	sink.fast	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+RC=0
+
+CMD: sh -c findmnt -no TARGET,OPTIONS /userdata; ls /dev/input; ls /sys/class/bluetooth
+/userdata rw,relatime,nodioread_nolock,discard,nodelalloc,data=journal
+by-path
+event0
+event1
+event2
+RC=0
+
+CMD: sh -c dmesg | grep -a -E 'Unable to handle|SError|Internal error|kernel BUG|Kernel panic' | head -n 20
+RC=0
+M114S9_CALIBRATION matches the stock record (value not printed)
+M114S9_EFS_HASH equal across the rerun (value not printed)
+
+M114S9_DONE
