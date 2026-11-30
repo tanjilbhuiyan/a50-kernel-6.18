@@ -1,0 +1,12 @@
+--- halium-init-runtime (I8)
++++ halium-init-runtime (I9)
+@@ -459,6 +459,9 @@
+ Wants=a50-modem-efs.service
+ After=a50-modem-efs.service
+ A50M11_UNIT
++# M11.4 I9 (ADR-0008): bluebinder.service is disabled by a runtime mask instead of a built-in command-line mask.
++# `systemctl mask --runtime` creates exactly this link; the M5 `systemd.mask=bluebinder.service` word is gone.
++busybox ln -sf /dev/null "${rootmnt}/run/systemd/system/bluebinder.service"
+ exec busybox switch_root ${rootmnt} ${init} "$@" </dev/null >/dev/kmsg 2>&1
+ echo "Something went badly wrong in the initramfs."
+ panic "Please file a bug on initramfs-tools."

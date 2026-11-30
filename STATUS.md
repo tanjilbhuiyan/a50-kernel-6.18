@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-30 (M11.3 done: LTE, calls (outgoing/incoming) with voice, SMS on 6.18; next M11.4 (M11 DoD))
+Updated: 2026-11-30 (later session: M11.4 S7 images built and verified host-side; boot test awaits the owner)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,33 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-11-30, M11.3 done; next M11.4)
+## RESUME HERE (2026-11-30 later, M11.4 host prep done; next: S7 boot test with the owner)
+- **No flash, no phone change this session.** Phone is stock 4.14.194 at office **192.168.180.177** (host key matches
+  `known_hosts`), up ~6 min at the read-only check -> the owner rebooted it after the M11.3 S3 restore; **no test
+  active**. Home 192.168.0.171 did not answer. Calibration/fsck are *not* re-verified since S3 (no pre-flight run).
+- **M11.4 host prep (ticket now in-progress):**
+  - Confirmed only one M5 HAL mask remains: built configs carry the three M12 power masks plus
+    `firmware_class.path`/`log_buf_len`; `rild`, `ofono` and `a50-audio-route` masks are absent.
+  - **New S7 build** (`tools/m11/build_m114s7.py`, branch `a50-m11-s7-test` = `a50-m11-s3-test` `486ffe163`, clean;
+    no kernel source change): `src/m10/boot-m114s7.img` **39325cfb7a23a1e1** (33470464 B),
+    `src/m10/dt-m114s7.img` **453003147941bee1** (8388608 B). Runtime **I9** = I8 + a runtime mask link
+    `/run/systemd/system/bluebinder.service -> /dev/null` (`tools/m11/make_i9_runtime.py`,
+    `reference/m11-modem/i9-init-delta.patch`); the built-in ` systemd.mask=bluebinder.service` word is gone.
+  - **Verification** (`tools/m11/verify_m114s7.py`, `reference/m11-modem/m114s7-verification.json`): config delta vs
+    S3 is exactly `CONFIG_CMDLINE` + `CONFIG_INITRAMFS_SOURCE`; cmdline differs only by the removed bluebinder mask;
+    **DTB and `dt-m114s7.img` are byte-identical to S3**; Image and cpio differ as expected.
+  - Prepared: `tools/m11/run_m114s7.sh` + `tools/m11/collect_m114s7.sh` (mask words, runtime mask link, bluebinder
+    `LoadState`/`NRestarts`, ofono/modem, multi-user, audio/Wi-Fi/Bluetooth/input/userdata regression, calibration,
+    EFS hash, store-only 6.18); inputs pinned in `reference/m11-modem/m114s7-inputs.json` (14 hashes). Build record
+    `reference/m11-modem/m114s7-build-results.json`; build log `src/m11/s7-build/build.log`.
+- **Outer Git:** `main` `03fb8f2`; these M11.4 tools/evidence/ticket edits are **uncommitted**. Kernel worktrees:
+  `src/m10/a2-kernel` on `a50-m11-s7-test` `486ffe163` (clean, built into `src/m10/m114s7-out`), `src/ack-6.18/common`
+  `a50-usb/4fbb731f5`, `src/m10/clean-kernel` `a50-audio/7e7c6cd6c`, `src/m11/wip-kernel` `a50-m11-wip` `29a4b4bbd`.
+- **Next action:** owner says "present, flash S7" -> `tools/m11/run_m114s7.sh 192.168.180.177` (stock restore and
+  publication are inside the runner). Then: C7 A2DP re-check on the S7 images (`tools/m11/run_m114c7.sh
+  192.168.180.177`, owner's speaker in pairing mode from ~150 s), M11 reproduce profile, M11 DoD evaluation, handoff.
+
+## M11.3 handoff (2026-11-30, closed; superseded for the next action)
 - **M10 closed 2026-11-29.** `tasks/M10.4-audio-integration.md` done; log `log/2026-11-26-M10.4-audio-integration.md`.
   - S6: speaker heard via `paplay`; microphone via `parecord` (-57 dBFS ambient, not hiss).
   - Earpiece audible in M10.3; headset/mic paths recorded vs stock.

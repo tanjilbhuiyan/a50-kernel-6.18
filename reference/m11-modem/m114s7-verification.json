@@ -1,0 +1,47 @@
+{
+  "test": "M11.4 S7",
+  "variable": "bluebinder.service disable: M5 built-in command-line mask -> runtime mask (I9)",
+  "kernel_source": {
+    "branch": "a50-m11-s7-test",
+    "commit": "486ffe1638cbe86b2a3eeff25f85c60ec4252d7c",
+    "identical_to_s3_commit": true
+  },
+  "config_delta_vs_S3": {
+    "CONFIG_CMDLINE": {
+      "s3": "\"console=tty0 loglevel=7 ignore_loglevel clk_ignore_unused printk.devkmsg=on systemd.log_target=kmsg systemd.journald.forward_to_kmsg=1 systemd.show_status=1 systemd.mask=repowerd.service systemd.mask=a50-enable-autosuspend.service systemd.mask=sleep.target firmware_class.path=/vendor/firmware,/vendor/etc/wifi log_buf_len=4M systemd.mask=bluebinder.service\"",
+      "s7": "\"console=tty0 loglevel=7 ignore_loglevel clk_ignore_unused printk.devkmsg=on systemd.log_target=kmsg systemd.journald.forward_to_kmsg=1 systemd.show_status=1 systemd.mask=repowerd.service systemd.mask=a50-enable-autosuspend.service systemd.mask=sleep.target firmware_class.path=/vendor/firmware,/vendor/etc/wifi log_buf_len=4M\""
+    }
+  },
+  "command_line_masks_s7": [
+    "a50-enable-autosuspend.service",
+    "repowerd.service",
+    "sleep.target"
+  ],
+  "files": {
+    "src/m10/m113s3-out/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dtb": {
+      "sha256": "9d5a74f1d4459842d25382f962a804c128ad41ab779286ba7460709c07494b47"
+    },
+    "src/m10/m114s7-out/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dtb": {
+      "sha256": "9d5a74f1d4459842d25382f962a804c128ad41ab779286ba7460709c07494b47"
+    },
+    "src/m10/m113s3-out/arch/arm64/boot/Image": {
+      "sha256": "7d8cd1ed8336382ec53e7f1229f34638dd1c50a157e23bc20133861040baab29"
+    },
+    "src/m10/m114s7-out/arch/arm64/boot/Image": {
+      "sha256": "05f0365613afb3d9be2e0477c97e5b194928f5fb83b7913681c0e41c2629250a"
+    },
+    "src/m10/m113s3-out/usr/initramfs_data.cpio": {
+      "sha256": "bbe450b1c733976e4ab53595af97a229717f0b3441d5f60f958ca112e4c7e3f0"
+    },
+    "src/m10/m114s7-out/usr/initramfs_data.cpio": {
+      "sha256": "c32744b348a8c7dca7d6512c5b46ca8f0ec6e31aaa33998a0979edbd15f9bd52"
+    }
+  },
+  "dtb_equal": true,
+  "image_differs": true,
+  "cpio_differs": true,
+  "dt_images": {
+    "src/m10/dt-m113s3.img": "453003147941bee17345a8b6846f9f9b72a5c4580eba34745193d5227f8009c7",
+    "src/m10/dt-m114s7.img": "453003147941bee17345a8b6846f9f9b72a5c4580eba34745193d5227f8009c7"
+  }
+}
