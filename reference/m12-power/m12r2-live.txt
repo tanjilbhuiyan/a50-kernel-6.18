@@ -1,0 +1,120 @@
+M12R2_START uptime=37
+
+CMD: cat /proc/uptime
+200.84 1421.70
+RC=0
+
+M12R2_CONSOLES
+
+CMD: cat /proc/consoles
+RC=0
+
+M12R2_CMDLINE
+console=ram
+consoleblank=0
+ignore_loglevel
+loglevel=4
+loglevel=7
+systemd.mask=a50-enable-autosuspend.service
+systemd.mask=repowerd.service
+systemd.mask=sleep.target
+
+M12R2_PRE
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: sh -c ls -l /sys/kernel/debug/abox/test 2>&1
+--w------- 1 root root 0 Jan  1  1970 /sys/kernel/debug/abox/test
+RC=0
+
+CMD: sh -c grep -a sysmmu /proc/interrupts
+RC=0
+faults=0 storms=0 lockups=0
+M12R2_CALIBRATION matches the stock record (value not printed)
+
+M12R2_MUTE
+0	sink.fake.sco	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+2	sink.fast	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+
+M12R2_A_START uptime=201
+sine_module=22
+rdma_id=0
+M12R2_A_CLOSE uptime=203 (suspend the sink: the stream closes, the stop "times out", the mapping stays)
+
+CMD: sh -c dmesg | grep -a -E 'TEST: RDMA|RDMA did not stop|keeping the IOMMU mapping|RDMA disable timeout|hw_free' | tail -n 8
+[  203.821949] samsung-abox 14a50000.abox: TEST: RDMA 1 will report a stop timeout
+[  203.821971] samsung-abox 14a50000.abox: TEST: RDMA 2 will report a stop timeout
+[  203.821989] samsung-abox 14a50000.abox: TEST: RDMA 3 will report a stop timeout
+[  204.957017] samsung-abox-rdma 14a51000.abox-rdma: abox_rdma_trigger[0]: RDMA did not stop, its buffer stays mapped
+[  204.957055] samsung-abox-rdma 14a51000.abox-rdma: abox_rdma_hw_free[0]: RDMA stop timed out, keeping the IOMMU mapping and its pages (R13)
+[  205.017853] samsung-abox-if 14a50520.abox-uaif: abox_if_hw_free[P]
+[  205.048091] samsung-abox-if 14a50540.abox-uaif: abox_if_hw_free[C]
+[  205.137182] samsung-abox-if 14a50520.abox-uaif: abox_if_hw_free[C]
+RC=0
+faults=0
+M12R2_A_REOPEN uptime=209
+sine_module=23
+
+CMD: sh -c dmesg | grep -a -E 'cleared the mapping kept after a stop timeout|dropped the mapping kept|still running after a stop timeout' | tail -n 3
+[  205.035899] samsung-abox-rdma 14a51000.abox-rdma: abox_rdma_close[0]: dropped the mapping kept after a stop timeout
+RC=0
+faults=0
+M12R2_A_RESULT keep_lines=1 clear_lines=1 faults=0
+
+M12R2_STORM_START uptime=214
+rdma_id=0 faults_before=0 irqs_before:
+M12R2_STORM_INJECTED uptime=214 id=0 (all RDMA channels)
+T=229 faults=5 storms=1 lockups=0 state=running failed=0 irqs:
+T=245 faults=5 storms=1 lockups=0 state=running failed=0 irqs:
+T=261 faults=5 storms=1 lockups=0 state=running failed=0 irqs:
+T=276 faults=5 storms=1 lockups=0 state=running failed=0 irqs:
+T=292 faults=5 storms=1 lockups=0 state=running failed=0 irqs:
+T=307 faults=5 storms=1 lockups=0 state=running failed=0 irqs:
+
+M12R2_STORM_LOG
+[    0.000000] Kernel command line: loglevel=7 ignore_loglevel clk_ignore_unused printk.devkmsg=on systemd.log_target=kmsg systemd.journald.forward_to_kmsg=1 systemd.show_status=1 systemd.mask=repowerd.service systemd.mask=a50-enable-autosuspend.service systemd.mask=sleep.target firmware_class.path=/vendor/firmware,/vendor/etc/wifi log_buf_len=4M console=ram loglevel=4 sec_debug.pcb_offset=7346944 sec_debug.smd_offset=7348992 sec_debug.lpddr4_size=4 sec_debug.dram_info=01,06,01,4G sec_debug.pwrsrc_rs=0x<digits> sec_debug.reset_reason=7 sec_reset.reset_reason=7 sec_debug.reset_rwc=1 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c androidboot.force_upload=0x0 softdog.soft_margin=100 softdog.soft_panic=1 sec_debug.dump_sink=0x0 sec_debug.upload_count=0 androidboot.dram_info=01,06,01,4G androidboot.fmm_lock=0 sec_debug.fmm_lock_offset=7340600 sec_debug.sjl=1 androidboot.sn.param.offset=7343024 androidboot.prototype.param.offset=7351040 androidboot.recovery_offset=7355136 printk.devkmsg=on \
+[    0.000000] Kernel command line: ess_setup=0xf9000000 sec_avc_log=0x40000@0x91202000 sec_tsp_log=0x40000@0x91244000 sec_disp_log=0x100000@0x91286000 sec_debug_next=0x800000@0x91388000 charging_mode=0x3000 s3cfb.bootloaderfb=0xca000000 lcdtype=9453571 androidboot.carrierid.param.offset=7340608 androidboot.carrierid=BKD consoleblank=0 ehci_hcd.park=3 oops=panic pmic_info=27 ccic_info=1 fg_reset=0 androidboot.emmc_checksum=3 androidboot.sales.param.offset=7340572 sales_code=BKD androidboot.odin_download=1 androidboot.bootloader=A505FDDS9CWA2 androidboot.selinux=enforcing androidboot.product.model=SM-A505F androidboot.ucs_mode=0 androidboot.revision=6 androidboot.hardware=exynos9610 androidboot.warranty_bit=1 androidboot.wb.hs=0e03 androidboot.rp=9 androidboot.wb.snapQB=CUSTOM sec_debug.bin=A androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC0 androidboot.serialno=<redacted> androidboot.ap_serial=<redacted> snd_soc_core.pmdown_time=1000 androidboot.cp_reserved_mem=off skip_initramfs rootwait ro \
+[   32.440700] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_irq_reg_reset_request_handler: Registering mif reset_request int handler panicmon_isr+0x0/0x28 in <digits>aba2f <digits>f416e
+[  203.821900] samsung-abox 14a50000.abox: TEST: RDMA 0 will report a stop timeout
+[  203.821949] samsung-abox 14a50000.abox: TEST: RDMA 1 will report a stop timeout
+[  203.821971] samsung-abox 14a50000.abox: TEST: RDMA 2 will report a stop timeout
+[  203.821989] samsung-abox 14a50000.abox: TEST: RDMA 3 will report a stop timeout
+[  214.760846] samsung-abox 14a50000.abox: TEST: unmapping the RDMA 0 ring (IOVA 0x91000000)
+[  214.761173] 14a50000.abox: [READ] PAGE FAULT occurred at 0x91002c80 (pgtable 0x<digits> lv1 0x8826b141 lv2 0x0)
+[  214.761192] 14a50000.abox: ABOX IOMMU fault at 0x91002c80 (flags 0x0), 1 so far
+[  214.761212] 14a50000.abox: [READ] PAGE FAULT occurred at 0x91002c80 (pgtable 0x<digits> lv1 0x8826b141 lv2 0x0)
+[  214.761220] 14a50000.abox: ABOX IOMMU fault at 0x91002c80 (flags 0x0), 2 so far
+[  214.761232] 14a50000.abox: [READ] PAGE FAULT occurred at 0x91002c80 (pgtable 0x<digits> lv1 0x8826b141 lv2 0x0)
+[  214.761240] 14a50000.abox: ABOX IOMMU fault at 0x91002c80 (flags 0x0), 3 so far
+[  214.761248] 14a50000.abox: [READ] PAGE FAULT occurred at 0x91002c80 (pgtable 0x<digits> lv1 0x8826b141 lv2 0x0)
+[  214.761256] 14a50000.abox: ABOX IOMMU fault at 0x91002c80 (flags 0x0), 4 so far
+[  214.761267] 14a50000.abox: [READ] PAGE FAULT occurred at 0x91002c80 (pgtable 0x<digits> lv1 0x8826b141 lv2 0x0)
+[  214.761274] 14a50000.abox: ABOX IOMMU fault at 0x91002c80 (flags 0x0), 5 so far
+[  214.763161] 14a50000.abox: fault storm (> 1000 faults/s, last PAGE at 0x91002c80): fault IRQ disabled, master stalled until the SysMMU is re-enabled
+[  214.763399] samsung-abox 14a50000.abox: ABOX CPU halted after an IOMMU fault
+[  214.784014] samsung-abox 14a50000.abox: TEST: unmapping the RDMA 1 ring (IOVA 0x91100000)
+[  214.784080] samsung-abox 14a50000.abox: TEST: unmapping the RDMA 2 ring (IOVA 0x91200000)
+[  214.784104] samsung-abox 14a50000.abox: TEST: unmapping the RDMA 3 ring (IOVA 0x91300000)
+
+M12R2_REARM_START uptime=308
+sine_module=24
+
+CMD: sh -c dmesg | grep -a -E 'fault storm|re-armed' | tail -n 6
+[  214.763161] 14a50000.abox: fault storm (> 1000 faults/s, last PAGE at 0x91002c80): fault IRQ disabled, master stalled until the SysMMU is re-enabled
+RC=0
+T=354 faults=5 storms=1 lockups=0 irqs:
+
+M12R2_AFTER uptime=354
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+M12R2_EFS_HASH equal across the session (value not printed)
+M12R2_CONTAINED=yes faults=5 storms=1 lockup_lines=0 alive_at=362
+
+M12R2_DONE uptime=362

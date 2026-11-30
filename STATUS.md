@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-01 (M12 in progress: M12.1 R1/R1b done, option E next; M12.2 contract + wall-charger baseline done)
+Updated: 2026-12-01 (M12 in progress: M12.1 R2 contained the storm; M12.2 waits for the owner's cable reads)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -19,7 +19,12 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   on-battery and laptop USB-C states, an idle `suspend_stats`/wakeup window, power-key/hall wake (owner, cable changes,
   no flashing); consumer property mapping; sm5713 I2C bus mapping.
 - **ADR-0013 is still Proposed** although A+D are coded and booted on the test branch; acceptance needs the owner.
-- **M12.1 R2 ready, not flashed:** E coded (`a50-m12-r131-test` `55d53e603`: past 1000 faults/s the SysMMU fault stays
+- **M12.1 R2 DONE 2026-12-01 02:52–03:12 — storm contained:** injected unmap -> one `fault storm` line after 2.3 ms,
+  IRQ disabled, ABOX stalled, 5 fault lines total, no lockup/panic, alive to the 900 s dump; A-path validated (mapping
+  kept on a timed-out stop, cleared on reopen). Re-arm not exercised. Stock restored 03:09, pre-flight passed, fsck clean
+  7271 files, calibration equal. Next for M12.1: ADR-0013 acceptance (owner), clean-branch export (no TEST-ONLY hook),
+  publication refresh, close R13. Phone: stock, idle.
+- **(R2 prep, kept for the record)** E coded (`a50-m12-r131-test` `55d53e603`: past 1000 faults/s the SysMMU fault stays
   pending and its IRQ is disabled, so the master stalls; re-armed on the next SysMMU enable). Images
   `src/m10/boot-m12r2.img` **4ab0f376ee1bc8bc** / `dt-m12r2.img` **453003147941bee1** (= R1); config and cpio equal R1.
   Run: `tools/m12/run_m12r2.sh <stock-ip>` (inputs `reference/m12-power/m12r2-inputs.json`; harness fixes: fixed names,
