@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-11-30 (later session: M11.4 S7 images built and verified host-side; boot test awaits the owner)
+Updated: 2026-11-30 (M11.4 S7 boot test done: bluebinder masked at runtime, no built-in HAL masks; C7 A2DP next)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,10 +8,31 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-11-30 later, M11.4 host prep done; next: S7 boot test with the owner)
-- **No flash, no phone change this session.** Phone is stock 4.14.194 at office **192.168.180.177** (host key matches
-  `known_hosts`), up ~6 min at the read-only check -> the owner rebooted it after the M11.3 S3 restore; **no test
-  active**. Home 192.168.0.171 did not answer. Calibration/fsck are *not* re-verified since S3 (no pre-flight run).
+## RESUME HERE (2026-11-30 S7 done; next: C7 A2DP re-check on the S7 images, then publication)
+- **S7 (M11 DoD boot test) done 2026-11-30 16:31–16:48.** Log `log/2026-11-30-M11.4-modem-integration.md`. One
+  variable against S3: the bluebinder disable mechanism (built-in cmdline mask -> runtime mask, I9).
+  - Boot dump's command line carries **only** the three M12 power masks; `M114S7_BUILTIN_BLUEBINDER_MASK=absent`.
+  - `bluebinder.service`: `LoadState=masked`, `UnitFileState=masked-runtime`, `inactive/dead`, `NRestarts=0`, link
+    `/dev/null` (M6.4 status unit sees `Result=success` at 60/120/201/340 s). No crash loop.
+  - Modem: ONLINE at 33.5 s, cbd/rild/rild1 running, ofono active `enabled` `NRestarts=0`, `/ril_1` registered on
+    **LTE**, SIM present, data attached. `SystemState=running`, `NFailedUnits=0`, `multi-user.target` active.
+  - Audio on the droid card from boot (`sink.primary-out` default), audio HAL running, calibration equal.
+  - Soak: same-boot rerun 200–795 s (`tools/m11/collect_m114s7r.sh`), no state change, 0 failed, 0 faults. Dump at
+    900 s has no fault signatures; EFS hash and calibration unchanged.
+  - **Limits:** Wi-Fi `wlan0` present but not associated (USB SSH); Bluetooth soft-blocked, so no `hci0`/A2DP;
+    `collect_m114s7.sh`'s soak loop had an integer/fraction bug (rerun covered it); the runner's late snapshot timed
+    out (`late=124`, 420 s budget < time to uptime 850) — dump + rerun cover the end of the boot.
+  - **Restore:** rollback 16:48:09, stock 4.14.194 16:48:23, pre-flight passed, fsck clean 7269 files,
+    post-restore calibration matches, battery 99%. **No test active.**
+- **Next action:** owner with the Bluetooth speaker -> `tools/m11/run_m114c7.sh 192.168.180.177` (deferred M10.4 C7
+  A2DP on the S7 images; speaker in pairing mode from ~150 s). Add a Wi-Fi association check in that boot to close
+  the Wi-Fi half of "no regression". Then the M11 reproduce profile, M11 DoD evaluation, handoff.
+- **Outer Git:** `main` **b974b98** (parent 03fb8f2) holds the M11.4 host prep; the S7 run evidence/tools are being
+  committed next. Kernel worktrees: `src/m10/a2-kernel` on `a50-m11-s7-test` `486ffe163` (clean),
+  `src/ack-6.18/common` `a50-usb/4fbb731f5`, `src/m10/clean-kernel` `a50-audio/7e7c6cd6c`, `src/m11/wip-kernel`
+  `a50-m11-wip` `29a4b4bbd`.
+
+## M11.4 host prep (2026-11-30, earlier in the same day; kept for the build/verification record)
 - **M11.4 host prep (ticket now in-progress):**
   - Confirmed only one M5 HAL mask remains: built configs carry the three M12 power masks plus
     `firmware_class.path`/`log_buf_len`; `rild`, `ofono` and `a50-audio-route` masks are absent.
@@ -31,9 +52,7 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   worktrees: `src/m10/a2-kernel` on `a50-m11-s7-test` `486ffe163` (clean, built into `src/m10/m114s7-out`),
   `src/ack-6.18/common` `a50-usb/4fbb731f5`, `src/m10/clean-kernel` `a50-audio/7e7c6cd6c`, `src/m11/wip-kernel`
   `a50-m11-wip` `29a4b4bbd`.
-- **Next action:** owner says "present, flash S7" -> `tools/m11/run_m114s7.sh 192.168.180.177` (stock restore and
-  publication are inside the runner). Then: C7 A2DP re-check on the S7 images (`tools/m11/run_m114c7.sh
-  192.168.180.177`, owner's speaker in pairing mode from ~150 s), M11 reproduce profile, M11 DoD evaluation, handoff.
+- Superseded by the S7 result above; the images were flashed and the test ran on 2026-11-30.
 
 ## M11.3 handoff (2026-11-30, closed; superseded for the next action)
 - **M10 closed 2026-11-29.** `tasks/M10.4-audio-integration.md` done; log `log/2026-11-26-M10.4-audio-integration.md`.

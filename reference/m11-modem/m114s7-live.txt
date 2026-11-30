@@ -1,0 +1,152 @@
+
+M114S7_STATE_120
+
+CMD: cat /proc/uptime
+120.02 795.61
+RC=0
+
+M114S7_CMDLINE
+mask_words=systemd.mask=a50-enable-autosuspend.service systemd.mask=repowerd.service systemd.mask=sleep.target
+M114S7_BUILTIN_BLUEBINDER_MASK=absent
+
+M114S7_BLUEBINDER
+NRestarts=0
+Id=bluebinder.service
+LoadState=masked
+ActiveState=inactive
+SubState=dead
+UnitFileState=masked-runtime
+runtime_mask_link=/dev/null
+
+CMD: sh -c journalctl -b -u bluebinder --no-pager -o cat | tail -n 5
+RC=0
+
+M114S7_MODEM
+
+CMD: systemctl show ofono.service -p Id -p LoadState -p UnitFileState -p ActiveState -p NRestarts
+NRestarts=0
+Id=ofono.service
+LoadState=loaded
+ActiveState=active
+UnitFileState=enabled
+RC=0
+running
+running
+running
+running
+
+CMD: sh -c dmesg | grep -a -E 'state changed|Boot up process done|cp_crash|CRASH|OFFLINE|silent reset|ABOX_START_VSS' | tail -n 10
+[   32.704236] mif: io_dev_modem_state_changed: s337ap->state changed (OFFLINE -> BOOTING)
+[   33.503574] mif: io_dev_modem_state_changed: s337ap->state changed (BOOTING -> ONLINE)
+[   33.510986] mif: cbd: main: Boot up process done!!!
+RC=0
+== modem /ril_1
+'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'>
+  sim: 'Present': <true> 'PinRequired': <'none'>
+  netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'lte'> 'Name': <'Grameenphone'> 'Strength': <byte 0x01>
+  data: 'Attached': <true> 'Bearer': <'none'> 'RoamingAllowed': <false> 'Powered': <true>
+  calls:
+
+M114S7_REGRESSION
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: systemctl --failed --no-legend --plain
+RC=0
+
+CMD: sh -c systemctl is-active multi-user.target
+active
+RC=0
+
+CMD: sh -c runuser -u phablet -- env XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus pactl list short sinks 2>&1 | head -n 6
+0	sink.fake.sco	module-null-sink.c	s16le 1ch 8000Hz	SUSPENDED
+1	sink.primary-out	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+2	sink.fast	module-droid-card.c	s16le 2ch 48000Hz	SUSPENDED
+RC=0
+
+CMD: sh -c runuser -u phablet -- env XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus pactl info 2>&1 | grep -E "Server String|Default Sink|Default Source"
+Server String: /run/user/32011/pulse/native
+Default Sink: sink.primary-out
+Default Source: source.primary-in
+RC=0
+
+CMD: sh -c nmcli -t -f STATE,DEVICE device status 2>&1
+connected (externally):lo
+disconnected:ril_1
+disconnected:wlan0
+disconnected:p2p-dev-wlan0
+unavailable:ril_0
+unmanaged:usb0
+unmanaged:sit0
+unmanaged:umts_dm0
+RC=0
+
+CMD: sh -c iw dev wlan0 link 2>&1 | grep -v -E "^ *(SSID|Connected to)"
+Not connected.
+RC=0
+
+CMD: sh -c rfkill list bluetooth 2>/dev/null; ls /sys/class/bluetooth 2>&1
+0: scsc-bluez-rfkill: Bluetooth
+	Soft blocked: yes
+	Hard blocked: no
+RC=0
+
+CMD: sh -c timeout 15 bluetoothctl list 2>&1; timeout 15 bluetoothctl show 2>&1 | grep -E "Powered|Discovering"
+RC=0
+
+CMD: sh -c systemctl show bluetooth.service -p ActiveState -p SubState -p NRestarts
+NRestarts=0
+ActiveState=active
+SubState=running
+RC=0
+
+CMD: sh -c findmnt -no TARGET,OPTIONS /userdata; ls /dev/input
+/userdata rw,relatime,nodioread_nolock,discard,nodelalloc,data=journal
+by-path
+event0
+event1
+event2
+RC=0
+
+CMD: sh -c dmesg | grep -a -c 'mip4_ts.*P3 packet'; grep -E 'mip4_ts' /proc/interrupts | head -n 2
+0
+ 77:     205014          0          0          0          0          0          0          0     gpa0   0 Level     mip4_ts
+RC=0
+
+CMD: sh -c dmesg | grep -a -E 'Unable to handle|SError|Internal error|kernel BUG|Kernel panic' | head -n 20
+RC=0
+M114S7_CALIBRATION matches the stock record (value not printed)
+M114S7_EFS_HASH equal across the session (value not printed)
+
+M114S7_SOAK
+/run/collect_m114s7.sh: 75: [: Illegal number: 121.97
+M114S7_FAULT=0
+
+M114S7_STATE_END
+NRestarts=0
+Id=bluebinder.service
+LoadState=masked
+ActiveState=inactive
+SubState=dead
+UnitFileState=masked-runtime
+runtime_mask_link=/dev/null
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: sh -c systemctl is-active multi-user.target
+active
+RC=0
+== modem /ril_1
+'Online': <true> 'Powered': <true> 'Lockdown': <false> 'Emergency': <false> 'Type': <'hardware'>
+  sim: 'Present': <true> 'PinRequired': <'none'>
+  netreg: 'Status': <'registered'> 'Mode': <'auto'> 'Technology': <'lte'> 'Name': <'Grameenphone'> 'Strength': <byte 0x01>
+  data: 'Attached': <true> 'Bearer': <'none'> 'RoamingAllowed': <false> 'Powered': <true>
+  calls:
+
+M114S7_DONE
