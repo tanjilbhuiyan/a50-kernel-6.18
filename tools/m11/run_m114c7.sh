@@ -38,6 +38,7 @@ watch_pid=$!
 DT_IMG=src/m10/dt-m114s7.img tools/m32_run_test.sh src/m10/boot-m114s7.img "$raw/dump.txt" "$ip" 540 > "$raw/run.txt" 2>&1 &
 runner_pid=$!
 wait "$watch_pid"; watch_rc=$?
+wifi_started=1
 if [ "$watch_rc" -eq 0 ]; then
     timeout 450 ssh "${options[@]}" root@10.15.19.82 \
         'case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac; dmesg --color=never --follow' > "$raw/kernel-follow.txt" 2>&1 &
@@ -56,6 +57,18 @@ if [ "$watch_rc" -eq 0 ]; then
         sleep 5
     done
     echo "collector_started=$started"
+    # Same-boot Wi-Fi regression half (owner needs no action): join the saved network with the modem stack up.
+    sum2=$(sha256sum tools/m11/wifi_join.sh | cut -d' ' -f1)
+    for i in 1 2 3 4 5 6; do
+        timeout 15 ssh "${options[@]}" root@10.15.19.82 \
+            'case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac; test ! -e /run/m114c7-wifi.txt || exit 0
+             cat > /run/wifi_join.tmp && echo "'"$sum2"'  /run/wifi_join.tmp" | sha256sum -c --quiet &&
+                 mv /run/wifi_join.tmp /run/wifi_join.sh || exit 3
+             setsid nohup sh /run/wifi_join.sh > /run/m114c7-wifi.txt 2>&1 < /dev/null & exit 0' \
+            < tools/m11/wifi_join.sh && { wifi_started=0; break; }
+        sleep 5
+    done
+    echo "wifi_started=$wifi_started"
     end=$((SECONDS + 400))
     while [ "$started" = 0 ] && [ "$SECONDS" -lt "$end" ]; do
         timeout 10 ssh "${options[@]}" root@10.15.19.82 'cat /run/m104c7-live.txt' > "$raw/live.tmp" 2>/dev/null \
@@ -65,6 +78,17 @@ if [ "$watch_rc" -eq 0 ]; then
     done
     rm -f "$raw/live.tmp"
     grep -q '^M104C7_DONE$' "$raw/live.txt" 2>/dev/null; echo "collection=$?"
+    if [ "$wifi_started" = 0 ]; then
+        end=$((SECONDS + 200))
+        while [ "$SECONDS" -lt "$end" ]; do
+            timeout 10 ssh "${options[@]}" root@10.15.19.82 'cat /run/m114c7-wifi.txt' > "$raw/wifi.tmp" 2>/dev/null \
+                && mv "$raw/wifi.tmp" "$raw/wifi.txt"
+            grep -q '^M114C7_WIFI_DONE$' "$raw/wifi.txt" 2>/dev/null && break
+            sleep 5
+        done
+        rm -f "$raw/wifi.tmp"
+        grep -q '^M114C7_WIFI_DONE$' "$raw/wifi.txt" 2>/dev/null; echo "wifi=$?"
+    fi
     timeout 300 ssh "${options[@]}" root@10.15.19.82 '
         case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
         while read -r up rest < /proc/uptime; do [ "${up%%.*}" -ge 390 ] && break; sleep 2; done

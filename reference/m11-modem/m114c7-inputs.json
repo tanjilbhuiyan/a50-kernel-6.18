@@ -1,6 +1,6 @@
 {
   "test": "M11.4 C7 re-check",
-  "reason": "M10.4 C7 deferred by the owner: Bluetooth A2DP with PulseAudio on the Android audio HAL from boot. Runs on the M11.4 S7 images (M11.3 modem stack + I9 runtime), so the modem stack is present during the A2DP check. Owner puts the speaker in pairing mode from ~150 s.",
+  "reason": "M10.4 C7 deferred by the owner: Bluetooth A2DP with PulseAudio on the Android audio HAL from boot. Runs on the M11.4 S7 images (M11.3 modem stack + I9 runtime), so the modem stack is present during the A2DP check. Owner puts the speaker in pairing mode from ~150 s. A same-boot Wi-Fi join check (tools/m11/wifi_join.sh, M9.4/M9E2 procedure) closes the Wi-Fi half of \"no regression\"; it needs no owner action.",
   "owner_presence": "flash requires explicit confirmation; speaker in pairing mode from ~150 s",
   "files": {
     "src/m10/boot-m114s7.img": {
@@ -20,8 +20,8 @@
       "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
     },
     "tools/m11/run_m114c7.sh": {
-      "size": 6817,
-      "sha256": "74697062b9723d847901b853aabd4f628808503c883ea85b397c5a1f4b424f1b"
+      "size": 8109,
+      "sha256": "d58bd593ae7558cd1ac4392390d207870d48d33ca166339939441612cec1b787"
     },
     "tools/m10/collect_m104c7.sh": {
       "size": 4889,
@@ -34,6 +34,10 @@
     "src/m10/b2-stock/post-b2a-calibration.txt": {
       "size": 126,
       "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    },
+    "tools/m11/wifi_join.sh": {
+      "size": 2891,
+      "sha256": "32efde98b881a2fe22ffbb7d4ca42c073a5cb534888ab417a4ab69fc4f789bc9"
     }
   }
 }
