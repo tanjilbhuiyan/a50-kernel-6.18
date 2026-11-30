@@ -1,0 +1,43 @@
+{
+  "test": "M11.4 S8",
+  "reason": "R13 robustness fix: one kernel commit rate-limits the SysMMU fault report (drivers/iommu/exynos-iommu.c). Same config/runtime/dump timer as S7; soak and closing checks only. The storm itself is intermittent and is not provoked; this boot proves the changed fault path boots and behaves like S7.",
+  "owner_presence": "flash requires explicit confirmation",
+  "files": {
+    "src/m10/boot-m114s8.img": {
+      "size": 33470464,
+      "sha256": "c5d545d52947a0b69e20f492a8be844682c2406d7763782c43060eec64b65add"
+    },
+    "src/m10/dt-m114s8.img": {
+      "size": 8388608,
+      "sha256": "453003147941bee17345a8b6846f9f9b72a5c4580eba34745193d5227f8009c7"
+    },
+    "tools/m32_run_test.sh": {
+      "size": 4701,
+      "sha256": "fb03aa8a9411f6d5a4292a23342a18b24a0b597ba568c7c9def703d44bfc7235"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m11/run_m114s8.sh": {
+      "size": 7233,
+      "sha256": "038b14a8b6173508700db9ebbf60b77d2766000ade180373faed11ee7ac48e60"
+    },
+    "tools/m11/collect_m114s8.sh": {
+      "size": 4285,
+      "sha256": "859feab65ec2f3a17bcb60c1900782c37197b3bd283d335f5a827cdf3c23ff5a"
+    },
+    "tools/m11/build_m114s8.py": {
+      "size": 4555,
+      "sha256": "26b854e6630cd247b48306ab6cb319c8791b7f53e71bfba4f5189b1b5cdf9936"
+    },
+    "reference/m11-modem/m114s8-build-results.json": {
+      "size": 20874,
+      "sha256": "a3b362ca34ba8f7872f6c12bbaa79becf164a1c8951d7c010870fe8542f269f9"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}

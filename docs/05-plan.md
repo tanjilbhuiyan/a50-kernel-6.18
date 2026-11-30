@@ -204,6 +204,12 @@ Done 2026-11-29 (`log/2026-11-26-M10.4-audio-integration.md`).
 ## M11 — Modem (modem_v1, mcu_ipc, shm_ipc)
 DoD: S7. The M5 runtime masks of `rild` and `ofono` are removed and multi-user is still reached;
 none of the four M5 HAL masks remains in the built-in command line (the power masks go in M12).
+Plan change (2026-11-30, owner "work on it"): the M11.4 test exposed risk R13 — an intermittent ABOX SysMMU fault
+storm (`IOVA_RDMA_BUFFER(2)`) whose unthrottled fault reporting stalls a CPU and panics the diagnostic build. M11.4
+therefore also rate-limits the SysMMU fault report (`drivers/iommu/exynos-iommu.c`) so a storm keeps its context
+instead of panicking, and continues the RDMA2 `hw_free` lifetime diagnosis on top of that fix. Owner decisions the
+same day: uplink call voice is recorded as working (revisit only if a problem appears), and M11 closes after the
+deferred A2DP C7 re-check (needs the owner's speaker) and the R13 fix are done.
 
 ## M12 — Power: battery/charger, suspend, devfreq, USB modes
 DoD: S5, S9; 10 suspend/resume cycles; charge state correct. The runtime masks of `repowerd.service`,
