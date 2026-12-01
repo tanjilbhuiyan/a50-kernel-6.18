@@ -1,0 +1,109 @@
+M123A_START uptime=39
+
+CMD: cat /proc/uptime
+120.28 798.82
+RC=0
+
+M123A_CLK
+
+CMD: sh -c test -r /sys/kernel/debug/clk/clk_summary && wc -l /sys/kernel/debug/clk/clk_summary || echo no_clk_debugfs
+358 /sys/kernel/debug/clk/clk_summary
+RC=0
+
+CMD: sh -c grep -E "dout_cmu_peri_(bus|ip)|gout_peri_i2c_[0-6]_pclk|mout_pll_peri_bus_user" /sys/kernel/debug/clk/clk_summary | head -n 20
+                      dout_cmu_peri_bus 0       0        0        66625000    0          0     50000      Y                        deviceless                      no_connection_id
+                         mout_pll_peri_bus_user 0       0        0        66625000    0          0     50000      Y                           deviceless                      no_connection_id
+                            gout_peri_i2c_6_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_5_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_4_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_3_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_2_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_1_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_0_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                      dout_cmu_peri_ip 0       0        0        399750000   0          0     50000      Y                        deviceless                      no_connection_id
+RC=0
+
+M123A_I2C
+
+CMD: sh -c ls -d /sys/bus/i2c/devices/i2c-* | wc -l; for a in /sys/class/i2c-adapter/i2c-*; do printf "%s " "${a##*/}"; cat "$a/name" 2>/dev/null; done
+1
+i2c-* RC=0
+
+CMD: sh -c for d in /sys/bus/i2c/devices/*; do n=$(cat "$d/name" 2>/dev/null); [ -n "$n" ] && printf "%s %s\n" "${d##*/}" "$n"; done | sort
+0-0034 tfa9872
+i2c-0 exynos5-i2c
+RC=0
+
+M123A_CONSUMERS
+
+CMD: sh -c grep -E "mip4_ts|s2m|rt5665|tfa9872|s2mpb03" /proc/interrupts | head -n 10
+RC=0
+
+CMD: sh -c dmesg | grep -a -E "exynos9610-cmu|clk: |samsung-clk|i2c" | head -n 20
+[    0.061013] s3c-i2c 13830000.i2c: cannot get clock
+[    0.061018] s3c-i2c 13830000.i2c: probe with driver s3c-i2c failed with error -2
+[    0.061069] s3c-i2c 13840000.i2c: cannot get clock
+[    0.061071] s3c-i2c 13840000.i2c: probe with driver s3c-i2c failed with error -2
+[    0.061115] s3c-i2c 13860000.i2c: cannot get clock
+[    0.061118] s3c-i2c 13860000.i2c: probe with driver s3c-i2c failed with error -2
+[    0.061162] s3c-i2c 13870000.i2c: cannot get clock
+[    0.061165] s3c-i2c 13870000.i2c: probe with driver s3c-i2c failed with error -2
+[    0.061208] s3c-i2c 13890000.i2c: cannot get clock
+[    0.061210] s3c-i2c 13890000.i2c: probe with driver s3c-i2c failed with error -2
+[    0.126375] i2c_dev: i2c /dev entries driver
+[    0.176438] tfa98xx_i2c_init(): TFA98XX driver version v4.2.0-Sep.17,2017
+[    0.176469] tfa98xx_i2c_probe(): tfa98xx_i2c_probe: start probing
+[    0.176472] tfa98xx_i2c_probe(): addr=0x34
+[    0.177041] tfa98xx_i2c_probe(): TFA9872 detected
+[    0.177045] tfa98xx_append_i2c_address(): dai_drv[0].name=tfa98xx-aif-0-34
+[    0.177048] tfa98xx_append_i2c_address(): dai_drv[0].playback.stream_name=AIF Playback-0-34
+[    0.177051] tfa98xx_append_i2c_address(): dai_drv[0].capture.stream_name=AIF Capture-0-34
+[    0.177065] tfa98xx_i2c_probe(): tfa98xx_i2c_probe: Probe completed successfully!
+[   15.229754] clk: Not disabling unused clocks
+RC=0
+
+M123A_STATE_120
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=starting
+RC=0
+
+CMD: sh -c dmesg | grep -a -c 'PAGE FAULT'; dmesg | grep -a -c -E 'soft lockup|Kernel panic'
+0
+0
+RC=0
+M123A_CALIBRATION DIFFERS or unreadable
+
+M123A_SOAK
+T=121 starting 0 0 gout_peri_i2c_6_pclk 0,gout_peri_i2c_5_pclk 0,gout_peri_i2c_4_pclk 0,gout_peri_i2c_3_pclk 0,gout_peri_i2c_2_pclk 0,gout_peri_i2c_1_pclk 0,gout_peri_i2c_0_pclk 0,
+T=181 running 0 0 gout_peri_i2c_6_pclk 0,gout_peri_i2c_5_pclk 0,gout_peri_i2c_4_pclk 0,gout_peri_i2c_3_pclk 0,gout_peri_i2c_2_pclk 0,gout_peri_i2c_1_pclk 0,gout_peri_i2c_0_pclk 0,
+T=286 heartbeat state=running failed=0 faults=0
+T=468 heartbeat state=running failed=0 faults=0
+T=649 heartbeat state=running failed=0 faults=0
+
+M123A_STATE_END
+
+CMD: sh -c grep -E "gout_peri_i2c_[0-6]_pclk" /sys/kernel/debug/clk/clk_summary | head -n 10
+                            gout_peri_i2c_6_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_5_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_4_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_3_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_2_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_1_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+                            gout_peri_i2c_0_pclk 0       0        0        66625000    0          0     50000      N                              deviceless                      no_connection_id
+RC=0
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+
+CMD: sh -c grep -E 'mip4_ts' /proc/interrupts | head -n 3
+RC=0
+
+CMD: sh -c dmesg | grep -a -E 'Unable to handle|SError|Internal error|kernel BUG|Kernel panic|soft lockup|hard LOCKUP' | head -n 10
+RC=0
+M123A_FAULTS=0
+
+M123A_DONE uptime=785

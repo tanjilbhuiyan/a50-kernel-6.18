@@ -1,6 +1,6 @@
 # ADR-0014 — Register CMU_PERI/CMU_CMGP in a validated automatic mode that trusts the bootloader's gating
 
-Status: **Proposed** (2026-12-01) · Supersedes: ADR-0007 (CMU_PERI), ADR-0010 (CMU_CMGP) · Ticket: M12.3
+Status: **Proposed** (2026-12-01; step-1 outcome pending the owner decision — see "Measured outcome" below) · Supersedes: ADR-0007 (CMU_PERI), ADR-0010 (CMU_CMGP) · Ticket: M12.3
 
 ## Context
 M12 needs CMU_PERI and CMU_CMGP as real clock controllers so their consumers can gate and save state (M12 DoD).
@@ -47,3 +47,19 @@ Introduce a third mode, **validated automatic mode**:
   900 s dump complete. Rollback: revert the DT node + the I2C clocks (the runner restores stock regardless).
 - A gate that Linux disables stays off only while the hardware handshake agrees; a consumer that needs its clock
   outside its driver (e.g. firmware poking an I2C bus) must keep the gate requested — the T3 lesson in gate form.
+
+## Measured outcome of step 1 (2026-12-01)
+
+- **B1 accepted candidate:** CMU_PERI registered under `/soc` in the validated automatic mode (no `GATE_MANUAL`, no
+  option write); `dout_cmu_peri_bus` = 66 625 000 Hz, consumers work, no faults to the 900 s dump. The five I2C buses
+  stay on the ADR-0007 fixed clock in this variant.
+- **Moving consumers to the real clocks is not viable on this SoC (four attempts):**
+  - B2, buses on `CLK_GOUT_PERI_I2C_n_PCLK`: stall at 0.061 s, RCU stall, hard LOCKUP on CPU5, panic (dump kept);
+  - B3, buses on `CLK_DOUT_CMU_PERI_BUS`: boot fine but `of_clk_hw_onecell_get: invalid index 85` (onecell table 61);
+  - B4, after sizing the table to 88: boot fine, but the divider id resolves to the `-ENOENT` placeholder → probes fail;
+  - B5, buses on the gates with the gates `CLK_IS_CRITICAL`: silent pre-console hang (no USB, no dump).
+  The 4.14 clock code never propagates enable up the chain; CCF does, and that is the remaining difference.
+- **Consequence:** PERI clocks are registered and visible in the clock tree, but **not gated or reprogrammed** by Linux;
+  the consumer clocks remain the measured fixed rates. M12.6/M12.7 must not expect PERI gating across suspend.
+- Optional follow-up (one boot): register a CMU-provided **fixed-rate** clock at 66 625 000 Hz (a `fixed_clks` entry in
+  the peri CMU) and give the I2C consumers that, removing the DT fixed-clock nodes without touching a gate.
