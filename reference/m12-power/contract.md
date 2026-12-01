@@ -74,6 +74,35 @@ available; **none of the sm5713/sec-battery/muic/ccic drivers exist** in `driver
     the stock laptop defect (UD7): the PC cable sets `ac online=1` and `usb online=0`, so usb_moded sees no USB host.
     On 6.18 the `usb` supply must report `online=1` with an SDP/CDP type when a PC is attached.
 
+## 3. Stock baseline (read-only, measured 2026-12-01, owner present)
+
+Two stock sessions with `tools/m12/collect_m122_stock.sh` (read-only, no writes; raw copies under `src/m12/m122-stock/`):
+
+| Item | Value |
+|---|---|
+| Wall charger, battery full (home, 02:xx) | ac online, 5 V / 3 A max; battery Full 100 %, 4.316 V, 0 mA, 34.9 °C |
+| Wall charger, battery full (office, 12:44, 9 h 52 min uptime) | ac online, battery Full 100 %, **4.281 V**, 0 mA, **25.9 °C** |
+| USB / OTG / PS | usb offline, otg offline, power-sharing offline (wall charger only) |
+| Type-C | `port0`: `power_role = source [sink]`, `data_role = host [device]`, no partner |
+| cpufreq | `exynos_cpufreq`, `energy_adaptive`; LITTLE max 1.742 GHz (13 steps), big max 2.314 GHz |
+| devfreq | mif 2.093 GHz, int 100 MHz, intcam 650 MHz, disp 167 MHz, cam 640 MHz, aud 394 MHz (`simple_interactive`) |
+| Thermal | BIG 43 °C, LITTLE 42 °C, G3D 43 °C, ISP 42 °C, ac 36.9/26.1 °C, battery 34.9/25.9 °C |
+| Clocks | stock has **no** `/sys/kernel/debug/clk` → clock state from our 6.18 register reads (M8.1 R1/T3, M10.3 B2C) |
+
+**Suspend and wakeup baseline (stock, 9 h 52 min uptime, wall charger, idle periods included):**
+`/sys/kernel/debug/suspend_stats` → **success 1922, fail 83 = 4.1 % failure rate**; per step `failed_freeze` 20,
+`failed_suspend` 44, `failed_suspend_late` 3, `failed_suspend_noirq` 1, no resume failures. Last failure:
+`last_failed_dev = alarmtimer`, `last_failed_errno = -16 (EBUSY)`, step `suspend`/`freeze` — an active alarm/wakeup
+aborted the suspend (expected pattern, not a hardware fault). This is the number **M12.7** compares against; the older
+"~20 %" note refers to a different window/device state.
+Wakeup-source counters (same boot): `rtc-s2mp` 112 wakeups / 112 events, `s2mpu09-rtc` 121 events / 113 wakeups,
+`gpio_keys` 4 events, `muic_wake` 8 events / 1 wakeup, `wlbtd_wl` 12 events / 2 wakeups, `sm5713-charger` 1 event,
+`charger-aicl` 0. The RTCs dominate idle wakeups; charger/MUIC produce the cable events.
+
+**Still to measure (needs the owner, no flashing):** on-battery state (idle, screen on and off), laptop USB-C
+(the PD-as-charger defect, UD7 — expected `ac online=1`, `usb online=0` as on stock), a controlled idle window
+(suspend_stats + wakeup counters before/after), power-key wake and hall wake (needs a magnet).
+
 ## 4. Port boundary proposal (modern-first)
 
 1. **Power supply representation**: mainline `power_supply` for battery/AC/USB/OTG with a small Samsung compatibility
@@ -90,7 +119,8 @@ available; **none of the sm5713/sec-battery/muic/ccic drivers exist** in `driver
    decision (not a DoD line).
 
 Decisions/ADRs needed during M12 (none may be taken without the owner):
-- **ADR-0013** (Proposed): ABOX DSP-stop containment (M12.1) — acceptance, plus option E.
+- **ADR-0013** (**Accepted 2026-12-01**): ABOX DSP-stop containment (M12.1) — A + D + E, C as a best-effort
+  dump only, B not taken.
 - **New ADR superseding ADR-0007 and ADR-0010**: CMU_PERI/CMU_CMGP real clocks in a validated mode (M12.3).
 - **Charger write path** (M12.4): only stock DT/battery values; owner approval, ADR if it goes beyond the bootloader state.
 - **Health HAL EFS files** (M12.4): leave failing (today) or a read-only RAM copy of `/efs/Battery/batt_capacity_max`
