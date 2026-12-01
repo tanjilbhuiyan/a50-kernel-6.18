@@ -150,6 +150,13 @@ S1 observed 668 s of READY session with 0 restarts, 0 failed units, flat dma-buf
 faults; kbase/ION/allocator/storage/USB regressions pass. Limits: light load (idle greeter, touch is M8), renderer-line
 attribution inferred from timing, fixed 260 MHz GPU, no audio (ADR-0005) and no hardware codecs (ADR-0006).
 Evidence: `log/2026-11-18-M7.5-i3-handler-startup.md`.
+
+**Pending Vulkan parity check (owner request).** The [vendor contract](03-kernel-contract.md) lists Samsung's
+`vulkan.universal9610` driver. Vulkan operation on the 6.18 port is unverified. Run the same Vulkan smoke test with
+the stock vendor stack on 4.14 and 6.18. Confirm that the loader selects the hardware Mali-G72 device, compare the
+reported API version and device extensions, and verify rendering by readback and on-screen presentation. Record any
+regression and the corresponding kbase, SysMMU or display faults in the test log. The completed S2 result covers GLES.
+
 Plan change (2026-11-18, owner approved): M7.5 adds a per-boot read-only overlay of `/etc/pulse/touch.pa` without
 `module-droid-discover`, because the crash-looping Android audio HAL blocks PulseAudio (M7.5 I1/I2). I2 confirms
 PulseAudio readiness but disproves the proposed handler-on-PulseAudio explanation; the handler/Lomiri blocker remains
@@ -231,6 +238,10 @@ no `systemd.mask=` remains in the built-in command line. CMU_PERI is registered 
 PERI clocks are replaced by real clocks. CMU_CMGP is registered (validated mode) and the ADR-0010 fixed HSI2C3
 clocks are replaced by real clocks. The touch controller is powered down while the panel is blanked and resumes on
 unblank, and its start-up empty-interrupt storm is handled (or measured to match stock).
+M12.3 done 2026-12-01. The five PERI I2C buses use the 66.625 MHz TOP divider. HSI2C3 uses CMGP I2C00 IPCLK and
+PCLK at 99.9375 and 199.875 MHz. D1 verified the combined setup through the 900 s dump and stock restore. ADR-0014
+keeps both shared TOP gates enabled and hardware automatic leaf gating active. Clock state across suspend is M12.7.
+[M12.3 log](../log/2026-12-01-m12.3-cmu-peri.md) · [ADR-0014](decisions/ADR-0014-cmu-peri-cmgp-validated-automatic-mode.md).
 Moved from M8 (2026-11-19): hall SW_LID/SW_MACHINE_COVER transitions verified with a magnet or cover; the intermittent
 USB re-enumeration (M8.3, M8.5 S1 trace) diagnosed and fixed or dispositioned under S5; a controlled app open/close
 cycle with a long idle tail shows DMA-BUF objects and Lomiri RSS returning to a stable level.

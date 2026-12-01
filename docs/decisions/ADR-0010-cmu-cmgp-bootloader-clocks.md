@@ -1,6 +1,6 @@
 # ADR-0010 — Leave CMU_CMGP to the bootloader; describe the TFA9872 HSI2C3 clocks as fixed clocks until M12
 
-Status: **Accepted** (2026-11-26, owner: "ADR, as CMU_PERI (Recommended)")
+Status: **Superseded** by [ADR-0014](ADR-0014-cmu-peri-cmgp-validated-automatic-mode.md) on 2026-12-01. Originally accepted 2026-11-26.
 
 ## Context
 The TFA9872 speaker amplifier sits on HSI2C3 (`11d10000`, SPI 273, CMGP pins gpm2-0/gpm3-0 function 3). In stock

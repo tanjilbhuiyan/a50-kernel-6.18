@@ -1,0 +1,41 @@
+{
+  "profile": "m123-clock-validation",
+  "kernel_tree": "c987ecfe2bac795303f3a6fe10ffab33f73dc419",
+  "diagnostic_reset_code": false,
+  "phone_tested_as_this_clean_image": false,
+  "note": "Image/config/BOOT hashes depend on absolute initramfs-list path; DTB and cpio are locked.",
+  "files": {
+    "out/arch/arm64/boot/Image": {
+      "size": 33384456,
+      "sha256": "d4668a801b465fb3364f54a632d71ec929d2b95c6e9dc77e0d1ed6e966917ae7"
+    },
+    "out/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dtb": {
+      "size": 39550,
+      "sha256": "db9276ca579ecd5109cb3efa17e598424c9af466e76c57e0a79e896193a17eb1"
+    },
+    "out/.config": {
+      "size": 124395,
+      "sha256": "de307730567816126472a7da237d7b03d151f72714b3a802ec95a5db0d959b0f"
+    },
+    "out/usr/initramfs_data.cpio": {
+      "size": 25966592,
+      "sha256": "c32744b348a8c7dca7d6512c5b46ca8f0ec6e31aaa33998a0979edbd15f9bd52"
+    },
+    "boot.img": {
+      "size": 33390592,
+      "sha256": "dc6b4e5528e1e9f431ac7657f5085a7797831b545be901b1a4c0a88377fd6533"
+    }
+  },
+  "clean_source_commit": "22edfe8fd2eec973237c541de99e3df4b991f1f9",
+  "patch_base": "5f01dce95dee44b8f79e69b7113171a88790781b",
+  "config_base": "reproduce/m11-modem/config",
+  "locked_config_resolved_without_changes": true,
+  "matches_d1": [
+    "DTB",
+    "initramfs_data.cpio"
+  ],
+  "patches": {
+    "reference/m12-power/m123-clean-patches/0001-clk-samsung-arm64-dts-use-the-TOP-divider-for-A50-PE.patch": "c2a9e7c6969dfc17e60aa85b90d37a591ff52e45fd65cb315ca3a7d376faa48d",
+    "reference/m12-power/m123-clean-patches/0002-clk-samsung-arm64-dts-clock-A50-HSI2C3-from-CMGP.patch": "193d8d13ce934f0c6b20f16483aa80b897592cac145e86c949534b90661f0fd7"
+  }
+}

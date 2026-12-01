@@ -1,6 +1,6 @@
 # ADR-0007 — Leave CMU_PERI to the bootloader; describe PERI consumer clocks as fixed clocks until M12
 
-Status: **Accepted** (2026-11-18, owner: "follow recomendation, option a")
+Status: **Superseded** by [ADR-0014](ADR-0014-cmu-peri-cmgp-validated-automatic-mode.md) on 2026-12-01. Originally accepted 2026-11-18.
 
 ## Context
 M8.1 (`log/2026-11-18-M8.1-i2c.md`) measured and bisected the M4.4 I2C freeze:

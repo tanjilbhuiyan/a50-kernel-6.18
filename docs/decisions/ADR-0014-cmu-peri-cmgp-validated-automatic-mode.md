@@ -1,6 +1,6 @@
 # ADR-0014 — Register CMU_PERI/CMU_CMGP in a validated automatic mode that trusts the bootloader's gating
 
-Status: **Proposed** (2026-12-01; step-1 outcome pending the owner decision — see "Measured outcome" below) · Supersedes: ADR-0007 (CMU_PERI), ADR-0010 (CMU_CMGP) · Ticket: M12.3
+Status: **Accepted** (2026-12-01, owner approval conditional on the D1 pass) · Supersedes ADR-0007 and ADR-0010 · Ticket: M12.3
 
 ## Context
 M12 needs CMU_PERI and CMU_CMGP as real clock controllers so their consumers can gate and save state (M12 DoD).
@@ -17,18 +17,16 @@ I2C Q-channel CLOCK_REQ=1. M10.3 B2C measured CMU_CMGP/APM: HSI2C3 IPCLK 99.9375
 Introduce a third mode, **validated automatic mode**:
 1. `struct samsung_cmu_info` gains `bool trust_bootloader_gating`. When set and the node is auto-capable (0x10000
    window), `exynos_arm64_init_clocks()` takes the automatic path (**no `GATE_MANUAL`, no `GATE_ENABLE_HWACG`
-   clearing**) and **skips the CMU option-register write**: Linux never writes that register for this CMU.
-2. The bootloader's global automatic gating and the hardware CLOCK_REQ handshake stay in charge. Linux only drives the
-   gates it owns (`clk_prepare_enable`/`clk_disable` on the Q-channel gates), which is the same mechanism the
-   bootloader already uses — gating happens only when the block is idle, not by hard-off.
-3. CMU_PERI is registered first (M12.3 step 1): node `clock-controller@10030000` with a 0x10000 window and parents
-   `oscclk` + `dout_cmu_shared0_div4`/`shared1_div4`; the five I2C buses (0, 1, 3, 4, 6) move from the ADR-0007 fixed
-   clock (66.625 MHz) to their real gates `CLK_GOUT_PERI_I2C_n_PCLK`, whose rate must read **66 625 000 Hz** (the
-   measured `dout_cmu_peri_bus`, also the stock parent of `GATE_I2C_n_QCH`). The `peri_bus_bootclk` fixed clock is
-   removed.
-4. CMU_CMGP follows in a separate boot (M12.3 step 2): a CMU_CMGP clock table (adapted from the mainline Exynos850
-   driver plus the stock 9610 cmucal data) registered the same way, HSI2C3 on the real gates at
-   99.9375 MHz / 199.875 MHz, fixed clocks removed.
+   clearing**) and skips the CMU option-register write during clock initialization.
+2. Firmware retains the global gating configuration. `samsung_auto_clk_gate_ops` reads gate state and has no-op
+   enable and disable callbacks. CCF still enables and disables parent clocks; a parent registered in manual mode
+   can write hardware even when the leaf uses those automatic-mode operations.
+3. Register CMU_PERI at `clock-controller@10030000` with a 0x10000 window. The five I2C buses (0, 1, 3, 4, 6) use
+   the **66 625 000 Hz** TOP bus divider, with its upstream gate held on. The PERI I2C leaf gates stay
+   firmware-owned. B7 validated this arrangement.
+4. Register the existing Exynos 9610 APM and CMGP tables. HSI2C3 takes the CMGP I2C00 IPCLK and PCLK at 99.9375 MHz
+   and 199.875 MHz. Hold the shared TOP APM gate on so Linux clock clients cannot gate the firmware bus when they
+   release their clocks. C1b verified the rates and C2 verified the consumer and speaker.
 5. The diagnostic hard/soft-lockup panic stays enabled for the test boots; the runner's automatic rollback is the
    safety net.
 
@@ -39,27 +37,30 @@ Introduce a third mode, **validated automatic mode**:
 - **Leave both CMUs to the bootloader (ADR-0007/0010)**: fails the M12 DoD (no gating, no suspend state saving).
 
 ## Consequences
-- PERI (and later CMGP) clocks can be gated by Linux and can save/restore across suspend, which M12.6/M12.7 need.
-- The option register stays bootloader-owned; a bootloader change of the global gating mode is not compensated by
-  Linux (documented limit).
-- Validation for step 1: a full boot with the I2C consumers on real clocks, `clk_summary` showing
-  `dout_cmu_peri_bus` = 66 625 000 Hz and the gate states changing with use, touch/keys working, no lockup, the timed
-  900 s dump complete. Rollback: revert the DT node + the I2C clocks (the runner restores stock regardless).
-- A gate that Linux disables stays off only while the hardware handshake agrees; a consumer that needs its clock
-  outside its driver (e.g. firmware poking an I2C bus) must keep the gate requested — the T3 lesson in gate form.
+- The TOP PERI and TOP APM gates stay enabled through CCF. Hardware still gates the PERI and CMGP leaves
+  automatically. D1 samples on the awake phone show the touch I2C leaf both enabled during IRQ activity and gated
+  during an idle interval.
+- Initialization depends on the firmware's automatic gating setup. Verify clock state and the effect of syscore
+  save/restore during M12.7 suspend and resume. M12.6 covers touch power-down and the startup IRQ storm.
 
 ## Measured outcome of step 1 (2026-12-01)
 
-- **B1 accepted candidate:** CMU_PERI registered under `/soc` in the validated automatic mode (no `GATE_MANUAL`, no
+- **B1 fallback:** CMU_PERI registered under `/soc` in the validated automatic mode (no `GATE_MANUAL`, no
   option write); `dout_cmu_peri_bus` = 66 625 000 Hz, consumers work, no faults to the 900 s dump. The five I2C buses
   stay on the ADR-0007 fixed clock in this variant.
-- **Moving consumers to the real clocks is not viable on this SoC (four attempts):**
-  - B2, buses on `CLK_GOUT_PERI_I2C_n_PCLK`: stall at 0.061 s, RCU stall, hard LOCKUP on CPU5, panic (dump kept);
-  - B3, buses on `CLK_DOUT_CMU_PERI_BUS`: boot fine but `of_clk_hw_onecell_get: invalid index 85` (onecell table 61);
-  - B4, after sizing the table to 88: boot fine, but the divider id resolves to the `-ENOENT` placeholder → probes fail;
-  - B5, buses on the gates with the gates `CLK_IS_CRITICAL`: silent pre-console hang (no USB, no dump).
-  The 4.14 clock code never propagates enable up the chain; CCF does, and that is the remaining difference.
-- **Consequence:** PERI clocks are registered and visible in the clock tree, but **not gated or reprogrammed** by Linux;
-  the consumer clocks remain the measured fixed rates. M12.6/M12.7 must not expect PERI gating across suspend.
-- Optional follow-up (one boot): register a CMU-provided **fixed-rate** clock at 66 625 000 Hz (a `fixed_clks` entry in
-  the peri CMU) and give the I2C consumers that, removing the DT fixed-clock nodes without touching a gate.
+- B2, buses on `CLK_GOUT_PERI_I2C_n_PCLK`: RCU stall, hard lockup, and panic. B5 repeated the leaf gate arrangement
+  with `CLK_IS_CRITICAL` placed in the hardware flags argument, which truncated it to zero, and hung before console output.
+- B3/B4 asked CMU_PERI for a divider registered by CMU_TOP. B6 fixed the provider and registered I2C-0 at 378 kHz,
+  then hard-locked and panicked. The TOP bus gate in B3/B4/B6 had the same truncated `CLK_IS_CRITICAL` flag.
+- B7 puts `CLK_IS_CRITICAL` in the TOP gate's CCF flags and retains the B6 DT. All five PERI adapters probed on the
+  real divider, touch and volume worked, and the phone completed the 900 s dump.
+  [Test log](../../log/2026-12-01-m12.3-cmu-peri.md).
+
+## Measured outcome of APM and CMGP registration
+
+- C1b matched the B2C clock rates with HSI2C3 still on its fixed inputs. C2 used both CMGP I2C00 clocks at the same
+  rates. The owner heard the speaker tone, calibration matched stock, and the 900 s dump and stock restore passed.
+  [Test log](../../log/2026-12-01-m12.3-cmu-peri.md).
+- D1 combined the B7 and C2 changes. Both sets of rates and bindings stayed correct, touch responded, the touch leaf
+  clock showed both hardware states, and the 900 s dump completed without kernel faults. The stock restore passed
+  and userdata fsck was clean. [D1 log](../../log/2026-12-01-m12.3-cmu-peri.md#d1-combined-boot).

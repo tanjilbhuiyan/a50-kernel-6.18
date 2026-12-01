@@ -70,14 +70,14 @@ later milestones get tickets when we reach them (evidence first, Rule 1).
 | M10.1 | Audio source, firmware and consumer contract | yes (read-only) | M9 | done (log/2026-11-20-M10.1-audio-contract.md) |
 | M10.2 | ABOX audio DSP core on 6.18 | build no / test yes | M10.1 | done (log/2026-11-20-M10.2-abox-core.md; A2b card = stock, A2c Wi-Fi with ABOX; publication refresh → M10.4) |
 | M10.3 | RT5665 codec, TFA9872 amplifier and the A50 machine driver | yes | M10.2 | done (log/2026-11-22-M10.3-tfa9872.md; earpiece B2h2, speaker B2b5 audible, headset/mic vs stock B2m, ADR-0010) |
-| M10.4 | Audio integration and M10 DoD (S6) | yes | M10.3 | done (log/2026-11-26-M10.4-audio-integration.md; M10 DoD met, ADR-0005 retired, reproduce/m10-audio; A2DP re-check C7 deferred by owner) |
+| M10.4 | Audio integration and M10 DoD (S6) | yes | M10.3 | done (log/2026-11-26-M10.4-audio-integration.md; M10 DoD met, ADR-0005 retired, reproduce/m10-audio; A2DP re-check C7 passed 2026-12-01) |
 | M11.1 | Modem source, firmware and consumer contract (incl. EFS decision) | yes (read-only) | M10 | done (log/2026-11-29-M11.1-modem-contract.md; ADR-0011) |
 | M11.2 | Shannon CP IPC core (mcu_ipc, shm_ipc, modem_v1) on 6.18 | build no / test yes | M11.1 | done (log/2026-11-29-M11.2-modem-ipc.md; CP online, M5) |
 | M11.3 | RIL and ofono: LTE registration, one call, one SMS (S7) | yes | M11.2 | done (log/2026-11-30-M11.3-ril-ofono.md; call voice via ABOX VSS) |
 | M11.4 | Modem integration and M11 DoD (S7) | yes | M11.3 | done (log/2026-11-30-M11.4-modem-integration.md; R13 mitigation merged; post-M11 A2DP C7 passed 2026-12-01) |
 | M12.1 | R13 storm containment and a safe fault-injection test | yes (one muted boot) | M11.4 | done (log/2026-12-01-m12.1-containment-boot.md; ADR-0013 A+D+E accepted; clean export + 119-patch publication) |
 | M12.2 | Power source, firmware and consumer contract (incl. stock baseline) | yes (read-only) | M11 | done (reference/m12-power/contract.md; UD7 laptop signature, 4.1 % suspend baseline) |
-| M12.3 | CMU_PERI and CMU_CMGP as real clocks (replace ADR-0007/0010) | build no / test yes | M12.2 | todo |
+| M12.3 | CMU_PERI and CMU_CMGP as real clocks (replace ADR-0007/0010) | build no / test yes | M12.2 | done (log/2026-12-01-m12.3-cmu-peri.md; B7, C2, D1, ADR-0014) |
 | M12.4 | Battery, charger and fuel gauge (SM5713, S9 battery part) | build no / test yes | M12.2 | todo |
 | M12.5 | USB-C role/VBUS detection and USB modes (S5) | yes | M12.2, M12.4 | todo |
 | M12.6 | Screen blanking power: repowerd, touch power-down, hall transitions | yes | M12.2 (M12.3) | todo |

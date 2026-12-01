@@ -1,0 +1,137 @@
+From 22edfe8fd2eec973237c541de99e3df4b991f1f9 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 1 Dec 2026 17:24:17 +0600
+Subject: [PATCH 2/2] clk: samsung, arm64: dts: clock A50 HSI2C3 from CMGP
+
+Register APM and CMGP with bootloader-owned leaf gates. Use the measured CMGP I2C00 clocks for HSI2C3 and hold the shared TOP APM gate on. Preserve the B2C rates confirmed by C1b and C2.
+
+Change-Id: Ica6f46582f3adf9e7ff7c518ca73a3fb5aa978dc
+---
+ .../boot/dts/exynos/exynos9610-a50-sysmmu.dts | 39 ++++++++++---------
+ drivers/clk/samsung/clk-exynos9610.c          | 11 ++++--
+ 2 files changed, 27 insertions(+), 23 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index cf80ca857..5d93d1ae1 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -528,31 +528,14 @@ cpu {
+ 	};
+ };
+ 
+-/*
+- * HSI2C3 (TFA9872) clocks: CMU_CMGP stays as the bootloader configures it and
+- * no 6.18 code writes it (ADR-0010, like ADR-0007 for CMU_PERI). These fixed
+- * clocks describe the rates measured read-only in M10.3 B2C (CMGP I2C mux 1,
+- * div /2 from the 199.875 MHz APM bus). M12 replaces them with a real CMU_CMGP.
+- */
+ / {
+-	cmgp_i2c_bootclk: clock-cmgp-i2c-boot {
+-		compatible = "fixed-clock";
+-		#clock-cells = <0>;
+-		clock-frequency = <99937500>;
+-	};
+-
+-	cmgp_bus_bootclk: clock-cmgp-bus-boot {
+-		compatible = "fixed-clock";
+-		#clock-cells = <0>;
+-		clock-frequency = <199875000>;
+-	};
+-
+ 	soc@0 {
+ 		hsi2c_3: i2c@11d10000 {
+ 			compatible = "samsung,exynos9610-hsi2c";
+ 			reg = <0x11d10000 0x1000>;
+ 			interrupts = <GIC_SPI 273 IRQ_TYPE_LEVEL_HIGH>;
+-			clocks = <&cmgp_i2c_bootclk>, <&cmgp_bus_bootclk>;
++			clocks = <&cmu_cmgp CLK_GOUT_CMGP_I2C_CMGP00_IPCLK>,
++				 <&cmu_cmgp CLK_GOUT_CMGP_I2C_CMGP00_PCLK>;
+ 			clock-names = "hsi2c", "hsi2c_pclk";
+ 			clock-frequency = <100000>;
+ 			pinctrl-names = "default";
+@@ -569,6 +552,24 @@ tfa9872: amplifier@34 {
+ 	};
+ };
+ 
++&soc {
++	cmu_apm: clock-controller@11800000 {
++		compatible = "samsung,exynos9610-cmu-apm";
++		reg = <0x11800000 0x10000>;
++		#clock-cells = <1>;
++		clocks = <&oscclk>, <&cmu_top CLK_DOUT_CMU_APM_BUS>;
++		clock-names = "oscclk", "dout_cmu_apm_bus";
++	};
++
++	cmu_cmgp: clock-controller@11c00000 {
++		compatible = "samsung,exynos9610-cmu-cmgp";
++		reg = <0x11c00000 0x10000>;
++		#clock-cells = <1>;
++		clocks = <&oscclk>, <&cmu_apm CLK_GOUT_CMU_CMGP_BUS>;
++		clock-names = "oscclk", "gout_cmu_cmgp_bus";
++	};
++};
++
+ &pinctrl_cmgp {
+ 	hsi2c3_pins: hsi2c3-pins {
+ 		samsung,pins = "gpm2-0", "gpm3-0";
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index e60980393..3fbab84ac 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -717,8 +717,9 @@ static const struct samsung_gate_clock top_gate_clks[] __initconst = {
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CLK_CMU_OTP_CLK, "gout_clk_cmu_otp_clk", "dout_cmu_otp",
+ 	     CLK_CON_GAT_CLK_CMU_OTP_CLK, 21, 0, 0),
++	/* APM firmware shares this bus with Linux clock consumers. */
+ 	GATE(CLK_GOUT_CMU_APM_BUS, "gout_cmu_apm_bus", "mout_cmu_apm_bus",
+-	     CLK_CON_GAT_GATE_CLKCMU_APM_BUS, 21, 0, 0),
++	     CLK_CON_GAT_GATE_CLKCMU_APM_BUS, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_CAM_BUS, "gout_cmu_cam_bus", "mout_cmu_cam_bus",
+ 	     CLK_CON_GAT_GATE_CLKCMU_CAM_BUS, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_CIS_CLK0, "gout_cmu_cis_clk0", "mout_cmu_cis_clk0",
+@@ -1624,6 +1625,7 @@ static const struct samsung_cmu_info apm_cmu_info __initconst = {
+ 	.nr_clk_regs		= ARRAY_SIZE(apm_clk_regs),
+ 	.nr_clk_ids		= CLKS_NR_APM,
+ 	.auto_clock_gate	= true,
++	.trust_bootloader_gating = true,
+ 	.gate_dbg_offset	= EXYNOS9610_GATE_DBG_OFFSET,
+ 	.option_offset		= CMU_CMU_APM_CONTROLLER_OPTION,
+ };
+@@ -1932,7 +1934,7 @@ static const unsigned long cmgp_clk_regs[] __initconst = {
+ };
+ 
+ PNAME(mout_clk_cmgp_adc_p)	= { "oscclk", "dout_clk_cmgp_adc" };
+-PNAME(mout_clk_cmgp_bus_user_p)	= { "oscclk_rco",
++PNAME(mout_clk_cmgp_bus_user_p)	= { "oscclk_rco_cmgp",
+ 				    "gout_cmu_cmgp_bus" };
+ 
+ static const struct samsung_mux_clock cmgp_mux_clks[] __initconst = {
+@@ -1973,7 +1975,7 @@ static const struct samsung_gate_clock cmgp_gate_clks[] __initconst = {
+ 	GATE(CLK_GOUT_CMGP_CMU_PCLK, "gout_cmgp_cmu_pclk", "gout_cmu_cmgp_bus",
+ 	     CLK_CON_GAT_CMGP_CMU_PCLK, 21, 0, 0),
+ 	GATE(CLK_GOUT_CLK_CMGP_OSCCLK_RCO_CLK, "gout_clk_cmgp_oscclk_rco_clk",
+-	     "oscclk_rco", CLK_CON_GAT_CLK_CMGP_OSCCLK_RCO_CLK, 21, 0, 0),
++	     "oscclk_rco_cmgp", CLK_CON_GAT_CLK_CMGP_OSCCLK_RCO_CLK, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_ADC_PCLK_S0, "gout_clk_cmgp_adc_pclk_s0",
+ 	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_ADC_PCLK_S0,
+ 	     21, 0, 0),
+@@ -1984,7 +1986,7 @@ static const struct samsung_gate_clock cmgp_gate_clks[] __initconst = {
+ 	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_GPIO_PCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_I2C_CMGP00_IPCLK, "gout_clk_cmgp_i2c_cmgp00_ipclk",
+-	     "mout_clk_cmgp_i2c", CLK_CON_GAT_GOUT_CMGP_I2C_CMGP00_IPCLK,
++	     "dout_clk_cmgp_i2c", CLK_CON_GAT_GOUT_CMGP_I2C_CMGP00_IPCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_I2C_CMGP00_PCLK, "gout_clk_cmgp_i2c_cmgp00_pclk",
+ 	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_I2C_CMGP00_PCLK,
+@@ -2098,6 +2100,7 @@ static const struct samsung_cmu_info cmgp_cmu_info __initconst = {
+ 	.nr_clk_regs		= ARRAY_SIZE(cmgp_clk_regs),
+ 	.nr_clk_ids		= CLKS_NR_CMGP,
+ 	.auto_clock_gate	= true,
++	.trust_bootloader_gating = true,
+ 	.gate_dbg_offset	= EXYNOS9610_GATE_DBG_OFFSET,
+ 	.option_offset		= CMU_CMU_CMGP_CONTROLLER_OPTION,
+ };
+-- 
+2.56.1
+

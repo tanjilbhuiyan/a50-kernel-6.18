@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-01 (M12.1 and M12.2 DONE: R13 contained + 119-patch publication; power contract, UD7 and 4.1 % suspend baseline recorded)
+Updated: 2026-12-01 (M12.3 done; D1 passed, ADR-0014 accepted, stock restored)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,41 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-12-01, M12.1 + M12.2 DONE; next M12.3)
+## RESUME HERE (2026-12-01, M12.3 done)
+- **Latest result and next task:** D1 passed with both real clock paths, responsive touch, awake automatic leaf
+  gating, zero failed units, and a complete 900 s dump without a kernel fault. The owner accepted
+  [ADR-0014](docs/decisions/ADR-0014-cmu-peri-cmgp-validated-automatic-mode.md). M12.3 is closed. The owner asked
+  to stop here. Resume with [M12.4 battery, charger and fuel gauge](tasks/M12.4-battery-charger-fuelgauge.md) when
+  requested. Touch power and the IRQ storm remain M12.6 work. Clock state across suspend is M12.7.
+  [D1 log](log/2026-12-01-m12.3-cmu-peri.md#d1-combined-boot) · [Gate trace](reference/m12-power/m123d1-touch-gate.txt)
+- **M12.3 PERI:** ID 85 belongs to CMU_TOP. B3/B4 used the wrong provider, so B4's PERI table enlargement is omitted.
+  B6 resolved the TOP divider and registered I2C-0 at 378 kHz, followed by a hard lockup and panic at 41 s. B3–B6
+  put `CLK_IS_CRITICAL` in the `u8` hardware flags field, truncating it to zero. B7 corrects the TOP CCF flag.
+  All five PERI buses used the real 66.625 MHz divider, touch and both volume keys worked, and the 900 s dump passed.
+  [Ticket](tasks/M12.3-cmu-peri-cmgp-real-clocks.md) · [Log](log/2026-12-01-m12.3-cmu-peri.md) ·
+  [B7 clocks](reference/m12-power/m123b7-clocks.txt)
+- **M12.3 CMGP:** C1b adds the APM and CMGP providers on the B1 PERI source. HSI2C3 stays on its measured fixed
+  inputs. The CMGP I2C00 clocks read 99.9375/199.875 MHz through the 830 s snapshot, all six adapters and the
+  amplifier are present, systemd is `running` with zero failed units, and the 900 s dump is complete. Stock restored.
+  [C1b inputs](reference/m12-power/m123c1b-inputs.json) · [Clock snapshots](reference/m12-power/m123c1b-clocks.txt)
+- **Test images:** B7 `src/m10/boot-m123b7.img` `558e7320…` with DTB image `c7b4467d…` (byte-identical to B6).
+  B7 changes the TOP PERI gate's CCF flags from `0` to `0x800`, verified in the built table. C2 `d8d9ad1a…`
+  / `b0f123c7…` moves HSI2C3 to CMGP clock IDs 19 and 20, with the TOP APM gate held on. On C2 both live clock
+  bindings and rates stayed correct, calibration matched stock, the owner heard the speaker tone, and the 900 s
+  dump passed.
+  D1 `51942e02…` / `736d15ab…` combines the B7 and C2 changes. [C2 inputs](reference/m12-power/m123c2-inputs.json) ·
+  [D1 inputs](reference/m12-power/m123d1-inputs.json)
+- **Last verified phone state:** stock 4.14.194 booted at 17:56:45 after D1. BOOT `7d5855ef…`, DTB `59209aa5…`,
+  and DTBO `40e47ed1…` verified. Userdata fsck clean (7,284 files). No test active.
+  [Stock fsck](reference/m12-power/m123d1-baseline-fsck.txt)
+- **Git:** the M12.3 handoff commit follows `fb4bc51` and includes the clean patches, test records, and Vulkan follow-up. Kernel test
+  worktrees: `src/m12/b6-kernel` `b3eee78fd`, `src/m12/b7-kernel` `505337185`, and `src/m12/c1b-kernel`
+  `a3211ee63`, `src/m12/c2-kernel` `0c869259e`, `src/m12/integration-kernel` `cf285e280`. Clean source
+  `src/m12/clean-kernel` `a50-m12-wip` `22edfe8fd` (tree `c987ecfe…`), with [two patches](reference/m12-power/m123-clean-patches/)
+  replayed on M11's clean `5f01dce95` base. The clean DTB and I9 initramfs match D1 byte for byte.
+  [Build validation](reference/m12-power/m123-clean-validation.json)
+- **Vulkan follow-up:** compare Samsung's stock Vulkan driver on 4.14 and 6.18. 6.18 Vulkan operation is unverified.
+  [M7 plan](docs/05-plan.md#m7--display--gpu-lomiri-ui)
 - **M12.1 DONE 2026-12-01** (ADR-0013 Accepted: A + D + E; C kept as a best-effort dump, B not taken):
   - R2 contained the storm: a deliberate unmapping of a live ring produced one `fault storm` report 2.3 ms later, the
     fault IRQ was disabled and the master stalled, 5 fault lines total, no lockup/panic, machine alive to the 900 s
