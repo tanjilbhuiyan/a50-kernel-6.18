@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-01 (M12.1 DONE: R13 contained, clean export + 119-patch publication; M12.2 waits for the owner's cable reads)
+Updated: 2026-12-01 (M12.1 and M12.2 DONE: R13 contained + 119-patch publication; power contract, UD7 and 4.1 % suspend baseline recorded)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,7 +8,7 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-12-01, M12.1 DONE; M12.2 in progress)
+## RESUME HERE (2026-12-01, M12.1 + M12.2 DONE; next M12.3)
 - **M12.1 DONE 2026-12-01** (ADR-0013 Accepted: A + D + E; C kept as a best-effort dump, B not taken):
   - R2 contained the storm: a deliberate unmapping of a live ring produced one `fault storm` report 2.3 ms later, the
     fault IRQ was disabled and the master stalled, 5 fault lines total, no lockup/panic, machine alive to the 900 s
@@ -20,10 +20,13 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
     Record `reference/m11-modem/publication-m11-validation.json`; clean Image `2f7ade26…` not flashed.
   - Limit: the IRQ re-arm path is not exercised — after a storm audio stays dead until the SysMMU is re-enabled
     (in practice a reboot). Evidence `log/2026-12-01-m12.1-containment-boot.md`.
-- **M12.2 in progress (2026-12-01):** `reference/m12-power/contract.md` (inventory, ABI, port boundary, boot-test
-  order) and the stock baseline in the wall-charger/full state (`tools/m12/collect_m122_stock.sh`, read-only). Open:
-  on-battery and laptop USB-C states, an idle `suspend_stats`/wakeup window, power-key/hall wake (owner, cable changes,
-  no flashing); consumer property mapping; sm5713 I2C bus mapping.
+- **M12.2 DONE 2026-12-01** (`reference/m12-power/contract.md`): stock inventory + consumer ABI (measured from the
+  installed binaries: repowerd's `/sys/power/*` + legacy `wake_lock`/`wake_unlock`, upowerd's `power_supply` class, the
+  64-bit health HAL's `SUBSYSTEM=power_supply` / `battery/wc_param_info` / `/efs/*`); cable states measured — wall
+  charger 5 V/3 A, PD charger **9 V/1.666 A**, **laptop USB-C = UD7** (`ac online=1`, `usb online=0`, "Fast", Type-C
+  stays host), unplugged (`ac=0 usb=0`, Discharging, `charge_type=N/A`, `src=1`); suspend/wakeup baseline
+  **1922/83 = 4.1 %** with `alarmtimer -EBUSY` and per-source wakeup counters. Port boundary + M12 boot-test order
+  written. Limits: no controlled idle window, no explicit power-key/hall wake test (hall = M12.6, needs a magnet).
 - **(R2 prep, kept for the record)** E coded (`a50-m12-r131-test` `55d53e603`: past 1000 faults/s the SysMMU fault stays
   pending and its IRQ is disabled, so the master stalls; re-armed on the next SysMMU enable). Images
   `src/m10/boot-m12r2.img` **4ab0f376ee1bc8bc** / `dt-m12r2.img` **453003147941bee1** (= R1); config and cpio equal R1.
