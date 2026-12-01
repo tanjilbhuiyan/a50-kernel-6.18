@@ -1,0 +1,217 @@
+# 6.18 dump read back from /proc/last_kmsg (identifiers redacted: 2)
+===== A50 6.18 DMESG BEGIN (panic) =====
+[    0.000000] Booting Linux on physical CPU 0x<digits> [0x410fd034]
+[    0.000000] Linux version 6.18.33-a50-diag+ (a50@firstlight) (Android (15323222, +pgo, +bolt, +lto, +mlgo, based on r584948c) clang version 22.0.1 (https://android.googlesource.com/toolchain/llvm-project 2d65e<digits>e6fe8e08b1f1826cd2bfb0c99), LLD 22.0.1 (/mnt/disks/build-disk/src/googleplex-android/llvm-r584948-release/out/llvm-project/llvm 2d65e<digits>e6fe8e08b1f1826cd2bfb0c99)) #1 SMP Wed Nov  4 00:00:00 UTC 2026
+[    0.000000] Machine model: Samsung Galaxy A50 (SM-A505F)
+[    0.000000] printk: debug: ignoring loglevel setting.
+[    0.000000] [Firmware Bug]: Kernel image misaligned at boot, please fix your bootloader!
+[    0.000000] OF: reserved mem: 0x00000008fd600000..0x00000008fe5fffff (16384 KiB) map non-reusable wlbt-mem
+[    0.000000] OF: reserved mem: 0x00000008fab00000..0x00000008fd5fffff (44032 KiB) nomap non-reusable abox-fw-mem
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>fff (4 KiB) nomap non-reusable sec_debug_magic@80000000
+[    0.000000] OF: reserved mem: 0x00000000b8000000..0x00000000b84fffff (5120 KiB) nomap non-reusable vipx_fw@b8000000
+[    0.000000] OF: reserved mem: 0x00000000c0000000..0x00000000c007ffff (512 KiB) nomap non-reusable seclog@c0000000
+[    0.000000] OF: reserved mem: 0x00000000ca000000..0x00000000ca9fffff (10240 KiB) nomap non-reusable fb_reserved@ca000000
+[    0.000000] OF: reserved mem: 0x00000000e9400000..0x00000000ebbfffff (40960 KiB) nomap non-reusable abox@e9400000
+[    0.000000] OF: reserved mem: 0x00000000ed000000..0x00000000f59fffff (141312 KiB) nomap non-reusable modem_if@ed000000
+[    0.000000] OF: reserved mem: 0x00000000f5a00000..0x00000000f77fffff (30720 KiB) nomap non-reusable cp_ram_logging@f5a00000
+[    0.000000] OF: reserved mem: 0x00000000f9000000..0x00000000fa70ffff (23616 KiB) nomap non-reusable debug_snapshot@f9000000
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>fff (1560 KiB) nomap non-reusable sec_debug_bufs@91202000
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>b87fff (8192 KiB) nomap non-reusable sec_debug_next@91388000
+[    0.000000] OF: reserved mem: 0x00000000fb000000..0x00000000fb7fffff (8192 KiB) nomap non-reusable gnss_if@fb000000
+[    0.000000] OF: reserved mem: 0x00000000fd000000..0x00000000fd07ffff (512 KiB) nomap non-reusable chub@fd000000
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>fffff (2048 KiB) map non-reusable el2_code
+[    0.000000] OF: reserved mem: 0x00000008fe600000..0x00000008ffffffff (26624 KiB) map non-reusable el2_earlymem
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>fff (4 KiB) map non-reusable kaslr
+[    0.000000] Zone ranges:
+[    0.000000]   DMA      [mem 0x<digits>-0x00000000ffffffff]
+[    0.000000]   DMA32    empty
+[    0.000000]   Normal   [mem 0x<digits>-0x00000008ffffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x<digits>-0x<digits>fff]
+[    0.000000]   node   0: [mem 0x<digits>-0x<digits>fff]
+[    0.000000]   node   0: [mem 0x<digits>-0x<digits>b87fff]
+[    0.000000]   node   0: [mem 0x<digits>b88000-0x00000000b7ffffff]
+[    0.000000]   node   0: [mem 0x00000000b8000000-0x00000000b84fffff]
+[    0.000000]   node   0: [mem 0x00000000b8500000-0x00000000baafffff]
+[    0.000000]   node   0: [mem 0x00000000c0000000-0x00000000c007ffff]
+[    0.000000]   node   0: [mem 0x00000000c0080000-0x00000000c9ffffff]
+[    0.000000]   node   0: [mem 0x00000000ca000000-0x00000000ca9fffff]
+[    0.000000]   node   0: [mem 0x00000000caa00000-0x00000000dfffffff]
+[    0.000000]   node   0: [mem 0x00000000e1900000-0x00000000e93fffff]
+[    0.000000]   node   0: [mem 0x00000000e9400000-0x00000000ebbfffff]
+[    0.000000]   node   0: [mem 0x00000000ebc00000-0x00000000ecffffff]
+[    0.000000]   node   0: [mem 0x00000000ed000000-0x00000000f77fffff]
+[    0.000000]   node   0: [mem 0x00000000f7800000-0x00000000f8ffffff]
+[    0.000000]   node   0: [mem 0x00000000f9000000-0x00000000fa70ffff]
+[    0.000000]   node   0: [mem 0x00000000fa710000-0x00000000faffffff]
+[    0.000000]   node   0: [mem 0x00000000fb000000-0x00000000fb7fffff]
+[    0.000000]   node   0: [mem 0x00000000fb800000-0x00000000fcffffff]
+[    0.000000]   node   0: [mem 0x00000000fd000000-0x00000000fd07ffff]
+[    0.000000]   node   0: [mem 0x00000000fd080000-0x00000000ffffffff]
+[    0.000000]   node   0: [mem 0x<digits>-0x00000008faafffff]
+[    0.000000]   node   0: [mem 0x00000008fab00000-0x00000008fd5fffff]
+[    0.000000]   node   0: [mem 0x00000008fd600000-0x00000008ffffffff]
+[    0.000000] Initmem setup node 0 [mem 0x<digits>-0x00000008ffffffff]
+[    0.000000] On node 0, zone DMA: 21760 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA: 6400 pages in unavailable ranges
+[    0.000000] psci: probing for conduit method from DT.
+[    0.000000] psci: Using PSCI v0.1 Function IDs from DT
+[    0.000000] WARNING: x1-x3 nonzero in violation of boot protocol:
+[    0.000000] 	x1: <digits>
+[    0.000000] 	x2: <digits>
+[    0.000000] 	x3: <digits>
+[    0.000000] This indicates a broken bootloader or old kernel
+[    0.000000] percpu: Embedded 26 pages/cpu s75352 r0 d31144 u106496
+[    0.000000] pcpu-alloc: s75352 r0 d31144 u106496 alloc=26*4096
+[    0.000000] pcpu-alloc: [0] 0 [0] 1 [0] 2 [0] 3 [0] 4 [0] 5 [0] 6 [0] 7
+[    0.000000] Detected VIPT I-cache on CPU0
+[    0.000000] CPU features: detected: ARM erratum 845719
+[    0.000000] alternatives: applying boot alternatives
+[    0.000000] Kernel command line: loglevel=7 ignore_loglevel clk_ignore_unused printk.devkmsg=on systemd.log_target=kmsg systemd.journald.forward_to_kmsg=1 systemd.show_status=1 systemd.mask=repowerd.service systemd.mask=a50-enable-autosuspend.service systemd.mask=sleep.target firmware_class.path=/vendor/firmware,/vendor/etc/wifi log_buf_len=4M console=ram loglevel=4 sec_debug.pcb_offset=7346944 sec_debug.smd_offset=7348992 sec_debug.lpddr4_size=4 sec_debug.dram_info=01,06,01,4G sec_debug.pwrsrc_rs=0x<digits> sec_debug.reset_reason=7 sec_reset.reset_reason=7 sec_debug.reset_rwc=1 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c androidboot.force_upload=0x0 softdog.soft_margin=100 softdog.soft_panic=1 sec_debug.dump_sink=0x0 sec_debug.upload_count=0 androidboot.dram_info=01,06,01,4G androidboot.fmm_lock=0 sec_debug.fmm_lock_offset=7340600 sec_debug.sjl=1 androidboot.sn.param.offset=7343024 androidboot.prototype.param.offset=7351040 androidboot.recovery_offset=7355136 printk.devkmsg=on \
+[    0.000000] Kernel command line: ess_setup=0xf9000000 sec_avc_log=0x40000@0x91202000 sec_tsp_log=0x40000@0x91244000 sec_disp_log=0x100000@0x91286000 sec_debug_next=0x800000@0x91388000 charging_mode=0x3000 s3cfb.bootloaderfb=0xca000000 lcdtype=9453571 androidboot.carrierid.param.offset=7340608 androidboot.carrierid=BKD consoleblank=0 ehci_hcd.park=3 oops=panic pmic_info=27 ccic_info=1 fg_reset=0 androidboot.emmc_checksum=3 androidboot.sales.param.offset=7340572 sales_code=BKD androidboot.odin_download=1 androidboot.bootloader=A505FDDS9CWA2 androidboot.selinux=enforcing androidboot.product.model=SM-A505F androidboot.ucs_mode=0 androidboot.revision=6 androidboot.hardware=exynos9610 androidboot.warranty_bit=1 androidboot.wb.hs=0e03 androidboot.rp=9 androidboot.wb.snapQB=CUSTOM sec_debug.bin=A androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC0 androidboot.serialno=<redacted> androidboot.ap_serial=<redacted> snd_soc_core.pmdown_time=1000 androidboot.cp_reserved_mem=off skip_initramfs rootwait ro \
+[    0.000000] Kernel command line: init=/init root=/dev/sda25 androidboot.dtbo_idx=5 androidboo
+[    0.000000] Unknown kernel command line parameters "androidboo ess_setup=0xf9000000 sec_avc_log=0x40000@0x91202000 sec_tsp_log=0x40000@0x91244000 sec_disp_log=0x100000@0x91286000 sec_debug_next=0x800000@0x91388000 charging_mode=0x3000 lcdtype=9453571 pmic_info=27 ccic_info=1 fg_reset=0 sales_code=BKD", will be passed to user space.
+[    0.000000] printk: log buffer data + meta data: 4194304 + 14680064 = 18874368 bytes
+[    0.000000] printk: early log buf free: 123352(94%)
+[    0.000000] Dentry cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.000000] software IO TLB: area num 8.
+[    0.000000] software IO TLB: mapped [mem 0x00000000e5400000-0x00000000e9400000] (64MB)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 1020416
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=8, Nodes=1
+[    0.000000] rcu: Hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU event tracing is enabled.
+[    0.000000] rcu: 	RCU restricting CPUs from NR_CPUS=512 to nr_cpu_ids=8.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+[    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=8
+[    0.000000] RCU Tasks Trace: Setting shift to 3 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=8.
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] Root IRQ handler: gic_handle_irq
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] /soc@0/clock-controller@12100000: incorrect res size for automatic clocks
+[    0.000000] /soc@0/clock-controller@12100000: incorrect res size for automatic clocks
+[    0.000000] /soc@0/clock-controller@10030000: Unable to get CMU sysreg
+[    0.000000] arch_timer: cp15 timer running at 26.00MHz (virt).
+[    0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x5ff13d5a9, max_idle_ns: <digits> ns
+[    0.000000] sched_clock: 56 bits at 26MHz, resolution 38ns, wraps every <digits>ns
+[    0.000546] Console: colour dummy device 80x25
+[    0.000588] Calibrating delay loop (skipped), value calculated using timer frequency.. 52.00 BogoMIPS (lpj=104000)
+[    0.000598] pid_max: default: 32768 minimum: 301
+[    0.000715] LSM: initializing lsm=capability,yama,apparmor,tomoyo,evm
+[    0.000775] Yama: becoming mindful.
+[    0.001001] AppArmor: AppArmor initialized
+[    0.001059] TOMOYO Linux initialized
+[    0.001176] Mount-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.001196] Mountpoint-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.002286] cacheinfo: Unable to detect cache hierarchy for CPU 0
+[    0.003356] rcu: Hierarchical SRCU implementation.
+[    0.003365] rcu: 	Max phase no-delay instances is 1000.
+[    0.004070] smp: Bringing up secondary CPUs ...
+[    0.004623] Detected VIPT I-cache on CPU1
+[    0.004705] CPU1: Booted secondary processor 0x<digits> [0x410fd034]
+[    0.005416] Detected VIPT I-cache on CPU2
+[    0.005490] CPU2: Booted secondary processor 0x<digits> [0x410fd034]
+[    0.006197] Detected VIPT I-cache on CPU3
+[    0.006274] CPU3: Booted secondary processor 0x<digits> [0x410fd034]
+[    0.007058] CPU features: detected: Spectre-v2
+[    0.007068] CPU features: detected: Spectre-v4
+[    0.007070] CPU features: detected: Spectre-BHB
+[    0.007074] CPU features: detected: ARM erratum 858921
+[    0.007078] Detected VIPT I-cache on CPU4
+[    0.007116] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.007128] arch_timer: CPU4: Trapping CNTVCT access
+[    0.007136] CPU4: Booted secondary processor 0x<digits> [0x410fd092]
+[    0.007793] Detected VIPT I-cache on CPU5
+[    0.007817] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.007823] arch_timer: CPU5: Trapping CNTVCT access
+[    0.007828] CPU5: Booted secondary processor 0x<digits> [0x410fd092]
+[    0.008497] Detected VIPT I-cache on CPU6
+[    0.008522] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.008528] arch_timer: CPU6: Trapping CNTVCT access
+[    0.008534] CPU6: Booted secondary processor 0x<digits> [0x410fd092]
+[    0.009168] Detected VIPT I-cache on CPU7
+[    0.009194] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.009200] arch_timer: CPU7: Trapping CNTVCT access
+[    0.009205] CPU7: Booted secondary processor 0x<digits> [0x410fd092]
+[    0.009304] smp: Brought up 1 node, 8 CPUs
+[    0.009314] SMP: Total of 8 processors activated.
+[    0.009317] CPU: All CPU(s) started at EL1
+[    0.009321] CPU features: detected: 32-bit EL0 Support
+[    0.009325] CPU features: detected: CRC32 instructions
+[    0.009332] CPU features: detected: PMUv3
+[    0.009408] alternatives: applying system-wide alternatives
+[    0.010984] Memory: 3513976K/4081664K available (12352K kernel code, 1704K rwdata, 3572K rodata, 14912K init, 1351K bss, 559160K reserved, 0K cma-reserved)
+[    0.011604] devtmpfs: initialized
+[    0.019820] A50DIAG: DSS readout armed (buf 1 hdr 1 log 1 pmu 1), dump_after=900
+[    0.020165] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: <digits> ns
+[    0.020193] posixtimers hash table entries: 4096 (order: 4, 65536 bytes, linear)
+[    0.020278] futex hash table entries: 2048 (131072 bytes on 1 NUMA nodes, total 128 KiB, linear).
+[    0.020525] pinctrl core: initialized pinctrl subsystem
+[    0.021818] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.023025] DMA: preallocated 512 KiB GFP_KERNEL pool for atomic allocations
+[    0.023131] DMA: preallocated 512 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    0.023180] audit: initializing netlink subsys (disabled)
+[    0.023372] audit: type=2000 audit(0.000:1): state=initialized audit_enabled=0 res=1
+[    0.023684] thermal_sys: Registered thermal governor 'step_wise'
+[    0.024399] hw-breakpoint: found 6 breakpoint and 4 watchpoint registers.
+[    0.024751] ASID allocator initialised with 65536 entries
+[    0.029542] /soc@0/interrupt-controller@12301000: Fixed dependency cycle(s) with /soc@0/interrupt-controller@12301000
+[    0.035058] samsung-pinctrl 11c20000.pinctrl: irq number for muxed EINTs not found
+[    0.040823] /soc@0/clock-controller@13030000: incorrect res size for automatic clocks
+[    0.040895] /soc@0/clock-controller@13030000: incorrect res size for automatic clocks
+[    0.041960] /soc@0/clock-controller@13400000: incorrect res size for automatic clocks
+[    0.042015] /soc@0/clock-controller@13400000: incorrect res size for automatic clocks
+[    0.050013] /soc@0/clock-controller@14980000: incorrect res size for automatic clocks
+[    0.050097] /soc@0/clock-controller@14980000: incorrect res size for automatic clocks
+[    0.050907] exynos-sysmmu 14820000.iommu: hardware version: 7.2
+[    0.051547] exynos-sysmmu 14920000.iommu: hardware version: 7.2
+[    0.060160] iommu: Default domain type: Translated
+[    0.060163] iommu: DMA domain TLB invalidation policy: strict mode
+[    0.060613] SCSI subsystem initialized
+[    0.060777] s3c-i2c 13830000.i2c: slave address 0x00
+[    0.060784] s3c-i2c 13830000.i2c: bus frequency set to 378 KHz
+[    0.060912] s3c-i2c 13830000.i2c: i2c-0: S3C I2C adapter
+[   21.132064] rcu: INFO: rcu_sched detected stalls on CPUs/tasks:
+[   21.132076] rcu: 	5-...0: (0 ticks this GP) idle=038c/1/0x<digits> softirq=9/9 fqs=2245
+[   21.132090] rcu: 	(detected by 1, t=5252 jiffies, g=-1175, q=9 ncpus=8)
+[   21.132097] Sending NMI from CPU 1 to CPUs 5:
+[   24.077164] watchdog: CPU4: Watchdog detected hard LOCKUP on cpu 5
+[   24.077171] Kernel panic - not syncing: Hard LOCKUP
+[   24.077174] CPU: 4 UID: 0 PID: 0 Comm: swapper/4 Not tainted 6.18.33-a50-diag+ #1 NONE
+[   24.077179] Hardware name: Samsung Galaxy A50 (SM-A505F) (DT)
+[   24.077182] Call trace:
+[   24.077184]  show_stack+0x14/0x1c (C)
+[   24.077194]  __dump_stack+0x24/0x30
+[   24.077201]  dump_stack_lvl+0x20/0x64
+[   24.077206]  dump_stack+0x14/0x1c
+[   24.077211]  vpanic+0x120/0x2ec
+[   24.077216]  vpanic+0x0/0x2ec
+[   24.077220]  nmi_panic+0x74/0x78
+[   24.077225]  watchdog_hardlockup_check+0x1dc/0x1fc
+[   24.077232]  watchdog_buddy_check_hardlockup+0xb0/0xc4
+[   24.077237]  watchdog_timer_fn+0x88/0x2a0
+[   24.077241]  __hrtimer_run_queues+0xfc/0x2a4
+[   24.077248]  hrtimer_run_queues+0x110/0x158
+[   24.077254]  update_process_times+0x38/0x94
+[   24.077260]  tick_periodic+0xbc/0xd8
+[   24.077264]  tick_handle_periodic+0x28/0xac
+[   24.077271]  arch_timer_handler_virt+0x30/0x3c
+[   24.077277]  handle_percpu_devid_irq+0x144/0x1d0
+[   24.077283]  generic_handle_domain_irq+0x3c/0x64
+[   24.077289]  gic_handle_irq+0x48/0x98
+[   24.077293]  call_on_irq_stack+0x30/0x4c
+[   24.077298]  do_interrupt_handler+0x48/0x64
+[   24.077304]  el1_interrupt+0x38/0x58
+[   24.077310]  el1h_64_irq_handler+0x14/0x1c
+[   24.077314]  el1h_64_irq+0x6c/0x70
+[   24.077317]  arch_local_irq_enable+0x4/0x8 (P)
+[   24.077323]  do_idle+0x80/0xc8
+[   24.077327]  cpu_startup_entry+0x30/0x34
+[   24.077331]  ipi_setup+0x0/0xb0
+[   24.077337]  __secondary_switched+0x74/0x78
+[   24.077343] SMP: stopping secondary CPUs
+[   25.141449] SMP: failed to stop secondary CPUs 1,5-6
+===== A50 6.18 DMESG END =====
