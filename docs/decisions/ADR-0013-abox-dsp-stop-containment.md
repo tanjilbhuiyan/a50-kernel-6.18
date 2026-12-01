@@ -1,6 +1,6 @@
 # ADR-0013 — Contain the ABOX fault storm at its source (RDMA stop timeout) and remove the console amplifier
 
-Status: **Accepted** (2026-12-01, owner: "work on M12.1 and complete it", after the R2 containment boot) · Affects: M12.1 (R13), M10.3 audio, M12.7 suspend · Owner decision needed
+Status: **Accepted** (2026-12-01, owner: "work on M12.1 and complete it", after the R2 containment boot; confirmed explicitly by the owner the same day: "accept ADR-0013 A+D+E") · Affects: M12.1 (R13), M10.3 audio, M12.7 suspend
 
 ## Context
 M11.4 identified risk R13: an intermittent ABOX SysMMU fault storm (2 of 8 natural boots) and a diagnostic panic.
