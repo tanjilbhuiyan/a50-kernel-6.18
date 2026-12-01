@@ -1,0 +1,122 @@
+From 5f01dce95dee44b8f79e69b7113171a88790781b Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 1 Dec 2026 02:34:55 +0600
+Subject: [PATCH 3/3] iommu: exynos: contain a SysMMU fault storm by stalling
+ the master
+
+R13 follow-up (M12.1, ADR-0013 option E). A master that faults on every
+access raises one fault interrupt per access: the R1b injection measured
+~570k interrupts per second on CPU0, which starved the other IRQ threads
+until the soft lockup detector panicked. Rate-limiting the report does not
+reduce the interrupt rate, and halting the ABOX DSP core did not stop its
+DMA.
+
+A fault leaves the SysMMU blocked until the handler clears the interrupt
+and unblocks it. Past 1000 faults per second the handler now leaves the
+interrupt pending, disables the line and reports once: the master's
+traffic stalls instead of faulting. The line is re-armed (pending bit
+cleared, IRQ enabled) the next time the SysMMU is enabled, i.e. after the
+master's power domain cycled.
+
+Normal operation never faults, so the limit only acts on a storm.
+
+Change-Id: Idd0d608365cf41f2e7527c6b7ca59ee6100d0f91
+---
+ drivers/iommu/exynos-iommu.c | 49 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 49 insertions(+)
+
+diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
+index 475447896..54cdf1df3 100644
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -306,8 +306,26 @@ struct sysmmu_drvdata {
+ 
+ 	/* v7 fields */
+ 	bool has_vcr;			/* virtual machine control register */
++
++	/* fault storm containment (R13, ADR-0013 E) */
++	int irq;			/* fault interrupt */
++	bool fault_storm;		/* fault IRQ disabled, master stalled */
++	unsigned int storm_itype;	/* interrupt bit left pending */
++	unsigned long storm_window;	/* jiffies at the start of the window */
++	unsigned int storm_count;	/* faults in the current window */
+ };
+ 
++/*
++ * A master that faults continuously (the ABOX DSP reading an unmapped ring, R13) raises one fault interrupt per
++ * access: R1b measured ~570k interrupts per second on CPU0, which starved the other IRQ threads until the soft
++ * lockup detector panicked. Rate-limiting the report does not help against the interrupt rate itself, and halting
++ * the DSP core did not stop its DMA. A fault leaves the SysMMU blocked until the handler clears the interrupt and
++ * unblocks it, so the master's traffic stalls as long as the interrupt stays pending. Past this limit the handler
++ * therefore leaves the interrupt pending and disables the line: the master stalls instead of faulting. The line is
++ * re-armed the next time the SysMMU is enabled (after the master's power domain cycled).
++ */
++#define SYSMMU_FAULT_STORM_LIMIT	1000	/* faults per second */
++
+ #define SYSMMU_REG(data, reg) ((data)->sfrbase + (data)->variant->reg)
+ 
+ static int exynos_sysmmu_v1_get_fault_info(struct sysmmu_drvdata *data,
+@@ -595,6 +613,23 @@ static irqreturn_t exynos_sysmmu_irq(int irq, void *dev_id)
+ 		dev_err(data->sysmmu, "Unhandled interrupt bit %u\n", itype);
+ 		goto out;
+ 	}
++
++	if (time_after(jiffies, data->storm_window + HZ)) {
++		data->storm_window = jiffies;
++		data->storm_count = 0;
++	}
++	if (++data->storm_count > SYSMMU_FAULT_STORM_LIMIT) {
++		/* leave the interrupt pending and the SysMMU blocked: the master stalls */
++		data->fault_storm = true;
++		data->storm_itype = itype;
++		disable_irq_nosync(irq);
++		clk_disable(data->clk_master);
++		spin_unlock(&data->lock);
++		printk_deferred(KERN_ERR "%s: fault storm (> %u faults/s, last %s at %#x): fault IRQ disabled, master stalled until the SysMMU is re-enabled\n",
++				dev_name(data->master), SYSMMU_FAULT_STORM_LIMIT, fault.name, fault.addr);
++		return IRQ_HANDLED;
++	}
++
+ 	show_fault_information(data, &fault);
+ 
+ 	if (data->domain) {
+@@ -661,6 +696,7 @@ static void __sysmmu_enable_vid(struct sysmmu_drvdata *data)
+ static void __sysmmu_enable(struct sysmmu_drvdata *data)
+ {
+ 	unsigned long flags;
++	bool storm;
+ 
+ 	__sysmmu_enable_clocks(data);
+ 
+@@ -671,8 +707,20 @@ static void __sysmmu_enable(struct sysmmu_drvdata *data)
+ 	__sysmmu_enable_vid(data);
+ 	writel(CTRL_ENABLE, data->sfrbase + REG_MMU_CTRL);
+ 	data->active = true;
++	storm = data->fault_storm;
++	if (storm) {
++		/* re-arm after a contained fault storm (ADR-0013 E) */
++		writel(1 << data->storm_itype, SYSMMU_REG(data, int_clear));
++		data->fault_storm = false;
++		data->storm_count = 0;
++	}
+ 	spin_unlock_irqrestore(&data->lock, flags);
+ 
++	if (storm) {
++		enable_irq(data->irq);
++		dev_info(data->sysmmu, "fault IRQ re-armed after a contained fault storm\n");
++	}
++
+ 	/*
+ 	 * SYSMMU driver keeps master's clock enabled only for the short
+ 	 * time, while accessing the registers. For performing address
+@@ -757,6 +805,7 @@ static int exynos_sysmmu_probe(struct platform_device *pdev)
+ 	if (irq <= 0)
+ 		return irq;
+ 
++	data->irq = irq;
+ 	ret = devm_request_irq(dev, irq, exynos_sysmmu_irq, 0,
+ 				dev_name(dev), data);
+ 	if (ret) {
+-- 
+2.56.1
+

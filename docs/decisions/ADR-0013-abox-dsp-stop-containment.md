@@ -1,6 +1,6 @@
 # ADR-0013 — Contain the ABOX fault storm at its source (RDMA stop timeout) and remove the console amplifier
 
-Status: **Proposed** (2026-12-01; updated after the R1/R1b containment boot) · Affects: M12.1 (R13), M10.3 audio, M12.7 suspend · Owner decision needed
+Status: **Accepted** (2026-12-01, owner: "work on M12.1 and complete it", after the R2 containment boot) · Affects: M12.1 (R13), M10.3 audio, M12.7 suspend · Owner decision needed
 
 ## Context
 M11.4 identified risk R13: an intermittent ABOX SysMMU fault storm (2 of 8 natural boots) and a diagnostic panic.
@@ -82,6 +82,26 @@ Evidence capture is unchanged (`/proc/last_kmsg`, `dmesg`), but no slow framebuf
 - The A-path test must close a real ALSA stream (kill PulseAudio or use `aplay` directly), not unload `module-sine`.
 
 B is not recommended: it depends on undocumented registers and is riskier than preventing the unmap.
+
+## Decision (accepted 2026-12-01)
+1. **A** — `abox_rdma_disable_barrier()` reports whether the RDMA stopped; on a timeout `hw_free` keeps the IOMMU
+   mapping and the pages, `hw_params` refuses to remap while the RDMA still runs (`-EBUSY`) and clears the stale mapping
+   once it stopped, `close` drops a kept mapping once the DSP stopped, `START` clears the flag.
+2. **E** — past 1000 faults/s the SysMMU fault stays pending and its IRQ is disabled, so the faulting master stalls
+   (re-armed on the next SysMMU enable); the ABOX handler's own report is per-callsite rate-limited, counted and
+   deferred (`printk_deferred`), and the SysMMU report likewise.
+3. **D** — `console=tty0` is dropped from the built-in command line; the kernel console is the bootloader's
+   `console=ram` plus the 4 MiB ring (evidence unchanged).
+4. **C (halt the ABOX CPU) is kept as-is as a best-effort dump, not as the containment**: R1b showed it does not stop a
+   wedged DSP.
+5. **B (host force-stop of the RDMA)** is not taken.
+6. The R2 test hook (a debugfs file to unmap a live ring / force a stop timeout) is **not** part of the clean tree; it
+   lives on the test branch only.
+
+Evidence: A-path validated (mapping kept on a timed-out stop, cleared on reopen, 0 faults); deliberate live-ring unmap
+-> one "fault storm" report 2.3 ms later, IRQ disabled, master stalled, 5 fault lines total, no lockup/panic, machine
+alive to the 900 s dump (`log/2026-12-01-m12.1-containment-boot.md` R2). Limit: the re-arm path was not exercised, so
+after a storm the audio path stays dead until the SysMMU is re-enabled (in practice a reboot).
 
 ## Consequences / test plan
 - Implement A (and D in the profile config/cmdline), keep the step-1 throttling.

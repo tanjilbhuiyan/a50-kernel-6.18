@@ -236,11 +236,12 @@ USB re-enumeration (M8.3, M8.5 S1 trace) diagnosed and fixed or dispositioned un
 cycle with a long idle tail shows DMA-BUF objects and Lomiri RSS returning to a stable level.
 
 Carried in from M11 (2026-11-30, owner decision): **R13 storm containment — ticket `tasks/M12.1-r13-storm-containment.md`.**
-Throttle the ABOX fault-worker report (`ABOX IOMMU fault at …`) so a storm cannot saturate the console (the SysMMU
-report is already rate-limited and deferred, M11.4 S8/S9); contain the DSP stop (`RDMA disable timeout` -> no unmap /
-force-stop / reset, ADR if the stock 4.14 `hw_free` sequence changes); then one **muted** injection boot with a
-test-only hook to prove containment. **Do not repeat the X1 injection before those fixes** — it would only re-show the
-known fault-worker print.
+Done 2026-12-01 (ADR-0013 Accepted): the DSP-stop failure no longer unmaps a live ring (A), the SysMMU fault IRQ is
+disabled and the master stalled past 1000 faults/s (E), both fault reports are per-callsite rate-limited, counted and
+deferred, and `console=tty0` is gone (D). One muted injection boot validated it: a deliberate unmap produced one storm
+report, 5 fault lines, no lockup/panic, machine alive to the 900 s dump; the A-path was validated (mapping kept on a
+timed-out stop, cleared on reopen). Limit: the IRQ re-arm path is not exercised (audio dead after a storm until
+reboot). `log/2026-12-01-m12.1-containment-boot.md`.
 Tickets (2026-12-01): M12.1 R13 containment; M12.2 contract and stock baseline; M12.3 CMU_PERI/CMU_CMGP real clocks;
 M12.4 battery/charger/fuel gauge; M12.5 USB-C role and USB modes (S5, re-enumeration); M12.6 blanking power (repowerd,
 touch, hall); M12.7 system suspend and automatic suspend; M12.8 CPU DVFS/devfreq (disposition allowed, not a DoD line);

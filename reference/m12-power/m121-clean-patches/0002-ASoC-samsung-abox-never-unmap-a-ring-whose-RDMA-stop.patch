@@ -1,0 +1,149 @@
+From f8cb332b3eb134b90e66468a590b9cb1ef900ee3 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 1 Dec 2026 01:46:20 +0600
+Subject: [PATCH 2/3] ASoC: samsung: abox: never unmap a ring whose RDMA stop
+ timed out (ADR-0013 A)
+
+abox_rdma_disable_barrier() now reports whether the RDMA really stopped. When it
+times out, the DSP is still enabled and may still read the ring, so:
+- trigger STOP records stop_timed_out;
+- hw_free keeps the IOMMU mapping and the pages instead of unmapping/freeing them
+  (that unmap caused the R13 SysMMU fault storm);
+- hw_params refuses to remap while the RDMA is still running (-EBUSY), and clears
+  the stale mapping once the DSP has stopped;
+- close drops the kept mapping once the DSP is stopped;
+- trigger START clears the flag.
+
+The stock 4.14 sequence is unchanged unless the stop actually times out.
+
+Change-Id: I11f94c2d58092c9a8a66a81bddfaa4dd81d6bf59
+---
+ sound/soc/samsung/abox/abox.h      |  2 ++
+ sound/soc/samsung/abox/abox_rdma.c | 49 +++++++++++++++++++++++++++---
+ 2 files changed, 46 insertions(+), 5 deletions(-)
+
+diff --git a/sound/soc/samsung/abox/abox.h b/sound/soc/samsung/abox/abox.h
+index ef8d82402..883e40210 100644
+--- a/sound/soc/samsung/abox/abox.h
++++ b/sound/soc/samsung/abox/abox.h
+@@ -881,6 +881,8 @@ struct abox_platform_data {
+ 	struct snd_hwdep *hwdep;
+ 	bool mmap_fd_state;
+ 	enum abox_buffer_type buf_type;
++	/* The RDMA stop timed out: the DSP may still read the ring (ADR-0013 A). */
++	bool stop_timed_out;
+ };
+ 
+ /**
+diff --git a/sound/soc/samsung/abox/abox_rdma.c b/sound/soc/samsung/abox/abox_rdma.c
+index fe8c8ee9d..d46857330 100644
+--- a/sound/soc/samsung/abox/abox_rdma.c
++++ b/sound/soc/samsung/abox/abox_rdma.c
+@@ -1186,7 +1186,12 @@ static int abox_rdma_enabled(struct abox_platform_data *data)
+ 	return readl(data->sfr_base + ABOX_RDMA_CTRL0) & ABOX_RDMA_ENABLE_MASK;
+ }
+ 
+-static void abox_rdma_disable_barrier(struct device *dev,
++/*
++ * Returns true when the RDMA is stopped. On timeout the DSP is still enabled and may still read
++ * the ring, so the caller must not unmap its buffer (ADR-0013 A: the unmap caused the R13 fault
++ * storm).
++ */
++static bool abox_rdma_disable_barrier(struct device *dev,
+ 		struct abox_platform_data *data)
+ {
+ 	int id = data->id;
+@@ -1200,8 +1205,9 @@ static void abox_rdma_disable_barrier(struct device *dev,
+ 		}
+ 		dev_warn_ratelimited(dev, "RDMA disable timeout[%d]\n", id);
+ 		abox_dbg_dump_simple(dev, abox_data, "RDMA disable timeout");
+-		break;
++		return false;
+ 	}
++	return true;
+ }
+ 
+ static int abox_rdma_hw_params(struct snd_soc_component *cmpnt,
+@@ -1223,6 +1229,18 @@ static int abox_rdma_hw_params(struct snd_soc_component *cmpnt,
+ 	dev_dbg(dev, "%s[%d]\n", __func__, id);
+ 
+ 	if (data->buf_type == BUFFER_TYPE_DMA) {
++		if (data->stop_timed_out) {
++			if (abox_rdma_enabled(data)) {
++				dev_err(dev, "%s[%d]: RDMA still running after a stop timeout, refusing to remap (R13)\n",
++						__func__, id);
++				return -EBUSY;
++			}
++			/* The DSP stopped after all: drop the mapping kept by the timed-out hw_free. */
++			abox_iommu_unmap(&abox_data->pdev->dev, IOVA_RDMA_BUFFER(id));
++			data->stop_timed_out = false;
++			dev_info(dev, "%s[%d]: cleared the mapping kept after a stop timeout\n",
++					__func__, id);
++		}
+ 		ret = snd_pcm_lib_malloc_pages(substream, params_buffer_bytes(params));
+ 		if (ret < 0) {
+ 			dev_err(dev, "Memory allocation failed (size:%u)\n",
+@@ -1330,14 +1348,21 @@ static int abox_rdma_hw_free(struct snd_soc_component *cmpnt,
+ 	msg.task_id = pcmtask_msg->channel_id = id;
+ 	abox_rdma_request_ipc(data, &msg, 0, 0);
+ #ifndef USE_FIXED_MEMORY
+-	if (data->buf_type == BUFFER_TYPE_DMA)
+-		abox_iommu_unmap(&data->abox_data->pdev->dev, IOVA_RDMA_BUFFER(id));
++	if (data->buf_type == BUFFER_TYPE_DMA) {
++		if (data->stop_timed_out)
++			dev_err(dev, "%s[%d]: RDMA stop timed out, keeping the IOMMU mapping and its pages (R13)\n",
++					__func__, id);
++		else
++			abox_iommu_unmap(&data->abox_data->pdev->dev, IOVA_RDMA_BUFFER(id));
++	}
+ #endif
+ 	abox_request_lit_freq_dai(dev, data->abox_data, snd_soc_rtd_to_cpu(rtd, 0), 0);
+ 	abox_request_big_freq_dai(dev, data->abox_data, snd_soc_rtd_to_cpu(rtd, 0), 0);
+ 	abox_request_hmp_boost_dai(dev, data->abox_data, snd_soc_rtd_to_cpu(rtd, 0), 0);
+ 
+ 	if (data->buf_type == BUFFER_TYPE_DMA) {
++		if (data->stop_timed_out)
++			return 0;	/* keep the pages: the DSP may still read them (R13) */
+ 		return snd_pcm_lib_free_pages(substream);
+ 	} else if (data->buf_type == BUFFER_TYPE_ION) {
+ 		snd_pcm_set_runtime_buffer(substream, NULL);
+@@ -1402,6 +1427,7 @@ static int abox_rdma_trigger(struct snd_soc_component *cmpnt,
+ 	case SNDRV_PCM_TRIGGER_RESUME:
+ 	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
+ 		pcmtask_msg->param.trigger = 1;
++		data->stop_timed_out = false;
+ 		ret = abox_rdma_request_ipc(data, &msg, 1, 0);
+ 		break;
+ 	case SNDRV_PCM_TRIGGER_STOP:
+@@ -1419,7 +1445,10 @@ static int abox_rdma_trigger(struct snd_soc_component *cmpnt,
+ 			break;
+ 		}
+ 
+-		abox_rdma_disable_barrier(dev, data);
++		data->stop_timed_out = !abox_rdma_disable_barrier(dev, data);
++		if (data->stop_timed_out)
++			dev_err_ratelimited(dev, "%s[%d]: RDMA did not stop, its buffer stays mapped\n",
++					__func__, id);
+ 		break;
+ 	default:
+ 		ret = -EINVAL;
+@@ -1529,6 +1558,16 @@ static int abox_rdma_close(struct snd_soc_component *cmpnt,
+ 	msg.task_id = pcmtask_msg->channel_id = id;
+ 	ret = abox_rdma_request_ipc(data, &msg, 0, 1);
+ 
++#ifndef USE_FIXED_MEMORY
++	/* A timed-out stop kept the mapping; drop it now if the DSP finally stopped (ADR-0013 A). */
++	if (data->stop_timed_out && !abox_rdma_enabled(data)) {
++		abox_iommu_unmap(&abox_data->pdev->dev, IOVA_RDMA_BUFFER(id));
++		data->stop_timed_out = false;
++		dev_info(dev, "%s[%d]: dropped the mapping kept after a stop timeout\n",
++				__func__, id);
++	}
++#endif
++
+ 	abox_request_cpu_gear_dai(dev, abox_data, snd_soc_rtd_to_cpu(rtd, 0),
+ 			ABOX_CPU_GEAR_MIN);
+ 	if (data->type == PLATFORM_CALL) {
+-- 
+2.56.1
+

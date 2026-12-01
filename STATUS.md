@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-01 (M12 in progress: M12.1 R2 contained the storm; M12.2 waits for the owner's cable reads)
+Updated: 2026-12-01 (M12.1 DONE: R13 contained, clean export + 119-patch publication; M12.2 waits for the owner's cable reads)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,22 +8,22 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-12-01, M12 in progress: M12.1 and M12.2)
-- **M12.1 in progress (2026-12-01):** ADR-0013 A+D implemented and booted; D validated (console=ram only, full dump),
-  reporting fixes validated (27.4M faults → 55 lines). The deliberate live-ring unmap still panics by **IRQ
-  starvation** (CPU0, ~570k faults/s), not console; the ABOX CPU halt does not stop it. Next: quiesce the master's
-  transactions on the first fault (new ADR option **E**), and exercise the A-path with a real stream close. Harness
-  fixes recorded (tag substitution, USB watch). Phone: stock, verified, idle.
+## RESUME HERE (2026-12-01, M12.1 DONE; M12.2 in progress)
+- **M12.1 DONE 2026-12-01** (ADR-0013 Accepted: A + D + E; C kept as a best-effort dump, B not taken):
+  - R2 contained the storm: a deliberate unmapping of a live ring produced one `fault storm` report 2.3 ms later, the
+    fault IRQ was disabled and the master stalled, 5 fault lines total, no lockup/panic, machine alive to the 900 s
+    dump (R1b: 27.4M faults and a soft-lockup panic). A-path validated: mapping kept on a forced stop timeout, cleared
+    on reopen, 0 faults.
+  - Clean export `a50-m11-wip` `5f01dce95` (tree `d370997ce…`) = test branch minus the TEST-ONLY debugfs hook;
+    patches `reference/m12-power/m121-clean-patches/`; publication `reproduce/m11-modem` refreshed to **119 patches**
+    and validated (DTB/I9 cpio/I9 init equal the phone-tested build, config no drift, `console=tty0` absent).
+    Record `reference/m11-modem/publication-m11-validation.json`; clean Image `2f7ade26…` not flashed.
+  - Limit: the IRQ re-arm path is not exercised — after a storm audio stays dead until the SysMMU is re-enabled
+    (in practice a reboot). Evidence `log/2026-12-01-m12.1-containment-boot.md`.
 - **M12.2 in progress (2026-12-01):** `reference/m12-power/contract.md` (inventory, ABI, port boundary, boot-test
   order) and the stock baseline in the wall-charger/full state (`tools/m12/collect_m122_stock.sh`, read-only). Open:
   on-battery and laptop USB-C states, an idle `suspend_stats`/wakeup window, power-key/hall wake (owner, cable changes,
   no flashing); consumer property mapping; sm5713 I2C bus mapping.
-- **ADR-0013 is still Proposed** although A+D are coded and booted on the test branch; acceptance needs the owner.
-- **M12.1 R2 DONE 2026-12-01 02:52–03:12 — storm contained:** injected unmap -> one `fault storm` line after 2.3 ms,
-  IRQ disabled, ABOX stalled, 5 fault lines total, no lockup/panic, alive to the 900 s dump; A-path validated (mapping
-  kept on a timed-out stop, cleared on reopen). Re-arm not exercised. Stock restored 03:09, pre-flight passed, fsck clean
-  7271 files, calibration equal. Next for M12.1: ADR-0013 acceptance (owner), clean-branch export (no TEST-ONLY hook),
-  publication refresh, close R13. Phone: stock, idle.
 - **(R2 prep, kept for the record)** E coded (`a50-m12-r131-test` `55d53e603`: past 1000 faults/s the SysMMU fault stays
   pending and its IRQ is disabled, so the master stalls; re-armed on the next SysMMU enable). Images
   `src/m10/boot-m12r2.img` **4ab0f376ee1bc8bc** / `dt-m12r2.img` **453003147941bee1** (= R1); config and cpio equal R1.

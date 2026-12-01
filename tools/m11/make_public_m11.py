@@ -54,10 +54,13 @@ def main():
     # M11.4: drop the M5 bluebinder word; keep log_buf_len=4M as in the phone-tested M9/M10/M11 images (the larger
     # ring matters when a driver floods it, see risk R13).
     text = re.sub(r'^CONFIG_CMDLINE="([^"]*)"$',
-                  lambda m: 'CONFIG_CMDLINE="%s"' % (m.group(1).replace(DROP_CMDLINE_WORD, '') + ' log_buf_len=4M'),
+                  lambda m: 'CONFIG_CMDLINE="%s"' % (m.group(1).replace(DROP_CMDLINE_WORD, '')
+                                                     .replace('console=tty0 ', '') + ' log_buf_len=4M'),
                   text, flags=re.M)
     text = re.sub(r'^CONFIG_LOCALVERSION=.*$', 'CONFIG_LOCALVERSION="-a50-m11"', text, flags=re.M)
     assert 'bluebinder' not in text.partition('CONFIG_CMDLINE')[2].splitlines()[0]
+    # ADR-0013 D: the framebuffer console is not a kernel console any more (console=ram only).
+    assert 'console=tty0' not in text.partition('CONFIG_CMDLINE')[2].splitlines()[0]
     text += ''.join(('# %s is not set\n' % k) if v == 'n' else ('%s=%s\n' % (k, v)) for k, v in M11.items())
     text = re.sub(r'^CONFIG_INITRAMFS_SOURCE=.*$', 'CONFIG_INITRAMFS_SOURCE="@INITRAMFS@"', text, flags=re.M)
 

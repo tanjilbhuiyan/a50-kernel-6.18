@@ -1,8 +1,8 @@
 {
-  "profile": "Experimental M11 modem: Shannon CP IPC (mcu_ipc, shm_ipc, modem_v1, SIPC), stock RIL/ofono on 6.18, ABOX VSS voice path, runtime bluebinder mask; I9 runtime (I6 + ADR-0011/0012 modem EFS RAM copy + M11 device policy + bluebinder runtime mask); R13 mitigations: rate-limited + deferred SysMMU fault report",
+  "profile": "Experimental M11 modem: Shannon CP IPC (mcu_ipc, shm_ipc, modem_v1, SIPC), stock RIL/ofono on 6.18, ABOX VSS voice path, runtime bluebinder mask; I9 runtime (I6 + ADR-0011/0012 modem EFS RAM copy + M11 device policy + bluebinder runtime mask); R13 mitigations: rate-limited + deferred SysMMU fault report; M12.1: ABOX storm containment (A), per-callsite deferred reports, SysMMU storm stall (E), no tty0 console (D)",
   "base": "d9a614feddce2e8e68767df1d3421305d26a965b",
-  "clean_source_commit": "3afe1e18b9ee93fbe77cfd3f6de4ea42920bdbc5",
-  "kernel_tree": "4ad9fb53eee72612d6dfa22f9f6296ac51a08892",
+  "clean_source_commit": "5f01dce95dee44b8f79e69b7113171a88790781b",
+  "kernel_tree": "d370997ce0938a84849dc4a811836fb4b97d0e1f",
   "projects": [
     {
       "path": "common",
@@ -170,7 +170,10 @@
     "reference/m11-modem/m112-wip-patches/0014-arm64-dts-exynos9610-a50-avoid-inside-the-boot_devic.patch",
     "reference/m11-modem/m112-wip-patches/0015-ASoC-samsung-abox-enable-the-voice-call-VSS-path-wit.patch",
     "reference/m11-modem/r13-clean-patches/0001-iommu-exynos-rate-limit-the-SysMMU-fault-report.patch",
-    "reference/m11-modem/r13-clean-patches/0002-iommu-exynos-report-SysMMU-faults-through-the-deferr.patch"
+    "reference/m11-modem/r13-clean-patches/0002-iommu-exynos-report-SysMMU-faults-through-the-deferr.patch",
+    "reference/m12-power/m121-clean-patches/0001-iommu-exynos-ASoC-abox-throttle-and-defer-both-fault.patch",
+    "reference/m12-power/m121-clean-patches/0002-ASoC-samsung-abox-never-unmap-a-ring-whose-RDMA-stop.patch",
+    "reference/m12-power/m121-clean-patches/0003-iommu-exynos-contain-a-SysMMU-fault-storm-by-stallin.patch"
   ],
   "runtime_files": {
     "defer_gsthybris.sh": "tools/m75/defer_gsthybris.sh",
@@ -339,6 +342,9 @@
     "tools/m11/prepare_policy.sh": "d643ce7a1bd174d10181f6f0551651a9d23e70ca4ba73b6ee0cee32fda48a09b",
     "tools/reproduce_m11_modem.py": "96f469b138808eeeb76ebbc0ba4266c255fee104d8a0ef0764c391f0fb754571",
     "reference/m11-modem/r13-clean-patches/0001-iommu-exynos-rate-limit-the-SysMMU-fault-report.patch": "c98af5a5cd63f448362244f09462156bf832f519a70efd0a492c6e2611713610",
-    "reference/m11-modem/r13-clean-patches/0002-iommu-exynos-report-SysMMU-faults-through-the-deferr.patch": "fcb12b234eec4ca05a6713587e556150ff372461e3ee383e6c29c6ace106e84c"
+    "reference/m11-modem/r13-clean-patches/0002-iommu-exynos-report-SysMMU-faults-through-the-deferr.patch": "fcb12b234eec4ca05a6713587e556150ff372461e3ee383e6c29c6ace106e84c",
+    "reference/m12-power/m121-clean-patches/0001-iommu-exynos-ASoC-abox-throttle-and-defer-both-fault.patch": "7c053d31afd3e8d97b2f7e9fd06c65940801931fe779a9f99963e622a43230ac",
+    "reference/m12-power/m121-clean-patches/0002-ASoC-samsung-abox-never-unmap-a-ring-whose-RDMA-stop.patch": "7f448ba30346498cdb0f574274c2c795e4408c8b089d10341aa524e5ebd890d4",
+    "reference/m12-power/m121-clean-patches/0003-iommu-exynos-contain-a-SysMMU-fault-storm-by-stallin.patch": "a6784ae634a4678d61370c0d27bde22e47b14e29de083b523733a8ffa13db5fb"
   }
 }

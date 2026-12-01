@@ -1,0 +1,92 @@
+From 19ff5f19f92b50bf78362788da649b13e659f332 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 1 Dec 2026 01:38:12 +0600
+Subject: [PATCH 1/3] iommu: exynos, ASoC: abox: throttle and defer both fault
+ reports per callsite
+
+R13 follow-up (M12.1):
+- exynos_iommu: replace the global printk_ratelimit() with a per-callsite
+  ratelimit state, so an unrelated driver's printk_ratelimit() calls cannot
+  starve the SysMMU report (and vice versa). The deferred printk stays.
+- abox: the IOMMU fault handler is called in hard-IRQ context; it now prints
+  through printk_deferred with its own per-callsite ratelimit state and a
+  running count, instead of dev_err_ratelimited (which flushes consoles
+  synchronously from the IRQ). The fault handling, the work item and the halt
+  attempt are unchanged.
+
+S8/X1 evidence: 110/50 fault reports over ~50 s (2/s) still kept the console
+busy for 44 s and the boot panicked; the reports must neither flush consoles
+from atomic context nor share a global ratelimit budget.
+
+Change-Id: I56ad0e579f44fbf9873b3436a0eea5b645dafc3f
+---
+ drivers/iommu/exynos-iommu.c  |  7 +++++--
+ sound/soc/samsung/abox/abox.c | 16 ++++++++++++++--
+ 2 files changed, 19 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
+index 26654c2cc..475447896 100644
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -546,6 +546,8 @@ static void __sysmmu_get_version(struct sysmmu_drvdata *data)
+ 	__sysmmu_disable_clocks(data);
+ }
+ 
++static DEFINE_RATELIMIT_STATE(sysmmu_fault_rs, 5 * HZ, 5);
++
+ static void show_fault_information(struct sysmmu_drvdata *data,
+ 				   const struct sysmmu_fault *fault)
+ {
+@@ -557,12 +559,13 @@ static void show_fault_information(struct sysmmu_drvdata *data,
+ 	 * directly from there flushes the consoles in that context: the ABOX faulted on the same address thousands of
+ 	 * times (R13) and a single report could flush a large console backlog, holding CPU0 for ~45 s until the lockup
+ 	 * detector panicked and the capture wrapped. Keep the report, but
+-	 *  - rate-limit it so a storm cannot flood the ring buffer, and
++	 *  - rate-limit it per callsite (not with the global printk_ratelimit() state, which unrelated drivers share
++	 *    and can starve) so a storm cannot flood the ring buffer, and
+ 	 *  - hand the console output to the deferred printk path, so the fault context never writes to a console.
+ 	 * The record still lands in the ring buffer (/dev/kmsg, ram console) for diagnosis; the page-table details are
+ 	 * folded into the one line to avoid extra messages.
+ 	 */
+-	if (!printk_ratelimit())
++	if (!__ratelimit(&sysmmu_fault_rs))
+ 		return;
+ 	ent = section_entry(phys_to_virt(data->pgtable), fault->addr);
+ 	lv1 = *ent;
+diff --git a/sound/soc/samsung/abox/abox.c b/sound/soc/samsung/abox/abox.c
+index a481212a9..929d15068 100644
+--- a/sound/soc/samsung/abox/abox.c
++++ b/sound/soc/samsung/abox/abox.c
+@@ -188,15 +188,27 @@ static int abox_cpu_enable(bool enable);
+  * ABOX transaction. Reading the ABOX CPU registers here stalls the bus (seen
+  * on the phone, M10.2 A1d2), so only record the fault; the register dump and
+  * a halt of the ABOX CPU (no fault storm) run from a work item.
++ *
++ * A malfunctioning master can fault on every access, so the report is
++ * rate-limited per callsite and printed through the deferred printk path: the
++ * IRQ context must not flush consoles (R13: the report flooded the console and
++ * the diagnostic softlockup setting panicked the boot). The count keeps the
++ * scale of a storm visible even though the lines are throttled.
+  */
++static DEFINE_RATELIMIT_STATE(abox_fault_rs, 5 * HZ, 5);
++static atomic_t abox_fault_count = ATOMIC_INIT(0);
++
+ static int abox_iommu_fault_handler(
+ 		struct iommu_domain *domain, struct device *dev,
+ 		unsigned long fault_addr, int fault_flags, void *token)
+ {
+ 	struct abox_data *data = token;
+ 
+-	dev_err_ratelimited(&data->pdev->dev, "ABOX IOMMU fault at %#lx (flags %#x)\n",
+-			fault_addr, fault_flags);
++	atomic_inc(&abox_fault_count);
++	if (__ratelimit(&abox_fault_rs))
++		printk_deferred(KERN_ERR "%s: ABOX IOMMU fault at %#lx (flags %#x), %d so far\n",
++				dev_name(&data->pdev->dev), fault_addr, fault_flags,
++				atomic_read(&abox_fault_count));
+ 	if (!data->iommu_fault) {
+ 		data->iommu_fault = true;
+ 		schedule_work(&data->iommu_fault_work);
+-- 
+2.56.1
+
