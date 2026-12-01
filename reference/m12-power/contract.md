@@ -99,9 +99,24 @@ Wakeup-source counters (same boot): `rtc-s2mp` 112 wakeups / 112 events, `s2mpu0
 `gpio_keys` 4 events, `muic_wake` 8 events / 1 wakeup, `wlbtd_wl` 12 events / 2 wakeups, `sm5713-charger` 1 event,
 `charger-aicl` 0. The RTCs dominate idle wakeups; charger/MUIC produce the cable events.
 
-**Still to measure (needs the owner, no flashing):** on-battery state (idle, screen on and off), laptop USB-C
-(the PD-as-charger defect, UD7 — expected `ac online=1`, `usb online=0` as on stock), a controlled idle window
-(suspend_stats + wakeup counters before/after), power-key wake and hall wake (needs a magnet).
+### Cable states measured (2026-12-01, `tools/m12/watch_m122_cable.sh` on the phone, 5 s change log)
+
+| State | `ac` (online/Vmax/Imax) | `usb` | Battery | `charge_type` / `batt_charging_source` | Type-C port0 |
+|---|---|---|---|---|---|
+| Wall charger (5 V) | 1 / 5 V / 3 A | 0 | Full, 4.30 V, 0 mA | Fast / 19 | `source [sink]` / `host [device]` |
+| Wall charger (PD) | 1 / **9 V / 1.666 A** | 0 | Charging -> Full, 4.36 V, +0.26 A | Fast / 19 | unchanged |
+| **Unplugged** | **0** / 5 V / 475 mA | 0 | **Discharging**, 4.30 V | **N/A / 1** | unchanged |
+| **Laptop USB-C** | **1 / 5 V / 3 A** | **0** | Charging, 4.27 V | Fast / 19 | `source [sink]` / `host [device]` |
+
+The laptop is reported exactly like a 5 V charger: `ac online=1`, `usb online=0`, "Fast" charging, and the Type-C data
+role never becomes `device`. That is the **UD7** defect signature to reproduce (and then fix in M12.5): usb-moded keys on
+`/sys/class/power_supply/usb` (`POWER_SUPPLY_ONLINE`, `TYPE`, `REAL_TYPE`), which stays 0 on stock with a PC attached.
+A real PD charger is distinguishable (`ac` 9 V / 1.666 A). `muic_wake` event counts (22->24->26->27->30) track each
+cable change, so the MUIC notifier works even though the power-supply view is wrong.
+
+**Still to measure (needs the owner, no flashing):** a controlled idle window (suspend_stats + wakeup counters
+before/after; the 9 h 52 min counters above already give the baseline), power-key wake (gpio_keys is registered and has
+4 events, but no explicit wake test yet) and hall wake (needs a magnet; hall transitions are M12.6 scope).
 
 ## 4. Port boundary proposal (modern-first)
 
