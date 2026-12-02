@@ -54,6 +54,15 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
     Record `reference/m11-modem/publication-m11-validation.json`; clean Image `2f7ade26…` not flashed.
   - Limit: the IRQ re-arm path is not exercised — after a storm audio stays dead until the SysMMU is re-enabled
     (in practice a reboot). Evidence `log/2026-12-01-m12.1-containment-boot.md`.
+- **M12.4 in progress (2026-12-03):** read-only SM5713 `power_supply` driver (`battery`, `ac`, `usb`) on the M12
+  integration tree: capacity/voltage/current(µA)/temp/status and upower percentage work; the stock `current_now` mA quirk
+  is documented. Open: the **wall-charger plug/unplug transition** on 6.18 (the laptop case is covered by M12.5) and the
+  charge-progress check at a lower SoC.
+- **M12.5 DONE 2026-12-03** (`log/2026-12-03-m12.5-usb-modes.md`): the laptop is `usb online=1`/`ac online=0` (UD7 fixed at
+  the power-supply level); S5 works **without** the usb-moded `-f -r` override (I10 runtime, RNDIS/SSH from the real cable
+  state); laptop-port plug/unplug detected (usb 1→0→1, Discharging -286 mA); the re-enumeration did not reproduce in a
+  14.5-minute session (host devnum constant) and is dispositioned to the M12.7 suspend work. Limits: wall-charger state
+  through the driver not re-verified; `typec`/`usb_role_switch` and OTG not added (outside the DoD).
 - **M12.2 DONE 2026-12-01** (`reference/m12-power/contract.md`): stock inventory + consumer ABI (measured from the
   installed binaries: repowerd's `/sys/power/*` + legacy `wake_lock`/`wake_unlock`, upowerd's `power_supply` class, the
   64-bit health HAL's `SUBSYSTEM=power_supply` / `battery/wc_param_info` / `/efs/*`); cable states measured — wall
