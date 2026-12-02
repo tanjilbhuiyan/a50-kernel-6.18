@@ -1,0 +1,11 @@
+--- halium-init-runtime (I9)
++++ halium-init-runtime (I10)
+@@ -326,7 +326,7 @@
+ mknod ${rootmnt}/dev/console c 5 1 2>/dev/null
+ # M5.4: packaged runtime environment, no persistent rootfs edits.
+ mkdir -p "${rootmnt}/run/usb-moded"
+-printf 'USB_MODED_ARGS="-f -r"\n' > "${rootmnt}/run/usb-moded/99-a50-m54.conf"
++# M12.5 I10: no usb-moded -f -r override; usb-moded uses the real cable state.
+ busybox chroot "${rootmnt}" /bin/sh -c '#!/bin/sh
+ # Runs inside the new root, started just before Halium switches to systemd.
+ # Output goes straight to kmsg; temporary files live only in /run (tmpfs).
