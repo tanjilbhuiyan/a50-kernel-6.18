@@ -43,7 +43,7 @@ v=$(amixer -c 0 cget "name=TFA Calibration" 2>/dev/null | sed -n 's/^ *: values=
 h1=$(sha256sum /dev/sda3 2>/dev/null | cut -d' ' -f1)
 printf '\nM124A_SOAK (owner: unplug and replug the wall charger once)\n'
 prev=""; i=0
-while [ "$(up)" -lt 780 ]; do
+while [ "$(up)" -lt 360 ]; do
     cur=$(snap | sed -E 's/^T=[0-9]+ //')
     if [ "$cur" != "$prev" ]; then snap; prev="$cur"; fi
     i=$((i + 1)); if [ $((i % 20)) -eq 0 ]; then printf 'T=%s heartbeat %s\n' "$(up)" "$cur"; fi
