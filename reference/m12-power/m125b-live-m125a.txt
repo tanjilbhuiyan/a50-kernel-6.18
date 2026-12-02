@@ -1,0 +1,117 @@
+M125A_START uptime=73
+
+CMD: cat /proc/uptime
+120.60 795.87
+RC=0
+
+M125A_SUPPLIES
+
+CMD: sh -c for d in /sys/class/power_supply/*; do printf "%s:%s " "${d##*/}" "$(cat $d/type 2>/dev/null)"; done; echo
+ac:Mains battery:Battery usb:USB
+RC=0
+
+M125A_USB_SUPPLY
+type=USB
+online=1
+present=1
+status=Not charging
+usb_type=Unknown [SDP] DCP CDP
+ac_online=0
+
+M125A_BATTERY
+status=Not charging
+capacity=99
+voltage_now=4289000
+current_now=0
+temp=334
+
+M125A_UDC
+
+CMD: sh -c ls /sys/class/udc/ 2>&1; for u in /sys/class/udc/*; do [ -e "$u/state" ] && printf "%s state=%s\n" "${u##*/}" "$(cat $u/state)"; done; ip -br addr show usb0 2>&1
+13200000.usb
+13200000.usb state=configured
+usb0             UP             10.15.19.82/24 <ipv6>/64
+RC=0
+
+M125A_USBMODED
+
+CMD: systemctl show usb-moded.service -p ActiveState -p SubState -p NRestarts
+NRestarts=0
+ActiveState=active
+SubState=running
+RC=0
+
+CMD: sh -c ls -l /run/usb-moded/ 2>&1; cat /run/usb-moded/*.conf 2>/dev/null | head -n 6
+total 4
+-rw-r--r-- 1 root root 108 Dec  3 02:15 udhcpd.conf
+start	10.15.19.1
+end	10.15.19.15
+interface	usb0
+option	subnet	255.255.255.0
+option	lease	3600
+max_leases	15
+RC=0
+
+CMD: sh -c journalctl -b -u usb-moded --no-pager -o cat 2>/dev/null | tail -n 15
+usb_moded 0.86.0+mer69 starting
+/etc/usb-moded/usb-moded.ini: has reappeared after settings migration
+CONFIGFS detected
+/sys/kernel/config/usb_gadget/g1//functions/mass_storage.usb0: mkdir failed: Function not implemented
+/sys/kernel/config/usb_gadget/g1//functions/mtp.mtp: mkdir failed: Function not implemented
+/sys/kernel/config/usb_gadget/g1//functions/rndis.usb0/ethaddr: can't open for writing: No such file or directory
+/sys/kernel/config/usb_gadget/g1//functions/rndis.usb0/wceis: can't open for writing: No such file or directory
+/sys/kernel/config/usb_gadget/g1//functions/mass_storage.usb0: mkdir failed: Function not implemented
+function mass_storage.usb0 is not registered
+switch to charging mode failed
+failed to activate charging, all bets are off
+mode setting failed, fallback to undefined
+init_done -> reached
+no network gateway
+Mode 'developer_mode' requested while busy
+RC=0
+
+M125A_UPOWER
+
+CMD: sh -c runuser -u phablet -- env XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus upower -e 2>&1 | head -n 6
+/org/freedesktop/UPower/devices/line_power_ac
+/org/freedesktop/UPower/devices/battery_battery
+/org/freedesktop/UPower/devices/line_power_usb
+/org/freedesktop/UPower/devices/DisplayDevice
+RC=0
+
+M125A_DRIVER
+
+CMD: sh -c dmesg | grep -a -E "sm5713|power_supply|dwc3|usb" | tail -n 20
+[   32.915075] systemd[1]: Starting usb-rescue-mode-off.service - Turn usb-moded rescue mode off...
+[   33.055518] usb_moded[1524]: init_done -> reached
+[   33.066982] systemd[1]: Finished usb-rescue-mode-off.service - Turn usb-moded rescue mode off.
+[   33.086339] dhcpd[1817]: receive_packet failed on usb0: Network is down
+[   33.087047] usb_moded[1524]: no network gateway
+[   33.284718] usb_moded[1524]: Mode 'developer_mode' requested while busy
+[   33.502871] systemd[1]: Starting usb-moded-ssh.service - OpenBSD Secure Shell server - USB moded rescue unit...
+[   33.511112] systemd[1]: Starting usb-moded-udhcpd.service - Busybox's udhcpd, using usb-moded configuration...
+[   33.545245] systemd[1]: Started usb-moded-udhcpd.service - Busybox's udhcpd, using usb-moded configuration.
+[   33.631185] systemd[1]: Started usb-moded-ssh.service - OpenBSD Secure Shell server - USB moded rescue unit.
+[   60.835678] A50STATUS: usb0             UP             10.15.19.82/24 <ipv6>/64
+[   60.835741] A50STATUS: CMD systemctl show usb-moded.service usb-tethering.service usb-moded-udhcpd.service usb-moded-ssh.service -p Id -p ActiveState -p SubState
+[   60.895008] A50STATUS: Id=usb-moded.service
+[   60.895175] A50STATUS: Id=usb-tethering.service
+[   60.895302] A50STATUS: Id=usb-moded-udhcpd.service
+[   60.895456] A50STATUS: Id=usb-moded-ssh.service
+[   60.895851] A50STATUS: CMD /bin/sh -c for u in /sys/class/udc/*; do echo "UDC ${u##*/}"; cat "$u/state"; done; for g in /sys/kernel/config/usb_gadget/*; do echo "gadget ${g##*/}"; cat "$g/UDC"; find "$g/configs" -maxdepth 2 -type l -printf "%f -> %l\n"; done
+[   60.942459] A50STATUS: UDC 13200000.usb
+[   60.942582] A50STATUS: 13200000.usb
+[   60.942660] A50STATUS: rndis.usb0 -> ../../../../usb_gadget/g1/functions/rndis.usb0
+RC=0
+
+M125A_STATE_120
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+faults=0
+
+M125A_SOAK
+T=121 usb_online=1 usb_type=Unknown [SDP] DCP CDP usb_status=Not charging ac=0 batt=Not charging cap=99 v=4285000 i=0 udc=configured
+T=136 usb_online=1 usb_type=Unknown [SDP] DCP CDP usb_status=Not charging ac=0 batt=Not charging cap=99 v=4289000 i=0 udc=configured
