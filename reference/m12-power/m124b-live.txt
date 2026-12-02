@@ -1,0 +1,92 @@
+M124A_START uptime=37
+
+CMD: cat /proc/uptime
+120.06 801.26
+RC=0
+
+M124A_SUPPLIES
+
+CMD: sh -c for d in /sys/class/power_supply/*; do printf "%s:%s " "${d##*/}" "$(cat $d/type 2>/dev/null)"; done; echo
+ac:Mains battery:Battery
+RC=0
+
+CMD: sh -c ls /sys/class/power_supply/battery/ | tr "\n" " "; echo
+capacity current_now device extensions health power present status subsystem technology temp type uevent voltage_now wakeup24
+RC=0
+
+M124A_BATTERY
+type=Battery
+present=1
+status=Not charging
+capacity=98
+health=Good
+technology=Li-ion
+voltage_now=4277000
+current_now=0
+temp=306
+ac_online=1
+
+M124A_DRIVER
+
+CMD: sh -c dmesg | grep -a -E "sm5713|power_supply" | tail -n 12
+[    0.429007] sm5713-battery 1-0049: SM5713 fuel gauge device id 0x0001 (read-only driver)
+[    0.429206] sm5713-battery 1-0049: SM5713 battery reporting registered (read-only, no charger writes)
+[   30.454589] healthd: Could not access: /sys/class/power_supply/battery/batt_type
+[   31.236019] usb_moded[1614]: Unable to find $charger device '/sys/class/power_supply/usb'
+RC=0
+
+M124A_UPOWER
+
+CMD: sh -c runuser -u phablet -- env XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus upower -e 2>&1 | head -n 8
+/org/freedesktop/UPower/devices/line_power_ac
+/org/freedesktop/UPower/devices/battery_battery
+/org/freedesktop/UPower/devices/DisplayDevice
+RC=0
+
+CMD: sh -c runuser -u phablet -- env XDG_RUNTIME_DIR=/run/user/32011 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/32011/bus sh -c "upower -e | grep -i battery | head -n 1 | xargs -r upower -i" 2>&1 | grep -E "state|percentage|capacity|voltage|energy|time to|present|technology" | head -n 10
+    present:             yes
+    state:               fully-charged
+    energy:              0 Wh
+    energy-empty:        0 Wh
+    energy-full:         0 Wh
+    energy-full-design:  0 Wh
+    energy-rate:         0 W
+    voltage:             4.279 V
+    percentage:          98%
+    technology:          lithium-ion
+RC=0
+
+M124A_STATE_120
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+faults=0
+M124A_CALIBRATION matches the stock record (value not printed)
+
+M124A_SOAK (owner: unplug and replug the wall charger once)
+T=121 cap=98 v=4275000 i=0 t=306 st=Not charging ac=1
+T=136 cap=98 v=4276000 i=0 t=305 st=Not charging ac=1
+T=151 cap=98 v=4276000 i=0 t=303 st=Not charging ac=1
+T=166 cap=98 v=4275000 i=0 t=303 st=Not charging ac=1
+T=181 cap=98 v=4275000 i=0 t=301 st=Not charging ac=1
+T=197 cap=98 v=4274000 i=0 t=302 st=Not charging ac=1
+T=212 cap=98 v=4273000 i=0 t=303 st=Not charging ac=1
+T=227 cap=98 v=4272000 i=0 t=302 st=Not charging ac=1
+T=242 cap=98 v=4272000 i=0 t=303 st=Not charging ac=1
+T=257 cap=98 v=4272000 i=0 t=301 st=Not charging ac=1
+T=273 cap=98 v=4272000 i=0 t=300 st=Not charging ac=1
+T=318 cap=98 v=4271000 i=0 t=300 st=Not charging ac=1
+
+M124A_STATE_END
+T=363 cap=98 v=4270000 i=0 t=300 st=Not charging ac=1
+
+CMD: systemctl show -p SystemState -p NFailedUnits
+NFailedUnits=0
+SystemState=running
+RC=0
+M124A_EFS_HASH equal across the session (value not printed)
+M124A_FAULTS=0
+
+M124A_DONE uptime=364
