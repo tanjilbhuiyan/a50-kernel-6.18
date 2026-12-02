@@ -49,7 +49,12 @@ Note: the baseline phone is NOT identical to the images in `baseline/`: `/data/s
 
 ## Known issues
 
-1. **Laptop USB-C detected as charger.** `/sys/class/power_supply/usb/online=0`,
+1. **Wi-Fi 5 GHz does not connect on the stock 4.14 build (owner, 2026-12-03).** The phone only associates on
+   **2.4 GHz**; 5 GHz (e.g. the home 5745 MHz AP) is not used by the stock Ubuntu Touch build. On 6.18 the S7w test
+   associated at 5745 MHz/5 GHz (`log/2026-11-30-M11.4-modem-integration.md`, S7w), so this is a stock-side limitation,
+   not a hardware one — worth re-checking in the Wi-Fi/M12.5 work and in `docs/09-ut-blockers.md` if it affects the UT
+   image rather than the kernel.
+2. **Laptop USB-C detected as charger.** `/sys/class/power_supply/usb/online=0`,
    `ac/online=1`, battery driver `Cable(PDIC…)`, `cable_type(19)`; usb-moded
    logs `requested while not connected to pc`, mode stays `undefined`.
    Workaround until reboot (root):
@@ -58,7 +63,7 @@ Note: the baseline phone is NOT identical to the images in `baseline/`: `/data/s
    reported `Cable(USB) rp(1)` (works without help) on one attach and
    `Cable(PDIC) rp(3)` on later ones; the `-f` override then gives a working
    RNDIS link (`docs/06-workflow.md` "USB link to the phone"). USB-A untested.
-2. Root over SSH: key installed 2026-11-02 (M0.1, `log/2026-11-02-M0.1-root-ssh.md`).
+3. Root over SSH: key installed 2026-11-02 (M0.1, `log/2026-11-02-M0.1-root-ssh.md`).
 
 ## Restore the baseline (any state → baseline)
 

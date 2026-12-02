@@ -46,6 +46,23 @@ bootloader before it) owns them; write paths are a later, owner-approved step wi
 capacity can be the FG's SOC and the temperature the FG's, with the tables used only where a stock formula needs them
 (the full `sec_battery` state machine and its compensation are **not** reimplemented unless a consumer needs it).
 
+## Stock read-only baseline (2026-12-03, home, wall charger, `reference/m12-power/m124-stock-fg.txt`)
+
+Stock 4.14.194, i2c-1 (`13840000.i2c`) carries `1-0025` (MUIC), `1-0049` (charger/MFD) and `1-0071` (FG) — exactly the
+contract above. `/sys/class/power_supply/battery` at that moment: `capacity=90`, `voltage_now=4354000`,
+`current_now=866`, `temp=303` (30.3 °C), `status=Charging`, `charge_type=Fast`, `batt_current_ua_now=854000`,
+`batt_current_ua_avg=866000`, `batt_temp=303`, `batt_vol_adc=0`.
+
+**Unit quirk to reproduce carefully:** stock's generic `current_now` reads **866** while its own Samsung attribute
+`batt_current_ua_now` reads **854000** — i.e. the vendor driver fills the generic property with **mA** even though the
+`power_supply` convention is µA (upower therefore shows ~0.87 mA on stock). A standard 6.18 driver should report
+**µA** (`854000`), which is the correct value; M12.4's acceptance compares ranges, so the difference is expected and
+should be noted in the test, not "fixed" by copying the quirk.
+
+The Samsung-only attributes (`fg_capacity` prints register values, `fg_cycle=0`, `fg_fullcapnom=4`,
+`fg_full_voltage="4350 4280"`, `battery_cycle=-1`) come from the vendor state machine; the read-only 6.18 driver does
+not need them.
+
 ## Proposed 6.18 shape (read-only first)
 
 1. `drivers/mfd/sm5713.c` — i2c client at `0x49`, regmap (8-bit reg, 16-bit values), IRQ domain on the DT GPIO,
