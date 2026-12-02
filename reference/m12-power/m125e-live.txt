@@ -1,0 +1,69 @@
+M125E_START uptime=39
+
+M125E_STATE
+T=140 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=13 susp=6
+
+CMD: ls /sys/class/udc/; for u in /sys/class/udc/*; do printf "%s state=%s\n" "${u##*/}" "$(cat $u/state)"; done
+13200000.usb
+13200000.usb state=configured
+
+CMD: dmesg | grep -a -i -E "dwc3|phy|gadget|udc|usb [0-9]|reset" | tail -n 25
+[   35.583066] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:14 APs
+[   35.803862] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[   40.006507] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:38 APs
+[   40.282154] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[   44.386160] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:37 APs
+[   47.010294] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[   51.012527] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:32 APs
+[   56.004307] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[   60.015190] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:29 APs
+[   60.696288] A50STATUS: CMD /bin/sh -c for u in /sys/class/udc/*; do echo "UDC ${u##*/}"; cat "$u/state"; done; for g in /sys/kernel/config/usb_gadget/*; do echo "gadget ${g##*/}"; cat "$g/UDC"; find "$g/configs" -maxdepth 2 -type l -printf "%f -> %l\n"; done
+[   60.735454] A50STATUS: UDC 13200000.usb
+[   60.735523] A50STATUS: gadget g1
+[   60.735635] A50STATUS: rndis.usb0 -> ../../../../usb_gadget/g1/functions/rndis.usb0
+[   61.809375] A50M64: A50M64: EFS, SEC_EFS, CPEFS and physical cache mounts skipped
+[   70.006731] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[   74.239036] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:38 APs
+[   90.005671] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[   94.076229] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:42 APs
+[  119.007547] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[  121.219129] A50M64: A50M64: EFS, SEC_EFS, CPEFS and physical cache mounts skipped
+[  121.309351] A50STATUS: CMD /bin/sh -c for u in /sys/class/udc/*; do echo "UDC ${u##*/}"; cat "$u/state"; done; for g in /sys/kernel/config/usb_gadget/*; do echo "gadget ${g##*/}"; cat "$g/UDC"; find "$g/configs" -maxdepth 2 -type l -printf "%f -> %l\n"; done
+[  121.355922] A50STATUS: UDC 13200000.usb
+[  121.356012] A50STATUS: gadget g1
+[  121.356111] A50STATUS: rndis.usb0 -> ../../../../usb_gadget/g1/functions/rndis.usb0
+[  123.228360] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:43 APs
+
+M125E_SESSION (owner: use the UI for ~10 minutes)
+T=283 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=14 susp=6
+T=314 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=15 susp=6
+T=345 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=16 susp=6
+T=371 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=17 susp=6
+T=427 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=18 susp=6
+T=446 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=18 susp=6
+T=454 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=18 susp=6
+T=461 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=-25000 umr=0 dwc3_reset=0 reset=14 discon=0 connect=18 susp=6
+T=468 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=18 susp=6
+T=700 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=19 susp=6
+T=728 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=20 susp=6
+T=756 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=21 susp=6
+T=784 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=22 susp=6
+
+M125E_END
+T=846 udc=configured gadget=13200000.usb usb=1/Unknown [SDP] DCP CDP ac=0 batt=Not charging i=0 umr=0 dwc3_reset=0 reset=14 discon=0 connect=22 susp=6
+
+CMD: dmesg | grep -a -i -E "dwc3|phy|gadget|udc|xhci|reset|disconnect|connect" | tail -n 60
+[  446.898378] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:37 APs
+[  449.003589] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[  453.287614] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:37 APs
+[  459.006825] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[  463.077975] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:25 APs
+[  473.003776] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[  477.210253] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:34 APs
+[  493.007878] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[  497.166172] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:28 APs
+[  522.003733] ieee80211 phy0: wlbt: I: slsi_mlme_add_scan: scan started for id:0x100, n_channels:38, n_ssids:1, scan_type:2
+[  526.257107] ieee80211 phy0: wlbt: I: slsi_scan_complete: Scan count:47 APs
+faults=0
+
+M125E_DONE uptime=848
