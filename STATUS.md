@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-01 (M12.3 done; D1 passed, ADR-0014 accepted, stock restored)
+Updated: 2026-12-03 (M12.5 done; M12.4 open on the wall-charger transition; next M12.6)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,13 +8,13 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-12-01, M12.3 done)
-- **Latest result and next task:** D1 passed with both real clock paths, responsive touch, awake automatic leaf
-  gating, zero failed units, and a complete 900 s dump without a kernel fault. The owner accepted
-  [ADR-0014](docs/decisions/ADR-0014-cmu-peri-cmgp-validated-automatic-mode.md). M12.3 is closed. The owner asked
-  to stop here. Resume with [M12.4 battery, charger and fuel gauge](tasks/M12.4-battery-charger-fuelgauge.md) when
-  requested. Touch power and the IRQ storm remain M12.6 work. Clock state across suspend is M12.7.
-  [D1 log](log/2026-12-01-m12.3-cmu-peri.md#d1-combined-boot) · [Gate trace](reference/m12-power/m123d1-touch-gate.txt)
+## RESUME HERE (2026-12-03, M12.5 done; next M12.6)
+- **Latest result and next task:** M12.5 done (`log/2026-12-03-m12.5-usb-modes.md`): the laptop is `usb`, not mains
+  (UD7), S5 works without the usb-moded override (I10 runtime), laptop-port plug/unplug detected, re-enumeration
+  0 events in 14.5 min (dispositioned to M12.7). **M12.4 is open only on the wall-charger plug/unplug transition on
+  6.18** (the laptop case is covered) and the charge-progress check at a lower SoC.
+  **Next: [M12.6 blanking power](tasks/M12.6-blank-power-touch-hall.md)** (repowerd unmasked, touch power-down and the
+  start-up IRQ storm, hall with a magnet), then M12.7 suspend (re-check the re-enumeration there).
 - **M12.3 PERI:** ID 85 belongs to CMU_TOP. B3/B4 used the wrong provider, so B4's PERI table enlargement is omitted.
   B6 resolved the TOP divider and registered I2C-0 at 378 kHz, followed by a hard lockup and panic at 41 s. B3–B6
   put `CLK_IS_CRITICAL` in the `u8` hardware flags field, truncating it to zero. B7 corrects the TOP CCF flag.
