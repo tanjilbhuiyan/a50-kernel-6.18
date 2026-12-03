@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-03 (M12.5 done; M12.4 open on the wall-charger transition; next M12.6)
+Updated: 2026-12-03 (M12.4 done with limits; M12.6 done incl. the brightness fix; M12.7 needs the cpupm port)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -8,83 +8,39 @@ Read this file, then the active ticket and its log. Before trusting anything her
 branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and on the phone. At the end of a session, update
 **RESUME HERE** with commits, branch, image hashes, last test and rollback result, and the next action.
 
-## RESUME HERE (2026-12-03, M12.5 done; next M12.6)
-- **Latest result and next task:** M12.5 done (`log/2026-12-03-m12.5-usb-modes.md`): the laptop is `usb`, not mains
-  (UD7), S5 works without the usb-moded override (I10 runtime), laptop-port plug/unplug detected, re-enumeration
-  0 events in 14.5 min (dispositioned to M12.7). **M12.4 is open only on the wall-charger plug/unplug transition on
-  6.18** (the laptop case is covered) and the charge-progress check at a lower SoC.
-  **Next: [M12.6 blanking power](tasks/M12.6-blank-power-touch-hall.md)** (repowerd unmasked, touch power-down and the
-  start-up IRQ storm, hall with a magnet), then M12.7 suspend (re-check the re-enumeration there).
-- **M12.3 PERI:** ID 85 belongs to CMU_TOP. B3/B4 used the wrong provider, so B4's PERI table enlargement is omitted.
-  B6 resolved the TOP divider and registered I2C-0 at 378 kHz, followed by a hard lockup and panic at 41 s. B3–B6
-  put `CLK_IS_CRITICAL` in the `u8` hardware flags field, truncating it to zero. B7 corrects the TOP CCF flag.
-  All five PERI buses used the real 66.625 MHz divider, touch and both volume keys worked, and the 900 s dump passed.
-  [Ticket](tasks/M12.3-cmu-peri-cmgp-real-clocks.md) · [Log](log/2026-12-01-m12.3-cmu-peri.md) ·
-  [B7 clocks](reference/m12-power/m123b7-clocks.txt)
-- **M12.3 CMGP:** C1b adds the APM and CMGP providers on the B1 PERI source. HSI2C3 stays on its measured fixed
-  inputs. The CMGP I2C00 clocks read 99.9375/199.875 MHz through the 830 s snapshot, all six adapters and the
-  amplifier are present, systemd is `running` with zero failed units, and the 900 s dump is complete. Stock restored.
-  [C1b inputs](reference/m12-power/m123c1b-inputs.json) · [Clock snapshots](reference/m12-power/m123c1b-clocks.txt)
-- **Test images:** B7 `src/m10/boot-m123b7.img` `558e7320…` with DTB image `c7b4467d…` (byte-identical to B6).
-  B7 changes the TOP PERI gate's CCF flags from `0` to `0x800`, verified in the built table. C2 `d8d9ad1a…`
-  / `b0f123c7…` moves HSI2C3 to CMGP clock IDs 19 and 20, with the TOP APM gate held on. On C2 both live clock
-  bindings and rates stayed correct, calibration matched stock, the owner heard the speaker tone, and the 900 s
-  dump passed.
-  D1 `51942e02…` / `736d15ab…` combines the B7 and C2 changes. [C2 inputs](reference/m12-power/m123c2-inputs.json) ·
-  [D1 inputs](reference/m12-power/m123d1-inputs.json)
-- **Last verified phone state:** stock 4.14.194 booted at 17:56:45 after D1. BOOT `7d5855ef…`, DTB `59209aa5…`,
-  and DTBO `40e47ed1…` verified. Userdata fsck clean (7,284 files). No test active.
-  [Stock fsck](reference/m12-power/m123d1-baseline-fsck.txt)
-- **Git:** the M12.3 handoff commit follows `fb4bc51` and includes the clean patches, test records, and Vulkan follow-up. Kernel test
-  worktrees: `src/m12/b6-kernel` `b3eee78fd`, `src/m12/b7-kernel` `505337185`, and `src/m12/c1b-kernel`
-  `a3211ee63`, `src/m12/c2-kernel` `0c869259e`, `src/m12/integration-kernel` `cf285e280`. Clean source
-  `src/m12/clean-kernel` `a50-m12-wip` `22edfe8fd` (tree `c987ecfe…`), with [two patches](reference/m12-power/m123-clean-patches/)
-  replayed on M11's clean `5f01dce95` base. The clean DTB and I9 initramfs match D1 byte for byte.
-  [Build validation](reference/m12-power/m123-clean-validation.json)
-- **Vulkan follow-up:** compare Samsung's stock Vulkan driver on 4.14 and 6.18. 6.18 Vulkan operation is unverified.
-  [M7 plan](docs/05-plan.md#m7--display--gpu-lomiri-ui)
-- **M12.1 DONE 2026-12-01** (ADR-0013 Accepted: A + D + E; C kept as a best-effort dump, B not taken):
-  - R2 contained the storm: a deliberate unmapping of a live ring produced one `fault storm` report 2.3 ms later, the
-    fault IRQ was disabled and the master stalled, 5 fault lines total, no lockup/panic, machine alive to the 900 s
-    dump (R1b: 27.4M faults and a soft-lockup panic). A-path validated: mapping kept on a forced stop timeout, cleared
-    on reopen, 0 faults.
-  - Clean export `a50-m11-wip` `5f01dce95` (tree `d370997ce…`) = test branch minus the TEST-ONLY debugfs hook;
-    patches `reference/m12-power/m121-clean-patches/`; publication `reproduce/m11-modem` refreshed to **119 patches**
-    and validated (DTB/I9 cpio/I9 init equal the phone-tested build, config no drift, `console=tty0` absent).
-    Record `reference/m11-modem/publication-m11-validation.json`; clean Image `2f7ade26…` not flashed.
-  - Limit: the IRQ re-arm path is not exercised — after a storm audio stays dead until the SysMMU is re-enabled
-    (in practice a reboot). Evidence `log/2026-12-01-m12.1-containment-boot.md`.
-- **M12.4 in progress (2026-12-03):** read-only SM5713 `power_supply` driver (`battery`, `ac`, `usb`) on the M12
-  integration tree: capacity/voltage/current(µA)/temp/status and upower percentage work; the stock `current_now` mA quirk
-  is documented. Open: the **wall-charger plug/unplug transition** on 6.18 (the laptop case is covered by M12.5) and the
-  charge-progress check at a lower SoC.
-- **M12.5 DONE 2026-12-03** (`log/2026-12-03-m12.5-usb-modes.md`): the laptop is `usb online=1`/`ac online=0` (UD7 fixed at
-  the power-supply level); S5 works **without** the usb-moded `-f -r` override (I10 runtime, RNDIS/SSH from the real cable
-  state); laptop-port plug/unplug detected (usb 1→0→1, Discharging -286 mA); the re-enumeration did not reproduce in a
-  14.5-minute session (host devnum constant) and is dispositioned to the M12.7 suspend work. Limits: wall-charger state
-  through the driver not re-verified; `typec`/`usb_role_switch` and OTG not added (outside the DoD).
-- **M12.2 DONE 2026-12-01** (`reference/m12-power/contract.md`): stock inventory + consumer ABI (measured from the
-  installed binaries: repowerd's `/sys/power/*` + legacy `wake_lock`/`wake_unlock`, upowerd's `power_supply` class, the
-  64-bit health HAL's `SUBSYSTEM=power_supply` / `battery/wc_param_info` / `/efs/*`); cable states measured — wall
-  charger 5 V/3 A, PD charger **9 V/1.666 A**, **laptop USB-C = UD7** (`ac online=1`, `usb online=0`, "Fast", Type-C
-  stays host), unplugged (`ac=0 usb=0`, Discharging, `charge_type=N/A`, `src=1`); suspend/wakeup baseline
-  **1922/83 = 4.1 %** with `alarmtimer -EBUSY` and per-source wakeup counters. Port boundary + M12 boot-test order
-  written. Limits: no controlled idle window, no explicit power-key/hall wake test (hall = M12.6, needs a magnet).
-- **(R2 prep, kept for the record)** E coded (`a50-m12-r131-test` `55d53e603`: past 1000 faults/s the SysMMU fault stays
-  pending and its IRQ is disabled, so the master stalls; re-armed on the next SysMMU enable). Images
-  `src/m10/boot-m12r2.img` **4ab0f376ee1bc8bc** / `dt-m12r2.img` **453003147941bee1** (= R1); config and cpio equal R1.
-  Run: `tools/m12/run_m12r2.sh <stock-ip>` (inputs `reference/m12-power/m12r2-inputs.json`; harness fixes: fixed names,
-  USB watch after the flash starts, done-marker prefix match). Needs the owner present and a "present, flash" go.
-- **M12.2 update:** consumer mapping (health HAL/upower/repowerd/usb_moded, all 64-bit) and the sm5713 (`i2c_1`
-  13840000) / usbpd (`i2c_0` 13830000) bus mapping done host-side; criteria 1, 2, 4 ticked, only the owner's
-  cable-state reads remain. The vendor health HAL reads/writes `/efs/Battery` and `/efs/FactoryApp` (fails on 6.18 today).
-- **2026-12-01 M11 completeness check:** all M11.1–M11.4 criteria ticked with log evidence, kernel trees clean, A2DP C7
-  passed; stale "C7 open" text fixed in `tasks/M11.4` and `tasks/M10.4`. Leftovers with no ticket by design: modem_v1's
-  41 style warnings (M11.2), `umts_cass` unopened (benign), Wi-Fi power-save tuning (outside M12 unless the plan changes).
-- **M12 tickets written** (`tasks/README.md`): M12.1 R13 containment (existing), M12.2 contract + stock baseline (read-only,
-  first), M12.3 CMU_PERI/CMGP real clocks, M12.4 battery/charger/fuel gauge, M12.5 USB-C role + USB modes, M12.6 blanking
-  power (repowerd, touch, hall), M12.7 suspend + autosuspend, M12.8 CPU DVFS/devfreq, M12.9 integration + DoD.
-  M12.1 (host code) and M12.2 (host reads, then read-only stock reads with the owner) can run first, in parallel.
+## RESUME HERE (2026-12-03, M12.4/M12.6 closed; M12.7 blocked on the cpupm port)
+- **Latest results:**
+  - **M12.6 done** (with limits): repowerd unmasked and blanking works; touch powered down while blanked (IRQ frozen
+    ~47 s, back <2 s); start-up storm ~285k vs stock ~265k. **Brightness fixed** — the report "the brightness slider
+    does nothing" was a kernel gap: no `/sys/class/backlight` on 6.18, so repowerd used `NullBrightnessControl`.
+    `a50-decon` now registers `/sys/class/backlight/panel` (stock EA8076 table, 0-255) and sends the level as a **DCS
+    0x51 long write** (0x39 + payload 0x5c); a 2-parameter short write was accepted by the DSIM but the panel ignored
+    it. The owner saw the sweep dim and brighten. Limits: UI percentage mapping, HBM/ELVSS (>255) and saved-level
+    restore not tuned; hall not exercised (no magnet/cover).
+  - **M12.4 done with limits:** read-only SM5713 driver + minimal charge control (stock DT values only: float 4350 mV,
+    charge 1000 mA, input 1800 mA, 90 s WDT kicked every 30 s, FET on only with VBUS and 5-45 C). Charging resumed
+    (the bootloader charger used to stop once 6.18 ran). Laptop port: `charging disabled: no VBUS` (correct); wall
+    charger: no disable reason -> FET enabled (dump evidence). Limits: capacity-rise not shown (phone at 100 %, needs
+    a <=90 % start) and the wall-charger ac/usb samples were lost because the wall charger shares the USB-C port
+    (RNDIS drops by design).
+  - **M12.7 blocked:** 6.18 has no Exynos CPU-PM/system-suspend driver, the PSCI node is v0.1 (no SYSTEM_SUSPEND) and the
+    firmware is v0.1 too. The cheap upstream `cpuidle-psci` experiment (stock C2 states + CONFIG_ARM_PSCI_CPUIDLE,
+    `boot-m127b.img` 31ef713f…) **booted then hard-hung the SoC** (no USB/SSH, the 420 s dump never fired, no auto
+    reboot; owner force-rebooted, runner restored stock). Reverted in source (kernel `90fd2d75c`). Real prerequisite:
+    `exynos-cpupm.c` (997 lines) + PMU extensions + CAL clock calls (stubbable) + DT `cpupm`/`idle-states`, then
+    `exynos-pm.c`/`exynos-powermode.c` + ACPM for `mem`. [Scoping](log/2026-12-03-m12.7-suspend-scoping.md)
+- **Next action (owner decision):** start **M12.7a (cpupm + idle states port, multi-session)** — the same dependency
+  explains the above-stock idle drain — or go to **M12.9 integration/DoD** with suspend as a documented limit; M12.4's
+  capacity-rise check can be done whenever the phone is at <=90 % SoC; M12.8 DVFS is an owner decision (not a DoD line).
+- **Test images (latest good):** `boot-m126e.img` `a4362e01…` (backlight long write), `boot-m124c.img` `8e9c01ec…`
+  (charge control), both with DT `cee319ea…`; `boot-m127b.img` `31ef713f…` hung and is not to be reused.
+- **Last verified phone state:** stock `4.14.194` booted 2026-12-03 17:41:14 after the M12.7 B recovery; battery
+  100 % Full; DTB/DTBO/BOOT verified stock; no test active. Ignore the older M12.3 phone-state paragraph below.
+- **Git:** outer `main` at `c39d127` (clean). Kernel test worktree `src/m12/bat-kernel` branch `a50-m124-bat-test` at
+  `90fd2d75c` (M12.4/M12.5/M12.6 work, idle-state experiment reverted). Clean export `src/m12/clean-kernel`
+  `a50-m12-wip` `22edfe8fd` is still at the M12.3 state — it needs the M12.4/5/6 patches at M12.9 publication.
+- **Harness lessons:** runners inherited a stale `M125A_DONE` marker (always waited the full dump) — fixed; a collector's
+  output must be persisted on the phone (`/var/log/m12/`) because any test that moves the USB-C cable drops the SSH link.
 
 ## Previous RESUME HERE (2026-11-30 late, M11 CLOSED)
 - **M11 closed 2026-11-30** (owner: "do fault-injection boot and close 11.4 and total M11"). DoD **S7 met** with
