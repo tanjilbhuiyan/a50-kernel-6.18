@@ -1,5 +1,4 @@
 #!/bin/bash
-#!/bin/bash
 # Owner present (flash confirmed per test): M12.7 C — cpupm + exynos64 cpuidle port linked in, no DT cpupm node
 # (inert slice 1). Expected: a normal boot, no cpuidle states, no cpupm sysfs, no faults. Dump 420 s;
 # stock restored inside the runner.
