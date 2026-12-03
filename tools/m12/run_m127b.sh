@@ -3,6 +3,7 @@
 # M127B_SCREEN_OFF (~T+150 s) and M127B_SCREEN_ON (~T+290 s): press the power key at each prompt. Dump 420 s;
 # stock restored inside the runner.
 tag=${2:-m127b}
+ip=${1:?usage: run_m127b.sh BASELINE_WIFI_IP [TAG]}
 prefix=reference/m12-power/$tag
 raw=src/m12/$tag-raw
 [ ! -e "$raw/run.txt" ] || { echo "M11 $tag run exists; refusing overwrite"; exit 1; }
