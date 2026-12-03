@@ -2,6 +2,8 @@
 # Owner present (flash confirmed per test): M12.6 C (tag m126c, same m126a images). Focused blank/power test:
 # press Power once, leave the screen black ~30 s, press again; repeat ~3 times, then touch the screen. The
 # collector samples the mip4_ts IRQ count every 2 s - it must freeze while blanked (IRQ disabled, CE off).
+set -u
+ip=${1:?usage: run_m126c.sh BASELINE_WIFI_IP [TAG]}
 # Dump timer 420 s; stock restored inside the runner.
 tag=${2:-m126c}
 prefix=reference/m12-power/$tag

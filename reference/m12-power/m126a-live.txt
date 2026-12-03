@@ -1,0 +1,32 @@
+M126A_START uptime=39
+
+M126A_CMDLINE
+systemd.mask=a50-enable-autosuspend.service
+systemd.mask=sleep.target
+
+M126A_REPOWERD
+cmd: systemctl show repowerd.service -p Id -p LoadState -p UnitFileState -p ActiveState -p SubState -p NRestarts
+NRestarts=0
+Id=repowerd.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+UnitFileState=enabled
+
+M126A_STATE
+T=120 fb_blank=0 touch_irq=200893 decon=1 umr=0 repowerd=active/enabled
+touch_devs=3
+irq_before=201767
+
+M126A_CYCLES (owner: press Power ~10 times; touch the screen after the last unblank)
+T=126 fb_blank=0 touch_irq=214997 decon=1 umr=0 repowerd=active/enabled
+T=131 fb_blank=0 touch_irq=227209 decon=1 umr=0 repowerd=active/enabled
+T=137 fb_blank=0 touch_irq=240526 decon=1 umr=0 repowerd=active/enabled
+T=142 fb_blank=0 touch_irq=252893 decon=1 umr=0 repowerd=active/enabled
+T=148 fb_blank=0 touch_irq=265231 decon=1 umr=0 repowerd=active/enabled
+T=153 fb_blank=0 touch_irq=278153 decon=1 umr=0 repowerd=active/enabled
+T=159 fb_blank=0 touch_irq=282634 decon=5 umr=0 repowerd=active/enabled
+T=164 fb_blank=4 touch_irq=288569 decon=8 umr=0 repowerd=active/enabled
+T=170 fb_blank=0 touch_irq=295822 decon=11 umr=0 repowerd=active/enabled
+T=175 fb_blank=0 touch_irq=297432 decon=11 umr=0 repowerd=active/enabled
+T=181 fb_blank=0 touch_irq=297576 decon=11 umr=0 repowerd=active/enabled
