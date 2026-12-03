@@ -245,6 +245,10 @@ keeps both shared TOP gates enabled and hardware automatic leaf gating active. C
 Moved from M8 (2026-11-19): hall SW_LID/SW_MACHINE_COVER transitions verified with a magnet or cover; the intermittent
 USB re-enumeration (M8.3, M8.5 S1 trace) diagnosed and fixed or dispositioned under S5; a controlled app open/close
 cycle with a long idle tail shows DMA-BUF objects and Lomiri RSS returning to a stable level.
+Plan change (2026-12-03, owner report): M12.6 also covers the **panel backlight interface**. On 6.18 no
+`/sys/class/backlight` exists, so repowerd falls back to `NullBrightnessControl` and the brightness keys do nothing;
+`a50-decon` gets a backlight device (DCS 0x51, the stock EA8076 brightness table, UI range 0-255 for v1, re-sent on
+unblank). This is a stock regression (S10) surfaced during the M12.6 work, not a new feature.
 
 Carried in from M11 (2026-11-30, owner decision): **R13 storm containment — ticket `tasks/M12.1-r13-storm-containment.md`.**
 Done 2026-12-01 (ADR-0013 Accepted): the DSP-stop failure no longer unmaps a live ring (A), the SysMMU fault IRQ is
