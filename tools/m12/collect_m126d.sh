@@ -20,7 +20,7 @@ printf '\nM126D_REPOWERD\n'
 journalctl -b -u repowerd --no-pager -o cat 2>/dev/null | grep -i -E "brightness|backlight" | tail -n 6
 printf '\nM126D_SWEEP (owner: watch the screen)\n'
 if [ -d "$BL" ]; then
-    for v in 32 96 160 224 128; do
+    for v in 255 64 16 96 160; do
         printf '%s > brightness rc=' "$v"
         echo "$v" > "$BL/brightness"; echo "$?"
         printf 'T=%s read=%s dcs_warn=%s\n' "$(up)" "$(cat $BL/brightness)" "$(dmesg | grep -a -c 'DCS 0x51')"
