@@ -1,0 +1,36 @@
+M126D_START uptime=38
+
+M126D_BACKLIGHT
+exists=yes
+max_brightness=255 brightness=255 type=raw
+panel
+
+M126D_DRIVER
+[    0.119832] a50-decon 148b0000.decon_f: backlight panel registered (DCS 0x51, 0-255, stock EA8076 table)
+[   25.542687] systemd[1]: Created slice system-systemd\x2dbacklight.slice - Slice /system/systemd-backlight.
+[   25.597417] systemd[1]: Starting systemd-backlight@backlight:panel.service - Load/Save Screen Backlight Brightness of backlight:panel...
+[   25.618380] systemd[1]: Finished systemd-backlight@backlight:panel.service - Load/Save Screen Backlight Brightness of backlight:panel.
+
+M126D_REPOWERD
+
+M126D_SWEEP (owner: watch the screen)
+255 > brightness rc=0
+T=101 read=255 dcs_warn=1
+64 > brightness rc=0
+T=104 read=64 dcs_warn=1
+16 > brightness rc=0
+T=107 read=16 dcs_warn=1
+96 > brightness rc=0
+T=110 read=96 dcs_warn=1
+160 > brightness rc=0
+T=114 read=160 dcs_warn=1
+
+M126D_END
+max=255 final=160
+[    0.119832] a50-decon 148b0000.decon_f: backlight panel registered (DCS 0x51, 0-255, stock EA8076 table)
+[   25.542687] systemd[1]: Created slice system-systemd\x2dbacklight.slice - Slice /system/systemd-backlight.
+[   25.597417] systemd[1]: Starting systemd-backlight@backlight:panel.service - Load/Save Screen Backlight Brightness of backlight:panel...
+[   25.618380] systemd[1]: Finished systemd-backlight@backlight:panel.service - Load/Save Screen Backlight Brightness of backlight:panel.
+faults=0
+
+M126D_DONE uptime=117
