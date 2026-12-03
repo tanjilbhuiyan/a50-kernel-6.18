@@ -3,6 +3,7 @@
 # Scripted sweep 255 -> 64 -> 16 -> 96 -> 160 (ends visible); the owner watches the panel. Dump 420 s;
 # stock restored inside the runner.
 tag=${2:-m126e}
+ip=${1:?usage: run_m126e.sh BASELINE_WIFI_IP [TAG]}
 prefix=reference/m12-power/$tag
 raw=src/m12/$tag-raw
 [ ! -e "$raw/run.txt" ] || { echo "M11 $tag run exists; refusing overwrite"; exit 1; }
