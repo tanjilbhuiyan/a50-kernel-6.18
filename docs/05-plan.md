@@ -231,6 +231,13 @@ the tone through the paired speaker (`log/2026-12-01-post-M11-c7-a2dp.md`, `refe
 (rate-limited + deferred SysMMU fault report); the DSP-stop containment and the ABOX fault-worker print throttle are
 carried into M12 with risk R13.
 
+
+**Plan change (2026-12-03):** M12.7 system suspend cannot be tested as written — 6.18 has no Exynos CPU-PM/system-suspend
+driver, the PSCI node is v0.1 (no `SYSTEM_SUSPEND`) and the downstream implementation needs `exynos-cpupm.c` +
+`exynos-pm.c`/`exynos-powermode.c` + the ACPM subsystem (~3.7k lines) plus the stock DT `cpupm`/`idle-states` nodes.
+Split proposed: M12.7a (cpupm + idle states, idle power), M12.7b (exynos-pm/ACPM, `mem` suspend + wake tests).
+See log/2026-12-03-m12.7-suspend-scoping.md.
+
 ## M12 — Power: battery/charger, suspend, devfreq, USB modes
 DoD: S5, S9; 10 suspend/resume cycles; charge state correct. The runtime masks of `repowerd.service`,
 `a50-enable-autosuspend.service` and `sleep.target` are removed with automatic suspend working, and
