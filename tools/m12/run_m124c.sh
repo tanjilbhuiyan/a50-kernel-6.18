@@ -59,11 +59,11 @@ if [ "$watch_rc" -eq 0 ]; then
     while [ "$SECONDS" -lt "$end" ]; do
         timeout 10 ssh "${options[@]}" root@10.15.19.82 'cat /run/m124c-live.txt' > "$raw/live.tmp" 2>/dev/null \
             && mv "$raw/live.tmp" "$raw/live.txt"
-        grep -q '^M125A_DONE$' "$raw/live.txt" 2>/dev/null && break
+        grep -q '^M124C_DONE$' "$raw/live.txt" 2>/dev/null && break
         sleep 5
     done
     rm -f "$raw/live.tmp"
-    grep -q '^M125A_DONE$' "$raw/live.txt" 2>/dev/null; echo "soak=$?"
+    grep -q '^M124C_DONE$' "$raw/live.txt" 2>/dev/null; echo "soak=$?"
     # Late snapshot: 780 s budget from ~uptime 200 leaves room to reach 850 before the 900 s dump.
     timeout 780 ssh "${options[@]}" root@10.15.19.82 '
         case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
