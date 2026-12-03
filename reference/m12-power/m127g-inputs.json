@@ -1,0 +1,51 @@
+{
+  "test": "M12.7 G",
+  "reason": "c2 idle on cpus 0-3 with the minimal A50 PMUCAL core sequences (PMU core config writes); the first test where the CPU can actually power down.",
+  "owner_presence": "flash requires explicit confirmation; force-reboot if it hangs",
+  "files": {
+    "src/m10/boot-m127g.img": {
+      "size": 33472512,
+      "sha256": "5ea05ceb792dd18b362a63ac7fb7ffc3cd74064608d96500634fdf16e39bca90"
+    },
+    "src/m10/dt-m127g.img": {
+      "size": 8388608,
+      "sha256": "7513fe148cfa7cf211621ce380b74535e13c9804f11def84a38a7d9546a85048"
+    },
+    "tools/m32_run_test.sh": {
+      "size": 4701,
+      "sha256": "fb03aa8a9411f6d5a4292a23342a18b24a0b597ba568c7c9def703d44bfc7235"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/run_m127g.sh": {
+      "size": 7046,
+      "sha256": "a7546004716ae98ede57fc3be7196ca8397ef5e0cc836952945a4d7f5a302300"
+    },
+    "tools/m12/collect_m127g.sh": {
+      "size": 2170,
+      "sha256": "ecec20a442a603ed3c01e420fc50674848bcc521e7385973679beac1d5af8840"
+    },
+    "tools/m12/make_i10_runtime.py": {
+      "size": 2054,
+      "sha256": "204b408b64fffb1407d5ec358a8a248ebb817d6f3390fc205db8bceb9c0d0557"
+    },
+    "src/m12/i10-runtime/halium-init-runtime": {
+      "size": 13355,
+      "sha256": "a5e7a5fb9aa2a6ae3c18f0a32ce3c1f8642ed12d2cfe350df8691193cdd56f0a"
+    },
+    "src/m12/i10-runtime/initramfs.list": {
+      "size": 19315,
+      "sha256": "fbeb8984de94df6a32cd9eccf56e434bd7c4ece141225474b4b87517016b8757"
+    },
+    "reference/m12-power/m127g-build-results.json": {
+      "size": 22460,
+      "sha256": "54d6d7a67717e160dfe6c5e27ddfd6e318e958cf8b326902a7ac6a7d1895d81e"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+M127F_START uptime=59 kernel=6.18.33-a50-diag+
+M127F_DRIVERS
+  cpu0 driver=exynos_idle states=2 siblings=0
+  cpu1 driver=exynos_idle states=2 siblings=1
+  cpu2 driver=exynos_idle states=2 siblings=2
+  cpu3 driver=exynos_idle states=2 siblings=3
+  cpu4 driver=exynos_idle states=1 siblings=4
+  cpu5 driver=exynos_idle states=1 siblings=5
+  cpu6 driver=exynos_idle states=1 siblings=6
+  cpu7 driver=exynos_idle states=1 siblings=7
+M127F_GLOBAL driver=exynos_idle gov=ladder govs=ladder menu
+M127F_STATE1_FILES above below default_status desc disable latency name power rejected residency s2idle time usage
+    above=0
+    below=0
+    default_status=enabled
+    desc=cpu-sleep-0
+    disable=0
+    latency=125
+    name=cpu-sleep-0
+    power=0
+    rejected=2635094
+    residency=750
+    s2idle=
+    time=0
+    usage=0
+M127F_STATE0_FILES above below default_status desc disable latency name power rejected residency time usage
+M127F_DMESG_CPUIDLE
+    [    0.023629] cpuidle: using governor ladder
+    [    0.434467] Exynos cpuidle driver Initialized
+M127F_CPUPM cpd_cl1=enabled
+M127F_SYSTEM systemd=running failed=0
+M127F_IDLE i=68000
+faults=0
+M127F_DONE uptime=101
