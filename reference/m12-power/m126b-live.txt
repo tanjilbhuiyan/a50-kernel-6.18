@@ -1,0 +1,69 @@
+M126A_START uptime=39
+
+M126A_CMDLINE
+systemd.mask=a50-enable-autosuspend.service
+systemd.mask=sleep.target
+
+M126A_REPOWERD
+cmd: systemctl show repowerd.service -p Id -p LoadState -p UnitFileState -p ActiveState -p SubState -p NRestarts
+NRestarts=0
+Id=repowerd.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+UnitFileState=enabled
+
+M126A_STATE
+T=120 fb_blank=0 touch_irq=200893 decon=1 umr=0 repowerd=active/enabled
+touch_devs=3
+irq_before=201767
+
+M126A_CYCLES (owner: press Power ~10 times; touch the screen after the last unblank)
+T=126 fb_blank=0 touch_irq=214997 decon=1 umr=0 repowerd=active/enabled
+T=131 fb_blank=0 touch_irq=227209 decon=1 umr=0 repowerd=active/enabled
+T=137 fb_blank=0 touch_irq=240526 decon=1 umr=0 repowerd=active/enabled
+T=142 fb_blank=0 touch_irq=252893 decon=1 umr=0 repowerd=active/enabled
+T=148 fb_blank=0 touch_irq=265231 decon=1 umr=0 repowerd=active/enabled
+T=153 fb_blank=0 touch_irq=278153 decon=1 umr=0 repowerd=active/enabled
+T=159 fb_blank=0 touch_irq=282634 decon=5 umr=0 repowerd=active/enabled
+T=164 fb_blank=4 touch_irq=288569 decon=8 umr=0 repowerd=active/enabled
+T=170 fb_blank=0 touch_irq=295822 decon=11 umr=0 repowerd=active/enabled
+T=175 fb_blank=0 touch_irq=297432 decon=11 umr=0 repowerd=active/enabled
+T=181 fb_blank=0 touch_irq=297576 decon=11 umr=0 repowerd=active/enabled
+T=415 fb_blank=0 touch_irq=297576 decon=12 umr=0 repowerd=active/enabled
+
+M126A_END
+T=420 fb_blank=0 touch_irq=297576 decon=12 umr=0 repowerd=active/enabled
+irq_after=297576
+fb_blank_end=0
+touch_notifier_msgs=1
+
+M126A_LOG
+[  178.156639] mip4_ts 3-0048: Unknown key: 0
+[  178.156644] mip4_ts 3-0048: Unknown key: 0
+[  178.156649] mip4_ts 3-0048: Unknown key: 0
+[  178.389769] mip4_ts 3-0048: Unknown event type: 8
+[  178.389789] mip4_ts 3-0048: Unknown event type: 11
+[  178.389796] mip4_ts 3-0048: Unknown key: 0
+[  178.389801] mip4_ts 3-0048: Unknown key: 0
+[  178.389805] mip4_ts 3-0048: Unknown key: 0
+[  178.389810] mip4_ts 3-0048: Unknown key: 0
+[  178.389814] mip4_ts 3-0048: Unknown key: 0
+[  179.322673] mip4_ts 3-0048: Unknown event type: 8
+[  179.322690] mip4_ts 3-0048: Unknown event type: 11
+[  179.322696] mip4_ts 3-0048: Unknown key: 0
+[  179.322700] mip4_ts 3-0048: Unknown key: 0
+[  179.322705] mip4_ts 3-0048: Unknown key: 0
+[  179.322710] mip4_ts 3-0048: Unknown key: 0
+[  179.322714] mip4_ts 3-0048: Unknown key: 0
+[  180.652761] mip4_ts 3-0048: Unknown event type: 8
+[  180.652777] mip4_ts 3-0048: Unknown event type: 11
+[  180.652783] mip4_ts 3-0048: Unknown key: 0
+[  180.652788] mip4_ts 3-0048: Unknown key: 0
+[  180.652792] mip4_ts 3-0048: Unknown key: 0
+[  180.652798] mip4_ts 3-0048: Unknown key: 0
+[  180.652803] mip4_ts 3-0048: Unknown key: 0
+[  414.689965] a50-decon 148b0000.decon_f: late: frames req=1218 done=1219 start=1219 timeouts=0 extra=0 te=24390 FRAME_COUNT=1221 GLOBAL=0x00000133 TRIG=0x00003010 vsync_on=1 win_configs=1216 copied=0 skipped=0 acq_timeouts=0 frame_wait_timeouts=0 scanned=1211 dma_fallbacks=0 shadow_wait_timeouts=0 IDMA0=0xff000000 blanks=5 unblanks=5 dcs=20 dcs_timeouts=0
+faults=0
+
+M126A_DONE uptime=421
