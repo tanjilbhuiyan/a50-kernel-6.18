@@ -1,0 +1,30 @@
+M129R_START uptime=38 kernel=6.18.33-a50-diag+
+M129R_CMDLINE masks=systemd.mask=a50-enable-autosuspend.service systemd.mask=sleep.target
+M129R_SYSTEM systemd=running failed=0
+M129R_S3 touch_irq=1 input=3 keys=4
+M129R_S4 wifi=down wlbt=57
+M129R_S5 udc=configured usb_online=1 ac_online=0
+M129R_S9 cap=100 st=Charging i=273000 v=4356000 t=323
+M129R_MEM0 dma_buf_objs=1 lomiri_rss_kb=456252 lomiri_system_rss_kb=117796
+M129R_S7 ofono (owner: no action yet, this is the idle state)
+    == modem /ril_1
+      netreg: 'Status': <'registered'> 'Technology': <'lte'> 'Strength': <byte 0x01>
+      sim: 'Present': <true>
+      calls:
+M129R_S7_DURING
+    == modem /ril_1
+      netreg: 'Status': <'registered'> 'Technology': <'lte'> 'Strength': <byte 0x20>
+      sim: 'Present': <true>
+      calls:
+M129R_S7_AFTER_SMS cap=100 faults=0
+M129R_S8_NOW owner: connect your Bluetooth speaker and start the 440 Hz tone (A2DP)
+M129R_S8 state=active bt_dev=hci0
+M129R_MEM_APP_NOW owner: open and close an app, then leave the phone idle
+M129R_MEM1 dma_buf_objs=1 lomiri_rss_kb=457788 lomiri_system_rss_kb=119100
+M129R_SUSPEND_LIMIT state=freeze mem mem_sleep=[s2idle] (suspend is an M13 item)
+M129R_S6_NOW owner: a 2 s 440 Hz tone plays now
+M129R_END
+M129R_S9_END cap=100 st=Charging i=208000
+M129R_PROBE frames=1338 touch_irq=1
+faults=0
+M129R_DONE uptime=642
