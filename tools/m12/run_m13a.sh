@@ -4,7 +4,7 @@
 tag=${2:-m13a}
 ip=${1:?usage: run_m13a.sh BASELINE_WIFI_IP [TAG]}
 
-prefix=reference/m12-power/$tag
+prefix=reference/m13-power/$tag
 raw=src/m12/$tag-raw
 [ ! -e "$raw/run.txt" ] || { echo "M11 $tag run exists; refusing overwrite"; exit 1; }
 mkdir -p "$raw"; chmod 700 "$raw"
