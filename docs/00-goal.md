@@ -33,8 +33,12 @@ All measured on the phone, recorded in `log/`, same rootfs as the baseline:
 | S8 | Bluetooth pairs and plays audio | A2DP test |
 | S9 | Battery %, charging state, suspend/resume 10 cycles | upower, `/sys/power` counters |
 | S10 | No regressions vs. baseline on S3–S9 | checklist diff vs `docs/02-baseline.md` |
+| S11 | Feature parity: every feature that works on stock 4.14 works equally or better on 6.18 | every row of `docs/11-parity.md` equal/better (M18) |
 
-Stretch (not required for done): camera, GPS, sensors, Waydroid, fingerprint.
+Parity rule (owner decision 2026-12-05): "this new kernel must be equal or better than 4.14, so all features must
+work equally or better". Camera, GNSS, sensors, Waydroid, hardware video codecs, CPU/GPU DVFS, microSD, headset,
+flashlight and NFC are therefore required (formerly stretch). Fingerprint stays out: it does not work on stock either
+(UD5).
 
 ## Scope
 

@@ -278,6 +278,11 @@ locks the SoC up. The missing piece is Samsung's PMU/CAL stack (~10k lines plus 
 documented M12 limit: the phone is stable and functional without suspend/deep idle, with a higher screen-off drain.
 Entry point `log/2026-12-03-m12.7-suspend-scoping.md`.
 
+Plan change (2026-12-05, owner: "must be equal or better than 4.14"): **M12.10** added — `wlan0` stayed down in the
+M12.9 regression boot (m129r) although WLBT came up; S4 is a regression until fixed, so M12 does not close without it.
+**M12.8** (CPU DVFS/devfreq) moves to M14 (same ACPM firmware path as the GPU and devfreq domains). Parity register:
+[`11-parity.md`](11-parity.md).
+
 ## M13 — Exynos power management: PMUCAL/CMU-CAL, cpupm, exynos-pm/ACPM (suspend + deep idle)
 Why: S9 requires **10 suspend/resume cycles** and the phone must not drain the battery at screen-off; both need the
 Exynos CPU power modes (C2/C3) and PSCI system suspend. 6.18 carries no Exynos CPU-PM or system-suspend driver, the PSCI
@@ -293,11 +298,60 @@ driver (with the index -> DT `arm,psci-suspend-param` translation), the minimal 
 upstream `cpuidle-psci` (hang), raw state index (31k rejections/s), translation + per-core PMU writes (SoC lockup:
 `s3c-i2c`/UFS timeouts then a hard lockup before userspace). Remaining: Samsung's PMUCAL/CMU-CAL stack (~10k lines of
 9610 CMU/CAL tables), `exynos-pm.c`/`exynos-powermode.c` and the ACPM client (DVFS/powermode handshake, `CON_REQ`).
-Entry point `log/2026-12-03-m12.7-suspend-scoping.md`; tickets: M12.7 (parked) + new M13 tickets to be written.
+Entry point `log/2026-12-03-m12.7-suspend-scoping.md`.
+Tickets (2026-12-05): M13.1 contract + stock idle/suspend baseline; M13.2 s2idle suspend/resume now (6.18 already offers
+`mem_sleep=[s2idle]`), RTC wake, PMU binding; M13.3 PMUCAL + ACPM power-mode client (inert); M13.4 CMU-CAL alongside
+the CCF clocks (ADR); M13.5 deep idle C2/C3; M13.6 deep system suspend (`mem`) + wake sources; M13.7 device resume +
+call/SMS wake; M13.8 automatic suspend, screen-off drain vs stock, M13 DoD.
 
-## M14 — Stretch: camera, MFC, sensors, GNSS, Waydroid
+Plan change (2026-12-05, owner decision): **parity with stock 4.14 is required** — "this new kernel must be equal or
+better than 4.14, so all features must work equally or better". The former M14 stretch list (camera, MFC, sensors,
+GNSS, Waydroid) becomes required, and the gaps found in the parity audit (CPU/GPU/devfreq DVFS, microSD, headset,
+flashlight, NFC, Wi-Fi performance, Vulkan, S1 cold boots) get milestones. Register: [`11-parity.md`](11-parity.md);
+new success criterion S11 in `00-goal.md`. Tickets for M13–M18 are written now (owner request), not only for the next
+milestone. Order: M13 → M14 → M15 → M16 → M17 → M18; M15.1 (read-only stock audit) may run at any time, like the
+M1 host-only exception.
+
+## M14 — Performance: CPU DVFS, devfreq, GPU DVFS, thermal throttling
+Why: 6.18 runs the CPUs at the bootloader rate and the GPU at a fixed 260 MHz; stock scales LITTLE to 1.742 GHz and big
+to 2.314 GHz (`energy_adaptive`) and runs devfreq on MIF/INT/DISP/CAM/AUD (`reference/m12-power/contract.md`). Without
+DVFS there is no frequency-based thermal throttling. Firmware path: ACPM DVFS (channel 5, `fvmap`), shared with M13.3.
+DoD: cpufreq scales between the firmware min and max on both clusters under `schedutil`; thermal throttling through
+cpufreq cooling works under a sustained load; Mali runs on GPU DVFS; implemented devfreq domains follow load; CPU and
+GPU benchmarks and a UI smoothness check are equal to or better than stock; Vulkan smoke test result recorded on both
+kernels; no hang across load/idle cycles and the 900 s dump; stock restore verified. Only firmware-reported tables.
+Tickets: M14.1 ACPM DVFS read-only tables; M14.2 CPU cpufreq + thermal throttling; M14.3 GPU DVFS + devfreq;
+M14.4 performance parity + Vulkan + M14 DoD. (Absorbs M4.7 and M12.8.)
+
+## M15 — Device parity: Wi-Fi performance, microSD, headset, flashlight, hall, NFC
+Why: features that work (or may work) on stock and are not ported or not measured on 6.18 (`11-parity.md` G14–G17,
+P3–P5).
+DoD: every M15 row in `11-parity.md` is "equal" or "better" with evidence on both kernels, or carries an owner-approved
+disposition (only allowed where stock itself does not work or has no Ubuntu Touch consumer).
+Tickets: M15.1 stock parity audit (read-only); M15.2 Wi-Fi performance + profile migration; M15.3 microSD;
+M15.4 wired headset + HFP; M15.5 flashlight + hall; M15.6 NFC.
+
+## M16 — Sensors and GNSS
+Why: stock runs `sensorfwd` on the sensor hub (`samsung,exynos-nanohub`, `contexthub`) and the GNSS HAL over
+`gnss_if` (`samsung,gnss_shdmem_if`); neither is ported (`11-parity.md` G9, G10).
+DoD: screen rotation, proximity blanking during a call and the light sensor work through the stock sensor HAL; a GNSS
+fix outdoors through the stock HAL and `lomiri-location-service` (compare with stock in the same place); no regression.
+Tickets: M16.1 contract; M16.2 sensor hub; M16.3 GNSS.
+
+## M17 — Multimedia: MFC, camera, Waydroid
+Why: stock has hardware video codecs (`vendor.media.omx`, MFC) and a working camera stack (fimc-is2: 2x5, 4ha, gc5035,
+imx576, dw9808 actuator, sm5713 flash); the port ships Waydroid (`11-parity.md` G11–G13).
 MFC: the ADR-0006 `libgsthybris.so` placeholder is removed once `vendor.media.omx` stays running.
-DoD per item, optional.
+DoD: hardware video decode in Ubuntu Touch and Waydroid; rear and front camera capture through the stock camera HAL
+(Waydroid camera app at least, as on stock; the UT app crash UD4 is userspace); Waydroid starts and runs apps; no
+regression.
+Tickets: M17.1 MFC; M17.2 camera core + rear main sensor; M17.3 remaining cameras, actuator, flash; M17.4 Waydroid.
+
+## M18 — Final parity and project completion
+DoD: S1 (10/10 cold boots on the published clean image), S10 and S11 met: the full `11-parity.md` checklist and the
+`02-baseline.md` checklist pass on one final image set; a multi-day daily-use soak with battery drain equal to or better
+than stock; the Halium config checker revisited (M5 owner request); publication final.
+Tickets: M18.1 published image + S1 cold boots; M18.2 full parity regression + soak; M18.3 publication and handoff.
 
 ## Future candidates (not in project DoD; need an accepted ADR first)
 
@@ -306,8 +360,8 @@ DoD per item, optional.
 | F1 | Newer Halium GSI (13 → 14 → 16) on the 6.18 kernel with the stock Android 11 vendor | after M7 DoD | `decisions/ADR-0003-newer-halium-future.md` (Proposed, deferred) |
 
 ## Project done
-S1–S10 in `00-goal.md` met and logged; baseline vs. new checklist diff
-shows no regression.
+S1–S11 in `00-goal.md` met and logged (M18); baseline vs. new checklist diff
+shows no regression and every `11-parity.md` row is equal or better.
 
 ## After project done
 Continue with `10-after-kernel-plan.md` (owner decision 2026-11-19: our own

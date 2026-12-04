@@ -3,6 +3,8 @@
 One file per task. A ticket is the unit a session works on ("work on
 `tasks/M1.1-…`"). Tickets exist only for the current and next milestone;
 later milestones get tickets when we reach them (evidence first, Rule 1).
+Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for the parity plan
+(`docs/11-parity.md`); refine each with evidence when its milestone starts.
 
 ## Status values
 `todo` · `in-progress` · `blocked (reason)` · `done (log/…)` · `dropped (reason)`
@@ -78,9 +80,38 @@ later milestones get tickets when we reach them (evidence first, Rule 1).
 | M12.1 | R13 storm containment and a safe fault-injection test | yes (one muted boot) | M11.4 | done (log/2026-12-01-m12.1-containment-boot.md; ADR-0013 A+D+E accepted; clean export + 119-patch publication) |
 | M12.2 | Power source, firmware and consumer contract (incl. stock baseline) | yes (read-only) | M11 | done (reference/m12-power/contract.md; UD7 laptop signature, 4.1 % suspend baseline) |
 | M12.3 | CMU_PERI and CMU_CMGP as real clocks (replace ADR-0007/0010) | build no / test yes | M12.2 | done (log/2026-12-01-m12.3-cmu-peri.md; B7, C2, D1, ADR-0014) |
-| M12.4 | Battery, charger and fuel gauge (SM5713, S9 battery part) | build no / test yes | M12.2 | todo |
+| M12.4 | Battery, charger and fuel gauge (SM5713, S9 battery part) | build no / test yes | M12.2 | done (log/2026-12-03-m12.4-charger-control.md; charge progress 78→87 % on 6.18 control, 2026-12-05) |
 | M12.5 | USB-C role/VBUS detection and USB modes (S5) | yes | M12.2, M12.4 | done (log/2026-12-03-m12.5-usb-modes.md; laptop plug/unplug, S5 without the override, UD7, re-enumeration 0/14.5 min dispositioned) |
-| M12.6 | Screen blanking power: repowerd, touch power-down, hall transitions | yes | M12.2 (M12.3) | todo |
-| M12.7 | System suspend/resume and automatic suspend (S9 suspend part) | yes | M12.1, M12.3, M12.4, M12.6 | todo |
-| M12.8 | CPU DVFS (ACPM) and devfreq | build no / test yes | M12.2 (M12.7) | todo |
-| M12.9 | Power integration, memory review and M12 DoD (S5, S9) | yes | M12.1–M12.8 | todo |
+| M12.6 | Screen blanking power: repowerd, touch power-down, hall transitions | yes | M12.2 (M12.3) | done with limits (log/2026-12-03-m12.6-blanking.md; brightness fixed; hall → M15.5) |
+| M12.7 | System suspend/resume and automatic suspend (S9 suspend part) | yes | M12.1, M12.3, M12.4, M12.6 | parked → M13 (log/2026-12-03-m12.7-suspend-scoping.md) |
+| M12.8 | CPU DVFS (ACPM) and devfreq | build no / test yes | M12.2 (M12.7) | moved → M14.1–M14.3 (2026-12-05) |
+| M12.9 | Power integration, memory review and M12 DoD (S5, S9) | yes | M12.1–M12.8 | in-progress (m129r non-interactive part done; S7/S8/memory with the owner open) |
+| M12.10 | Wi-Fi regression: `wlan0` stays down on the M12 images (S4) | yes | M12.9 R | todo |
+| M13.1 | Power-management contract and stock idle/suspend baseline | yes (read-only) | M12 | todo |
+| M13.2 | Suspend-to-idle (s2idle) cycles, RTC wake and PMU binding | yes | M13.1 | todo |
+| M13.3 | PMUCAL core, 9610 sequences and the ACPM power-mode client (inert) | build no / test yes | M13.1, M13.2 | todo |
+| M13.4 | CMU-CAL alongside the CCF clock drivers (ADR) | build no / test yes | M13.3 | todo |
+| M13.5 | Deep idle: C2 and C3 | yes | M13.3, M13.4 | todo |
+| M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | todo |
+| M13.7 | Device resume and call/SMS wake | yes | M13.6 | todo |
+| M13.8 | Automatic suspend, screen-off drain and M13 DoD | yes | M13.2–M13.7 | todo |
+| M14.1 | ACPM DVFS: firmware tables and boot rates (read-only) | yes (read-only) | M13.3 | todo |
+| M14.2 | CPU frequency scaling and thermal throttling | yes | M14.1 | todo |
+| M14.3 | GPU DVFS and devfreq (MIF/INT/DISP/CAM/AUD) | yes | M14.1 | todo |
+| M14.4 | Performance parity, Vulkan and M14 DoD | yes | M14.2, M14.3 | todo |
+| M15.1 | Stock parity audit (read-only on stock) | yes (read-only) | — (any time) | todo |
+| M15.2 | Wi-Fi performance, power save and profile migration | yes | M12.10, M15.1 | todo |
+| M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | todo |
+| M15.4 | Wired headset (jack detect, audio, buttons) and Bluetooth HFP | yes | M15.1 | todo |
+| M15.5 | Flashlight (`sm5713-fled`) and hall transitions | yes | M15.1, M12.4 | todo |
+| M15.6 | NFC (`sec-nfc`) | yes | M15.1 | todo |
+| M16.1 | Sensor hub and GNSS contract | yes (read-only) | M15 | todo |
+| M16.2 | Sensor hub (CHUB/nanohub) | yes | M16.1 | todo |
+| M16.3 | GNSS (`gnss_if`) | yes (outdoor) | M16.1 | todo |
+| M17.1 | Hardware video codec (MFC) | yes | M16 | todo |
+| M17.2 | Camera core (fimc-is2) and the rear main sensor | yes | M17.1 | todo |
+| M17.3 | Remaining cameras, actuator, EEPROM and camera flash | yes | M17.2, M15.5 | todo |
+| M17.4 | Waydroid on 6.18 | yes | M17.1 | todo |
+| M18.1 | Published clean image on the phone and S1 cold boots | yes | M17 | todo |
+| M18.2 | Full parity regression and daily-use soak (S10, S11) | yes | M18.1 | todo |
+| M18.3 | Final publication and handoff | no | M18.2 | todo |
