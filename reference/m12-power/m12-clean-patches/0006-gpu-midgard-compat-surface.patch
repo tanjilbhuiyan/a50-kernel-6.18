@@ -1,0 +1,26 @@
+diff --git a/drivers/gpu/arm/midgard/mali_kbase_core_linux.c b/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
+index 9f13af82f..922a0d1be 100644
+--- a/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
++++ b/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
+@@ -24,6 +24,10 @@
+ #include <linux/moduleparam.h>
+ #include <linux/irq.h>
+ 
++/* TEST ONLY: keep background vendor clients from submitting work in G1. */
++static bool a50_g1_probe_only;
++module_param(a50_g1_probe_only, bool, 0444);
++MODULE_PARM_DESC(a50_g1_probe_only, "G1 diagnostic: version, context and GPU properties only");
+ #include <mali_kbase_config_defaults.h>
+ #include <gpu/mali_kbase_gpu_regmap.h>
+ #include <mali_kbase_gator.h>
+@@ -1478,6 +1482,10 @@ static long __kbase_ioctl(struct file *filp, unsigned int cmd, unsigned long arg
+ 	struct kbase_device *kbdev = kfile->kbdev;
+ 	void __user *uarg = (void __user *)arg;
+ 
++	if (a50_g1_probe_only && cmd != KBASE_IOCTL_VERSION_CHECK &&
++	    cmd != KBASE_IOCTL_SET_FLAGS && cmd != KBASE_IOCTL_GET_GPUPROPS)
++		return -EOPNOTSUPP;
++
+ 	/* Only these ioctls are available until setup is complete */
+ 	switch (cmd) {
+ 	case KBASE_IOCTL_VERSION_CHECK:

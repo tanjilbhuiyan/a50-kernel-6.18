@@ -1,0 +1,107 @@
+diff --git a/drivers/input/touchscreen/melfas_mip4.c b/drivers/input/touchscreen/melfas_mip4.c
+index 80e2e53f8..9c75d75fa 100644
+--- a/drivers/input/touchscreen/melfas_mip4.c
++++ b/drivers/input/touchscreen/melfas_mip4.c
+@@ -173,6 +173,10 @@ struct mip4_ts {
+ 
+ 	bool wake_irq_enabled;
+ 
++	/* M12.6: the panel blank state, so the controller is powered down while the screen is off. */
++	bool blanked;
++	struct notifier_block panel_nb;
++
+ 	u8 buf[MIP4_BUF_SIZE];
+ };
+ 
+@@ -648,10 +652,37 @@ static irqreturn_t mip4_interrupt(int irq, void *dev_id)
+ 
+ 	/* Check size */
+ 	if (!size) {
+-		dev_err(&client->dev, "Empty packet\n");
++		/*
++		 * M8.2 P3 (TEST ONLY): P1/P2 saw INT held low with empty packets from probe until the
++		 * first touch. Count them, read MIP4 READY_STATUS (0x0600) and, as Samsung's MSS100
++		 * driver does for status 0x77 (log), write LOG_TRIGGER (0x1014) = 0.
++		 */
++		static unsigned int p3_empty;
++		u8 st_cmd[2] = { MIP4_R0_CTRL, MIP4_R1_CTRL_READY_STATUS };
++		u8 st = 0xff;
++		int st_err = mip4_i2c_xfer(ts, st_cmd, sizeof(st_cmd), &st, 1);
++
++		if (!st_err && st == 0x77) {
++			u8 clr[3] = { 0x10, 0x14, 0x00 };
++
++			i2c_master_send(client, clr, sizeof(clr));
++		}
++		if (p3_empty < 10 || !(p3_empty % 20000))
++			dev_info(&client->dev, "P3 empty packet #%u ready_status 0x%02x err %d\n",
++				 p3_empty, st, st_err);
++		p3_empty++;
+ 		goto out;
+ 	}
+ 
++	{
++		static unsigned int p3_pkts;
++
++		if (p3_pkts < 10 || !(p3_pkts % 1000))
++			dev_info(&client->dev, "P3 packet #%u info 0x%02x size %u format %u event_size %u\n",
++				 p3_pkts, ts->buf[0], size, ts->event_format, ts->event_size);
++		p3_pkts++;
++	}
++
+ 	/* Read packet data */
+ 	cmd[0] = MIP4_R0_EVENT;
+ 	cmd[1] = MIP4_R1_EVENT_PACKET_DATA;
+@@ -695,6 +726,36 @@ static void mip4_input_close(struct input_dev *dev)
+ 	mip4_disable(ts);
+ }
+ 
++/*
++ * M12.6: power the controller down while the panel is blanked and back up on unblank. The 6.18 fbdev core no longer
++ * emits FB_EVENT_BLANK, so the display driver (a50-decon) publishes the state through its own blocking notifier
++ * (value 1 = blanked, 0 = unblanked). mip4_disable() drops the CE GPIO (the touch LDO) and disables the IRQ, so a
++ * blanked phone draws no touch power and cannot storm; mip4_enable() waits the controller's 200-300 ms boot delay,
++ * well inside the one-second unblank budget.
++ */
++extern struct blocking_notifier_head a50_panel_blank_notifier;
++
++static int mip4_panel_blank(struct notifier_block *nb, unsigned long blank, void *data)
++{
++	struct mip4_ts *ts = container_of(nb, struct mip4_ts, panel_nb);
++
++	mutex_lock(&ts->input->mutex);
++	if (blank) {
++		if (!ts->blanked) {
++			if (input_device_enabled(ts->input))
++				mip4_disable(ts);
++			ts->blanked = true;
++		}
++	} else if (ts->blanked) {
++		if (input_device_enabled(ts->input))
++			mip4_enable(ts);
++		ts->blanked = false;
++	}
++	mutex_unlock(&ts->input->mutex);
++
++	return NOTIFY_OK;
++}
++
+ /*****************************************************************
+  * Firmware update
+  *****************************************************************/
+@@ -1557,6 +1618,15 @@ static int mip4_probe(struct i2c_client *client)
+ 		return error;
+ 	}
+ 
++	ts->panel_nb.notifier_call = mip4_panel_blank;
++	error = blocking_notifier_chain_register(&a50_panel_blank_notifier, &ts->panel_nb);
++	if (error) {
++		dev_err(&client->dev, "Failed to register the panel blank notifier: %d\n", error);
++		return error;
++	}
++
++	dev_info(&client->dev, "M12.6: panel blank powers the controller down (fb notifier registered)\n");
++
+ 	return 0;
+ }
+ 

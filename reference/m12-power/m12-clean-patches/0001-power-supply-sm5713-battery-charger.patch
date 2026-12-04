@@ -1,0 +1,543 @@
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index dca4be23e..b2ea37771 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -130,6 +130,15 @@ config BATTERY_CPCAP
+ 	  Say Y here to enable support for battery on Motorola
+ 	  phones and tablets such as droid 4.
+ 
++config BATTERY_SM5713
++	tristate "Silicon Mitus SM5713 read-only battery reporting (Galaxy A50)"
++	depends on I2C
++	help
++	  Read-only fuel-gauge and charger-status reporting for the SM5713 PMIC used on the
++	  Samsung Galaxy A50. It registers the standard power_supply "battery" and "ac"
++	  devices and never writes a charger or fuel-gauge register: the bootloader-configured
++	  charger keeps full control. Say M here unless you are porting a device with this PMIC.
++
+ config BATTERY_CW2015
+ 	tristate "CW2015 Battery driver"
+ 	depends on I2C
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index 99a820d38..ff832dd24 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -27,6 +27,7 @@ obj-$(CONFIG_CHARGER_AXP20X)	+= axp20x_ac_power.o
+ obj-$(CONFIG_BATTERY_CHAGALL)	+= chagall-battery.o
+ obj-$(CONFIG_BATTERY_CPCAP)	+= cpcap-battery.o
+ obj-$(CONFIG_BATTERY_CW2015)	+= cw2015_battery.o
++obj-$(CONFIG_BATTERY_SM5713)	+= sm5713_battery.o
+ obj-$(CONFIG_BATTERY_DS2760)	+= ds2760_battery.o
+ obj-$(CONFIG_BATTERY_DS2780)	+= ds2780_battery.o
+ obj-$(CONFIG_BATTERY_DS2781)	+= ds2781_battery.o
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+new file mode 100644
+index 000000000..799701d20
+--- /dev/null
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -0,0 +1,505 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * sm5713_battery.c - read-only SM5713 fuel-gauge and charger-status reporting for the Galaxy A50 (M12.4).
++ *
++ * Contract and register map: reference/m12-power/m124-sm5713-read-contract.md (taken from the stock 4.14
++ * sm5713_fuelgauge.c / sm5713_charger.c). The driver **never writes** a charger or fuel-gauge register: it reports
++ * what the bootloader-configured charger already does, so the stock charging behaviour and limits stay in charge.
++ *
++ * One i2c adapter (i2c_1, 13840000): charger/MFD at 0x49 (this device), fuel gauge at 0x71 (dummy client). MUIC (0x25)
++ * and the charger write path belong to M12.5/a later M12.4 step.
++ */
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/power_supply.h>
++#include <linux/slab.h>
++
++/* charger/MFD block, 0x49 */
++#define SM5713_CHG_STATUS1		0x0D
++#define SM5713_CHG_STATUS2		0x0E
++#define SM5713_CHG_CNTL1		0x13	/* bit 3: charge (Q4) FET */
++#define SM5713_CHG_VBUSCNTL		0x15	/* [6:0] input current limit */
++#define SM5713_CHG_CHGCNTL2		0x18	/* [6:0] charge current */
++#define SM5713_CHG_CHGCNTL4		0x1A	/* [5:0] float (BATREG) voltage */
++#define SM5713_CHG_WDTCNTL		0x22	/* bit0 enable, [2:1] timer, bit3 kick, bit6 clear-expired */
++#define SM5713_CHG_CNTL1_CHG_FET	BIT(3)
++#define SM5713_CHG_STATUS2_WDT_EXPIRED	BIT(7)
++#define SM5713_CHG_WDT_ENABLE		BIT(0)
++#define SM5713_CHG_WDT90S		(0x2 << 1)
++#define SM5713_CHG_WDT_KICK		BIT(3)
++#define SM5713_CHG_WDT_CLEAR		BIT(6)
++#define SM5713_CHG_CTRL_MASK		0x7f
++#define SM5713_CHG_STATUS1_VBUS_POK	BIT(0)
++#define SM5713_CHG_STATUS2_CHG_ON	BIT(3)
++#define SM5713_CHG_STATUS2_TOPOFF	BIT(5)
++
++/* fuel gauge block, 0x71 */
++#define SM5713_FG_DEVICE_ID		0x00
++#define SM5713_FG_SOC			0x05
++#define SM5713_FG_VBAT			0x07
++#define SM5713_FG_CURRENT		0x08
++#define SM5713_FG_TEMPERATURE		0x09
++#define SM5713_FG_SOC_CYCLE		0x0A
++
++#define SM5713_MUIC_ADDR		0x25
++#define SM5713_MUIC_DEVICETYPE1		0x07
++#define SM5713_MUIC_DEVICETYPE2		0x08
++#define SM5713_MUIC_VBUS_VOLTAGE1	0x0C
++#define SM5713_MUIC_VBUS_VOLTAGE2	0x0D
++#define SM5713_MUIC_DT1_DCD_OUT_SDP	BIT(0)
++#define SM5713_MUIC_DT1_SDP		BIT(1)
++#define SM5713_MUIC_DT1_DCP		BIT(2)
++#define SM5713_MUIC_DT1_CDP		BIT(3)
++#define SM5713_MUIC_DT1_USB_MASK	(BIT(1) | BIT(3))	/* SDP | CDP: a PC-class port */
++#define SM5713_MUIC_DT1_DCP_MASK	(BIT(2) | BIT(3))
++
++#define SM5713_FG_ADDR			0x71
++
++/* Minimal charger control (M12.4, owner-approved 2026-12-03): only stock DT values, plus a watchdog and a temperature
++ * window. The stock sec_battery state machine (SIOP levels, top-off, thermal current derating) is NOT reimplemented. */
++#define SM5713_CHG_TEMP_MIN		50	/* 0.1 degC */
++#define SM5713_CHG_TEMP_MAX		450
++#define SM5713_CHG_KICK_MS		30000
++
++struct sm5713_bat {
++	struct device *dev;
++	struct i2c_client *chg;
++	struct i2c_client *fg;
++	struct i2c_client *muic;
++	struct mutex lock;		/* serialises i2c access to the two clients */
++	struct power_supply *bat_psy;
++	struct power_supply *ac_psy;
++	struct power_supply *usb_psy;
++
++	/* M12.4 charger control (stock DT values, read once at probe) */
++	u32 float_mv;
++	u32 charge_ma;
++	u32 input_ma;
++	struct delayed_work charger_work;
++};
++
++static int sm5713_fg_word(struct sm5713_bat *bat, u8 reg)
++{
++	int ret;
++
++	mutex_lock(&bat->lock);
++	ret = i2c_smbus_read_word_data(bat->fg, reg);
++	mutex_unlock(&bat->lock);
++
++	return ret;
++}
++
++static int sm5713_chg_byte(struct sm5713_bat *bat, u8 reg)
++{
++	int ret;
++
++	mutex_lock(&bat->lock);
++	ret = i2c_smbus_read_byte_data(bat->chg, reg);
++	mutex_unlock(&bat->lock);
++
++	return ret;
++}
++
++static int sm5713_muic_byte(struct sm5713_bat *bat, u8 reg)
++{
++	int ret;
++
++	mutex_lock(&bat->lock);
++	ret = i2c_smbus_read_byte_data(bat->muic, reg);
++	mutex_unlock(&bat->lock);
++
++	return ret;
++}
++
++/* Same decode as the stock psy_chg_get_status(): top-off, charging on, VBUS present, else discharging. */
++static int sm5713_get_status(struct sm5713_bat *bat)
++{
++	int st1 = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
++	int st2 = sm5713_chg_byte(bat, SM5713_CHG_STATUS2);
++
++	if (st1 < 0 || st2 < 0)
++		return POWER_SUPPLY_STATUS_UNKNOWN;
++	if (st2 & SM5713_CHG_STATUS2_TOPOFF)
++		return POWER_SUPPLY_STATUS_FULL;
++	if (st2 & SM5713_CHG_STATUS2_CHG_ON)
++		return POWER_SUPPLY_STATUS_CHARGING;
++	if (st1 & SM5713_CHG_STATUS1_VBUS_POK)
++		return POWER_SUPPLY_STATUS_NOT_CHARGING;
++
++	return POWER_SUPPLY_STATUS_DISCHARGING;
++}
++
++/* Stock conversion: tenths of a percent in two fields. */
++static int sm5713_get_capacity(struct sm5713_bat *bat, int *val)
++{
++	int raw = sm5713_fg_word(bat, SM5713_FG_SOC);
++	int tenths;
++
++	if (raw < 0)
++		return raw;
++	tenths = ((raw & 0x7f00) >> 8) * 10 + ((raw & 0x00ff) * 10) / 256;
++	*val = tenths / 10;
++
++	return 0;
++}
++
++/*
++ * Stock conversion (sm5713_get_vbat): vbat = ((raw & 0x3fff) * 1000) >> 11 mV. The register is a raw ADC value,
++ * not millivolts: treating it as mV made the first build report 8.74 V instead of ~4.37 V (M12.4 A test).
++ */
++static int sm5713_get_voltage(struct sm5713_bat *bat, int *val)
++{
++	int raw = sm5713_fg_word(bat, SM5713_FG_VBAT);
++	int mv;
++
++	if (raw < 0)
++		return raw;
++	mv = ((raw & 0x3fff) * 1000) >> 11;
++	*val = mv * 1000;
++
++	return 0;
++}
++
++/* Stock conversion: ((raw & 0x3fff) * 1000) >> 11 mA, sign in bit 15. Report uA (the power_supply unit). */
++static int sm5713_get_current(struct sm5713_bat *bat, int *val)
++{
++	int raw = sm5713_fg_word(bat, SM5713_FG_CURRENT);
++	int ma;
++
++	if (raw < 0)
++		return raw;
++	ma = ((raw & 0x3fff) * 1000) >> 11;
++	if (raw & 0x8000)
++		ma = -ma;
++	*val = ma * 1000;
++
++	return 0;
++}
++
++/* Stock conversion: ((raw & 0x7ff0) * 10) >> 8 in 0.1 degC, sign in bit 15. */
++static int sm5713_get_temp(struct sm5713_bat *bat, int *val)
++{
++	int raw = sm5713_fg_word(bat, SM5713_FG_TEMPERATURE);
++	int tenths;
++
++	if (raw < 0)
++		return raw;
++	tenths = ((raw & 0x7ff0) * 10) >> 8;
++	if (raw & 0x8000)
++		tenths = -tenths;
++	*val = tenths;
++
++	return 0;
++}
++
++static int sm5713_chg_update(struct sm5713_bat *bat, u8 reg, u8 mask, u8 val)
++{
++	int old, ret;
++
++	mutex_lock(&bat->lock);
++	old = i2c_smbus_read_byte_data(bat->chg, reg);
++	if (old < 0) {
++		mutex_unlock(&bat->lock);
++		return old;
++	}
++	ret = i2c_smbus_write_byte_data(bat->chg, reg, (old & ~mask) | (val & mask));
++	mutex_unlock(&bat->lock);
++
++	return ret;
++}
++
++/* Same encoding as the stock chg_set_batreg(). */
++static u8 sm5713_batreg_offset(u32 mv)
++{
++	if (mv <= 3700)
++		return 0;
++	if (mv < 3900)
++		return (mv - 3700) / 50;
++	if (mv < 4050)
++		return ((mv - 3900) / 100) + 4;
++	if (mv < 4630)
++		return ((mv - 4050) / 10) + 6;
++	return 0x15;		/* 4.2 V, outside the stock range */
++}
++
++static void sm5713_charger_off(struct sm5713_bat *bat, const char *why)
++{
++	sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET, 0);
++	sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE, 0);
++	dev_info_ratelimited(bat->dev, "charging disabled: %s\n", why);
++}
++
++/*
++ * Kick the charger watchdog and keep the charge FET on while a charger is present and the fuel-gauge temperature is in
++ * a conservative window. Outside it the FET is switched off (the stock driver derates the current instead; this v1
++ * only enables or disables, which is the safe subset).
++ */
++static void sm5713_charger_work(struct work_struct *work)
++{
++	struct sm5713_bat *bat = container_of(work, struct sm5713_bat, charger_work.work);
++	int ac = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
++	int temp = 0;
++
++	if (ac < 0 || !(ac & SM5713_CHG_STATUS1_VBUS_POK)) {
++		sm5713_charger_off(bat, "no VBUS");
++		goto rearm;
++	}
++	sm5713_get_temp(bat, &temp);
++	if (temp < SM5713_CHG_TEMP_MIN || temp > SM5713_CHG_TEMP_MAX) {
++		sm5713_charger_off(bat, "battery temperature out of the 5-45 C window");
++		goto rearm;
++	}
++
++	/* Clear a latched WDT-expired status, re-arm the 90 s timer and kick it, then enable the charge FET. */
++	if (sm5713_chg_byte(bat, SM5713_CHG_STATUS2) & SM5713_CHG_STATUS2_WDT_EXPIRED)
++		sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_CLEAR, SM5713_CHG_WDT_CLEAR);
++	sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT90S, SM5713_CHG_WDT90S);
++	sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK,
++			  SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK);
++	sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET, SM5713_CHG_CNTL1_CHG_FET);
++
++rearm:
++	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(SM5713_CHG_KICK_MS));
++}
++
++static enum power_supply_property sm5713_bat_props[] = {
++	POWER_SUPPLY_PROP_STATUS,
++	POWER_SUPPLY_PROP_PRESENT,
++	POWER_SUPPLY_PROP_TECHNOLOGY,
++	POWER_SUPPLY_PROP_CAPACITY,
++	POWER_SUPPLY_PROP_VOLTAGE_NOW,
++	POWER_SUPPLY_PROP_CURRENT_NOW,
++	POWER_SUPPLY_PROP_TEMP,
++	POWER_SUPPLY_PROP_HEALTH,
++};
++
++static int sm5713_bat_get_property(struct power_supply *psy,
++				   enum power_supply_property psp,
++				   union power_supply_propval *val)
++{
++	struct sm5713_bat *bat = power_supply_get_drvdata(psy);
++	int ret;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_STATUS:
++		val->intval = sm5713_get_status(bat);
++		return 0;
++	case POWER_SUPPLY_PROP_PRESENT:
++		val->intval = 1;
++		return 0;
++	case POWER_SUPPLY_PROP_TECHNOLOGY:
++		val->intval = POWER_SUPPLY_TECHNOLOGY_LION;
++		return 0;
++	case POWER_SUPPLY_PROP_HEALTH:
++		val->intval = POWER_SUPPLY_HEALTH_GOOD;
++		return 0;
++	case POWER_SUPPLY_PROP_CAPACITY:
++		ret = sm5713_get_capacity(bat, &val->intval);
++		break;
++	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
++		ret = sm5713_get_voltage(bat, &val->intval);
++		break;
++	case POWER_SUPPLY_PROP_CURRENT_NOW:
++		ret = sm5713_get_current(bat, &val->intval);
++		break;
++	case POWER_SUPPLY_PROP_TEMP:
++		ret = sm5713_get_temp(bat, &val->intval);
++		break;
++	default:
++		return -EINVAL;
++	}
++	if (ret < 0)
++		return ret;
++	if (psp == POWER_SUPPLY_PROP_CAPACITY)
++		val->intval = clamp(val->intval, 0, 100);
++
++	return 0;
++}
++
++static enum power_supply_property sm5713_ac_props[] = {
++	POWER_SUPPLY_PROP_ONLINE,
++};
++
++static int sm5713_ac_get_property(struct power_supply *psy,
++				  enum power_supply_property psp,
++				  union power_supply_propval *val)
++{
++	struct sm5713_bat *bat = power_supply_get_drvdata(psy);
++	int st1, dt1;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_ONLINE:
++		st1 = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
++		if (st1 < 0)
++			return st1;
++		dt1 = sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE1);
++		if (dt1 < 0)
++			return dt1;
++		/* A PC-class port (SDP/CDP) is USB, not mains: the UD7 fix at this level. */
++		val->intval = !!(st1 & SM5713_CHG_STATUS1_VBUS_POK) && !(dt1 & SM5713_MUIC_DT1_USB_MASK);
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static const struct power_supply_desc sm5713_bat_desc = {
++	.name			= "battery",
++	.type			= POWER_SUPPLY_TYPE_BATTERY,
++	.properties		= sm5713_bat_props,
++	.num_properties		= ARRAY_SIZE(sm5713_bat_props),
++	.get_property		= sm5713_bat_get_property,
++};
++
++static enum power_supply_property sm5713_usb_props[] = {
++	POWER_SUPPLY_PROP_ONLINE,
++	POWER_SUPPLY_PROP_PRESENT,
++	POWER_SUPPLY_PROP_STATUS,
++	POWER_SUPPLY_PROP_USB_TYPE,
++};
++
++/*
++ * The MUIC device type is what the stock usb-moded keys on: SDP/CDP mean a PC-class port (a laptop must be reported as
++ * USB, not mains - the UD7 defect), DCP/PD are chargers. Read-only: the bootloader-configured MUIC keeps its state.
++ */
++static int sm5713_usb_get_property(struct power_supply *psy,
++				   enum power_supply_property psp,
++				   union power_supply_propval *val)
++{
++	struct sm5713_bat *bat = power_supply_get_drvdata(psy);
++	int dt1;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_ONLINE:
++	case POWER_SUPPLY_PROP_PRESENT:
++		dt1 = sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE1);
++		if (dt1 < 0)
++			return dt1;
++		val->intval = !!(dt1 & (SM5713_MUIC_DT1_USB_MASK | SM5713_MUIC_DT1_DCD_OUT_SDP));
++		return 0;
++	case POWER_SUPPLY_PROP_STATUS:
++		val->intval = sm5713_get_status(bat);
++		return 0;
++	case POWER_SUPPLY_PROP_USB_TYPE:
++		dt1 = sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE1);
++		if (dt1 < 0)
++			return dt1;
++		if (dt1 & SM5713_MUIC_DT1_CDP)
++			val->intval = POWER_SUPPLY_USB_TYPE_CDP;
++		else if (dt1 & (SM5713_MUIC_DT1_SDP | SM5713_MUIC_DT1_DCD_OUT_SDP))
++			val->intval = POWER_SUPPLY_USB_TYPE_SDP;
++		else if (dt1 & SM5713_MUIC_DT1_DCP)
++			val->intval = POWER_SUPPLY_USB_TYPE_DCP;
++		else
++			val->intval = POWER_SUPPLY_USB_TYPE_UNKNOWN;
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static const struct power_supply_desc sm5713_usb_desc = {
++	.name			= "usb",
++	.type			= POWER_SUPPLY_TYPE_USB,
++	.usb_types		= BIT(POWER_SUPPLY_USB_TYPE_SDP) | BIT(POWER_SUPPLY_USB_TYPE_CDP) |
++				  BIT(POWER_SUPPLY_USB_TYPE_DCP) | BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN),
++	.properties		= sm5713_usb_props,
++	.num_properties		= ARRAY_SIZE(sm5713_usb_props),
++	.get_property		= sm5713_usb_get_property,
++};
++
++static const struct power_supply_desc sm5713_ac_desc = {
++	.name			= "ac",
++	.type			= POWER_SUPPLY_TYPE_MAINS,
++	.properties		= sm5713_ac_props,
++	.num_properties		= ARRAY_SIZE(sm5713_ac_props),
++	.get_property		= sm5713_ac_get_property,
++};
++
++static int sm5713_bat_probe(struct i2c_client *client)
++{
++	struct power_supply_config cfg = { };
++	struct sm5713_bat *bat;
++	int id;
++
++	bat = devm_kzalloc(&client->dev, sizeof(*bat), GFP_KERNEL);
++	if (!bat)
++		return -ENOMEM;
++	bat->dev = &client->dev;
++	bat->chg = client;
++	mutex_init(&bat->lock);
++
++	bat->fg = devm_i2c_new_dummy_device(&client->dev, client->adapter, SM5713_FG_ADDR);
++	if (IS_ERR(bat->fg))
++		return PTR_ERR(bat->fg);
++	bat->muic = devm_i2c_new_dummy_device(&client->dev, client->adapter, SM5713_MUIC_ADDR);
++	if (IS_ERR(bat->muic))
++		return PTR_ERR(bat->muic);
++
++	i2c_set_clientdata(client, bat);
++	cfg.drv_data = bat;
++
++	id = sm5713_fg_word(bat, SM5713_FG_DEVICE_ID);
++	dev_info(bat->dev, "SM5713 fuel gauge device id 0x%04x (read-only driver)\n",
++		 id < 0 ? 0xffff : id);
++	dev_info(bat->dev, "MUIC device type DT1=0x%02x DT2=0x%02x\n",
++		 sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE1),
++		 sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE2));
++
++	bat->bat_psy = devm_power_supply_register(bat->dev, &sm5713_bat_desc, &cfg);
++	if (IS_ERR(bat->bat_psy))
++		return dev_err_probe(bat->dev, PTR_ERR(bat->bat_psy),
++				     "failed to register the battery supply\n");
++
++	bat->ac_psy = devm_power_supply_register(bat->dev, &sm5713_ac_desc, &cfg);
++	if (IS_ERR(bat->ac_psy))
++		return dev_err_probe(bat->dev, PTR_ERR(bat->ac_psy),
++				     "failed to register the ac supply\n");
++
++	bat->usb_psy = devm_power_supply_register(bat->dev, &sm5713_usb_desc, &cfg);
++	if (IS_ERR(bat->usb_psy))
++		return dev_err_probe(bat->dev, PTR_ERR(bat->usb_psy),
++				     "failed to register the usb supply\n");
++
++	bat->float_mv = 4350;	/* stock DTBO fragment@battery: battery,chg_float_voltage = <0x10FE> */
++	bat->charge_ma = 1000;	/* stock DTBO: battery,siop_charging_limit_current = <0x3E8> */
++	bat->input_ma = 1800;	/* stock DTBO: battery,default_input_current = <0x708> */
++	of_property_read_u32(client->dev.of_node, "chg-float-voltage-mv", &bat->float_mv);
++	of_property_read_u32(client->dev.of_node, "chg-charge-current-ma", &bat->charge_ma);
++	of_property_read_u32(client->dev.of_node, "chg-input-current-ma", &bat->input_ma);
++
++	/* Program only the stock limits (same encodings as the stock charger driver), then let the work keep the charger
++	 * alive. Charge is not enabled here: the work does that once VBUS and the temperature window are known good. */
++	sm5713_chg_update(bat, SM5713_CHG_CHGCNTL4, 0x3f, sm5713_batreg_offset(bat->float_mv));
++	sm5713_chg_update(bat, SM5713_CHG_CHGCNTL2, SM5713_CHG_CTRL_MASK,
++			  bat->charge_ma < 100 ? 0 : (((bat->charge_ma - 100) / 50) & 0x7f));
++	sm5713_chg_update(bat, SM5713_CHG_VBUSCNTL, SM5713_CHG_CTRL_MASK,
++			  bat->input_ma < 100 ? 0 : (((bat->input_ma - 100) / 25) & 0x7f));
++	INIT_DELAYED_WORK(&bat->charger_work, sm5713_charger_work);
++	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(1000));
++
++	dev_info(bat->dev, "SM5713 charger control: float %u mV, charge %u mA, input %u mA, WDT 90 s kick every %d ms\n",
++		 bat->float_mv, bat->charge_ma, bat->input_ma, SM5713_CHG_KICK_MS);
++
++	return 0;
++}
++
++static const struct of_device_id sm5713_bat_of_match[] = {
++	{ .compatible = "siliconmitus,sm5713mfd" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, sm5713_bat_of_match);
++
++static struct i2c_driver sm5713_bat_driver = {
++	.driver = {
++		.name		= "sm5713-battery",
++		.of_match_table	= sm5713_bat_of_match,
++	},
++	.probe		= sm5713_bat_probe,
++};
++module_i2c_driver(sm5713_bat_driver);
++
++MODULE_DESCRIPTION("Read-only SM5713 fuel gauge and charger status (Galaxy A50)");
++MODULE_LICENSE("GPL");

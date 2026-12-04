@@ -1,0 +1,87 @@
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 8d6eb699c..bf05b2409 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -288,6 +288,24 @@ &i2c_1 {
+ 	clock-names = "i2c";
+ 	samsung,i2c-max-bus-freq = <400000>;
+ 	status = "okay";
++
++	/*
++	 * M12.4: SM5713 charger/MFD at 0x49 with its fuel gauge at 0x71 on the same adapter (the stock DTBO has
++	 * sm5713@49 here too). Read-only reporting first: the charger write path, the IRQ domain (gpa2) and the
++	 * wakeup source are added with the MFD split and a later, owner-approved step.
++	 */
++	sm5713: pmic@49 {
++		compatible = "siliconmitus,sm5713mfd";
++		reg = <0x49>;
++		/*
++		 * M12.4 charger control, stock DTBO values only (fragment@battery):
++		 * chg_float_voltage = <0x10FE> = 4350 mV, siop_charging_limit_current = <0x3E8> = 1000 mA,
++		 * default_input_current = <0x708> = 1800 mA. The full sec_battery state machine is not reimplemented.
++		 */
++		chg-float-voltage-mv = <4350>;
++		chg-charge-current-ma = <1000>;
++		chg-input-current-ma = <1800>;
++	};
+ };
+ 
+ &i2c_3 {
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 3866096e0..812e2fdab 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -105,6 +105,32 @@ cpu7: cpu@103 {
+ 	/* S:387-392 - SMC conduit, explicit SMC64 function IDs (PSCI version
+ 	 * not verified, so not claiming arm,psci-0.2).
+ 	 */
++	/*
++	 * M12.7a: the stock A50 cpupm modes (decompiled from the stock dt.img). Only the
++	 * cluster-1 (Cortex-A73) power mode is enterable: cpd_cl0 has no entry-allowed list,
++	 * which Samsung's cpupm treats as disabled (the boot cluster stays on). The
++	 * system-idle (sicd) mode is deliberately absent: it needs the ACPM handshake,
++	 * which is not ported, and the placeholder returns -EOPNOTSUPP.
++	 */
++	cpupm {
++		cpd_cl0 {
++			device_type = "cpupm";
++			target-residency = <10000>;
++			psci-index = <0x80>;
++			type = <0>;
++			siblings = "0-3";
++		};
++
++		cpd_cl1 {
++			device_type = "cpupm";
++			target-residency = <3000>;
++			psci-index = <0x80>;
++			type = <0>;
++			siblings = "4-7";
++			entry-allowed = "4-7";
++		};
++	};
++
+ 	psci {
+ 		compatible = "arm,psci";
+ 		method = "smc";
+diff --git a/arch/arm64/configs/a50_firstlight_defconfig b/arch/arm64/configs/a50_firstlight_defconfig
+index fdeaf30a7..97ac2577d 100644
+--- a/arch/arm64/configs/a50_firstlight_defconfig
++++ b/arch/arm64/configs/a50_firstlight_defconfig
+@@ -57,7 +57,7 @@ CONFIG_ARCH_EXYNOS=y
+ # CONFIG_ARM64_POE is not set
+ # CONFIG_ARM64_GCS is not set
+ # CONFIG_ARM64_SVE is not set
+-CONFIG_CMDLINE="console=tty0 loglevel=7 ignore_loglevel firmware_class.path=/vendor/firmware,/vendor/etc/wifi"
++CONFIG_CMDLINE="console=tty0 loglevel=7 ignore_loglevel"
+ CONFIG_CMDLINE_EXTEND=y
+ # CONFIG_EFI is not set
+ # CONFIG_SUSPEND is not set
+@@ -140,7 +140,6 @@ CONFIG_INPUT_KEYBOARD=y
+ CONFIG_KEYBOARD_GPIO=y
+ CONFIG_LEDS_GPIO=y
+ CONFIG_LEDS_TRIGGER_TRANSIENT=y
+-CONFIG_SCSC_CORE=y
+ # ABOX IPC queue sleeps usleep_range(10, 100) between messages; without high-resolution timers each
+ # sleep lasts a full tick (4 ms at HZ=250), delaying the audio DSP by tens of ms (stock and GKI: y).
+ CONFIG_HIGH_RES_TIMERS=y
