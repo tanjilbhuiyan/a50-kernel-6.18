@@ -300,9 +300,16 @@ upstream `cpuidle-psci` (hang), raw state index (31k rejections/s), translation 
 9610 CMU/CAL tables), `exynos-pm.c`/`exynos-powermode.c` and the ACPM client (DVFS/powermode handshake, `CON_REQ`).
 Entry point `log/2026-12-03-m12.7-suspend-scoping.md`.
 Tickets (2026-12-05): M13.1 contract + stock idle/suspend baseline; M13.2 s2idle suspend/resume now (6.18 already offers
-`mem_sleep=[s2idle]`), RTC wake, PMU binding; M13.3 PMUCAL + ACPM power-mode client (inert); M13.4 CMU-CAL alongside
-the CCF clocks (ADR); M13.5 deep idle C2/C3; M13.6 deep system suspend (`mem`) + wake sources; M13.7 device resume +
-call/SMS wake; M13.8 automatic suspend, screen-off drain vs stock, M13 DoD.
+`mem_sleep=[s2idle]`), RTC wake, PMU binding; M13.3 CPU power sequences in mainline `exynos-pmu` (gs101 model: upstream
+`cpuidle-psci` + a CPU-PM notifier; inert); M13.4 route ADR (mainline model vs the downstream cpupm/PMUCAL port);
+M13.5 deep idle C2/C3; M13.6 deep system suspend (`mem`) + wake sources; M13.7 device resume + call/SMS wake; M13.8
+automatic suspend, screen-off drain vs stock, M13 DoD.
+Route note (2026-12-05, owner goal "mainline-bound base"): mainline 6.18 `exynos-pmu.c` already supports gs101 idle and
+hotplug with standard PSCI plus PMU writes from a CPU-PM notifier; stock 9610 has the same shape (PSCI `cpu_suspend`
+from `cpuidle-exynos64.c` and `exynos_pm_enter`, PMU sequences from `exynos-cpupm`). The 9610 CPU sequences are small
+(`pmucal_cpu_exynos9610.h`, 226 lines); the system sleep sequences are data (`pmucal_system_exynos9610.h`). The ~10k-line
+CMU-CAL is a clock framework and is not expected to be needed. Default route: mainline model; the M12.7 port is the
+fallback.
 
 Plan change (2026-12-05, owner decision): **parity with stock 4.14 is required** — "this new kernel must be equal or
 better than 4.14, so all features must work equally or better". The former M14 stretch list (camera, MFC, sensors,

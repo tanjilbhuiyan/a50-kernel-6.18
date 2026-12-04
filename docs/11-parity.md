@@ -72,3 +72,11 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | Fingerprint (ET713) | broken on stock too (UD5); non-goal (`00-goal.md`) |
 | MST, FM radio, HDCP, VIPX/NPU, Knox/TZ debug | not used by stock Ubuntu Touch; non-goals |
 | G2D | not needed for the measured single-layer path (`reference/m74-g2d/decision.md`); reopen only if a parity test needs it |
+
+## E. How each gap is closed (mainline-first)
+
+Each gap ticket carries a "Mainline route (check first)" section; the per-area mainline status lives in the tracker in
+`12-engineering-practices.md` §4. Summary: idle/suspend → mainline `exynos-pmu` model + `cpuidle-psci` (M13.3/M13.4
+ADR); DVFS → ACPM DVFS clocks + OPP + `cpufreq-dt`/`exynos-bus` (M14); microSD → `dw_mmc-exynos`; headset → `rt5665`;
+flash → LED-class-flash; NFC → check `s3fwrn5`; GNSS → `drivers/gnss`; MFC → check `s5p-mfc`; SCSC, ABOX, modem, CHUB,
+display, Mali and camera stay downstream (vendor-blob ABI or no mainline framework) and are marked so.

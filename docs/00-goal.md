@@ -51,10 +51,28 @@ In scope:
 
 Out of scope (non-goals):
 - Changing or replacing vendor blobs (GPU, audio, camera, RIL libraries).
-- Upstreaming to mainline (desirable later; not a gate).
+- Upstreaming to mainline as a project gate (it is the long-term direction, see "Design principles").
 - Samsung Knox/TrustZone/debug features (tzdev, mobicore, argos, abc, nad,
   debug-snapshot, sec_debug) unless a DoD item proves it needs them.
 - Fingerprint, MST, FM radio, TV tuners, VIPX/NPU, HDCP.
 - Pure-mainline (no Android blobs) operation. Panfrost is noted as a future
   path in `ADR-0002`, not a goal here.
 - Android ROMs (the Evolution X experiment is finished).
+
+## Design principles (owner, 2026-12-05)
+
+"We must make this kernel better than original. This will be a base for future, as we will continuously work on it and
+eventually go mainline."
+
+1. **Better than stock.** Every feature that works on 4.14 works equally or better (S11, `11-parity.md`); where 6.18 can
+   do better (USB modes, microphone, 5 GHz, fault containment), it does.
+2. **Mainline shape first.** Before porting Samsung code, look at how mainline handles the same block on a related
+   Exynos SoC (gs101, exynos850, exynos990, exynosautov9) and use that framework (CCF, regmap/syscon, genpd, OPP,
+   cpufreq-dt, devfreq, cpuidle-psci, IIO, V4L2, LED class, GNSS, remoteproc). A downstream port needs a named reason
+   (vendor-blob ABI, no mainline framework) and is marked downstream in the mainline tracker.
+3. **Upstreamable patches.** One logical change per commit, mainline commit style, YAML DT bindings, `checkpatch` and
+   `dtbs_check` clean, no test hooks or debug prints in the clean branch.
+4. **A base that stays current.** The clean branch rebases onto newer ACK/LTS at milestone boundaries; the reproduction
+   profile keeps every build re-creatable.
+
+How these are applied day to day: `docs/12-engineering-practices.md`.

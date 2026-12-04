@@ -89,8 +89,8 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M12.10 | Wi-Fi regression: `wlan0` stays down on the M12 images (S4) | yes | M12.9 R | todo |
 | M13.1 | Power-management contract and stock idle/suspend baseline | yes (read-only) | M12 | todo |
 | M13.2 | Suspend-to-idle (s2idle) cycles, RTC wake and PMU binding | yes | M13.1 | todo |
-| M13.3 | PMUCAL core, 9610 sequences and the ACPM power-mode client (inert) | build no / test yes | M13.1, M13.2 | todo |
-| M13.4 | CMU-CAL alongside the CCF clock drivers (ADR) | build no / test yes | M13.3 | todo |
+| M13.3 | CPU power sequences in mainline `exynos-pmu` (gs101 model, inert) | build no / test yes | M13.1, M13.2 | todo |
+| M13.4 | ADR: idle/suspend route (mainline model vs downstream cpupm/PMUCAL) | no | M13.1, M13.3 | todo |
 | M13.5 | Deep idle: C2 and C3 | yes | M13.3, M13.4 | todo |
 | M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | todo |
 | M13.7 | Device resume and call/SMS wake | yes | M13.6 | todo |
