@@ -1,0 +1,29 @@
+M127G_START uptime=37 kernel=6.18.33-a50-diag+
+M127G_STATE driver=exynos_idle gov=ladder
+  cpu0 state1: name=cpu-sleep-0 usage=0 rejected=2220196 time=0
+M127G_DMESG
+    [   47.306761] dbus-daemon[1400]: [system] Rejected send message, 2 matched rules; type="method_call", sender=":1.104" (uid=32011 pid=3133 comm="lomiri --mode=full-greeter" label="unconfined") interface="com.lomiri.SystemCompositor.Input" member="setTouchpadDoubleClickSpeed" error name="(unset)" requested_reply="0" destination="com.lomiri.SystemCompositor.Input" (uid=0 pid=1997 comm="lomiri-system-compositor --enable-num-framebuffers" label="unconfined")
+    [   51.187391] tfa_run_speaker_boost: tfa_set_calibration_values
+    [   51.187929] tfa_set_calibration_values: devcount=1
+    [   51.187934] tfa_set_calibration_values: [0] MTPEX=1
+    [   51.188504] tfa_set_calibration_values: calibration data loaded from MTP
+    [   61.187178] A50M64: A50M64: EFS, SEC_EFS, CPEFS and physical cache mounts skipped
+    [   61.924959] A50STATUS: CMD systemctl show multi-user.target graphical.target -p Id -p ActiveState -p SubState -p Job
+    [   61.958425] A50STATUS: Id=graphical.target
+M127G_SYSTEM systemd=running failed=0
+M127G_WINDOW
+T=90 i=69000 u1=0 r1=2230038 t1=0 u0=3
+T=100 i=62000 u1=0 r1=2531871 t1=0 u0=3
+T=110 i=65000 u1=0 r1=2833414 t1=0 u0=3
+T=120 i=49000 u1=0 r1=3139067 t1=0 u0=3
+T=131 i=58000 u1=0 r1=3444463 t1=0 u0=3
+T=141 i=57000 u1=0 r1=3756305 t1=0 u0=3
+T=151 i=64000 u1=0 r1=4072473 t1=0 u0=3
+T=161 i=50000 u1=0 r1=4375375 t1=0 u0=3
+T=171 i=50000 u1=0 r1=4650969 t1=0 u0=3
+M127G_END
+T=181 i=42000 u1=0 r1=4947665 t1=0 u0=3
+  cpu0 state1: usage=0 rejected=4948524 time=0
+M127G_PROBE touch_irq=%s frames=%s udc=%s wlan=%s 1 1102 configured down
+faults=0
+M127G_DONE uptime=181
