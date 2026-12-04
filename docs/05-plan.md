@@ -163,7 +163,7 @@ PulseAudio readiness but disproves the proposed handler-on-PulseAudio explanatio
 under investigation. Overlay removed in M10. ADR-0005 and its I2 correction.
 Plan change (2026-11-18, owner approved Option A): M7.5 I4 tests a per-boot read-only placeholder over
 `libgsthybris.so`, because GStreamer's per-boot plugin scan stalls in Android OMX codec discovery (M7.5 I3) and blocks
-the telephony handler and Lomiri. Removed when MFC/OMX works (M13). ADR-0006, accepted on I4 (handler and Lomiri ready, systemd running).
+the telephony handler and Lomiri. Removed when MFC/OMX works (M14). ADR-0006, accepted on I4 (handler and Lomiri ready, systemd running).
 
 ## M8 — Input: touch, keys, hall, vibrator
 DoD: S3.
@@ -239,9 +239,10 @@ Split proposed: M12.7a (cpupm + idle states, idle power), M12.7b (exynos-pm/ACPM
 See log/2026-12-03-m12.7-suspend-scoping.md.
 
 ## M12 — Power: battery/charger, suspend, devfreq, USB modes
-DoD: S5, S9; 10 suspend/resume cycles; charge state correct. The runtime masks of `repowerd.service`,
-`a50-enable-autosuspend.service` and `sleep.target` are removed with automatic suspend working, and
-no `systemd.mask=` remains in the built-in command line. CMU_PERI is registered (validated mode) and the ADR-0007 fixed
+DoD: S5, and the S9 parts that do not need system suspend (charge state correct, battery level correct). The runtime
+mask of `repowerd.service` is removed (blanking through repowerd); `a50-enable-autosuspend.service` and `sleep.target`
+stay masked until M13, because system suspend and the C2/C3 idle states need the Exynos power-management port (plan
+change 2026-12-05, owner decision: see **M13**). CMU_PERI is registered (validated mode) and the ADR-0007 fixed
 PERI clocks are replaced by real clocks. CMU_CMGP is registered (validated mode) and the ADR-0010 fixed HSI2C3
 clocks are replaced by real clocks. The touch controller is powered down while the panel is blanked and resumes on
 unblank, and its start-up empty-interrupt storm is handled (or measured to match stock).
@@ -269,7 +270,32 @@ M12.4 battery/charger/fuel gauge; M12.5 USB-C role and USB modes (S5, re-enumera
 touch, hall); M12.7 system suspend and automatic suspend; M12.8 CPU DVFS/devfreq (disposition allowed, not a DoD line);
 M12.9 integration, memory review and DoD. Wi-Fi power-save tuning stays outside M12 unless the plan is changed.
 
-## M13 — Stretch: camera, MFC, sensors, GNSS, Waydroid
+Plan change (2026-12-05, owner decision): **system suspend and the C2/C3 deep idle states move out of M12** into the
+new M13. M12.7 built the prerequisite driver stack (cpupm 997 lines, the exynos64 cpuidle driver and the minimal A50
+PMUCAL core sequences are in the tree and inert) and characterised three entry strategies, all failing: upstream
+`cpuidle-psci` hangs; the raw state index is rejected ~31k times/s; the correct PSCI translation plus per-core PMU writes
+locks the SoC up. The missing piece is Samsung's PMU/CAL stack (~10k lines plus ACPM), a milestone of its own. This is a
+documented M12 limit: the phone is stable and functional without suspend/deep idle, with a higher screen-off drain.
+Entry point `log/2026-12-03-m12.7-suspend-scoping.md`.
+
+## M13 — Exynos power management: PMUCAL/CMU-CAL, cpupm, exynos-pm/ACPM (suspend + deep idle)
+Why: S9 requires **10 suspend/resume cycles** and the phone must not drain the battery at screen-off; both need the
+Exynos CPU power modes (C2/C3) and PSCI system suspend. 6.18 carries no Exynos CPU-PM or system-suspend driver, the PSCI
+node is v0.1 (no `SYSTEM_SUSPEND`) and the firmware is v0.1 too, so `mem` cannot be offered at all today.
+DoD: 10 consecutive manual suspend/resume cycles with a recorded wake reason each; an incoming call and an SMS wake the
+phone; automatic suspend with `a50-enable-autosuspend.service` and `sleep.target` unmasked and no `systemd.mask=` in the
+built-in command line; C2/C3 idle evidenced by the cpuidle state usage/residency and a screen-off current close to
+stock; display, touch, keys, UFS, USB, Wi-Fi, Bluetooth, audio (R13 containment in place) and the modem (call/SMS still
+arrive) survive resume; no regression; stock restore verified.
+Progress (M12.7 work, parked here): `drivers/soc/samsung/exynos-cpupm.c` (997 lines, adapted), the exynos64 cpuidle
+driver (with the index -> DT `arm,psci-suspend-param` translation), the minimal A50 PMUCAL core/cluster sequences
+(`exynos9610-cal-cpu.c`) and the DT `cpupm` node are in the tree and inert. Three entry strategies were tested:
+upstream `cpuidle-psci` (hang), raw state index (31k rejections/s), translation + per-core PMU writes (SoC lockup:
+`s3c-i2c`/UFS timeouts then a hard lockup before userspace). Remaining: Samsung's PMUCAL/CMU-CAL stack (~10k lines of
+9610 CMU/CAL tables), `exynos-pm.c`/`exynos-powermode.c` and the ACPM client (DVFS/powermode handshake, `CON_REQ`).
+Entry point `log/2026-12-03-m12.7-suspend-scoping.md`; tickets: M12.7 (parked) + new M13 tickets to be written.
+
+## M14 — Stretch: camera, MFC, sensors, GNSS, Waydroid
 MFC: the ADR-0006 `libgsthybris.so` placeholder is removed once `vendor.media.omx` stays running.
 DoD per item, optional.
 

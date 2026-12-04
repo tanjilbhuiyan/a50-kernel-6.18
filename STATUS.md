@@ -170,7 +170,7 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
 - **Open items:**
   - **A2DP regression re-check** deferred by the owner. C7 is ready: `tools/m10/run_m104c7.sh <stock-ip>`, needs
     the speaker in pairing mode from ~150 s.
-  - Camera provider crash in `libexynoscamera3` (M13). ADR-0006 placeholder can go once media.omx is proven (M13).
+  - Camera provider crash in `libexynoscamera3` (M14). ADR-0006 placeholder can go once media.omx is proven (M14).
   - DSP and CPU DVFS (M12). Headset jack detection not ported. `abox_dump`/hwdep nodes left out.
 - **Phone:** stock, verified after C6 (pre-flight passed, fsck clean, calibration matches, Bluetooth off). Home Wi-Fi
   192.168.0.171 (office 192.168.180.35). **No test active.**
@@ -229,7 +229,7 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   under erratum 858921), libc++ `system_error` loop, stack exhaustion. Cause: `CONFIG_COMPAT_32BIT_TIME` unset since
   M2.2. **C4** (`CONFIG_COMPAT_32BIT_TIME=y`): audio HAL, CAS, DRM, media.omx,
   camera_service run; audio HAL registers IDevicesFactory; 0 signal-11 restarts (camera provider still crashes in
-  libexynoscamera3, M13). **C5:** overlay unmounted at runtime, PulseAudio loads module-droid-discover
+  libexynoscamera3, M14). **C5:** overlay unmounted at runtime, PulseAudio loads module-droid-discover
   (droid_card.primary, sink.primary-out, source.primary-in); the HAL drives RDMA7/WDMA3/WDMA4+RDMA0 itself; TFA
   cold-starts with the preserved calibration; **paplay heard by the owner**. parecord failed (collector dir
   permission). **C6** (I6 runtime, ADR-0005 hook removed; ADR-0005 retired): multi-user
@@ -693,7 +693,7 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
 - **Next action:** the ten-minute UI soak on the I4 image (M7.5 acceptance 2): needs a longer timed-dump window than
   420 s, renderer evidence (Lomiri's GL renderer line, DMA counters), fence/memory sampling, and the M6
   allocator/ION/storage/USB regression checks. Owner says "present, flash <name>" before each flash.
-- **Gaps:** `gst-inspect-1.0` is absent on the rootfs; touch is M8; no audio (M10) or hardware codecs (M13).
+- **Gaps:** `gst-inspect-1.0` is absent on the rootfs; touch is M8; no audio (M10) or hardware codecs (M14).
 
 ## Earlier handoff (I2/I3; superseded)
 - **Active ticket:** M7.5 remains open; no ten-minute soak or stable normal session yet. **I2 committed as 2fe93af**

@@ -51,7 +51,7 @@ TV tuners). Only the drivers below matter.
 | Wi-Fi + BT | SCSC `misc/samsung/scsc*`, `net/wireless/scsc` | C (93.5 k lines in net/wireless + core) | forward-port SCSC | M9 |
 | Audio | ABOX `sound/soc/samsung/abox/*` (27 nodes), `codecs/tfa9872` | C | forward-port ABOX + TFA9872 | M10 |
 | Modem + GNSS IPC | `misc/modem_v1`, `mcu_ipc`, `shm_ipc`, `gnss_if` | C | forward-port | M11 |
-| Camera | fimc-is2 (4 sensors: 2x5, 4ha, gc5035, imx576; actuator dw9808; eeprom; flash) | C (very large) | stretch only | M13 |
-| MFC video codec | `media/platform/exynos/mfc` | C (mainline s5p-mfc for older IP) | stretch | M13 |
-| Sensor hub | `staging/nanohub/chub.c`, `sensorhub/tc3xxk.c` | C | stretch | M13 |
+| Camera | fimc-is2 (4 sensors: 2x5, 4ha, gc5035, imx576; actuator dw9808; eeprom; flash) | C (very large) | stretch only | M14 |
+| MFC video codec | `media/platform/exynos/mfc` | C (mainline s5p-mfc for older IP) | stretch | M14 |
+| Sensor hub | `staging/nanohub/chub.c`, `sensorhub/tc3xxk.c` | C | stretch | M14 |
 | Drop (not needed) | debug-snapshot, coresight, itmon, seclog, bcm_dbg, argos, abc_hub, nad, mst, tzdev, mobicore, fm radio, vipx, diskcipher/FMP, gud | — | do not port | — |

@@ -4,7 +4,7 @@ Recorded 2026-11-19 by the UT-image session. These are hard blockers and open
 defects of the **Ubuntu Touch side** of the A50 port (userspace, packaging,
 distribution, upstream platform). Several of them exist only because of
 kernel 4.14, so the 6.18 kernel resolves them. Others are kernel-independent
-and must be worked after (or beside) M0–M13. `10-after-kernel-plan.md` orders
+and must be worked after (or beside) M0–M14. `10-after-kernel-plan.md` orders
 the work.
 
 Sources:
