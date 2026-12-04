@@ -1,0 +1,102 @@
+wakelock=held
+M131_START uptime=128 kernel=4.14.194 - Mint-user 1763150940
+M131_DISPLAY 14 bl_power=0
+M131_DRIVER current=exynos_idle gov=menu
+M131_STATEDEF cpu0 state0 name=WFI desc=c1 latency=1 residency=1
+M131_STATEDEF cpu0 state1 name=bootcl-cpu-slee desc=c2 latency=125 residency=750
+M131_STATEDEF cpu4 state0 name=WFI desc=c1 latency=1 residency=1
+M131_STATEDEF cpu4 state1 name=nobootcl-cpu-sl desc=c2 latency=105 residency=2000
+M131_CLOCKEVENT clockevent0=mct_tick0 clockevent1=mct_tick1 clockevent2=mct_tick2 clockevent3=mct_tick3 clockevent4=mct_tick4 clockevent5=mct_tick5 clockevent6=mct_tick6 clockevent7=mct_tick7 
+M131_BROADCAST mct-comp
+M131_CLOCKSOURCE arch_sys_counter
+M131_CPUPM cpd_cl1 sicd 
+    cpd_cl1: enabled 
+    sicd: enabled 
+M131_SUSPEND_STATS
+    success=
+    fail=
+    failed_suspend=
+    last_failed_dev=
+    last_failed_errno=
+M131_BEFORE uptime=129 current_now=0
+cpu0 state0 name=WFI usage=509619 time=16362970 disable=0
+cpu0 state1 name=bootcl-cpu-slee usage=133146 time=70806612 disable=0
+cpu1 state0 name=WFI usage=10892 time=3050605 disable=0
+cpu1 state1 name=bootcl-cpu-slee usage=14158 time=114289941 disable=0
+cpu2 state0 name=WFI usage=10354 time=2975798 disable=0
+cpu2 state1 name=bootcl-cpu-slee usage=13016 time=115477649 disable=0
+cpu3 state0 name=WFI usage=11310 time=3167604 disable=0
+cpu3 state1 name=bootcl-cpu-slee usage=13488 time=115629487 disable=0
+cpu4 state0 name=WFI usage=80810 time=14606809 disable=0
+cpu4 state1 name=nobootcl-cpu-sl usage=25675 time=87357833 disable=0
+cpu5 state0 name=WFI usage=68772 time=12396932 disable=0
+cpu5 state1 name=nobootcl-cpu-sl usage=29509 time=89961634 disable=0
+cpu6 state0 name=WFI usage=58503 time=11400282 disable=0
+cpu6 state1 name=nobootcl-cpu-sl usage=28922 time=91205782 disable=0
+cpu7 state0 name=WFI usage=67902 time=12351117 disable=0
+cpu7 state1 name=nobootcl-cpu-sl usage=29833 time=90860730 disable=0
+    IRQ_BEFORE   4:          0          0          0          0          0          0          0          0     GIC-0  27 Level     arch_timer
+    IRQ_BEFORE   6:          0          0          0          0          0          0          0          0     GIC-0 266 Edge      mct_comp_irq
+    IRQ_BEFORE   7:      14538          0          0          0          0          0          0          0     GIC-0 270 Edge      mct_tick0
+    IRQ_BEFORE   8:          0       5750          0          0          0          0          0          0     GIC-0 271 Edge      mct_tick1
+    IRQ_BEFORE   9:          0          0       5549          0          0          0          0          0     GIC-0 272 Edge      mct_tick2
+    IRQ_BEFORE  10:          0          0          0       5694          0          0          0          0     GIC-0 273 Edge      mct_tick3
+    IRQ_BEFORE  11:          0          0          0          0      16372          0          0          0     GIC-0 274 Edge      mct_tick4
+    IRQ_BEFORE  12:          0          0          0          0          0      15209          0          0     GIC-0 275 Edge      mct_tick5
+    IRQ_BEFORE  13:          0          0          0          0          0          0      14155          0     GIC-0 276 Edge      mct_tick6
+    IRQ_BEFORE  14:          0          0          0          0          0          0          0      14368     GIC-0 277 Edge      mct_tick7
+    IRQ_BEFORE IPI0:     39343      32985      30908      31735     177793     117598     102133     111998       Rescheduling interrupts
+    IRQ_BEFORE IPI1:      1040       1422       1326       1614       4768       4208       4916       3777       Function call interrupts
+    IRQ_BEFORE IPI2:         0          0          0          0          0          0          0          0       CPU stop interrupts
+    IRQ_BEFORE IPI3:         0          0          0          0          0          0          0          0       CPU stop (for crash dump) interrupts
+    IRQ_BEFORE IPI4:         0          0          0          0          0          0          0          0       Timer broadcast interrupts
+    IRQ_BEFORE IPI5:       982        533        514        422       1142        890        789        771       IRQ work interrupts
+    IRQ_BEFORE IPI6:         0          0          0          0          0          0          0          0       CPU wake-up interrupts
+M131_AFTER uptime=280 current_now=0
+cpu0 state0 name=WFI usage=510557 time=16565557 disable=0
+cpu0 state1 name=bootcl-cpu-slee usage=155406 time=209708034 disable=0
+cpu1 state0 name=WFI usage=11108 time=3145852 disable=0
+cpu1 state1 name=bootcl-cpu-slee usage=25136 time=256070981 disable=0
+cpu2 state0 name=WFI usage=10563 time=3085471 disable=0
+cpu2 state1 name=bootcl-cpu-slee usage=23967 time=257659609 disable=0
+cpu3 state0 name=WFI usage=11663 time=3319574 disable=0
+cpu3 state1 name=bootcl-cpu-slee usage=24079 time=258027734 disable=0
+cpu4 state0 name=WFI usage=80935 time=14741686 disable=0
+cpu4 state1 name=nobootcl-cpu-sl usage=31257 time=233091778 disable=0
+cpu5 state0 name=WFI usage=68802 time=12426850 disable=0
+cpu5 state1 name=nobootcl-cpu-sl usage=33256 time=237108057 disable=0
+cpu6 state0 name=WFI usage=58530 time=11412498 disable=0
+cpu6 state1 name=nobootcl-cpu-sl usage=30554 time=240686044 disable=0
+cpu7 state0 name=WFI usage=67936 time=12376832 disable=0
+cpu7 state1 name=nobootcl-cpu-sl usage=30140 time=241732828 disable=0
+    IRQ_AFTER   4:          0          0          0          0          0          0          0          0     GIC-0  27 Level     arch_timer
+    IRQ_AFTER   6:          0          0          0          0          0          0          0          0     GIC-0 266 Edge      mct_comp_irq
+    IRQ_AFTER   7:      17731          0          0          0          0          0          0          0     GIC-0 270 Edge      mct_tick0
+    IRQ_AFTER   8:          0       8663          0          0          0          0          0          0     GIC-0 271 Edge      mct_tick1
+    IRQ_AFTER   9:          0          0       7958          0          0          0          0          0     GIC-0 272 Edge      mct_tick2
+    IRQ_AFTER  10:          0          0          0       8267          0          0          0          0     GIC-0 273 Edge      mct_tick3
+    IRQ_AFTER  11:          0          0          0          0      18775          0          0          0     GIC-0 274 Edge      mct_tick4
+    IRQ_AFTER  12:          0          0          0          0          0      16108          0          0     GIC-0 275 Edge      mct_tick5
+    IRQ_AFTER  13:          0          0          0          0          0          0      14358          0     GIC-0 276 Edge      mct_tick6
+    IRQ_AFTER  14:          0          0          0          0          0          0          0      14451     GIC-0 277 Edge      mct_tick7
+    IRQ_AFTER IPI0:     50317      43798      41635      42404     182112     121284     103795     112385       Rescheduling interrupts
+    IRQ_AFTER IPI1:      1040       1422       1326       1614       4768       4208       4916       3777       Function call interrupts
+    IRQ_AFTER IPI2:         0          0          0          0          0          0          0          0       CPU stop interrupts
+    IRQ_AFTER IPI3:         0          0          0          0          0          0          0          0       CPU stop (for crash dump) interrupts
+    IRQ_AFTER IPI4:         0          0          0          0          0          0          0          0       Timer broadcast interrupts
+    IRQ_AFTER IPI5:      1188        717        667        591       1158        906        804        781       IRQ work interrupts
+    IRQ_AFTER IPI6:         0          0          0          0          0          0          0          0       CPU wake-up interrupts
+M131_WAKEUP_TOP
+    269747 usb_notify
+    269739 dwc3-otg
+    1143 wlan_ma
+    1 jack
+    0 wlbtd_wl
+    0 wlan_roam
+    0 wlan_mlme
+    0 wlan_init
+    0 wlan
+    0 wireless
+    0 vogue-sound
+    0 usb_moded_input
+M131_DONE uptime=281
