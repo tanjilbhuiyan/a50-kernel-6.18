@@ -1,0 +1,617 @@
+# 6.18 dump read back from /proc/last_kmsg (identifiers redacted: 2)
+===== A50 6.18 DMESG BEGIN (panic) =====
+[    0.000000] Booting Linux on physical CPU 0x<digits> [0x410fd034]
+[    0.000000] Linux version 6.18.33-a50-diag+ (a50@firstlight) (Android (15323222, +pgo, +bolt, +lto, +mlgo, based on r584948c) clang version 22.0.1 (https://android.googlesource.com/toolchain/llvm-project 2d65e<digits>e6fe8e08b1f1826cd2bfb0c99), LLD 22.0.1 (/mnt/disks/build-disk/src/googleplex-android/llvm-r584948-release/out/llvm-project/llvm 2d65e<digits>e6fe8e08b1f1826cd2bfb0c99)) #1 SMP Wed Nov  4 00:00:00 UTC 2026
+[    0.000000] Machine model: Samsung Galaxy A50 (SM-A505F)
+[    0.000000] printk: debug: ignoring loglevel setting.
+[    0.000000] [Firmware Bug]: Kernel image misaligned at boot, please fix your bootloader!
+[    0.000000] OF: reserved mem: 0x00000008fd600000..0x00000008fe5fffff (16384 KiB) map non-reusable wlbt-mem
+[    0.000000] OF: reserved mem: 0x00000008fab00000..0x00000008fd5fffff (44032 KiB) nomap non-reusable abox-fw-mem
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>fff (4 KiB) nomap non-reusable sec_debug_magic@80000000
+[    0.000000] OF: reserved mem: 0x00000000b8000000..0x00000000b84fffff (5120 KiB) nomap non-reusable vipx_fw@b8000000
+[    0.000000] OF: reserved mem: 0x00000000c0000000..0x00000000c007ffff (512 KiB) nomap non-reusable seclog@c0000000
+[    0.000000] OF: reserved mem: 0x00000000ca000000..0x00000000ca9fffff (10240 KiB) nomap non-reusable fb_reserved@ca000000
+[    0.000000] OF: reserved mem: 0x00000000e9400000..0x00000000ebbfffff (40960 KiB) nomap non-reusable abox@e9400000
+[    0.000000] OF: reserved mem: 0x00000000ed000000..0x00000000f59fffff (141312 KiB) nomap non-reusable modem_if@ed000000
+[    0.000000] OF: reserved mem: 0x00000000f5a00000..0x00000000f77fffff (30720 KiB) nomap non-reusable cp_ram_logging@f5a00000
+[    0.000000] OF: reserved mem: 0x00000000f9000000..0x00000000fa70ffff (23616 KiB) nomap non-reusable debug_snapshot@f9000000
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>fff (1560 KiB) nomap non-reusable sec_debug_bufs@91202000
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>b87fff (8192 KiB) nomap non-reusable sec_debug_next@91388000
+[    0.000000] OF: reserved mem: 0x00000000fb000000..0x00000000fb7fffff (8192 KiB) nomap non-reusable gnss_if@fb000000
+[    0.000000] OF: reserved mem: 0x00000000fd000000..0x00000000fd07ffff (512 KiB) nomap non-reusable chub@fd000000
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>fffff (2048 KiB) map non-reusable el2_code
+[    0.000000] OF: reserved mem: 0x00000008fe600000..0x00000008ffffffff (26624 KiB) map non-reusable el2_earlymem
+[    0.000000] OF: reserved mem: 0x<digits>..0x<digits>fff (4 KiB) map non-reusable kaslr
+[    0.000000] Zone ranges:
+[    0.000000]   DMA      [mem 0x<digits>-0x00000000ffffffff]
+[    0.000000]   DMA32    empty
+[    0.000000]   Normal   [mem 0x<digits>-0x00000008ffffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x<digits>-0x<digits>fff]
+[    0.000000]   node   0: [mem 0x<digits>-0x<digits>fff]
+[    0.000000]   node   0: [mem 0x<digits>-0x<digits>b87fff]
+[    0.000000]   node   0: [mem 0x<digits>b88000-0x00000000b7ffffff]
+[    0.000000]   node   0: [mem 0x00000000b8000000-0x00000000b84fffff]
+[    0.000000]   node   0: [mem 0x00000000b8500000-0x00000000baafffff]
+[    0.000000]   node   0: [mem 0x00000000c0000000-0x00000000c007ffff]
+[    0.000000]   node   0: [mem 0x00000000c0080000-0x00000000c9ffffff]
+[    0.000000]   node   0: [mem 0x00000000ca000000-0x00000000ca9fffff]
+[    0.000000]   node   0: [mem 0x00000000caa00000-0x00000000dfffffff]
+[    0.000000]   node   0: [mem 0x00000000e1900000-0x00000000e93fffff]
+[    0.000000]   node   0: [mem 0x00000000e9400000-0x00000000ebbfffff]
+[    0.000000]   node   0: [mem 0x00000000ebc00000-0x00000000ecffffff]
+[    0.000000]   node   0: [mem 0x00000000ed000000-0x00000000f77fffff]
+[    0.000000]   node   0: [mem 0x00000000f7800000-0x00000000f8ffffff]
+[    0.000000]   node   0: [mem 0x00000000f9000000-0x00000000fa70ffff]
+[    0.000000]   node   0: [mem 0x00000000fa710000-0x00000000faffffff]
+[    0.000000]   node   0: [mem 0x00000000fb000000-0x00000000fb7fffff]
+[    0.000000]   node   0: [mem 0x00000000fb800000-0x00000000fcffffff]
+[    0.000000]   node   0: [mem 0x00000000fd000000-0x00000000fd07ffff]
+[    0.000000]   node   0: [mem 0x00000000fd080000-0x00000000ffffffff]
+[    0.000000]   node   0: [mem 0x<digits>-0x00000008faafffff]
+[    0.000000]   node   0: [mem 0x00000008fab00000-0x00000008fd5fffff]
+[    0.000000]   node   0: [mem 0x00000008fd600000-0x00000008ffffffff]
+[    0.000000] Initmem setup node 0 [mem 0x<digits>-0x00000008ffffffff]
+[    0.000000] On node 0, zone DMA: 21760 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA: 6400 pages in unavailable ranges
+[    0.000000] psci: probing for conduit method from DT.
+[    0.000000] psci: Using PSCI v0.1 Function IDs from DT
+[    0.000000] WARNING: x1-x3 nonzero in violation of boot protocol:
+[    0.000000] 	x1: <digits>
+[    0.000000] 	x2: <digits>
+[    0.000000] 	x3: <digits>
+[    0.000000] This indicates a broken bootloader or old kernel
+[    0.000000] percpu: Embedded 26 pages/cpu s76696 r0 d29800 u106496
+[    0.000000] pcpu-alloc: s76696 r0 d29800 u106496 alloc=26*4096
+[    0.000000] pcpu-alloc: [0] 0 [0] 1 [0] 2 [0] 3 [0] 4 [0] 5 [0] 6 [0] 7
+[    0.000000] Detected VIPT I-cache on CPU0
+[    0.000000] CPU features: detected: ARM erratum 845719
+[    0.000000] alternatives: applying boot alternatives
+[    0.000000] Kernel command line: loglevel=7 ignore_loglevel clk_ignore_unused printk.devkmsg=on systemd.log_target=kmsg systemd.journald.forward_to_kmsg=1 systemd.show_status=1 systemd.mask=a50-enable-autosuspend.service systemd.mask=sleep.target firmware_class.path=/vendor/firmware,/vendor/etc/wifi log_buf_len=4M console=ram loglevel=4 sec_debug.pcb_offset=7346944 sec_debug.smd_offset=7348992 sec_debug.lpddr4_size=4 sec_debug.dram_info=01,06,01,4G sec_debug.pwrsrc_rs=0x<digits> sec_debug.reset_reason=7 sec_reset.reset_reason=7 sec_debug.reset_rwc=1 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c androidboot.force_upload=0x0 softdog.soft_margin=100 softdog.soft_panic=1 sec_debug.dump_sink=0x0 sec_debug.upload_count=0 androidboot.dram_info=01,06,01,4G androidboot.fmm_lock=0 sec_debug.fmm_lock_offset=7340600 sec_debug.sjl=1 androidboot.sn.param.offset=7343024 androidboot.prototype.param.offset=7351040 androidboot.recovery_offset=7355136 printk.devkmsg=on ess_setup=0xf9000000 \
+[    0.000000] Kernel command line: sec_avc_log=0x40000@0x91202000 sec_tsp_log=0x40000@0x91244000 sec_disp_log=0x100000@0x91286000 sec_debug_next=0x800000@0x91388000 charging_mode=0x3000 s3cfb.bootloaderfb=0xca000000 lcdtype=9453571 androidboot.carrierid.param.offset=7340608 androidboot.carrierid=BKD consoleblank=0 ehci_hcd.park=3 oops=panic pmic_info=27 ccic_info=1 fg_reset=0 androidboot.emmc_checksum=3 androidboot.sales.param.offset=7340572 sales_code=BKD androidboot.odin_download=1 androidboot.bootloader=A505FDDS9CWA2 androidboot.selinux=enforcing androidboot.product.model=SM-A505F androidboot.ucs_mode=0 androidboot.revision=6 androidboot.hardware=exynos9610 androidboot.warranty_bit=1 androidboot.wb.hs=0e03 androidboot.rp=9 androidboot.wb.snapQB=CUSTOM sec_debug.bin=A androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC0 androidboot.serialno=<redacted> androidboot.ap_serial=<redacted> snd_soc_core.pmdown_time=1000 androidboot.cp_reserved_mem=off skip_initramfs rootwait ro init=/init root=/dev/sda25 \
+[    0.000000] Kernel command line: androidboot.dtbo_idx=5 androidboot.fmp_config=0 androidboot.em.
+[    0.000000] Unknown kernel command line parameters "ess_setup=0xf9000000 sec_avc_log=0x40000@0x91202000 sec_tsp_log=0x40000@0x91244000 sec_disp_log=0x100000@0x91286000 sec_debug_next=0x800000@0x91388000 charging_mode=0x3000 lcdtype=9453571 pmic_info=27 ccic_info=1 fg_reset=0 sales_code=BKD", will be passed to user space.
+[    0.000000] printk: log buffer data + meta data: 4194304 + 14680064 = 18874368 bytes
+[    0.000000] printk: early log buf free: 123368(94%)
+[    0.000000] Dentry cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.000000] software IO TLB: area num 8.
+[    0.000000] software IO TLB: mapped [mem 0x00000000e5400000-0x00000000e9400000] (64MB)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 1020416
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=8, Nodes=1
+[    0.000000] rcu: Hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU event tracing is enabled.
+[    0.000000] rcu: 	RCU restricting CPUs from NR_CPUS=512 to nr_cpu_ids=8.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+[    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=8
+[    0.000000] RCU Tasks Trace: Setting shift to 3 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=8.
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] Root IRQ handler: gic_handle_irq
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] /soc@0/clock-controller@12100000: incorrect res size for automatic clocks
+[    0.000000] /soc@0/clock-controller@12100000: incorrect res size for automatic clocks
+[    0.000000] /soc@0/clock-controller@10030000: Unable to get CMU sysreg
+[    0.000000] /soc@0/clock-controller@11800000: Unable to get CMU sysreg
+[    0.000000] arch_timer: cp15 timer running at 26.00MHz (virt).
+[    0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x5ff13d5a9, max_idle_ns: <digits> ns
+[    0.000000] sched_clock: 56 bits at 26MHz, resolution 38ns, wraps every <digits>ns
+[    0.000553] Console: colour dummy device 80x25
+[    0.000597] Calibrating delay loop (skipped), value calculated using timer frequency.. 52.00 BogoMIPS (lpj=104000)
+[    0.000608] pid_max: default: 32768 minimum: 301
+[    0.000725] LSM: initializing lsm=capability,yama,apparmor,tomoyo,evm
+[    0.000781] Yama: becoming mindful.
+[    0.000990] AppArmor: AppArmor initialized
+[    0.001044] TOMOYO Linux initialized
+[    0.001159] Mount-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.001181] Mountpoint-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.002278] cacheinfo: Unable to detect cache hierarchy for CPU 0
+[    0.003329] rcu: Hierarchical SRCU implementation.
+[    0.003337] rcu: 	Max phase no-delay instances is 1000.
+[    0.004051] smp: Bringing up secondary CPUs ...
+[    0.004608] Detected VIPT I-cache on CPU1
+[    0.004691] CPU1: Booted secondary processor 0x<digits> [0x410fd034]
+[    0.005395] Detected VIPT I-cache on CPU2
+[    0.005473] CPU2: Booted secondary processor 0x<digits> [0x410fd034]
+[    0.006173] Detected VIPT I-cache on CPU3
+[    0.006252] CPU3: Booted secondary processor 0x<digits> [0x410fd034]
+[    0.007031] CPU features: detected: Spectre-v2
+[    0.007040] CPU features: detected: Spectre-v4
+[    0.007043] CPU features: detected: Spectre-BHB
+[    0.007047] CPU features: detected: ARM erratum 858921
+[    0.007051] Detected VIPT I-cache on CPU4
+[    0.007090] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.007103] arch_timer: CPU4: Trapping CNTVCT access
+[    0.007110] CPU4: Booted secondary processor 0x<digits> [0x410fd092]
+[    0.007794] Detected VIPT I-cache on CPU5
+[    0.007819] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.007825] arch_timer: CPU5: Trapping CNTVCT access
+[    0.007830] CPU5: Booted secondary processor 0x<digits> [0x410fd092]
+[    0.008513] Detected VIPT I-cache on CPU6
+[    0.008540] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.008546] arch_timer: CPU6: Trapping CNTVCT access
+[    0.008551] CPU6: Booted secondary processor 0x<digits> [0x410fd092]
+[    0.009161] Detected VIPT I-cache on CPU7
+[    0.009188] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.009194] arch_timer: CPU7: Trapping CNTVCT access
+[    0.009199] CPU7: Booted secondary processor 0x<digits> [0x410fd092]
+[    0.009299] smp: Brought up 1 node, 8 CPUs
+[    0.009309] SMP: Total of 8 processors activated.
+[    0.009313] CPU: All CPU(s) started at EL1
+[    0.009317] CPU features: detected: 32-bit EL0 Support
+[    0.009322] CPU features: detected: CRC32 instructions
+[    0.009329] CPU features: detected: PMUv3
+[    0.009406] alternatives: applying system-wide alternatives
+[    0.010956] Memory: 3513924K/4081664K available (12352K kernel code, 1708K rwdata, 3584K rodata, 14912K init, 1353K bss, 559168K reserved, 0K cma-reserved)
+[    0.011649] devtmpfs: initialized
+[    0.019667] A50DIAG: DSS readout armed (buf 1 hdr 1 log 1 pmu 1), dump_after=420
+[    0.020000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: <digits> ns
+[    0.020029] posixtimers hash table entries: 4096 (order: 4, 65536 bytes, linear)
+[    0.020154] futex hash table entries: 2048 (131072 bytes on 1 NUMA nodes, total 128 KiB, linear).
+[    0.020410] pinctrl core: initialized pinctrl subsystem
+[    0.021709] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.022916] DMA: preallocated 512 KiB GFP_KERNEL pool for atomic allocations
+[    0.023024] DMA: preallocated 512 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    0.023078] audit: initializing netlink subsys (disabled)
+[    0.023264] audit: type=2000 audit(0.020:1): state=initialized audit_enabled=0 res=1
+[    0.023599] thermal_sys: Registered thermal governor 'step_wise'
+[    0.023646] cpuidle: using governor ladder
+[    0.024355] hw-breakpoint: found 6 breakpoint and 4 watchpoint registers.
+[    0.024709] ASID allocator initialised with 65536 entries
+[    0.029760] /soc@0/interrupt-controller@12301000: Fixed dependency cycle(s) with /soc@0/interrupt-controller@12301000
+[    0.033952] exynos-pmu 11860000.system-controller: pmu-dump before cpu0 core_cfg[0x2000]=0x8000000f
+[    0.033967] exynos-pmu 11860000.system-controller: pmu-dump before cpu1 core_cfg[0x2080]=0x8000000f
+[    0.033977] exynos-pmu 11860000.system-controller: pmu-dump before cpu2 core_cfg[0x2100]=0x8000000f
+[    0.033988] exynos-pmu 11860000.system-controller: pmu-dump before cpu3 core_cfg[0x2180]=0x8000000f
+[    0.033997] exynos-pmu 11860000.system-controller: pmu-dump before cpu4 core_cfg[0x2200]=0x8000000f
+[    0.034006] exynos-pmu 11860000.system-controller: pmu-dump before cpu5 core_cfg[0x2280]=0x8000000f
+[    0.034015] exynos-pmu 11860000.system-controller: pmu-dump before cpu6 core_cfg[0x2300]=0x8000000f
+[    0.034025] exynos-pmu 11860000.system-controller: pmu-dump before cpu7 core_cfg[0x2380]=0x8000000f
+[    0.034034] exynos-pmu 11860000.system-controller: pmu-dump before reg[0x1420]=0xffffffff
+[    0.034043] exynos-pmu 11860000.system-controller: pmu-dump before reg[0x1424]=0xfffffff0
+[    0.034052] exynos-pmu 11860000.system-controller: pmu-dump before reg[0x2484]=0x00000001
+[    0.034060] exynos-pmu 11860000.system-controller: pmu-dump before reg[0x2488]=0x00000000
+[    0.034069] exynos-pmu 11860000.system-controller: pmu-dump before reg[0x24a4]=0x00000001
+[    0.034078] exynos-pmu 11860000.system-controller: pmu-dump before reg[0x24a8]=0x00000000
+[    0.034100] exynos-pmu 11860000.system-controller: pmu-dump after cpu0 core_cfg[0x2000]=0x8000000f
+[    0.034109] exynos-pmu 11860000.system-controller: pmu-dump after cpu1 core_cfg[0x2080]=0x8000000f
+[    0.034118] exynos-pmu 11860000.system-controller: pmu-dump after cpu2 core_cfg[0x2100]=0x8000000f
+[    0.034128] exynos-pmu 11860000.system-controller: pmu-dump after cpu3 core_cfg[0x2180]=0x8000000f
+[    0.034137] exynos-pmu 11860000.system-controller: pmu-dump after cpu4 core_cfg[0x2200]=0x8000000f
+[    0.034146] exynos-pmu 11860000.system-controller: pmu-dump after cpu5 core_cfg[0x2280]=0x8000000f
+[    0.034156] exynos-pmu 11860000.system-controller: pmu-dump after cpu6 core_cfg[0x2300]=0x8000000f
+[    0.034165] exynos-pmu 11860000.system-controller: pmu-dump after cpu7 core_cfg[0x2380]=0x8000000f
+[    0.034174] exynos-pmu 11860000.system-controller: pmu-dump after reg[0x1420]=0xffffffff
+[    0.034183] exynos-pmu 11860000.system-controller: pmu-dump after reg[0x1424]=0xfffffff0
+[    0.034192] exynos-pmu 11860000.system-controller: pmu-dump after reg[0x2484]=0x00000001
+[    0.034200] exynos-pmu 11860000.system-controller: pmu-dump after reg[0x2488]=0x00000000
+[    0.034209] exynos-pmu 11860000.system-controller: pmu-dump after reg[0x24a4]=0x00000001
+[    0.034218] exynos-pmu 11860000.system-controller: pmu-dump after reg[0x24a8]=0x00000000
+[    0.034230] exynos-pmu 11860000.system-controller: pmu-write-test cpu7 orig=0x8000000f after_off=0x80000000 restored=0x8000000f (ok)
+[    0.034269] exynos-pmu 11860000.system-controller: 9610 CPU power management registered (core/cluster sequences, inert until idle states exist)
+[    0.035929] samsung-pinctrl 11c20000.pinctrl: irq number for muxed EINTs not found
+[    0.042105] /soc@0/clock-controller@13030000: incorrect res size for automatic clocks
+[    0.042174] /soc@0/clock-controller@13030000: incorrect res size for automatic clocks
+[    0.043291] /soc@0/clock-controller@13400000: incorrect res size for automatic clocks
+[    0.043347] /soc@0/clock-controller@13400000: incorrect res size for automatic clocks
+[    0.051457] /soc@0/clock-controller@14980000: incorrect res size for automatic clocks
+[    0.051543] /soc@0/clock-controller@14980000: incorrect res size for automatic clocks
+[    0.052536] exynos-sysmmu 14820000.iommu: hardware version: 7.2
+[    0.053220] exynos-sysmmu 14920000.iommu: hardware version: 7.2
+[    0.054726] /soc@0/clock-controller@11c00000: Unable to get CMU sysreg
+[    0.065707] iommu: Default domain type: Translated
+[    0.065715] iommu: DMA domain TLB invalidation policy: strict mode
+[    0.066439] SCSI subsystem initialized
+[    0.066743] s3c-i2c 13830000.i2c: slave address 0x00
+[    0.066754] s3c-i2c 13830000.i2c: bus frequency set to 378 KHz
+[    0.066988] s3c-i2c 13830000.i2c: i2c-0: S3C I2C adapter
+[    0.067178] s3c-i2c 13840000.i2c: slave address 0x00
+[    0.067187] s3c-i2c 13840000.i2c: bus frequency set to 378 KHz
+[    0.067468] s3c-i2c 13840000.i2c: i2c-1: S3C I2C adapter
+[    0.067633] s3c-i2c 13860000.i2c: slave address 0x00
+[    0.067642] s3c-i2c 13860000.i2c: bus frequency set to 65 KHz
+[    0.067809] s3c-i2c 13860000.i2c: i2c-2: S3C I2C adapter
+[    0.067944] s3c-i2c 13870000.i2c: slave address 0x00
+[    0.067952] s3c-i2c 13870000.i2c: bus frequency set to 378 KHz
+[    0.068340] s3c-i2c 13870000.i2c: i2c-3: S3C I2C adapter
+[    0.068614] s3c-i2c 13890000.i2c: slave address 0x00
+[    0.068623] s3c-i2c 13890000.i2c: bus frequency set to 65 KHz
+[    0.068875] s3c-i2c 13890000.i2c: i2c-4: S3C I2C adapter
+[    0.069012] pps_core: LinuxPPS API ver. 1 registered
+[    0.069016] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.069030] PTP clock support registered
+[    0.070226] Advanced Linux Sound Architecture Driver Initialized.
+[    0.070904] Bluetooth: Core ver 2.22
+[    0.070940] NET: Registered PF_BLUETOOTH protocol family
+[    0.070944] Bluetooth: HCI device and connection manager initialized
+[    0.070953] Bluetooth: HCI socket layer initialized
+[    0.070962] Bluetooth: L2CAP socket layer initialized
+[    0.070974] Bluetooth: SCO socket layer initialized
+[    0.070983] NetLabel: Initializing
+[    0.070985] NetLabel:  domain hash size = 128
+[    0.070988] NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+[    0.071042] NetLabel:  unlabeled traffic allowed by default
+[    0.073677] clocksource: Switched to clocksource arch_sys_counter
+[    0.074658] AppArmor: AppArmor Filesystem Enabled
+[    0.081288] NET: Registered PF_INET protocol family
+[    0.081519] IP idents hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.084582] tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.084630] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.084652] TCP established hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    0.084890] TCP bind hash table entries: 32768 (order: 8, 1048576 bytes, linear)
+[    0.085801] TCP: Hash tables configured (established 32768 bind 32768)
+[    0.085935] UDP hash table entries: 2048 (order: 5, 131072 bytes, linear)
+[    0.086083] UDP-Lite hash table entries: 2048 (order: 5, 131072 bytes, linear)
+[    0.086394] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.094703] Initialise system trusted keyrings
+[    0.094825] workingset: timestamp_bits=46 max_order=20 bucket_order=0
+[    0.138173] Key type asymmetric registered
+[    0.138186] Asymmetric key parser 'x509' registered
+[    0.138280] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 249)
+[    0.138292] io scheduler mq-deadline registered
+[    0.141057] ------------[ cut here ]------------
+[    0.141066] a50-decon 148b0000.decon_f: late IOMMU probe at driver bind, something fishy here!
+[    0.141115] WARNING: CPU: 1 PID: 1 at drivers/iommu/iommu.c:612 __iommu_probe_device+0x1b4/0x464
+[    0.141138] CPU: 1 UID: 0 PID: 1 Comm: swapper/0 Not tainted 6.18.33-a50-diag+ #1 NONE
+[    0.141147] Hardware name: Samsung Galaxy A50 (SM-A505F) (DT)
+[    0.141152] pstate: 60000005 (nZCv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[    0.141159] pc : __iommu_probe_device+0x1b4/0x464
+[    0.141168] lr : __iommu_probe_device+0x1b4/0x464
+[    0.141178] sp : ffff80008007ba60
+[    0.141181] x29: ffff80008007ba70 x28: <digits> x27: <digits>
+[    0.141193] x26: <digits> x25: <digits> x24: <digits>
+[    0.141203] x23: ffff000800d28900 x22: ffff800080dd6ef0 x21: <digits>
+[    0.141213] x20: <digits> x19: ffff<digits> x18: <digits>
+[    0.141224] x17: <digits> x16: <digits> x15: <digits>
+[    0.141233] x14: ffff<digits> x13: <digits> x12: <digits>
+[    0.141243] x11: 00000000fffdffff x10: <digits> x9 : c705cc815dc75000
+[    0.141253] x8 : c705cc815dc75000 x7 : 6f727020554d4d4f x6 : <digits>c203a
+[    0.141264] x5 : ffff000875e05153 x4 : ffff80008102f776 x3 : <digits>
+[    0.141273] x2 : <digits> x1 : ffff80008007b790 x0 : <digits>
+[    0.141284] Call trace:
+[    0.141287]  __iommu_probe_device+0x1b4/0x464 (P)
+[    0.141299]  iommu_probe_device+0x30/0x70
+[    0.141310]  of_iommu_configure+0x1d4/0x268
+[    0.141321]  of_dma_configure_id+0xb0/0x1ac
+[    0.141331]  platform_dma_configure+0x84/0x8c
+[    0.141341]  really_probe+0xe0/0x318
+[    0.141353]  __driver_probe_device+0x90/0xc8
+[    0.141365]  driver_probe_device+0x3c/0x198
+[    0.141376]  __driver_attach+0xf8/0x184
+[    0.141387]  bus_for_each_dev+0x10c/0x180
+[    0.141398]  driver_attach+0x20/0x28
+[    0.141409]  bus_add_driver+0x164/0x250
+[    0.141419]  driver_register+0x64/0xf8
+[    0.141430]  __platform_driver_register+0x1c/0x24
+[    0.141440]  a50_decon_driver_init+0x18/0x20
+[    0.141453]  do_one_initcall+0x68/0x1b4
+[    0.141462]  do_initcall_level+0x90/0xf4
+[    0.141471]  do_initcalls+0x50/0x8c
+[    0.141479]  do_basic_setup+0x18/0x20
+[    0.141487]  kernel_init_freeable+0xf8/0x164
+[    0.141496]  kernel_init+0x1c/0x118
+[    0.141506]  ret_from_fork+0x10/0x20
+[    0.141519] ---[ end trace <digits> ]---
+[    0.141533] a50-decon 148b0000.decon_f: Adding to iommu group 0
+[    0.141872] a50-decon 148b0000.decon_f: exynos_iommu_attach_device: Attached IOMMU with pgtable 0x<digits>e4000
+[    0.142048] exynos-sysmmu 14820000.iommu: restoring state
+[    0.142099] a50-decon 148b0000.decon_f: handover state GLOBAL=0x00000133 TRIG=0x00003010 FRAME_COUNT=3, 5 clocks enabled
+[    0.142520] genirq: irq_chip gpc2 did not update eff. affinity mask of irq 67
+[    0.142789] a50-decon 148b0000.decon_f: fb0 on the boot framebuffer [mem 0xca000000-0xca9fffff]
+[    0.142855] a50-decon 148b0000.decon_f: backlight panel registered (DCS 0x51, 0-255, stock EA8076 table)
+[    0.142880] a50-decon 148b0000.decon_f: iommu domain=yes type=0x3 iova 0xca000000 -> 0x00000000ca000000, 0xca9a3f7c -> 0x00000000ca9a3f7c, sysmmu MMU_CTRL=0x00000005 PT_BASE=0x008813e4 CAPA1=0x00000091 rpm_active=1
+[    0.143389] exynos-clkout exynos-clkout: cannot match parent device
+[    0.143395] exynos-clkout exynos-clkout: probe with driver exynos-clkout failed with error -22
+[    0.143924] mali 11500000.mali: Kernel DDK version r26p0-01eac0
+[    0.144196] mali 11500000.mali: A50 G1: fixed 260 MHz, domain retained, no DVFS/secure calls
+[    0.144292] mali 11500000.mali: GPU identified as 0x1 arch 6.2.2 r0p1 status 0
+[    0.144384] mali 11500000.mali: No memory group manager is configured
+[    0.145083] workqueue: name exceeds WQ_NAME_LEN. Truncating to: kbase_job_fault_resume_work_que
+[    0.145562] mali 11500000.mali: mali_jd_thread set to RT prio: 60
+[    0.145614] mali 11500000.mali: Probed as mali0
+[    0.152299] loop: module loaded
+[    0.152459] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_create: Creating MIF platform device
+[    0.152472] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_create: platform->mem_start 0x8fd600000 platform->mem_size 0x1000000
+[    0.152497] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_create: platform->reg_start 119c0000 size 180 base (____ptrval____)
+[    0.152594] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_create: MBOX irq 71 flag 0x4
+[    0.152643] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_create: ALIVE irq 72 flag 0x4
+[    0.152690] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_create: WDOG irq 73 flag 0x4
+[    0.152739] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_create: CFG_REQ irq 74 flag 0x4
+[    0.153102] wlbt: [MXMAN]: scsc_mx_module_init: mx140 Core Driver scsc_release 11.19.0.18.0
+[    0.153295] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_irq_reg_handler: Registering mif int handler mifiintrman_isr+0x0/0xe0 in (____ptrval____) (____ptrval____)
+[    0.153320] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_suspend_reg_handler: Registering mif suspend/resume handlers in (____ptrval____) (____ptrval____)
+[    0.153776] wlbt: [LERNA]: scsc_lerna_init: lerna intialisation complete.
+[    0.153784] wlbt: [MXMAN]: srvman_init:
+[    0.153787] wlbt: [MXMAN]: srvman_set_error: error:0
+[    0.153791] wlbt: [MXMAN]: mx_syserr_init: MM_SYSERR_INIT: syserr_reset_min_interval 300000 syserr_reset_monitor_period 3600000
+[    0.153853] wlbt: [MXMAN]: scsc_mx_module_probe_registered_clients: No clients registered
+[    0.153861] wlbt: [BT_COMMON]: scsc_bt_module_init: SCSC MX BT Driver -devel (C) Samsung Electronics Co., Ltd
+[    0.154093] wlbt: [BT_COMMON]: slsi_bt_service_probe: BT service probe (BT driver (____ptrval____))
+[    0.154101] wlbt: [BT_COMMON]: slsi_bt_notify_probe: SLSI BT BlueZ probe
+[    0.154472] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe start.
+[    0.154650] mcu_ipc 11920000.mailbox: mcu_ipc_probe: mcu_ipc probe done.
+[    0.155058] shm_ipc cp-shmem: shm_probe: shmem driver init
+[    0.155069] shm_ipc cp-shmem: CP shared memory 0xed000000 (+0x8a00000)
+[    0.155087] shm_ipc cp-shmem: cp_boot_offset: 0x320
+[    0.155099] shm_ipc cp-shmem: CP memory map verification: PASS!
+[    0.155104] shm_ipc cp-shmem: table_id_ver: MEM0
+[    0.155109] shm_ipc cp-shmem: bin_count: 4
+[    0.155114] shm_ipc cp-shmem: cp dram_size: 0x07900000
+[    0.155119] shm_ipc cp-shmem: ext_mem_size: 0x01100000
+[    0.155125] shm_ipc cp-shmem: VSS: 0x07900000: 0x00700000
+[    0.155131] shm_ipc cp-shmem: IPC: 0x08000000: 0x00800000
+[    0.155136] shm_ipc cp-shmem: VSS PARAM: 0x08800000: 0x00200000
+[    0.155142] shm_ipc cp-shmem: LOG: 0x08A00000: 0x01E00000
+[    0.155148] shm_ipc cp-shmem: paddr=0xED000000, total_size=0x08A00000, ipc_off=0x08000000, ipc_size=0x00800000, cp_size=0x07900000, vss_size=0x00700000
+[    0.155157] shm_ipc cp-shmem: zmb_off=0x00000000, zmb_size=0x00000000
+[    0.155164] shm_ipc cp-shmem: acpm_base=0x00000000, acpm_size=0x00000000
+[    0.155314] mif: modem_probe: mif_pdata: +++ ()
+[    0.155832] mif: ss310ap_init_modemctl_device: +++
+[    0.155976] mif: ss310ap_init_modemctl_device: ---
+[    0.155981] mif: shmem_create_link_device: +++
+[    0.155984] mif: shmem_create_link_device: MODEM:s337ap LINK:shmem
+[    0.156005] mif: shmem_create_link_device: shmem<->s337ap: LINK_ATTR_SBD_IPC
+[    0.156049] mif: shmem_create_link_device: shmem<->s337ap: LINK_ATTR_DPRAM_MAGIC
+[    0.156074] mif: shmem_create_link_device: boot_base=(____ptrval____), boot_size=134217728
+[    0.156087] mif: shmem_create_link_device: ipc_base=(____ptrval____), ipc_size=8388608
+[    0.156138] mif: shmem_create_link_device: vss_base=(____ptrval____)
+[    0.156207] mif: shmem_create_link_device: Parsing MIF table...
+[    0.156211] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.156214] mif: shmem_create_link_device: Parsing CL0 table...
+[    0.156217] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.156220] mif: shmem_create_link_device: Parsing CL1 table...
+[    0.156223] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.156226] mif: shmem_create_link_device: Parsing INT table...
+[    0.156229] mif: exynos_devfreq_parse_ect: ECT is not defined(exynos_devfreq_parse_ect)
+[    0.156233] mif: shmem_create_link_device: packet log device create fail
+[    0.156238] clean_vss_magic_code: set vss magic code as 0
+[    0.156262] mif: shmem_create_link_device: ---
+[    0.156265] mif: modem_probe: s337ap: shmem link created
+[    0.160500] mif: create_io_device: BOOT device = umts_boot0
+[    0.160764] mif: modem_probe: mif_pdata: done ---
+[    0.161163] ieee80211 phy.: wlbt: I: slsi_dev_load: Loading Maxwell Wi-Fi driver
+[    0.161182] ieee80211 phy.: wlbt: I: slsi_wlan_service_probe: WLAN service probe
+[    0.161285] ieee80211 phy0: wlbt: wlan0: I: slsi_netif_add_locked: Initializing Hs2 Del Vif Work
+[    0.167121] ieee80211 phy.: wlbt: I: sap_mlme_init: Registering SAP
+[    0.167131] ieee80211 phy.: wlbt: I: sap_ma_init: Registering SAP
+[    0.167134] ieee80211 phy.: wlbt: I: sap_dbg_init: Registering SAP
+[    0.167137] ieee80211 phy.: wlbt: I: sap_test_init: Registering SAP
+[    0.167146] wlbt: [MXMAN]: mxman_wifi_kobject_ref_get: wifi_kobj_ref: 0x(____ptrval____)
+[    0.167152] wifi_kobj_ref: 0x(____ptrval____)
+[    0.167158] ieee80211 phy.: wlbt: I: slsi_dev_load: --- Maxwell Wi-Fi driver loaded successfully ---
+[    0.360350] Unpacking initramfs...
+[    0.360361] Initramfs unpacking failed: invalid magic at start of compressed archive
+[    0.469393] mip4_ts 3-0048: event format 8, size 12 from device tree
+[    0.469710] input: MELFAS MIP4 Touchscreen as /devices/platform/soc@0/13870000.i2c/i2c-3/3-0048/input/input0
+[    0.469922] mip4_ts 3-0048: M12.6: panel blank powers the controller down (fb notifier registered)
+[    0.470172] i2c_dev: i2c /dev entries driver
+[    0.472105] sm5713-battery 1-0049: SM5713 fuel gauge device id 0x0001 (read-only driver)
+[    0.472529] sm5713-battery 1-0049: MUIC device type DT1=0x02 DT2=0x00
+[    0.474208] sm5713-battery 1-0049: SM5713 charger control: float 4350 mV, charge 1000 mA, input 1800 mA, WDT 90 s kick every 30000 ms
+[    0.474445] exynos9610-tmu 10070000.thermal-sensor: sensor 0: trim 278/338, two-point
+[    0.474456] exynos9610-tmu 10070000.thermal-sensor: sensor 1: trim 278/338, two-point
+[    0.474466] exynos9610-tmu 10070000.thermal-sensor: sensor 2: trim 279/338, two-point
+[    0.475069] Bluetooth: HCI UART driver ver 2.3
+[    0.475076] Bluetooth: HCI UART protocol H4 registered
+[    0.476113] exynos-ufshc 13520000.ufs: ufshcd_populate_vreg: Unable to find vdd-hba-supply regulator, assuming enabled
+[    0.476125] exynos-ufshc 13520000.ufs: ufshcd_populate_vreg: Unable to find vcc-supply regulator, assuming enabled
+[    0.476132] exynos-ufshc 13520000.ufs: ufshcd_populate_vreg: Unable to find vccq-supply regulator, assuming enabled
+[    0.476140] exynos-ufshc 13520000.ufs: ufshcd_populate_vreg: Unable to find vccq2-supply regulator, assuming enabled
+[    0.477640] exynos-ufshc 13520000.ufs: A50_UFS_SAFE: self-test passed, write guard active
+[    0.477646] exynos-ufshc 13520000.ufs: A50_UFS_SAFE: writes allowed on LUN 0 blocks 0x1c8700-0xee42ff only
+[    0.526422] exynos-ufshc 13520000.ufs: A50_UFS_SAFE: blocked query opcode 0x4 idn 0xd
+[    0.526436] exynos-ufshc 13520000.ufs: A50_UFS_SAFE: blocked query opcode 0x7 idn 0x4
+[    0.526494] exynos-ufshc 13520000.ufs: dme-set: attr-id 0x9540 val 0x1 failed 0 retries
+[    0.526533] exynos-ufshc 13520000.ufs: dme-set: attr-id 0x321 val 0x15 failed 0 retries
+[    0.526568] exynos-ufshc 13520000.ufs: dme-set: attr-id 0x9540 val 0x0 failed 0 retries
+[    0.528497] exynos-ufshc 13520000.ufs: Power mode changed to : FAST series_B G_3 L_1
+[    0.528508] scsi host0: ufshcd
+[    0.529842] exynos-ufshc 13520000.ufs: A50_UFS_SAFE: blocked query opcode 0x4 idn 0x3
+[    0.530084] ashmem_rust: Using Rust implementation.
+[    0.530124] scsi 0:0:0:49488: Well-known LUN    SAMSUNG  KLUCG4J1ED-B0C1  0003 PQ: 0 ANSI: 6
+[    0.531738] tfa98xx_i2c_init(): TFA98XX driver version v4.2.0-Sep.17,2017
+[    0.531815] tfa98xx_i2c_probe(): tfa98xx_i2c_probe: start probing
+[    0.531820] tfa98xx_i2c_probe(): addr=0x34
+[    0.532266] scsi 0:0:0:49476: Well-known LUN    SAMSUNG  KLUCG4J1ED-B0C1  0003 PQ: 0 ANSI: 6
+[    0.532603] tfa98xx_i2c_probe(): TFA9872 detected
+[    0.532615] tfa98xx_append_i2c_address(): dai_drv[0].name=tfa98xx-aif-5-34
+[    0.532622] tfa98xx_append_i2c_address(): dai_drv[0].playback.stream_name=AIF Playback-5-34
+[    0.532628] tfa98xx_append_i2c_address(): dai_drv[0].capture.stream_name=AIF Capture-5-34
+[    0.532658] tfa98xx 5-0034: Skipping IRQ registration
+[    0.532671] tfa98xx_i2c_probe(): tfa98xx_i2c_probe: Probe completed successfully!
+[    0.532977] samsung-abox-gic 14af1000.abox-gic: samsung_abox_gic_probe
+[    0.533135] samsung-abox-gic 14af1000.abox-gic: samsung_abox_gic_probe: probe complete
+[    0.533420] ------------[ cut here ]------------
+[    0.533424] samsung-abox 14a50000.abox: late IOMMU probe at driver bind, something fishy here!
+[    0.533478] WARNING: CPU: 1 PID: 1 at drivers/iommu/iommu.c:612 __iommu_probe_device+0x1b4/0x464
+[    0.533502] CPU: 1 UID: 0 PID: 1 Comm: swapper/0 Tainted: G        W           6.18.33-a50-diag+ #1 NONE
+[    0.533513] Tainted: [W]=WARN
+[    0.533516] Hardware name: Samsung Galaxy A50 (SM-A505F) (DT)
+[    0.533521] pstate: 60000005 (nZCv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[    0.533528] pc : __iommu_probe_device+0x1b4/0x464
+[    0.533537] lr : __iommu_probe_device+0x1b4/0x464
+[    0.533546] sp : ffff80008007ba60
+[    0.533549] x29: ffff80008007ba70 x28: <digits> x27: <digits>
+[    0.533562] x26: <digits> x25: <digits> x24: <digits>
+[    0.533572] x23: ffff000800d28d00 x22: ffff800080dd6ef0 x21: <digits>
+[    0.533583] x20: <digits> x19: ffff00080114b410 x18: <digits>
+[    0.533592] x17: <digits> x16: ffff00087a2d09c7 x15: <digits>
+[    0.533601] x14: ffff<digits> x13: <digits> x12: <digits>
+[    0.533611] x11: 00000000fffdffff x10: <digits> x9 : c705cc815dc75000
+[    0.533620] x8 : c705cc815dc75000 x7 : 6f727020554d4d4f x6 : <digits>c203a
+[    0.533630] x5 : ffff000875e083fb x4 : ffff80008102f776 x3 : <digits>
+[    0.533639] x2 : <digits> x1 : ffff80008007b790 x0 : <digits>
+[    0.533649] Call trace:
+[    0.533652]  __iommu_probe_device+0x1b4/0x464 (P)
+[    0.533663]  iommu_probe_device+0x30/0x70
+[    0.533673]  of_iommu_configure+0x1d4/0x268
+[    0.533684]  of_dma_configure_id+0xb0/0x1ac
+[    0.533693]  platform_dma_configure+0x84/0x8c
+[    0.533703]  really_probe+0xe0/0x318
+[    0.533715]  __driver_probe_device+0x90/0xc8
+[    0.533726]  driver_probe_device+0x3c/0x198
+[    0.533737]  __driver_attach+0xf8/0x184
+[    0.533748]  bus_for_each_dev+0x10c/0x180
+[    0.533758]  driver_attach+0x20/0x28
+[    0.533769]  bus_add_driver+0x164/0x250
+[    0.533779]  driver_register+0x64/0xf8
+[    0.533790]  __platform_driver_register+0x1c/0x24
+[    0.533799]  samsung_abox_driver_init+0x18/0x20
+[    0.533810]  do_one_initcall+0x68/0x1b4
+[    0.533820]  do_initcall_level+0x90/0xf4
+[    0.533828]  do_initcalls+0x50/0x8c
+[    0.533835]  do_basic_setup+0x18/0x20
+[    0.533843]  kernel_init_freeable+0xf8/0x164
+[    0.533851]  kernel_init+0x1c/0x118
+[    0.533860]  ret_from_fork+0x10/0x20
+[    0.533873] ---[ end trace <digits> ]---
+[    0.533913] samsung-abox 14a50000.abox: Adding to iommu group 1
+[    0.533999] samsung-abox 14a50000.abox: exynos_iommu_attach_device: Attached IOMMU with pgtable 0x<digits>
+[    0.534107] samsung-abox 14a50000.abox: samsung_abox_probe
+[    0.534382] scsi 0:0:0:49456: Well-known LUN    SAMSUNG  KLUCG4J1ED-B0C1  0003 PQ: 0 ANSI: 6
+[    0.534534] samsung-abox 14a50000.abox: Couldn't get pins (-19)
+[    0.534640] samsung-abox 14a50000.abox: exynos_iommu_identity_attach: Restored IOMMU to IDENTITY from pgtable 0x<digits>
+[    0.534649] samsung-abox 14a50000.abox: exynos_iommu_attach_device: Attached IOMMU with pgtable 0x<digits>
+[    0.536142] scsi 0:0:0:0: Direct-Access     SAMSUNG  KLUCG4J1ED-B0C1  0003 PQ: 0 ANSI: 6
+[    0.537870] scsi 0:0:0:1: Direct-Access     SAMSUNG  KLUCG4J1ED-B0C1  0003 PQ: 0 ANSI: 6
+[    0.537892] sd 0:0:0:0: [sda] 15616000 4096-byte logical blocks: (64.0 GB/59.6 GiB)
+[    0.538005] sd 0:0:0:0: [sda] Write Protect is off
+[    0.538010] sd 0:0:0:0: [sda] Mode Sense: 00 32 00 10
+[    0.538204] sd 0:0:0:0: [sda] Write cache: enabled, read cache: enabled, supports DPO and FUA
+[    0.538276] sd 0:0:0:0: [sda] Preferred minimum I/O size 8192 bytes
+[    0.538280] sd 0:0:0:0: [sda] Optimal transfer size 8192 bytes
+[    0.539098] samsung-abox 14a50000.abox: dram firmware(0x00000008fab00000) is mapped on (____ptrval____) with size of 18874368
+[    0.539113] samsung-abox 14a50000.abox: abox_iommu_map(0x80000000, 0x00000008fab00000, 0x1200000, (____ptrval____))
+[    0.539137] samsung-abox 14a50000.abox: private: 0x00000008fbd00000(0x800000) => (____ptrval____)
+[    0.539149] samsung-abox 14a50000.abox: vss firmware(0x00000000f4900000) is mapped with size of 7340032
+[    0.539156] samsung-abox 14a50000.abox: abox_iommu_map(0xa0000000, 0x00000000f4900000, 0x700000, (____ptrval____))
+[    0.539168] samsung-abox 14a50000.abox: vss parameter(0x200000) alloc
+[    0.539174] samsung-abox 14a50000.abox: abox_iommu_map(0xa1000000, 0x00000000f5800000, 0x200000, <digits>)
+[    0.539185] samsung-abox 14a50000.abox: abox_iommu_map: no virtual address
+[    0.539190] samsung-abox 14a50000.abox: abox_iommu_map(0x10000000, 0x<digits>, 0x1000, <digits>)
+[    0.539211] samsung-abox 14a50000.abox: abox_iommu_map: no virtual address
+[    0.539254] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(0, (%pf?))
+[    0.539263] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(1, (%pf?))
+[    0.539269] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(2, (%pf?))
+[    0.539275] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(3, (%pf?))
+[    0.539280] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(4, (%pf?))
+[    0.539286] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(5, (%pf?))
+[    0.539292] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(6, (%pf?))
+[    0.539298] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(7, (%pf?))
+[    0.539305] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(8, (%pf?))
+[    0.539312] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(9, (%pf?))
+[    0.539318] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(10, (%pf?))
+[    0.539324] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(11, (%pf?))
+[    0.539330] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(12, (%pf?))
+[    0.539336] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(13, (%pf?))
+[    0.539342] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(14, (%pf?))
+[    0.539348] samsung-abox-gic 14af1000.abox-gic: abox_gic_register_irq_handler(15, (%pf?))
+[    0.539628] samsung-abox 14a50000.abox: samsung_abox_probe: probe complete
+[    0.539739] exynos-sysmmu 14920000.iommu: restoring state
+[    0.539758] samsung-abox 14a50000.abox: abox_enable
+[    0.539765] samsung-abox 14a50000.abox: abox_request_cpu_gear(ab0cdefa, 1)
+[    0.539842] samsung-abox 14a50000.abox: audif clock: 24576001
+[    0.539850] samsung-abox 14a50000.abox: abox_cfg_gpio(default)
+[    0.539864] samsung-abox-gic 14af1000.abox-gic: abox_gic_init_gic
+[    0.539886] samsung-abox 14a50000.abox: abox_download_firmware
+[    0.539895] samsung-abox 14a50000.abox: SRAM firmware downloading is deferred
+[    0.539899] samsung-abox 14a50000.abox: abox_request_cpu_gear(ab0cdefa, 12)
+[    0.540000] samsung-abox 14a50000.abox: Direct firmware load for calliope_sram.bin failed with error -2
+[    0.540188] scsi 0:0:0:2: Direct-Access     SAMSUNG  KLUCG4J1ED-B0C1  0003 PQ: 0 ANSI: 6
+[    0.540454] sd 0:0:0:1: [sdb] 1024 4096-byte logical blocks: (4.19 MB/4.00 MiB)
+[    0.540508] sd 0:0:0:1: [sdb] Write Protect is on
+[    0.540512] sd 0:0:0:1: [sdb] Mode Sense: 00 32 00 90
+[    0.540712] sd 0:0:0:1: [sdb] Write cache: disabled, read cache: enabled, supports DPO and FUA
+[    0.540851] sd 0:0:0:1: [sdb] Preferred minimum I/O size 8192 bytes
+[    0.540855] sd 0:0:0:1: [sdb] Optimal transfer size 8192 bytes
+[    0.542452] scsi 0:0:0:3: Direct-Access     SAMSUNG  KLUCG4J1ED-B0C1  0003 PQ: 0 ANSI: 6
+[    0.542592] sd 0:0:0:2: [sdc] 1024 4096-byte logical blocks: (4.19 MB/4.00 MiB)
+[    0.542738] sd 0:0:0:2: [sdc] Write Protect is on
+[    0.542741] sd 0:0:0:2: [sdc] Mode Sense: 00 32 00 90
+[    0.543000] sd 0:0:0:2: [sdc] Write cache: disabled, read cache: enabled, supports DPO and FUA
+[    0.543128] sd 0:0:0:2: [sdc] Preferred minimum I/O size 8192 bytes
+[    0.543132] sd 0:0:0:2: [sdc] Optimal transfer size 8192 bytes
+[    0.544919] scsi 0:0:0:4: Direct-Access     SAMSUNG  KLUCG4J1ED-B0C1  0003 PQ: 0 ANSI: 6
+[    0.545178] sd 0:0:0:3: [sdd] 2048 4096-byte logical blocks: (8.39 MB/8.00 MiB)
+[    0.545322] sd 0:0:0:3: [sdd] Write Protect is on
+[    0.545325] sd 0:0:0:3: [sdd] Mode Sense: 00 32 00 90
+[    0.545507] sd 0:0:0:3: [sdd] Write cache: disabled, read cache: enabled, supports DPO and FUA
+[    0.545583] sd 0:0:0:3: [sdd] Preferred minimum I/O size 8192 bytes
+[    0.545587] sd 0:0:0:3: [sdd] Optimal transfer size 8192 bytes
+[    0.547293] sd 0:0:0:4: [sde] 2048 4096-byte logical blocks: (8.39 MB/8.00 MiB)
+[    0.547345] sd 0:0:0:4: [sde] Write Protect is on
+[    0.547348] sd 0:0:0:4: [sde] Mode Sense: 00 32 00 90
+[    0.547444] sd 0:0:0:4: [sde] Write cache: disabled, read cache: enabled, supports DPO and FUA
+[    0.547572] sd 0:0:0:4: [sde] Preferred minimum I/O size 8192 bytes
+[    0.547576] sd 0:0:0:4: [sde] Optimal transfer size 8192 bytes
+[    0.549103] samsung-abox-vss 14a50000.abox:vss: magic_offset = 0x00600000
+[    0.549269] samsung-abox-synchronized-ipc 14a50000.abox:synchronized-ipc: TFA external DSP transport ready (8 KiB windows)
+[    0.550694] xt_time: kernel timezone is -0000
+[    0.550850] Initializing XFRM netlink socket
+[    0.550902] NET: Registered PF_INET6 protocol family
+[    0.552870] Segment Routing with IPv6
+[    0.552913] In-situ OAM (IOAM) with IPv6
+[    0.553052] sit: IPv6, IPv4 and MPLS over IPv4 tunneling driver
+[    0.553571] NET: Registered PF_PACKET protocol family
+[    0.553583] NET: Registered PF_KEY protocol family
+[    0.553704] Bluetooth: RFCOMM TTY layer initialized
+[    0.553714] Bluetooth: RFCOMM socket layer initialized
+[    0.553733] Bluetooth: RFCOMM ver 1.11
+[    0.553743] Bluetooth: BNEP (Ethernet Emulation) ver 1.3
+[    0.553746] Bluetooth: BNEP filters: protocol multicast
+[    0.553760] Bluetooth: BNEP socket layer initialized
+[    0.553764] Bluetooth: HIDP (Human Interface Emulation) ver 1.2
+[    0.553770] Bluetooth: HIDP socket layer initialized
+[    0.553806] Key type dns_resolver registered
+[    0.573913] Loading compiled-in X.509 certificates
+[    2.185688] a50-decon 148b0000.decon_f: G2b fence owner: context=1 driver=a50-decon timeline=decon_f seq=0 pending=0 stage=idle worker_seq=0 worker_layers=0 completed=0
+[    2.185709] a50-decon 148b0000.decon_f: 2 s after probe: frames req=1 done=2 start=2 timeouts=0 extra=0 te=24 FRAME_COUNT=4 GLOBAL=0x00000133 TRIG=0x00003010 vsync_on=0 win_configs=0 copied=0 skipped=0 acq_timeouts=0 frame_wait_timeouts=0 scanned=0 dma_fallbacks=0 shadow_wait_timeouts=0 IDMA0=0xca000000 blanks=0 unblanks=0 dcs=0 dcs_timeouts=0
+[    2.185732] a50-decon 148b0000.decon_f: G2g IDMA geometry: src_size=0x09240438 src_offset=0x00000000 img_size=0x09240438 padded_scanned=0
+[    5.870712] s3c-i2c 13840000.i2c: timeout waiting for bus idle
+[    5.870734] thermal thermal_zone0: Temperature check failed (-5)
+[   10.990710] s3c-i2c 13840000.i2c: timeout waiting for bus idle
+[   16.110712] s3c-i2c 13840000.i2c: timeout waiting for bus idle
+[   21.230711] s3c-i2c 13840000.i2c: timeout waiting for bus idle
+[   24.005668] watchdog: CPU1: Watchdog detected hard LOCKUP on cpu 2
+[   24.005676] Sending NMI from CPU 1 to CPUs 2:
+[   24.009669] watchdog: CPU7: Watchdog detected hard LOCKUP on cpu 0
+[   24.009677] Kernel panic - not syncing: Hard LOCKUP
+[   24.009681] CPU: 7 UID: 0 PID: 0 Comm: swapper/7 Tainted: G        W           6.18.33-a50-diag+ #1 NONE
+[   24.009688] Tainted: [W]=WARN
+[   24.009690] Hardware name: Samsung Galaxy A50 (SM-A505F) (DT)
+[   24.009692] Call trace:
+[   24.009694]  show_stack+0x14/0x1c (C)
+[   24.009705]  __dump_stack+0x24/0x30
+[   24.009712]  dump_stack_lvl+0x20/0x64
+[   24.009717]  dump_stack+0x14/0x1c
+[   24.009722]  vpanic+0x120/0x2ec
+[   24.009727]  vpanic+0x0/0x2ec
+[   24.009730]  nmi_panic+0x74/0x78
+[   24.009735]  watchdog_hardlockup_check+0x1dc/0x1fc
+[   24.009741]  watchdog_buddy_check_hardlockup+0xb0/0xc4
+[   24.009747]  watchdog_timer_fn+0x88/0x2a0
+[   24.009751]  __hrtimer_run_queues+0xfc/0x2a4
+[   24.009758]  hrtimer_interrupt+0x100/0x26c
+[   24.009763]  arch_timer_handler_virt+0x30/0x3c
+[   24.009770]  handle_percpu_devid_irq+0x144/0x1d0
+[   24.009776]  generic_handle_domain_irq+0x3c/0x64
+[   24.009783]  gic_handle_irq+0x48/0x98
+[   24.009787]  call_on_irq_stack+0x30/0x4c
+[   24.009792]  do_interrupt_handler+0x48/0x64
+[   24.009798]  el1_interrupt+0x38/0x58
+[   24.009806]  el1h_64_irq_handler+0x14/0x1c
+[   24.009812]  el1h_64_irq+0x6c/0x70
+[   24.009815]  arch_local_irq_enable+0x4/0x8 (P)
+[   24.009821]  do_idle+0xc8/0x23c
+[   24.009825]  cpu_startup_entry+0x30/0x34
+[   24.009829]  ipi_setup+0x0/0xb0
+[   24.009835]  __secondary_switched+0x74/0x78
+[   24.009841] SMP: stopping secondary CPUs
+[   25.073947] SMP: failed to stop secondary CPUs 0-3
+[   25.073952] Kernel Offset: disabled
+[   25.073954] CPU features: 0x000,00000000,00306800,00004000,0400400b
+[   25.073957] Memory Limit: none
+[   25.073961] samsung-abox 14a50000.abox: exynos_abox_panic_handler: dump is skipped due to no power
+===== A50 6.18 DMESG END =====
