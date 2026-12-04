@@ -282,6 +282,9 @@ Plan change (2026-12-05, owner: "must be equal or better than 4.14"): **M12.10**
 M12.9 regression boot (m129r) although WLBT came up; S4 is a regression until fixed, so M12 does not close without it.
 **M12.8** (CPU DVFS/devfreq) moves to M14 (same ACPM firmware path as the GPU and devfreq domains). Parity register:
 [`11-parity.md`](11-parity.md).
+Plan change (2026-12-05, owner: "do M12.10, then start M13 and complete it, we will look M12.9 later"): M13 starts once
+M12.10 is done, before M12.9's owner steps (S7 call/SMS with the phones apart, S8 A2DP, app open/close memory review).
+Those steps run later, at the latest together with M13.7; M12 stays open until then.
 
 ## M13 — Exynos power management: PMUCAL/CMU-CAL, cpupm, exynos-pm/ACPM (suspend + deep idle)
 Why: S9 requires **10 suspend/resume cycles** and the phone must not drain the battery at screen-off; both need the
