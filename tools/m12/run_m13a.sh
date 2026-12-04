@@ -11,7 +11,7 @@ mkdir -p "$raw"; chmod 700 "$raw"
 python3 - "$tag" <<'PY' || exit 1
 from pathlib import Path
 import hashlib,json,sys
-d=json.loads(Path('reference/m12-power/%s-inputs.json'%sys.argv[1]).read_text())
+d=json.loads(Path('reference/m13-power/%s-inputs.json'%sys.argv[1]).read_text())
 for name,v in d['files'].items():
     data=Path(name).read_bytes()
     assert len(data)==v['size'] and hashlib.sha256(data).hexdigest()==v['sha256'], name
