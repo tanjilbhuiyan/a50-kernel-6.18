@@ -1,9 +1,10 @@
 # 11 — Feature parity register: stock 4.14 vs 6.18
 
 Owner decision (2026-12-05): **the 6.18 kernel must be equal to or better than the stock 4.14 kernel for every feature
-that works on stock.** This register is the checklist for that rule and for S10/S11 (`00-goal.md`). Every row that is
-not "equal" or "better" has a milestone ticket. A row closes only with evidence on both kernels (Rule 1); "stock
-unverified" rows are measured first in M15.1.
+that works on stock.** This register is the checklist for S10/S11. Historical milestone closures and approval of
+temporary workarounds leave the corresponding parity checks open. Close each stock behavior with comparable
+evidence on both kernels. Use M15.1 to establish uncertain stock behavior and M18.2 to verify the final image.
+[Project goal](00-goal.md) · [Deferred limitations](#f-accepted-limitations-and-follow-up) · [Code review](13-code-review.md).
 
 Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verified · — not applicable
 
@@ -24,7 +25,7 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | Earpiece | ✅ | ✅ | M10.3 B2h2 |
 | Microphone (S6) | ❌ hiss, no voice (UD2) | **better**: real capture | M10.4 C6 |
 | LTE, calls, SMS (S7) | ✅ (uplink ❌, UD2) | ✅ (uplink: see C) | M11.3, M11.4 |
-| Battery %, charging, charge control (S9 part) | ✅ | ✅ (78 % → 87 % on 6.18 control) | M12.4 |
+| Battery % and basic charging (S9 part) | ✅ | ✅ basic operation; charge-policy and matched measurements in L16 | [M12.4](../tasks/M12.4-battery-charger-fuelgauge.md) |
 | Thermal zones | ✅ | ✅ readable (throttling: see B) | M4.6 |
 | Audio-DSP fault storm | ⚠️ (4.14 behaviour not characterised) | contained (ADR-0013) | M12.1 |
 | Userspace blockers caused by 4.14 (`openat2`, `orphan_file`) | ❌ | **better** | `09-ut-blockers.md` UB2/UP3 |
@@ -33,9 +34,9 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 
 | # | Feature | Stock 4.14 | 6.18 now | Ticket |
 |---|---|---|---|---|
-| G1 | Wi-Fi in the latest 6.18 boot | ✅ | ❌ `wlan0` down in m129r (WLBT up) | **M12.10** |
-| G2 | System suspend (S9: 10 cycles) | ✅ 4.1 % fail (M12.2) | ❌ only s2idle offered, untested | M13.2, M13.6, M13.7 |
-| G3 | Deep idle C2/C3, screen-off drain | ✅ | ❌ WFI only; drain above stock | M13.3–M13.5, M13.8 |
+| G1 | Wi-Fi autoconnect and WPA3/SAE | ✅ | ⚠️ SAE restored in config and BSS matches. Association, DHCP and gateway check with the correct profile remain open. | [M12.10](../tasks/M12.10-wifi-regression.md) |
+| G2 | System suspend (S9: 10 cycles) | 4.1 % failed in M12.2 | ❌ Tested s2idle locked up. Deep `mem`, wake sources and device recovery are open. | M13.2, M13.6, M13.7 |
+| G3 | Deep idle C2/C3, screen-off drain | ✅ | ⚠️ C2 works on all cores in the test image. A73 wake rates remain above stock. C3/cluster power-down and screen-off drain remain open. | [M13.5 evidence](../log/2026-12-05-m13.3-pmu-notifier.md), M13.5, M13.8 |
 | G4 | Automatic suspend (`sleep.target`, autosuspend unmasked) | ✅ | ❌ masked | M13.8 |
 | G5 | CPU frequency scaling | ✅ `energy_adaptive`, LITTLE 1.742 GHz / big 2.314 GHz | ❌ fixed bootloader rate | M14.1, M14.2 |
 | G6 | Thermal throttling through DVFS | ✅ | ❌ no DVFS cooling | M14.2 |
@@ -80,3 +81,35 @@ Each gap ticket carries a "Mainline route (check first)" section; the per-area m
 ADR); DVFS → ACPM DVFS clocks + OPP + `cpufreq-dt`/`exynos-bus` (M14); microSD → `dw_mmc-exynos`; headset → `rt5665`;
 flash → LED-class-flash; NFC → check `s3fwrn5`; GNSS → `drivers/gnss`; MFC → check `s5p-mfc`; SCSC, ABOX, modem, CHUB,
 display, Mali and camera stay downstream (vendor-blob ABI or no mainline framework) and are marked so.
+
+## F. Accepted limitations and follow-up
+
+This list preserves the conditions under which earlier work was closed or carried forward. Some entries are
+validation gaps rather than confirmed regressions. The milestone or ADR named in each row is the source for
+its disposition. Use the existing follow-up tickets and bring any still-open stock behavior into M18.2.
+[Historical investigations](08-open-questions.md).
+
+| ID | Milestone and accepted or carried limitation | Evidence needed to close |
+|---|---|---|
+| L01 | **M1–M3 boot packaging.** The tested gzip BOOT failed and the external boot.img ramdisk remains a known issue for 6.18. The current route embeds the ramdisk. [M1.4](../log/2026-11-04-M1.4-compressed-image.md) · [Boot investigation](08-open-questions.md) | M18.1 verifies cold boots and rollback with the published package. Compare with stock's external-ramdisk behavior and investigate if it limits boot, maintenance, recovery or reproducibility. |
+| L02 | **M1–M2 crash logs and first light.** The M2 DoD moved from pstore/framebuffer text to DSS and stock recovery readout. First light used stock DT and skipped MCT. [M2 decision](05-plan.md#m2--first-light-on-618) | M3 established the custom DT and readout. M7 established display output. Recheck the final image's crash-log and recovery paths and document the stock-equivalent readout in M18.1. |
+| L03 | **M3–M5 storage limits.** Diagnostic init and read-only userdata closed M3. M5 ran Halium's own init and enabled writes within userdata. UNMAP and WRITE SAME stay guarded. [M3 decision](05-plan.md#m3--storage--usb-access) · [M5.2](../tasks/M5.2-userdata-writes.md) | Preserve the write guard. Verify the stock discard behavior, sustained userdata use, and recovery on the final image in M18.2. |
+| L04 | **M4 SoC bring-up.** Domains were reported read-only. Real I2C froze and left S2MPB03, keys and PL330 unverified in M4. Later work recovered I2C and keys. [M4 decision](05-plan.md#m4--core-soc) · [M8.1](../tasks/M8.1-real-i2c.md) | M13.6–M13.8 verify required domain sequencing and resume. Check stock consumers of S2MPB03 and PL330 in M15.1 and exercise those paths on the final image. |
+| L05 | **M4/M7/M12 frequency and thermal control.** CPUs and GPU stay at boot rates, devfreq is pending, and temperature readout alone does not prove throttling. [M4.7](../tasks/M4.7-cpufreq-acpm-dvfs.md) · [G5–G8](#b-gaps--618-is-worse-than-stock-today) | M14 validates the firmware and cooling controls, then compares performance, temperature and power with stock. |
+| L06 | **M5 Halium config.** The legacy checker exceptions were accepted for bring-up, with an explicit owner request to revisit. [M5 decision](05-plan.md#m5--ubuntu-touch-userspace-boots-no-hardware-hals-yet) | M18.2 re-runs the checker and records evidence for the 6.18-native equivalents and remaining consumer needs. |
+| L07 | **M5–M6 runtime masks.** The four initial HAL masks were removed in M6.4. BlueZ replaced the Android BT route and uses an intentional bluebinder mask. M12 restored repowerd, while autosuspend and `sleep.target` remain masked. [M5/M6 plan](05-plan.md#m5--ubuntu-touch-userspace-boots-no-hardware-hals-yet) · [ADR-0008](decisions/ADR-0008-native-bluez-bluetooth.md) | M13.8 removes the remaining power masks after suspend works. M15.4 and M17.4 verify relevant Bluetooth modes and any remaining Android consumer requirements. |
+| L08 | **M6 secure services and task profiles.** ADR-0004 defers TEEGRIS. Six reserved or secure ION heaps are unsupported, and legacy Android profiles produce cgroup v2 setup warnings. [M6 follow-up](08-open-questions.md#m6-runtime-follow-up-2026-11-14) · [ADR-0004](decisions/ADR-0004-defer-teegris-runtime.md) | Check stock consumers in M15.1. Exercise media, camera and Waydroid in M17 and compare Android scheduling and memory behavior in M18.2. Any required secure service or heap needs an implementation ticket and evidence. |
+| L09 | **M7 graphics acceptance.** S2 used Lomiri's GLES compositor. The accepted soak was an idle greeter. M8 later added an interactive soak. Complex/multi-layer, video/YUV, transforms, virtual displays and protected content remain unverified where stock supports them. [M7.4](../tasks/M7.4-g2d-if-required.md) · [M7.5](../tasks/M7.5-graphics-integration-soak.md) | M14.3/M14.4 compare GPU performance and Vulkan. M17 and M18.2 exercise stock composition cases. Revisit G2D if a measured path needs it. |
+| L10 | **M7 HAL overlays.** M10.4 retired ADR-0005 and restored Android audio. ADR-0006 still defers the GStreamer hybris codec plugin. [ADR-0005](decisions/ADR-0005-defer-android-audio-hal.md) · [ADR-0006](decisions/ADR-0006-defer-gst-hybris-codecs.md) | M17.1 removes the codec placeholder after stable OMX and verifies hardware decode and session startup. |
+| L11 | **M8 input follow-up.** M12.6 restored power-key blanking and touch power-down. The startup IRQ burst was measured on both kernels. Physical hall transitions, intermittent USB drops, and controlled app-close memory recovery were carried out of M8. [M8 decision](05-plan.md#m8--input-touch-keys-hall-vibrator) | Hall transitions in M15.5. USB in L15. Compare the post-app idle tail in M12.9 and M18.2. |
+| L12 | **M9 Wi-Fi and Bluetooth.** WPA2 and A2DP passed. Wi-Fi power save, latency, throughput and stock `swlan0` profile migration were deferred. Headset calls and VoLTE still need a stock comparison. [M9 decision](05-plan.md#m9--wi-fi--bluetooth-scsc) · [P3/P5](#c-not-yet-proven-on-618-could-still-be-a-gap) | M12.10 checks S4 autoconnect. M15.1/M15.2 compare Wi-Fi modes and performance, and M15.4 checks the Bluetooth/headset paths with stock support. |
+| L13 | **M10–M12 call and audio evidence.** M10/M11 deferred C7 and the owner heard A2DP on the final M11 stack. M11 accepted uplink as working before a separated-phone check. M12.9 deferred the separated call, SMS, A2DP and controlled memory steps on the integrated build. [M11.4](../tasks/M11.4-modem-integration.md) · [M12.9](../tasks/M12.9-power-integration.md) | Finish M12.9 and repeat the checks after wake in M13.7 and on the final image in M18.2. |
+| L14 | **M12 audio fault and clock carryover.** R13 containment passed. Audio recovery after a contained storm is unverified. ADR-0014 replaced temporary fixed PERI/CMGP clocks and keeps two shared TOP gates on with automatic leaf gating. [ADR-0013](decisions/ADR-0013-abox-dsp-stop-containment.md) · [ADR-0014](decisions/ADR-0014-cmu-peri-cmgp-validated-automatic-mode.md) | M13.7 verifies audio re-arm and clocks after sleep. M13.8 compares screen-off power against stock. |
+| L15 | **M12 USB closure.** Laptop RNDIS works without the M5 override. One 14.5-minute run saw zero disconnects. The cause of earlier re-enumeration remains unknown. Wall-charge reporting through the new path, Type-C role switching and host/OTG were outside the closure result. [M12.5](../tasks/M12.5-usb-c-role-and-usb-modes.md) | M13.7 exercises reconnects after sleep. M15.1 checks stock OTG and cable/role modes. M18.2 tests matching stock-supported modes, wall-charger transitions and sustained gadget use. |
+| L16 | **M12 charging and display limits.** Charge control ran on the wall charger. The M12.4 closure lacks a matched capacity-rise sample and wall-charger supply transitions. SIOP, top-off and thermal derating remain outside that implementation. Basic panel brightness works. UI mapping, HBM/ELVSS and saved-level restore remain untuned. [M12.4](../tasks/M12.4-battery-charger-fuelgauge.md) · [M12.6](../tasks/M12.6-blank-power-touch-hall.md) | Find or capture the capacity-rise evidence. Compare stock charge behavior across supported states and temperatures, and panel levels across blank/unblank, ambient-light and high-brightness conditions in M15.1/M18.2. |
+| L17 | **M13 suspend route.** M12.7 moved to M13. The tested s2idle route locked up, RTC wake was deferred, and the C2 results cover awake samples. [M13.2](../tasks/M13.2-s2idle-suspend.md) · [G2–G4](#b-gaps--618-is-worse-than-stock-today) | M13.5–M13.8 verify C3, RTC and other wake sources, deep suspend, device resume and automatic suspend. Compare measured failures and current draw with stock. |
+| L18 | **Final publication and coverage.** Several milestone builds verified hashes or component equality without flashing the final published image. The single-image cold-boot series and long parity soak are still open. [P7/P8](#c-not-yet-proven-on-618-could-still-be-a-gap) · [M18.2](../tasks/M18.2-full-parity-soak.md) | Complete M18.1–M18.3 with the published build, recorded evidence and reproducible inputs. |
+
+The feature rows in sections B and C are also open follow-ups, including the previously stretch device features.
+Keep existing project scope decisions under section D. Stock evidence of a needed behavior should be recorded and
+resolved through the parity plan.

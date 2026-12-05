@@ -11,6 +11,8 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
 ## Parity plan (2026-12-05, owner decision)
 - Rule: the 6.18 kernel must be **equal or better than stock 4.14 for every feature**. Register `docs/11-parity.md`
   (17 gaps G1–G17, 9 unproven items P1–P9); new success criterion S11; plan `docs/05-plan.md` M12–M18.
+- The [parity register's limitations list](docs/11-parity.md#f-accepted-limitations-and-follow-up) carries milestone
+  exceptions through final validation. The [code review ledger](docs/13-code-review.md) tracks source findings.
 - Remaining milestones: **M12** (M12.9 owner steps + new M12.10 Wi-Fi regression), **M13** suspend/deep idle (8 tickets),
   **M14** CPU/GPU DVFS + devfreq + thermal + Vulkan (4), **M15** device parity: Wi-Fi perf, microSD, headset/HFP,
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
