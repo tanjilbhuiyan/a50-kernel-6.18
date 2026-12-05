@@ -27,6 +27,10 @@ DoD: `log/` has a dated baseline checklist with ✅/❌ per S3–S9 item; root S
 the baseline audio failure is classified as kernel, firmware, HAL or config (done: userspace config).
 
 ## M1 — Reproducible build + contract capture
+
+The owner assigned a read-only retrospective review from M1 onward on 2026-12-05. The review runs alongside
+implementation and records evidence, remaining limits, and proposed cleanup for the final integration pass.
+[Review ledger](13-code-review.md).
 Tasks
 1. Reproduce the baseline kernel from `src/samsung-a50-4.14-aa17rf2` in a
    container; produce an `Image` byte-identical to the one inside
