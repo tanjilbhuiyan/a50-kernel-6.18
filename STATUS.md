@@ -18,39 +18,34 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-03, M12.4/M12.6 closed; M12.7 blocked on the cpupm port)
-- **Latest results:**
-  - **M12.6 done** (with limits): repowerd unmasked and blanking works; touch powered down while blanked (IRQ frozen
-    ~47 s, back <2 s); start-up storm ~285k vs stock ~265k. **Brightness fixed** — the report "the brightness slider
-    does nothing" was a kernel gap: no `/sys/class/backlight` on 6.18, so repowerd used `NullBrightnessControl`.
-    `a50-decon` now registers `/sys/class/backlight/panel` (stock EA8076 table, 0-255) and sends the level as a **DCS
-    0x51 long write** (0x39 + payload 0x5c); a 2-parameter short write was accepted by the DSIM but the panel ignored
-    it. The owner saw the sweep dim and brighten. Limits: UI percentage mapping, HBM/ELVSS (>255) and saved-level
-    restore not tuned; hall not exercised (no magnet/cover).
-  - **M12.4 done with limits:** read-only SM5713 driver + minimal charge control (stock DT values only: float 4350 mV,
-    charge 1000 mA, input 1800 mA, 90 s WDT kicked every 30 s, FET on only with VBUS and 5-45 C). Charging resumed
-    (the bootloader charger used to stop once 6.18 ran). Laptop port: `charging disabled: no VBUS` (correct); wall
-    charger: no disable reason -> FET enabled (dump evidence). Limits: capacity-rise not shown (phone at 100 %, needs
-    a <=90 % start) and the wall-charger ac/usb samples were lost because the wall charger shares the USB-C port
-    (RNDIS drops by design).
-  - **M12.7 blocked:** 6.18 has no Exynos CPU-PM/system-suspend driver, the PSCI node is v0.1 (no SYSTEM_SUSPEND) and the
-    firmware is v0.1 too. The cheap upstream `cpuidle-psci` experiment (stock C2 states + CONFIG_ARM_PSCI_CPUIDLE,
-    `boot-m127b.img` 31ef713f…) **booted then hard-hung the SoC** (no USB/SSH, the 420 s dump never fired, no auto
-    reboot; owner force-rebooted, runner restored stock). Reverted in source (kernel `90fd2d75c`). Real prerequisite:
-    `exynos-cpupm.c` (997 lines) + PMU extensions + CAL clock calls (stubbable) + DT `cpupm`/`idle-states`, then
-    `exynos-pm.c`/`exynos-powermode.c` + ACPM for `mem`. [Scoping](log/2026-12-03-m12.7-suspend-scoping.md)
-- **Next action (owner decision):** start **M12.7a (cpupm + idle states port, multi-session)** — the same dependency
-  explains the above-stock idle drain — or go to **M12.9 integration/DoD** with suspend as a documented limit; M12.4's
-  capacity-rise check can be done whenever the phone is at <=90 % SoC; M12.8 DVFS is an owner decision (not a DoD line).
-- **Test images (latest good):** `boot-m126e.img` `a4362e01…` (backlight long write), `boot-m124c.img` `8e9c01ec…`
-  (charge control), both with DT `cee319ea…`; `boot-m127b.img` `31ef713f…` hung and is not to be reused.
-- **Last verified phone state:** stock `4.14.194` booted 2026-12-03 17:41:14 after the M12.7 B recovery; battery
-  100 % Full; DTB/DTBO/BOOT verified stock; no test active. Ignore the older M12.3 phone-state paragraph below.
-- **Git:** outer `main` at `c39d127` (clean). Kernel test worktree `src/m12/bat-kernel` branch `a50-m124-bat-test` at
-  `90fd2d75c` (M12.4/M12.5/M12.6 work, idle-state experiment reverted). Clean export `src/m12/clean-kernel`
-  `a50-m12-wip` `22edfe8fd` is still at the M12.3 state — it needs the M12.4/5/6 patches at M12.9 publication.
-- **Harness lessons:** runners inherited a stale `M125A_DONE` marker (always waited the full dump) — fixed; a collector's
-  output must be persisted on the phone (`/var/log/m12/`) because any test that moves the USB-C cable drops the SSH link.
+## RESUME HERE (2026-12-05 evening — M13.5 C2 done at stock residency; next is C3)
+- **Latest:** deep idle **works on the mainline route** (no Samsung PM stack): `m13m` = upstream `cpuidle-psci` with
+  stock's C2 values marked `local-timer-stop`, a small 9610 hook in mainline `exynos-pmu` (per-core power on/off, stock
+  boot-time PMU settings, big-cluster wake-up steps), the MCT as always-on timer, and `NO_HZ_IDLE`. Result: C2 residency
+  per core 93-96 % (cores 1-3) and 93-95 % (cores 4-7) against stock 92-100 %; menu governor as stock; 0 faults; clean
+  900 s-class dump; stock restored and verified. Outer `main` = `ebc7879`, kernel `a50-m124-bat-test` = `1218e97c8`.
+- **Diagnostic 900 s (`m13n`, same kernel/DT, only `CONFIG_A50_DIAG_DUMP_AFTER=900`):** cores 1-7 sit at **77-95 % c2**
+  with 60-214 entries/s, 2-25 rejections/s and **28-56 interrupts/s**; cpu0 is dominated by the collector itself
+  (1032 entries/s, 744 rejections/s, 51.5 % c2) and must be excluded. The earlier "A73 85-95 wakes/s" was not
+  reproduced. Evidence `log/2026-12-05-m13.5-diagnostic-900s.md`, `src/m12/m13n-raw/`.
+- **Next in M13.5:** (1) optional quiet re-measurement with the collector off cpu0 and a lighter sampling loop;
+  (2) **C3 / `cpd_cl1` cluster power-down** — the next real feature step (stock lists `cpd_cl1` and the `sicd` system
+  mode); (3) then an RTC wake source (`CONFIG_RTC_DRV_S3C` + the RTC node/clock; our DT has no RTC yet and upstream
+  `rtc-s3c` needs a `rtc` clock) so **M13.2/M13.6 (`mem`)** can be re-attempted — the old s2idle lockup happened before
+  idle and the timers worked, so it may behave differently now.
+- **M12 status:** M12.1-M12.6 done (M12.4/M12.6 with documented limits); M12.7 parked into M13; **M12.9** incomplete only
+  on the owner-interactive parts (S7 call with voice + SMS, S8 A2DP, app open/close memory cycle) - non-interactive part
+  passed (`log/2026-12-05-m12.9-regression-partial.md`); **M12.10 (Wi-Fi)** root-caused and fixed in-tree: the port had
+  dropped `CONFIG_SCSC_WLAN_SAE_CONFIG`/`SAE_PWE` (now enabled; `slsi_synchronised_response` compiled in, images
+  `boot-m1210c.img` 1d7fc9b8…). Remaining Wi-Fi work is phone-side profile hygiene (duplicate profiles for two SSIDs,
+  several bound to the old `swlan0`; the SAE profile's key is agent-owned), then one autoconnect boot for the S4 evidence.
+- **Phone:** stock `4.14.194`, up 2026-12-05 20:47:01, 100 %, reachable at **192.168.0.209** (DHCP; `.171` is stale).
+  Wi-Fi drops into power-save when idle - wake it with `ping -c1 -b 192.168.0.255` before SSH.
+- **Handy commands:** flash a test = `tools/m12/run_m13n.sh 192.168.0.209` style runners (pre-flight, heimdall, detached
+  collector, timed dump, auto stock restore; collector persists to `/var/log/m13/` on the phone). Builds:
+  `python3 -I tools/m12/build_<tag>.py <tag>` (needs `src/m11/shim/bc`, clang `clang-r584948c`).
+- **Open risks/limits:** cluster power-down untested (hang risk); no RTC in the DT yet; M13.4 route ADR still open
+  (mainline route is now proven for C2); M12.5 Wi-Fi power-save tuning outside M12/M13 unless the plan changes.
 
 ## Previous RESUME HERE (2026-11-30 late, M11 CLOSED)
 - **M11 closed 2026-11-30** (owner: "do fault-injection boot and close 11.4 and total M11"). DoD **S7 met** with
