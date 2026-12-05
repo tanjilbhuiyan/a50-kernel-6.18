@@ -9,7 +9,8 @@ workflow.
 
 - Initial outer snapshot `ebc7879` (2026-12-05), clean at entry. Source inspected includes historical `a50-core`,
   clean `a50-m12-wip` at `cb9f2a01e` (on top of M12.3 `22edfe8fd`), and M13 test `a50-m124-bat-test` at `1218e97c8`.
-  Separate untracked `m13n` preparation appeared during review and is outside this pass.
+  The `m13n` preparation then landed in outer `267644b`. The M13 notes below include a review of its collector
+  and build inputs. That commit also included the initial review ledger and plan pointer.
 - Review priority: **High** can compromise working data, flash/restore verification, or a published artifact.
   **Medium** can mislead validation or break a supported path. **Low** is maintainability or provenance.
 - Review levels are explicit below. Keep later generated changes under review by comparing their commits and pinned
@@ -93,6 +94,7 @@ uses `ro,noload`, and checks the userdata backing before the guest data binds. [
 | ID | Priority | Finding and deferred follow-up |
 |---|---|---|
 | M6-R1 | Medium | The mount wrapper stops on the first failure but leaves its earlier mounts in place. A failure after the vendor bind can cause the next service attempt to refuse that existing mount. Define per-invocation ownership and rollback for vendor, data, cache and tmpfs, then test a partial failure and retry. [Mount wrapper](../tools/m64/mount_android_safe.sh#L18) |
+| M6-R2 | Medium | The reused ACK Exynos IOMMU probe accepts a failed `device_link_add()`. The provider then lacks the runtime-PM dependency it relies on, and release passes the missing link to `device_link_del()`. The A50 now uses this attachment path for DPU and ABOX. Check the corresponding maintained code before carrying a local fix, and verify failure unwind and link teardown before suspend sign-off. [IOMMU probe/release](../src/m12/clean-kernel/drivers/iommu/exynos-iommu.c#L1463) · [DPU DMA evidence](../tasks/M7.2-display-pipeline-panel.md#progress) · [ABOX DT](../src/m12/clean-kernel/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts#L66) |
 
 ## M7 — Display and Mali
 
@@ -154,17 +156,23 @@ Source basis for charger findings is `sm5713_battery.c` in `cb9f2a01e`; it match
 rejections reduced to about 12/s, while A73 residency and entry rates still differ from stock. The comparison is
 screen-on and the test leaves deep suspend and screen-off current open. [Latest test](../log/2026-12-05-m13.3-pmu-notifier.md#m135-step-10-result-m13m-owner-present-flashed-2009-tickless-idle--c2-residency-equals-stock).
 
+The local `m13m` and `m13n` resolved configs differ only in `CONFIG_A50_DIAG_DUMP_AFTER` (420 → 900).
+Both manifests record the same source commit, DT image hash and embedded cpio hash. The built kernel and BOOT
+hashes differ. This audit verifies the build inputs and collector behavior. [m13m manifest](../reference/m12-power/m13m-build-results.json) ·
+[m13n manifest](../reference/m12-power/m13n-build-results.json).
+
 | ID | Priority | Finding and deferred follow-up |
 |---|---|---|
 | M13-R1 | Medium | Test-source `exynos9610_cpupm_setup()` ignores CPU hotplug and notifier registration return values while reporting registration success. The test-only register exercise and direct `ioremap` are still present. For the clean series, check and unwind setup, move resources to the agreed DT model, and keep experiments on the test branch. [Test setup](../src/m12/bat-kernel/drivers/soc/samsung/exynos-pmu.c#L463) |
 | M13-R2 | Medium | The 9610 notifier handles `CPU_PM_EXIT` and omits `CPU_PM_ENTER_FAILED`. Kernel CPU PM uses the latter to unwind previously notified callbacks after an enter failure. Verify whether that path should restore the 9610 sequence before relying on it for C3 and suspend. A live failure has not been reproduced. [Notifier](../src/m12/bat-kernel/drivers/soc/samsung/exynos-pmu.c#L330) · [CPU PM core](../src/m12/bat-kernel/kernel/cpu_pm.c#L108) |
 | M13-R3 | Low | The `m13m` collector header still describes step 7 and four CPUs, and the unanchored `mct` dmesg count includes `systemctl` per the test log. Preserve the actual residency/IRQ measurements and use precise selectors and one shared collector in the later cleanup. [Collector](../tools/m12/collect_m13m.sh#L2) |
+| M13-R4 | Medium | The `m13n` collector's `irq_sums()` emits one total per nonzero interrupt row, and `irq_row()` collapses the matched timer's eight CPU counters to one total. A two-row fixture confirmed the output is two row totals. The `cN` idle counters retain their per-core detail, but the IRQ vectors are needed to tie A73 wake rates to particular timers. Preserve CPU labels and IRQ names with raw snapshots, and compare counter deltas for each core. [Collector](../tools/m12/collect_m13n.sh#L14) |
 
 ## Review handoff
 
 The first pass spans M1–M13 and prioritizes shared build, recovery, and publication paths plus selected driver paths.
 The review remains open for full commit-by-commit coverage. Resume against the next pinned source snapshot, starting
-with M4 clock/ACPM/regulator code, M6 allocator lifetimes and IOMMU attachment, and the remaining clean driver diffs.
+with the remaining M4 clock and regulator paths, M6 DMA-BUF tracking and mapping lifetimes, and the clean driver diffs.
 Compare DeepSeek's new commits and test manifests against the ledger and update existing finding IDs when evidence
 changes. The rollout checks include the M8 firmware-write discrepancy, M12 charger I/O and teardown, and the M13 PMU
 failure paths. No phone session was used for these findings.

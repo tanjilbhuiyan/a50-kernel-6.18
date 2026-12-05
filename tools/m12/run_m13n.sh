@@ -3,6 +3,7 @@
 # Collects per-core c2 and per-CPU interrupt/timer rates over three 150 s windows to explain the A73 wake rate.
 # No kernel behaviour changes vs m13m. Dump 900 s; stock restored inside the runner.
 ip=${1:?usage: run_m13n.sh BASELINE_WIFI_IP [TAG]}
+tag=${2:-m13n}
 
 
 
