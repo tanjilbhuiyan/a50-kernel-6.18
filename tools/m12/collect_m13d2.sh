@@ -11,7 +11,7 @@ up() { cut -d. -f1 /proc/uptime; }
 p() { cat /sys/class/power_supply/battery/$1 2>/dev/null; }
 snap() {
     printf 'T=%s i=%s cap=%s st=%s cc=%s bl=%s\n' "$(up)" "$(p current_now)" "$(p capacity)" \
-        "$(p status)" "$(p charge_counter)" "$(cat /sys/class/graphics/fb0/blank 2>/dev/null)"
+        "$(p status)" "$(p charge_counter)" "$(cat /sys/class/graphics/fb0/blank 2>/dev/null)" | tee -a "$OUT"
 }
 log "M13D2_START uptime=$(up) kernel=$(uname -r)"
 i=0
