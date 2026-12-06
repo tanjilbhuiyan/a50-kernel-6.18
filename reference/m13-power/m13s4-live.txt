@@ -1,0 +1,19 @@
+M13S4_START uptime=38 kernel=6.18.33-a50-diag+
+M13S4_STATE state=[freeze mem] mem_sleep=[s2idle [deep]] pm_test=[[none] core processors platform devices freezer]
+M13S4_DRIVER [    0.307875] exynos9610-sleep: SYS_SLEEP registered (enter 143, save 422, exit 52, early 4, PSCI 0x3000000)
+M13S4_SYSTEM state=running failed=0 online=0-7
+M13S4_AUDIO pulseaudio=inactive
+M13S4_B1 stage=1
+/run/collect_m13s4.sh: 46: printf: printf: I/O error
+M13S4_STAGE level=core rc=1 took=3s online=0-7 faults=0 state=running
+    [    0.000000] psci: probing for conduit method from DT.
+    [    0.000000] psci: Using PSCI v0.1 Function IDs from DT
+    [   16.058239] PM: genpd: Disabling unused power domains
+    [  124.458968] PM: suspend entry (deep)
+    [  124.520741] Disabling non-boot CPUs ...
+    [  125.625347] PM: System core suspend callback 000000009e6abcea failed.
+    [  126.719920] exynos9610-sleep: early wakeup cycle 0: WAKEUP_STAT=0x00000000 STAT2=0x00000000 STAT3=0x00000000 EXTRA=0x00000000
+    [  126.720245] Enabling non-boot CPUs ...
+    [  127.005692] PM: suspend exit
+M13S4_STOP after B1
+M13S4_RESTORED audio=active pm_test=[none] core processors platform devices freezer
