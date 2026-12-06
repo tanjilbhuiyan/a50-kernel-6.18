@@ -1,0 +1,57 @@
+{
+  "test": "M13.6 deep suspend (m13s5)",
+  "reason": "m13s4 + the noirq idle guard allows the single-CPU system-sleep CPU_PM entry (m13s4 B1 ran save/early/restore cleanly but syscore failed on cpu_pm_suspend). Same staged collector (B1, B2, C).",
+  "kernel_commit": "ad90f1edb (a50-m13-suspend-test)",
+  "config": "identical to m13s1",
+  "owner_presence": "flash requires explicit confirmation; owner presses the power key in stage C",
+  "files": {
+    "src/m10/boot-m13s5.img": {
+      "size": 33679360,
+      "sha256": "e2e30f8896ee8c00b99c59446d4ae55e69c0ba47d442c58b372d928cbe21d7d9"
+    },
+    "src/m10/dt-m13s5.img": {
+      "size": 8388608,
+      "sha256": "78fcfcb482002c3f8b4d06c4f330a9b2d206fabaeea62426bc09479183a04054"
+    },
+    "tools/m32_run_test.sh": {
+      "size": 4701,
+      "sha256": "fb03aa8a9411f6d5a4292a23342a18b24a0b597ba568c7c9def703d44bfc7235"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/run_m13s5.sh": {
+      "size": 7191,
+      "sha256": "f38eed419da3bc50adb13deb74d52ed2cf75a7b8d4dc799e1e1f127b51b16174"
+    },
+    "tools/m12/collect_m13s5.sh": {
+      "size": 4547,
+      "sha256": "8fd24ce1f40a97397d78da021a65b4eee62f1b872b8114cb06d4dd25927f0dab"
+    },
+    "tools/m12/make_i10_runtime.py": {
+      "size": 2054,
+      "sha256": "204b408b64fffb1407d5ec358a8a248ebb817d6f3390fc205db8bceb9c0d0557"
+    },
+    "tools/m13/gen_9610_sleep_seq.py": {
+      "size": 3808,
+      "sha256": "ce61a1a40414dc3021492ed27740a1574c7523dcb7385123ef675a1b2c01fa50"
+    },
+    "src/m12/i10-runtime/halium-init-runtime": {
+      "size": 13355,
+      "sha256": "a5e7a5fb9aa2a6ae3c18f0a32ce3c1f8642ed12d2cfe350df8691193cdd56f0a"
+    },
+    "src/m12/i10-runtime/initramfs.list": {
+      "size": 19315,
+      "sha256": "fbeb8984de94df6a32cd9eccf56e434bd7c4ece141225474b4b87517016b8757"
+    },
+    "reference/m12-power/m13s5-build-results.json": {
+      "size": 23231,
+      "sha256": "12421ef6ae9b709dc1cc6a81d6b9be151a6b73f3de029e505993ee8be38a80ce"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
