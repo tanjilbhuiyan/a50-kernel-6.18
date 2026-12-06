@@ -1,0 +1,81 @@
+From 9452164216b9cf920628722d005683c877045730 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 5 Dec 2026 22:16:38 +0600
+Subject: [PATCH] TEST ONLY: bracket UFS host suspend operations
+
+Change-Id: I798fd5dea7b7336c06deeadf47ac0d9326b6ff40
+---
+ drivers/ufs/core/ufshcd.c     | 16 ++++++++++++++++
+ drivers/ufs/host/ufs-exynos.c |  6 ++++++
+ 2 files changed, 22 insertions(+)
+
+diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
+index 1e775cb43..5942fcda5 100644
+--- a/drivers/ufs/core/ufshcd.c
++++ b/drivers/ufs/core/ufshcd.c
+@@ -9956,7 +9956,11 @@ static int ufshcd_setup_clocks(struct ufs_hba *hba, bool on)
+ 					goto out;
+ 				}
+ 			} else if (!on && clki->enabled) {
++				if (hba->dev->power.is_prepared)
++					dev_info(hba->dev, "M13UFS before clock disable %s\n", clki->name);
+ 				clk_disable_unprepare(clki->clk);
++				if (hba->dev->power.is_prepared)
++					dev_info(hba->dev, "M13UFS after clock disable %s\n", clki->name);
+ 			}
+ 			clki->enabled = on;
+ 			dev_dbg(hba->dev, "%s: clk: %s %sabled\n", __func__,
+@@ -10812,8 +10816,14 @@ static int ufshcd_suspend(struct ufs_hba *hba)
+ 	 * Disable the host irq as host controller as there won't be any
+ 	 * host controller transaction expected till resume.
+ 	 */
++	if (hba->dev->power.is_prepared)
++		dev_info(hba->dev, "M13UFS before IRQ disable\n");
+ 	ufshcd_disable_irq(hba);
++	if (hba->dev->power.is_prepared)
++		dev_info(hba->dev, "M13UFS before clock shutdown\n");
+ 	ret = ufshcd_setup_clocks(hba, false);
++	if (hba->dev->power.is_prepared)
++		dev_info(hba->dev, "M13UFS after clock shutdown rc=%d\n", ret);
+ 	if (ret) {
+ 		ufshcd_enable_irq(hba);
+ 		goto out;
+@@ -10824,9 +10834,15 @@ static int ufshcd_suspend(struct ufs_hba *hba)
+ 					hba->clk_gating.state);
+ 	}
+ 
++	if (hba->dev->power.is_prepared)
++		dev_info(hba->dev, "M13UFS before device regulator low power\n");
+ 	ufshcd_vreg_set_lpm(hba);
++	if (hba->dev->power.is_prepared)
++		dev_info(hba->dev, "M13UFS before host regulator low power\n");
+ 	/* Put the host controller in low power mode if possible */
+ 	ufshcd_hba_vreg_set_lpm(hba);
++	if (hba->dev->power.is_prepared)
++		dev_info(hba->dev, "M13UFS after host regulator low power\n");
+ 	ufshcd_pm_qos_update(hba, false);
+ out:
+ 	if (ret)
+diff --git a/drivers/ufs/host/ufs-exynos.c b/drivers/ufs/host/ufs-exynos.c
+index 2d9dd3940..8d5cc54ff 100644
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -1028,9 +1028,15 @@ static int exynos_ufs_setup_clocks(struct ufs_hba *hba, bool on,
+ 			exynos_ufs_disable_auto_ctrl_hcc(ufs);
+ 		exynos_ufs_ungate_clks(ufs);
+ 	} else if (!on && status == POST_CHANGE) {
++		if (hba->dev->power.is_prepared)
++			dev_info(hba->dev, "M13UFS before VS HCI clock gate access\n");
+ 		exynos_ufs_gate_clks(ufs);
++		if (hba->dev->power.is_prepared)
++			dev_info(hba->dev, "M13UFS after VS HCI clock gate access\n");
+ 		if (ufs->opts & EXYNOS_UFS_OPT_BROKEN_AUTO_CLK_CTRL)
+ 			exynos_ufs_enable_auto_ctrl_hcc(ufs);
++		if (hba->dev->power.is_prepared)
++			dev_info(hba->dev, "M13UFS after HCI auto clock control\n");
+ 	}
+ 
+ 	return 0;
+-- 
+2.56.1
+

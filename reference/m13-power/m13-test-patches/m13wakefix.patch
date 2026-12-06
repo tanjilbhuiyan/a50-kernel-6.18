@@ -1,0 +1,57 @@
+From 8b969080e9e94de14c878fee124c879bcd6b05c5 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 5 Dec 2026 21:45:48 +0600
+Subject: [PATCH] soc: samsung: pair Exynos9610 CPU PM entry and restore
+
+Change-Id: Iaae42f7395855861420515902052a95302d55fe6
+---
+ drivers/soc/samsung/exynos-pmu.c | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index 2c76d647f..3884138ea 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -45,6 +45,7 @@ struct exynos_pmu_context {
+ 	 */
+ 	raw_spinlock_t cpupm_lock;
+ 	unsigned long *in_cpuhp;
++	unsigned long *idle_prepared;
+ 	bool sys_insuspend;
+ 	bool sys_inreboot;
+ };
+@@ -337,14 +338,17 @@ static int exynos9610_cpu_pm_notify_callback(struct notifier_block *self,
+ 	case CPU_PM_ENTER:
+ 		raw_spin_lock_irqsave(&pmu_context->cpupm_lock, flags);
+ 		if (!pmu_context->sys_insuspend && !pmu_context->sys_inreboot &&
+-		    !test_bit(cpu, pmu_context->in_cpuhp))
++		    !test_bit(cpu, pmu_context->in_cpuhp)) {
+ 			__exynos9610_cpu_pmu_offline(cpu);
++			set_bit(cpu, pmu_context->idle_prepared);
++		}
+ 		raw_spin_unlock_irqrestore(&pmu_context->cpupm_lock, flags);
+ 		break;
+ 	case CPU_PM_EXIT:
++	case CPU_PM_ENTER_FAILED:
+ 		raw_spin_lock_irqsave(&pmu_context->cpupm_lock, flags);
+-		if (!pmu_context->sys_insuspend && !pmu_context->sys_inreboot &&
+-		    !test_bit(cpu, pmu_context->in_cpuhp))
++		/* The suspend flags may change while another CPU is in idle. */
++		if (test_and_clear_bit(cpu, pmu_context->idle_prepared))
+ 			__exynos9610_cpu_pmu_online(cpu);
+ 		raw_spin_unlock_irqrestore(&pmu_context->cpupm_lock, flags);
+ 		break;
+@@ -468,6 +472,10 @@ static int exynos9610_cpupm_setup(struct device *dev)
+ 	if (!pmu_context->in_cpuhp)
+ 		return -ENOMEM;
+ 
++	pmu_context->idle_prepared = devm_bitmap_zalloc(dev, num_possible_cpus(), GFP_KERNEL);
++	if (!pmu_context->idle_prepared)
++		return -ENOMEM;
++
+ 	exynos9610_pmu_dump(dev, "before");
+ 	exynos9610_lpm_cpu_init(dev);
+ 	exynos9610_cpucl1_cmu = ioremap(EXYNOS9610_CPUCL1_CMU_BASE, 0x1000);
+-- 
+2.56.1
+

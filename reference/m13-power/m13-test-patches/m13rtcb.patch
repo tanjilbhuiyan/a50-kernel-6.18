@@ -1,0 +1,28 @@
+From 58bbd170bdbc878cd0adb121fc3797e74baf7048 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 5 Dec 2026 21:23:55 +0600
+Subject: [PATCH] TEST ONLY: match the stock ACPM RTC read payload
+
+Change-Id: I0768b8830fb5057cf52cd728663af8cf43ffe298
+---
+ drivers/firmware/samsung/exynos-acpm-pmic.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm-pmic.c b/drivers/firmware/samsung/exynos-acpm-pmic.c
+index 52e89d1b7..33d5efb9f 100644
+--- a/drivers/firmware/samsung/exynos-acpm-pmic.c
++++ b/drivers/firmware/samsung/exynos-acpm-pmic.c
+@@ -74,7 +74,9 @@ static void acpm_pmic_init_read_cmd(u32 cmd[4], u8 type, u8 reg, u8 chan)
+ 		 FIELD_PREP(ACPM_PMIC_REG, reg) |
+ 		 FIELD_PREP(ACPM_PMIC_CHANNEL, chan);
+ 	cmd[1] = FIELD_PREP(ACPM_PMIC_FUNC, ACPM_PMIC_READ);
+-	cmd[3] = ktime_to_ms(ktime_get());
++	/* A50 RTC diagnostic: 4.14's S2MPU09 type-2 read sends word 3 as zero. */
++	if (type != 2)
++		cmd[3] = ktime_to_ms(ktime_get());
+ }
+ 
+ int acpm_pmic_read_reg(struct acpm_handle *handle,
+-- 
+2.56.1
+

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Build M13 M (m13l + tickless idle: CONFIG_NO_HZ_IDLE as stock and GKI): the M12 integration tree plus the read-only SM5713 battery driver.
+"""Build the 900-second M13 diagnostic from the M13.5 tickless-idle config.
 
 Branch a50-m124-bat-test (worktree src/m12/bat-kernel) = the M12.6 stack + the M12.4 charger control + a
 **backlight device** in a50-decon (DCS 0x51, stock EA8076 table, 0-255), so repowerd's BrightnessControl works.
-Dump timer 420 s. Config, runtime (I9), diagnostics and the 900 s dump timer follow the M12.1/M12.3 builds.
+Config, runtime (I10) and diagnostics follow the M12 integration stack.
 
-Usage: python3 tools/m12/build_m124a.py [TAG]
+Usage: python3 -I tools/m12/build_m13n.py [TAG] [--pm-debug] [--dump-after SECONDS]
+Use --pm-debug to enable /sys/power/pm_test for a device-suspend dry run.
 """
+import argparse
 import json
 import os
 import re
@@ -15,7 +17,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TAG = sys.argv[1] if len(sys.argv) > 1 else 'm13n'
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('tag', nargs='?', default='m13n')
+parser.add_argument('--pm-debug', action='store_true')
+parser.add_argument('--dump-after', type=int, default=900)
+options = parser.parse_args()
+if options.dump_after <= 0:
+    parser.error('--dump-after must be a positive number of seconds')
+TAG = options.tag
 SEED_SRC = ROOT / 'src/m94/m9e2-out/.config'
 SEED_DIR = ROOT / f'src/m11/{TAG}-seed'
 LIST = 'src/m12/i10-runtime/initramfs.list'
@@ -56,7 +65,7 @@ import build_a1  # noqa: E402
 build_a1.SEED = SEED_DIR / '.config'
 build_a1.AUDIO.update({
     'CONFIG_SND_SOC_SAMSUNG_ABOX_VSS': 'y',  # M11.3 S3: voice call path
-    'CONFIG_A50_DIAG_DUMP_AFTER': '900',
+    'CONFIG_A50_DIAG_DUMP_AFTER': str(options.dump_after),
     'CONFIG_SND_SOC_SAMSUNG_EXYNOS9610_A50': 'y',
     'CONFIG_SND_DYNAMIC_MINORS': 'y',
     'CONFIG_SND_SOC_TFA9872': 'y',
@@ -98,6 +107,8 @@ build_a1.AUDIO.update({
     'CONFIG_BACKLIGHT_CLASS_DEVICE': 'y',
     'CONFIG_INITRAMFS_SOURCE': '"%s"' % (ROOT / LIST),
 })
+if options.pm_debug:
+    build_a1.AUDIO.update({'CONFIG_PM_DEBUG': 'y', 'CONFIG_PM_SLEEP_DEBUG': 'y'})
 build_a1.main()
 
 # Verify the built configuration rather than the seed only.

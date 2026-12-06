@@ -1,0 +1,38 @@
+--- a/drivers/soc/samsung/acpm/acpm_ipc.c
++++ b/drivers/soc/samsung/acpm/acpm_ipc.c
+@@ -327,6 +327,17 @@
+ 	return 0;
+ }
+ 
++/* The stock S2MPU09 RTC bank uses type 2 on ACPM channel 2. */
++static void a50_trace_rtc_ipc(struct acpm_ipc_ch *channel, const char *direction,
++			      const unsigned int *command, unsigned int slot)
++{
++	if (channel->id != 2 || ((command[0] >> 8) & 0xf) != 2)
++		return;
++
++	pr_info("a50-rtc-ipc: %s slot=%u %08x %08x %08x %08x\n",
++		direction, slot, command[0], command[1], command[2], command[3]);
++}
++
+ static bool check_response(struct acpm_ipc_ch *channel, struct ipc_config *cfg)
+ {
+ 	unsigned int front;
+@@ -353,6 +364,8 @@
+ 					channel->rx_ch.size);
+ 			memcpy_align_4(channel->cmd, channel->rx_ch.base + channel->rx_ch.size * i,
+ 					channel->rx_ch.size);
++			if (channel->rx_ch.size == 4 * sizeof(cfg->cmd[0]))
++				a50_trace_rtc_ipc(channel, "RX", cfg->cmd, i);
+ 
+ 			/* i: target command, rear: another command
+ 			 * 1. i index command dequeue
+@@ -613,6 +626,8 @@
+ 
+ 	memcpy_align_4(channel->tx_ch.base + channel->tx_ch.size * front, cfg->cmd,
+ 			channel->tx_ch.size);
++	if (channel->tx_ch.size == 4 * sizeof(cfg->cmd[0]))
++		a50_trace_rtc_ipc(channel, "TX", cfg->cmd, front);
+ 
+ 	cfg->cmd[1] = 0;
+ 	cfg->cmd[2] = 0;

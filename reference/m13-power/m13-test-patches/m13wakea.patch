@@ -1,0 +1,89 @@
+From 68075dcad64ca556efdf39d7e29581ce4c805acc Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 5 Dec 2026 21:05:32 +0600
+Subject: [PATCH] pinctrl: samsung: use the Exynos9610 ALIVE wake mask
+
+Change-Id: I98ef8da4d80de63d00f662710b5de8b9346cff69
+---
+ .../pinctrl/samsung/pinctrl-exynos-arm64.c    |  6 ++++++
+ drivers/pinctrl/samsung/pinctrl-exynos.c      | 21 +++++++++++++++++++
+ include/linux/soc/samsung/exynos-regs-pmu.h   |  1 +
+ 3 files changed, 28 insertions(+)
+
+diff --git a/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c b/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
+index 4a7a08e72..daae9d4fa 100644
+--- a/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
++++ b/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
+@@ -1687,12 +1687,18 @@ static const struct samsung_pin_bank_data exynos9610_pin_banks5[] __initconst =
+ 	EXYNOS850_PIN_BANK_EINTG(3, 0x020, "gph1", 0x04),
+ };
+ 
++/* ALIVE only needs the PMU regmap for the wake mask. No pad writes at probe. */
++static const struct samsung_retention_data exynos9610_alive_retention_data __initconst = {
++	.init = exynos_retention_init,
++};
++
+ static const struct samsung_pin_ctrl exynos9610_pin_ctrl[] __initconst = {
+ 	{
+ 		/* pin-controller instance 0 ALIVE data */
+ 		.pin_banks	= exynos9610_pin_banks0,
+ 		.nr_banks	= ARRAY_SIZE(exynos9610_pin_banks0),
+ 		.eint_wkup_init = exynos_eint_wkup_init,
++		.retention_data	= &exynos9610_alive_retention_data,
+ 		.suspend	= exynos_pinctrl_suspend,
+ 		.resume		= exynos_pinctrl_resume,
+ 	}, {
+diff --git a/drivers/pinctrl/samsung/pinctrl-exynos.c b/drivers/pinctrl/samsung/pinctrl-exynos.c
+index 81fe0b08a..318ef52e0 100644
+--- a/drivers/pinctrl/samsung/pinctrl-exynos.c
++++ b/drivers/pinctrl/samsung/pinctrl-exynos.c
+@@ -638,6 +638,25 @@ static const struct exynos_irq_chip exynos7_wkup_irq_chip __initconst = {
+ 	.set_eint_wakeup_mask = exynos_pinctrl_set_eint_wakeup_mask,
+ };
+ 
++static const struct exynos_irq_chip exynos9610_wkup_irq_chip __initconst = {
++	.chip = {
++		.name = "exynos9610_wkup_irq_chip",
++		.irq_unmask = exynos_irq_unmask,
++		.irq_mask = exynos_irq_mask,
++		.irq_ack = exynos_irq_ack,
++		.irq_set_type = exynos_irq_set_type,
++		.irq_set_wake = exynos_wkup_irq_set_wake,
++		.irq_request_resources = exynos_irq_request_resources,
++		.irq_release_resources = exynos_irq_release_resources,
++	},
++	.eint_con = EXYNOS7_WKUP_ECON_OFFSET,
++	.eint_mask = EXYNOS7_WKUP_EMASK_OFFSET,
++	.eint_pend = EXYNOS7_WKUP_EPEND_OFFSET,
++	.eint_num_wakeup_reg = 1,
++	.eint_wake_mask_reg = EXYNOS9610_EINT_WAKEUP_MASK,
++	.set_eint_wakeup_mask = exynos_pinctrl_set_eint_wakeup_mask,
++};
++
+ static const struct exynos_irq_chip exynosautov920_wkup_irq_chip __initconst = {
+ 	.chip = {
+ 		.name = "exynosautov920_wkup_irq_chip",
+@@ -685,6 +704,8 @@ static const struct of_device_id exynos_wkup_irq_ids[] = {
+ 			.data = &exynos7_wkup_irq_chip },
+ 	{ .compatible = "samsung,exynos850-wakeup-eint",
+ 			.data = &exynos7_wkup_irq_chip },
++	{ .compatible = "samsung,exynos9610-wakeup-eint",
++			.data = &exynos9610_wkup_irq_chip },
+ 	{ .compatible = "samsung,exynosautov9-wakeup-eint",
+ 			.data = &exynos7_wkup_irq_chip },
+ 	{ .compatible = "samsung,exynosautov920-wakeup-eint",
+diff --git a/include/linux/soc/samsung/exynos-regs-pmu.h b/include/linux/soc/samsung/exynos-regs-pmu.h
+index 71e0c09a4..9019c48de 100644
+--- a/include/linux/soc/samsung/exynos-regs-pmu.h
++++ b/include/linux/soc/samsung/exynos-regs-pmu.h
+@@ -646,6 +646,7 @@
+ 
+ /* For Exynos5433 */
+ #define EXYNOS5433_EINT_WAKEUP_MASK				(0x060C)
++#define EXYNOS9610_EINT_WAKEUP_MASK				(0x0650)
+ #define EXYNOS5433_USBHOST30_PHY_CONTROL			(0x0728)
+ #define EXYNOS5433_PAD_RETENTION_AUD_OPTION			(0x3028)
+ #define EXYNOS5433_PAD_RETENTION_MMC2_OPTION			(0x30C8)
+-- 
+2.56.1
+

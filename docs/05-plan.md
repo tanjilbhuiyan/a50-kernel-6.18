@@ -291,9 +291,9 @@ M12.10 is done, before M12.9's owner steps (S7 call/SMS with the phones apart, S
 Those steps run later, at the latest together with M13.7; M12 stays open until then.
 
 ## M13 — Exynos power management: PMUCAL/CMU-CAL, cpupm, exynos-pm/ACPM (suspend + deep idle)
-Why: S9 requires **10 suspend/resume cycles** and the phone must not drain the battery at screen-off; both need the
-Exynos CPU power modes (C2/C3) and PSCI system suspend. 6.18 carries no Exynos CPU-PM or system-suspend driver, the PSCI
-node is v0.1 (no `SYSTEM_SUSPEND`) and the firmware is v0.1 too, so `mem` cannot be offered at all today.
+Why: S9 requires **10 suspend/resume cycles** and screen-off drain comparable to stock. The Exynos CPU power
+modes (C2/C3) and the stock PSCI v0.1 system-sleep sequence are needed. Early 6.18 offered only s2idle under
+`mem`; the M13.2 attempt locked up and deep `mem` remains to be implemented.
 DoD: 10 consecutive manual suspend/resume cycles with a recorded wake reason each; an incoming call and an SMS wake the
 phone; automatic suspend with `a50-enable-autosuspend.service` and `sleep.target` unmasked and no `systemd.mask=` in the
 built-in command line; C2/C3 idle evidenced by the cpuidle state usage/residency and a screen-off current close to
@@ -317,6 +317,9 @@ from `cpuidle-exynos64.c` and `exynos_pm_enter`, PMU sequences from `exynos-cpup
 (`pmucal_cpu_exynos9610.h`, 226 lines); the system sleep sequences are data (`pmucal_system_exynos9610.h`). The ~10k-line
 CMU-CAL is a clock framework and is not expected to be needed. Default route: mainline model; the M12.7 port is the
 fallback.
+The owner accepted [ADR-0015](decisions/ADR-0015-exynos9610-idle-and-suspend-route.md) after C2 and the first A73
+cluster-idle evidence. Continue with the S2MPU09 RTC alarm and external wake mask; port the stock system sequence
+using its actual save/restore and clock dependencies.
 
 Plan change (2026-12-05, owner decision): **parity with stock 4.14 is required** — "this new kernel must be equal or
 better than 4.14, so all features must work equally or better". The former M14 stretch list (camera, MFC, sensors,

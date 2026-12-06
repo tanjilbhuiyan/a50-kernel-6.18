@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-03 (M12.4 done with limits; M12.6 done incl. the brightness fix; M12.7 needs the cpupm port)
+Updated: 2026-12-06 (M13.6 C2-on dry run passes with the noirq guard, RTC remains open)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,59 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-05 evening — M13.5 C2 done at stock residency; next is C3)
+## RESUME HERE (2026-12-06 — C2-enabled platform dry run passes)
+- **Latest M13.6 test:** `m13ufse` in `src/m12/ufs-trace-kernel` on clean `a50-m13-c2-pm-guard/c67470355`.
+  BOOT `af58052132049587…`, DT `78fcfcb482002c3f…`. The only source change from `m13ufsd` vetoes
+  per-core PSCI idle while `sys_insuspend` suppresses the required PMU preparation. The same C2-on
+  platform test completed thaw, audio cleanup and the 300 s dump. Systemd running, zero failed
+  units, userdata read-write. This validates the callback dry run. Deep `mem` and wake remain open.
+  [Follow-up runs](log/2026-12-06-m13.6-c2-on-dry-run.md#follow-up-controls).
+- **Earlier M13.6 test:** `m13ufsd` on `a50-m13-ufs-c2-restore/116910748`.
+  BOOT `22167017100c80fb…`, DT `78fcfcb482002c3f…`. The only source change from `m13ufsc` is the per-CPU
+  CPU_PM entry/restore patch. With C2 enabled, the dry run reached `thaw_processes()` and CPU0 waited for
+  an SMP rendezvous. The watchdog flagged CPU1, and panic stop received no response from CPUs 1–7.
+  `PM: suspend exit` was absent. Disabling C2 only on CPUs 0–3 also failed during thaw, with CPU5
+  flagged and CPUs 5–7 unresponsive. [Test evidence](log/2026-12-06-m13.6-c2-on-dry-run.md#cpu-pm-restore-candidate).
+- **M13.6 controls:** `m13ufsc` at `a50-m13-ufs-trace/eba2a7abf`.
+  BOOT `d00acdd04f88e2c1…`, DT `78fcfcb482002c3f…`. The prior C2-off run completed suspend and resume
+  callbacks. The identical image with C2 left enabled completed suspend/noirq and began resume. Mali
+  reset and UFS Hibern8 exit timed out, followed by a CPU4 hard lockup. The earlier UFS clock-release
+  lockup and FSYS pinctrl exception were absent. This was a `pm_test=platform` dry run.
+- **RTC progress:** `m13rtcu` from `a50-m13-rtc-update-test/6e6cd8055` timed out on UPDATE (`0x02`).
+  The BOOT-only stock trace confirmed an advancing RTC and captured latch and bulk-read TX messages.
+  `m13rtcv` at `src/m12/rtc-kernel` on clean `a50-m13-rtc-bulk-test/4f0ddd611` also timed out.
+  BOOT `029ae64f55ed1f9e…`, same DT/config/cpio as `m13rtcu`. Its SRAM snapshot confirms the stock
+  bulk-read payload was queued and remained unconsumed. The previous boot-time type-1 read completed.
+- **Next M13.6 action:** measure a runtime type-1 regulator read immediately before the first RTC request
+  and snapshot the queue. This distinguishes an already-stalled ACPM channel from a stall that starts
+  with RTC traffic. RTC alarm proof and deep `mem` remain open.
+  [Stock comparison and 6.18 evidence](log/2026-12-06-m13.6-c2-on-dry-run.md#stock-rtc-comparison-setup).
+- **Working tree:** outer HEAD `e4e2d1f`, with uncommitted M13 docs, evidence and tools.
+  Shared `src/ack-6.18/common` remains clean on `a50-usb`.
+- **C3 diagnostic `m13c3a`:** outer start `e4e2d1f`; `src/m12/c3-kernel` on
+  `a50-m13-c3-test/4a6bb3837`. BOOT `d58809fdfb0e4a15…`, DT `78fcfcb482002c3f…`;
+  resolved config, DTB and embedded cpio equal `m13n`. Four-minute opt-in trial completed with
+  64,424 successful and 26,157 rejected requests, systemd running, userdata read-write, USB configured.
+  Direct PMU samples observed the A73 sequencer off only with C3 enabled. C3 was then disabled.
+  The 900 s dump completed (969,015 B, no fault signature). Stock came back at 21:12:49,
+  partition hashes verified and fsck clean (7,425 files). [C3 log](log/2026-12-05-m13.5-c3a.md).
+- **RTC diagnostics:** stock uses S2MPU09 alarm0 on GPA2.0. The SoC RTC at `11a20000` is unbound on stock.
+  Test BOOT `28191be2bc8c36ce…` with the unchanged `m13n` DT/config/ramdisk. The test branch
+  `src/m12/rtc-kernel` on `a50-m13-rtc-test`, tested commit `417915211`. The first RTC control read stalled
+  ACPM channel 2 before the latch or alarm writes. The retry `58bbd170b` matched the stock read payload and
+  stopped at the same request. Both timed dumps and stock post-flights passed. RTC wake remains open.
+- **Wake diagnostic `m13wakeq`:** `src/m12/wake-mask-kernel` on `a50-m13-wake-mask-test/68075dcad`.
+  BOOT `320760bb5835d4fe…`, same DTB and embedded cpio. Adds the 9610 ALIVE wake mask at `0x650` and
+  PM debug for the device/noirq dry run. ABOX first vetoed suspend with PulseAudio active. After temporary audio
+  quiesce, CPU7 locked up during device suspend. The same image repeated the CPU7 lockup with all eight C2
+  states disabled. The traced repeat found one unmatched suspend callback, `exynos-ufshc 13520000.ufs` on CPU7.
+  The UFS device WLUN returned 0 just before it. The `m13ufsa` checkpoint run on
+  `a50-m13-ufs-trace/945216421` reproduced the lockup inside the CCF release of `sclk_unipro_main`.
+  IRQ disable and `core_clk` release completed. The VS HCI completion hook was never reached.
+  The clock trace showed the TOP FSYS bus disable complete before the UniPro leaf disable stalled.
+  `m13ufsb` at `b84f61efe` holds the existing FSYS register-bus clock and passed the UFS callback.
+  The ALIVE pinctrl programmed `0xffff7fff`, then the FSYS pinctrl at `13490000` panicked in late suspend.
+  Candidate `m13ufsc` at `eba2a7abf` restores the stock FSYS GPIO IRQ initializer.
 - **Latest:** deep idle **works on the mainline route** (no Samsung PM stack): `m13m` = upstream `cpuidle-psci` with
   stock's C2 values marked `local-timer-stop`, a small 9610 hook in mainline `exynos-pmu` (per-core power on/off, stock
   boot-time PMU settings, big-cluster wake-up steps), the MCT as always-on timer, and `NO_HZ_IDLE`. Result: C2 residency
@@ -28,24 +80,22 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   with 60-214 entries/s, 2-25 rejections/s and **28-56 interrupts/s**; cpu0 is dominated by the collector itself
   (1032 entries/s, 744 rejections/s, 51.5 % c2) and must be excluded. The earlier "A73 85-95 wakes/s" was not
   reproduced. Evidence `log/2026-12-05-m13.5-diagnostic-900s.md`, `src/m12/m13n-raw/`.
-- **Next in M13.5:** (1) optional quiet re-measurement with the collector off cpu0 and a lighter sampling loop;
-  (2) **C3 / `cpd_cl1` cluster power-down** — the next real feature step (stock lists `cpd_cl1` and the `sicd` system
-  mode); (3) then an RTC wake source (`CONFIG_RTC_DRV_S3C` + the RTC node/clock; our DT has no RTC yet and upstream
-  `rtc-s3c` needs a `rtc` clock) so **M13.2/M13.6 (`mem`)** can be re-attempted — the old s2idle lockup happened before
-  idle and the timers worked, so it may behave differently now.
+- **Next in M13.5:** integrate the tested A73 cluster sequence and compare quiet screen-off residency/current
+  with stock. Stock lists `cpd_cl1` and `sicd`; the `cpd_cl0` node has no entry-allowed CPUs.
 - **M12 status:** M12.1-M12.6 done (M12.4/M12.6 with documented limits); M12.7 parked into M13; **M12.9** incomplete only
   on the owner-interactive parts (S7 call with voice + SMS, S8 A2DP, app open/close memory cycle) - non-interactive part
   passed (`log/2026-12-05-m12.9-regression-partial.md`); **M12.10 (Wi-Fi)** root-caused and fixed in-tree: the port had
   dropped `CONFIG_SCSC_WLAN_SAE_CONFIG`/`SAE_PWE` (now enabled; `slsi_synchronised_response` compiled in, images
   `boot-m1210c.img` 1d7fc9b8…). Remaining Wi-Fi work is phone-side profile hygiene (duplicate profiles for two SSIDs,
   several bound to the old `swlan0`; the SAE profile's key is agent-owned), then one autoconnect boot for the S4 evidence.
-- **Phone:** stock `4.14.194`, up 2026-12-05 20:47:01, 100 %, reachable at **192.168.0.209** (DHCP; `.171` is stale).
-  Wi-Fi drops into power-save when idle - wake it with `ping -c1 -b 192.168.0.255` before SSH.
-- **Handy commands:** flash a test = `tools/m12/run_m13n.sh 192.168.0.209` style runners (pre-flight, heimdall, detached
+- **Last verified stock connection:** `4.14.194`, booted 2026-12-06 17:50:00, reachable at **192.168.1.151**.
+  BOOT, DTB and DTBO matched stock and fsck was clean (7,435 files). The existing trusted
+  SSH key was verified using `HostKeyAlias=192.168.0.171` and strict host key checking.
+- **Handy commands:** flash a test = `tools/m12/run_m13n.sh BASELINE_WIFI_IP` style runners (pre-flight, heimdall, detached
   collector, timed dump, auto stock restore; collector persists to `/var/log/m13/` on the phone). Builds:
   `python3 -I tools/m12/build_<tag>.py <tag>` (needs `src/m11/shim/bc`, clang `clang-r584948c`).
-- **Open risks/limits:** cluster power-down untested (hang risk); no RTC in the DT yet; M13.4 route ADR still open
-  (mainline route is now proven for C2); M12.5 Wi-Fi power-save tuning outside M12/M13 unless the plan changes.
+- **M13.4 done:** the owner accepted [ADR-0015](docs/decisions/ADR-0015-exynos9610-idle-and-suspend-route.md).
+  Open: C3 integration and comparable screen-off data, the PMIC alarm and wake mask, deep suspend and resume.
 
 ## Previous RESUME HERE (2026-11-30 late, M11 CLOSED)
 - **M11 closed 2026-11-30** (owner: "do fault-injection boot and close 11.4 and total M11"). DoD **S7 met** with

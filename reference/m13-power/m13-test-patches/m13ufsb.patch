@@ -1,0 +1,26 @@
+From b84f61efe9dedee237d9c707d16bb5898ecf0407 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 5 Dec 2026 22:44:16 +0600
+Subject: [PATCH] clk: samsung: keep Exynos9610 FSYS CMU register bus clock
+ enabled
+
+Change-Id: I9da15576e49a78c78a550027cf90bf682b182b7b
+---
+ drivers/clk/samsung/clk-exynos9610.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 3fbab84ac..445144b3c 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -3241,6 +3241,7 @@ static const struct samsung_gate_clock fsys_gate_clks[] __initconst = {
+ };
+ 
+ static const struct samsung_cmu_info fsys_cmu_info __initconst = {
++	.clk_name		= "dout_cmu_fsys_bus",
+ 	.mux_clks		= fsys_mux_clks,
+ 	.nr_mux_clks		= ARRAY_SIZE(fsys_mux_clks),
+ 	.gate_clks		= fsys_gate_clks,
+-- 
+2.56.1
+

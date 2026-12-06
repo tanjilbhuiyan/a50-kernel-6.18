@@ -1,0 +1,208 @@
+From 4a6bb38372106895999b9412841f11e1d0c8f86b Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 5 Dec 2026 20:52:48 +0600
+Subject: [PATCH] TEST ONLY: exercise Exynos9610 A73 cluster idle on demand
+
+Change-Id: I14e1548a56b57106efdb85325a4a3f80ac4ed7dd
+---
+ drivers/cpuidle/cpuidle-psci.c         |   5 ++
+ drivers/soc/samsung/exynos-pmu.c       | 117 +++++++++++++++++++++++++
+ include/linux/soc/samsung/exynos-pmu.h |   3 +
+ 3 files changed, 125 insertions(+)
+
+diff --git a/drivers/cpuidle/cpuidle-psci.c b/drivers/cpuidle/cpuidle-psci.c
+index 6c227f254..66790f350 100644
+--- a/drivers/cpuidle/cpuidle-psci.c
++++ b/drivers/cpuidle/cpuidle-psci.c
+@@ -18,6 +18,7 @@
+ #include <linux/of.h>
+ #include <linux/device/faux.h>
+ #include <linux/psci.h>
++#include <linux/soc/samsung/exynos-pmu.h>
+ #include <linux/pm_domain.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/slab.h>
+@@ -221,7 +222,11 @@ static __cpuidle int psci_enter_idle_state(struct cpuidle_device *dev,
+ {
+ 	u32 *state = __this_cpu_read(psci_cpuidle_data.psci_states);
+ 
++#if defined(CONFIG_ARM64) && defined(CONFIG_EXYNOS_PMU)
++	return CPU_PM_CPU_IDLE_ENTER_PARAM_RCU(exynos9610_idle_suspend, idx, state[idx]);
++#else
+ 	return CPU_PM_CPU_IDLE_ENTER_PARAM_RCU(psci_cpu_suspend_enter, idx, state[idx]);
++#endif
+ }
+ 
+ static const struct of_device_id psci_idle_state_match[] = {
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index 2c76d647f..cca195ee7 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -8,6 +8,7 @@
+ #include <linux/array_size.h>
+ #include <linux/arm-smccc.h>
+ #include <linux/bitmap.h>
++#include <linux/cpuidle.h>
+ #include <linux/cpuhotplug.h>
+ #include <linux/cpu_pm.h>
+ #include <linux/of.h>
+@@ -17,12 +18,18 @@
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/delay.h>
++#include <linux/moduleparam.h>
++#include <linux/psci.h>
+ #include <linux/reboot.h>
+ #include <linux/regmap.h>
+ 
+ #include <linux/soc/samsung/exynos-regs-pmu.h>
+ #include <linux/soc/samsung/exynos-pmu.h>
+ 
++#ifdef CONFIG_ARM64
++#include <asm/suspend.h>
++#endif
++
+ #include "exynos-pmu.h"
+ 
+ #define PMUALIVE_MASK			GENMASK(13, 0)
+@@ -326,6 +333,116 @@ static void __exynos9610_cpu_pmu_online(unsigned int cpu)
+ 	exynos9610_cpu_cfg_write(cpu, EXYNOS9610_CPU_CFG_MASK);
+ }
+ 
++#if defined(CONFIG_ARM64) && IS_BUILTIN(CONFIG_ARM_PSCI_CPUIDLE)
++/*
++ * M13.5 diagnostic. Stock cpd_cl1 combines CPU-local C2 with the
++ * cluster PMU sequence and an affinity-level 1 PSCI 0.1 request.
++ * The stock payload has no power-down type bit, but stock still
++ * saves context and supplies cpu_resume via cpu_suspend().
++ */
++#define EXYNOS9610_C2_STATE		0x00010000
++#define EXYNOS9610_CPD_CL1_STATE		0x01000000
++#define EXYNOS9610_CPD_CL1_MIN_NS	(3000 * NSEC_PER_USEC)
++#define EXYNOS9610_CPD_CL1_CPUS		GENMASK(7, 4)
++
++static bool cpd_cl1;
++static unsigned long cpd_cl1_success;
++static unsigned long cpd_cl1_rejected;
++static unsigned long cpd_cl1_request_us;
++static unsigned long cpd_cl1_idle;
++static ktime_t cpd_cl1_deadline[8];
++static bool cpd_cl1_armed;
++static u32 cpd_cl1_old_sys_pwr;
++
++module_param(cpd_cl1, bool, 0600);
++module_param(cpd_cl1_success, ulong, 0400);
++module_param(cpd_cl1_rejected, ulong, 0400);
++module_param(cpd_cl1_request_us, ulong, 0400);
++MODULE_PARM_DESC(cpd_cl1, "Enable the A50 A73 cluster power-down diagnostic");
++
++static bool exynos9610_cpd_cl1_ready(void)
++{
++	ktime_t min_deadline = ktime_get() + EXYNOS9610_CPD_CL1_MIN_NS;
++	unsigned int cpu;
++
++	if (cpd_cl1_idle != EXYNOS9610_CPD_CL1_CPUS)
++		return false;
++
++	for (cpu = 4; cpu < 8; cpu++) {
++		if (!cpu_online(cpu) || test_bit(cpu, pmu_context->in_cpuhp) ||
++		    cpd_cl1_deadline[cpu] < min_deadline)
++			return false;
++	}
++
++	return true;
++}
++
++static noinstr int exynos9610_cpd_cl1_finisher(unsigned long state)
++{
++	return psci_ops.cpu_suspend(state, __pa_symbol_nodebug((unsigned long)cpu_resume));
++}
++
++int __cpuidle exynos9610_idle_suspend(u32 state)
++{
++	struct cpuidle_device *idle;
++	unsigned int cpu = smp_processor_id();
++	unsigned int cfg = EXYNOS9610_PMU_CLUSTER_SYS_PWR(1);
++	unsigned int opt = EXYNOS9610_PMU_CLUSTER_SEQ_OPT(1);
++	bool cluster_entry = false;
++	ktime_t start = 0;
++	u32 value;
++	int ret;
++
++	if (state != EXYNOS9610_C2_STATE || cpu < 4 || cpu > 7 ||
++	    !READ_ONCE(cpd_cl1) || !READ_ONCE(exynos9610_cpucl1_cmu))
++		return psci_cpu_suspend_enter(state);
++
++	idle = cpuidle_get_device();
++	raw_spin_lock(&pmu_context->cpupm_lock);
++	cpd_cl1_deadline[cpu] = READ_ONCE(idle->next_hrtimer);
++	cpd_cl1_idle |= BIT(cpu);
++	if (!cpd_cl1_armed && !pmu_context->sys_insuspend &&
++	    !pmu_context->sys_inreboot && exynos9610_cpd_cl1_ready()) {
++		cpd_cl1_old_sys_pwr = readl(pmu_base_addr + cfg);
++		writel(cpd_cl1_old_sys_pwr & ~EXYNOS9610_CPU_CFG_MASK,
++		       pmu_base_addr + cfg);
++		value = readl(pmu_base_addr + opt);
++		writel(value | EXYNOS9610_SEQ_OPT_ON, pmu_base_addr + opt);
++		value = readl(pmu_base_addr + opt);
++		writel(value & ~EXYNOS9610_SEQ_OPT_SHORTSTOP, pmu_base_addr + opt);
++		cpd_cl1_armed = true;
++		cluster_entry = true;
++	}
++	raw_spin_unlock(&pmu_context->cpupm_lock);
++
++	if (cluster_entry) {
++		start = ktime_get();
++		ret = cpu_suspend(EXYNOS9610_CPD_CL1_STATE, exynos9610_cpd_cl1_finisher);
++	} else {
++		ret = psci_cpu_suspend_enter(state);
++	}
++
++	raw_spin_lock(&pmu_context->cpupm_lock);
++	cpd_cl1_idle &= ~BIT(cpu);
++	if (cpd_cl1_armed) {
++		exynos9610_cpucl1_on_prepare();
++		writel(cpd_cl1_old_sys_pwr, pmu_base_addr + cfg);
++		cpd_cl1_armed = false;
++	}
++	if (cluster_entry) {
++		if (ret)
++			cpd_cl1_rejected++;
++		else {
++			cpd_cl1_success++;
++			cpd_cl1_request_us += ktime_us_delta(ktime_get(), start);
++		}
++	}
++	raw_spin_unlock(&pmu_context->cpupm_lock);
++
++	return ret;
++}
++#endif
++
+ /* Called from the CPU_PM notifier (IRQs off) and from cpuhp (IRQs on). */
+ static int exynos9610_cpu_pm_notify_callback(struct notifier_block *self,
+ 					     unsigned long action, void *v)
+diff --git a/include/linux/soc/samsung/exynos-pmu.h b/include/linux/soc/samsung/exynos-pmu.h
+index 2bd9d12d9..5891e28cf 100644
+--- a/include/linux/soc/samsung/exynos-pmu.h
++++ b/include/linux/soc/samsung/exynos-pmu.h
+@@ -9,6 +9,8 @@
+ #ifndef __LINUX_SOC_EXYNOS_PMU_H
+ #define __LINUX_SOC_EXYNOS_PMU_H
+ 
++#include <linux/types.h>
++
+ struct regmap;
+ struct device_node;
+ 
+@@ -21,6 +23,7 @@ enum sys_powerdown {
+ 
+ extern void exynos_sys_powerdown_conf(enum sys_powerdown mode);
+ #ifdef CONFIG_EXYNOS_PMU
++int exynos9610_idle_suspend(u32 state);
+ struct regmap *exynos_get_pmu_regmap(void);
+ struct regmap *exynos_get_pmu_regmap_by_phandle(struct device_node *np,
+ 						const char *propname);
+-- 
+2.56.1
+

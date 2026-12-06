@@ -1,0 +1,25 @@
+From eba2a7abf41b12630ca9f7e52633a9a0560ac10e Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 5 Dec 2026 22:54:27 +0600
+Subject: [PATCH] pinctrl: samsung: initialize Exynos9610 FSYS GPIO interrupts
+
+Change-Id: Id3284cee7fd903a254a40adfeb98f5781d4e4087
+---
+ drivers/pinctrl/samsung/pinctrl-exynos-arm64.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c b/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
+index daae9d4fa..4dfc65c82 100644
+--- a/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
++++ b/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
+@@ -1716,6 +1716,7 @@ static const struct samsung_pin_ctrl exynos9610_pin_ctrl[] __initconst = {
+ 		/* pin-controller instance 3 FSYS data */
+ 		.pin_banks	= exynos9610_pin_banks3,
+ 		.nr_banks	= ARRAY_SIZE(exynos9610_pin_banks3),
++		.eint_gpio_init = exynos_eint_gpio_init,
+ 		.suspend	= exynos_pinctrl_suspend,
+ 		.resume		= exynos_pinctrl_resume,
+ 	}, {
+-- 
+2.56.1
+

@@ -35,8 +35,8 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | # | Feature | Stock 4.14 | 6.18 now | Ticket |
 |---|---|---|---|---|
 | G1 | Wi-Fi autoconnect and WPA3/SAE | ✅ | ⚠️ SAE restored in config and BSS matches. Association, DHCP and gateway check with the correct profile remain open. | [M12.10](../tasks/M12.10-wifi-regression.md) |
-| G2 | System suspend (S9: 10 cycles) | 4.1 % failed in M12.2 | ❌ Tested s2idle locked up. Deep `mem`, wake sources and device recovery are open. | M13.2, M13.6, M13.7 |
-| G3 | Deep idle C2/C3, screen-off drain | ✅ | ⚠️ C2 works on all cores in the test image. A73 wake rates remain above stock. C3/cluster power-down and screen-off drain remain open. | [M13.5 evidence](../log/2026-12-05-m13.3-pmu-notifier.md), M13.5, M13.8 |
+| G2 | System suspend (S9: 10 cycles) | 4.1 % failed in M12.2 | ❌ The platform dry run completes with C2 enabled after the noirq idle guard. Deep `mem`, RTC alarm and wake validation are open. | M13.2, M13.6, M13.7 |
+| G3 | Deep idle C2/C3, screen-off drain | ✅ | ⚠️ C2 works on all cores, and the A73 cluster sequencer reported off during the C3 test. C3 integration, exact wake-rate parity and matched screen-off drain remain open. | [M13.5 C3 test](../log/2026-12-05-m13.5-c3a.md), M13.5, M13.8 |
 | G4 | Automatic suspend (`sleep.target`, autosuspend unmasked) | ✅ | ❌ masked | M13.8 |
 | G5 | CPU frequency scaling | ✅ `energy_adaptive`, LITTLE 1.742 GHz / big 2.314 GHz | ❌ fixed bootloader rate | M14.1, M14.2 |
 | G6 | Thermal throttling through DVFS | ✅ | ❌ no DVFS cooling | M14.2 |

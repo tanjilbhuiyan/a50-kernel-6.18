@@ -1,0 +1,32 @@
+From c67470355374e3115ebc885d6acf9b5874a8c5dc Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 6 Dec 2026 17:04:45 +0600
+Subject: [PATCH] TEST ONLY: reject unprepared Exynos9610 idle during noirq
+ suspend
+
+Change-Id: I0091152d5cff9ec09afbacf955c8a18d915fa2cb
+---
+ drivers/soc/samsung/exynos-pmu.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index 3884138ea..e71c12d89 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -337,7 +337,12 @@ static int exynos9610_cpu_pm_notify_callback(struct notifier_block *self,
+ 	switch (action) {
+ 	case CPU_PM_ENTER:
+ 		raw_spin_lock_irqsave(&pmu_context->cpupm_lock, flags);
+-		if (!pmu_context->sys_insuspend && !pmu_context->sys_inreboot &&
++		/* A per-core PSCI entry still needs our PMU preparation. */
++		if (pmu_context->sys_insuspend) {
++			raw_spin_unlock_irqrestore(&pmu_context->cpupm_lock, flags);
++			return NOTIFY_BAD;
++		}
++		if (!pmu_context->sys_inreboot &&
+ 		    !test_bit(cpu, pmu_context->in_cpuhp)) {
+ 			__exynos9610_cpu_pmu_offline(cpu);
+ 			set_bit(cpu, pmu_context->idle_prepared);
+-- 
+2.56.1
+

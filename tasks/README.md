@@ -90,9 +90,9 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M13.1 | Power-management contract and stock idle/suspend baseline | yes (read-only) | M12 | todo |
 | M13.2 | Suspend-to-idle (s2idle) cycles, RTC wake and PMU binding | yes | M13.1 | todo |
 | M13.3 | CPU power sequences in mainline `exynos-pmu` (gs101 model, inert) | build no / test yes | M13.1, M13.2 | todo |
-| M13.4 | ADR: idle/suspend route (mainline model vs downstream cpupm/PMUCAL) | no | M13.1, M13.3 | todo |
-| M13.5 | Deep idle: C2 and C3 | yes | M13.3, M13.4 | todo |
-| M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | todo |
+| M13.4 | ADR: idle/suspend route (mainline model vs downstream cpupm/PMUCAL) | no | M13.1, M13.3 | done (ADR-0015 accepted) |
+| M13.5 | Deep idle: C2 and C3 | yes | M13.3, M13.4 | in progress (C2 works, A73 C3 observed, screen-off comparison open) |
+| M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | in progress |
 | M13.7 | Device resume and call/SMS wake | yes | M13.6 | todo |
 | M13.8 | Automatic suspend, screen-off drain and M13 DoD | yes | M13.2–M13.7 | todo |
 | M14.1 | ACPM DVFS: firmware tables and boot rates (read-only) | yes (read-only) | M13.3 | todo |
