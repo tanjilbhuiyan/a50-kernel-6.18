@@ -1,0 +1,57 @@
+{
+  "test": "M13.6 first deep suspend",
+  "reason": "m13ufse base (a50-m13-c2-pm-guard c67470355, platform dry run passed with C2) + TEST ONLY exynos9610-sleep replaying stock SYS_SLEEP; stages processors -> core -> real mem (owner power-key wake).",
+  "kernel_commit": "7c9fd419f (a50-m13-suspend-test, worktree src/m12/suspend-kernel)",
+  "config": "identical to m13ufse except CONFIG_A50_DIAG_DUMP_AFTER=600",
+  "owner_presence": "flash requires explicit confirmation; owner presses the power key in stage C; force-reboot if it does not wake",
+  "files": {
+    "src/m10/boot-m13s1.img": {
+      "size": 33613824,
+      "sha256": "47005f551a934aa896bdd9c899db97a957e2b4dfb8496466b9189624b0fc99cf"
+    },
+    "src/m10/dt-m13s1.img": {
+      "size": 8388608,
+      "sha256": "78fcfcb482002c3f8b4d06c4f330a9b2d206fabaeea62426bc09479183a04054"
+    },
+    "tools/m32_run_test.sh": {
+      "size": 4701,
+      "sha256": "fb03aa8a9411f6d5a4292a23342a18b24a0b597ba568c7c9def703d44bfc7235"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/run_m13s1.sh": {
+      "size": 7167,
+      "sha256": "e0bfba94871c6fe9b28d8ec57abc3956652cc800ad459ee19b8033c0bec5562f"
+    },
+    "tools/m12/collect_m13s1.sh": {
+      "size": 4217,
+      "sha256": "36fd600a06d1afd0de33bd9d098e12801b9f759c788282550d706e6fd26549b9"
+    },
+    "tools/m12/make_i10_runtime.py": {
+      "size": 2054,
+      "sha256": "204b408b64fffb1407d5ec358a8a248ebb817d6f3390fc205db8bceb9c0d0557"
+    },
+    "tools/m13/gen_9610_sleep_seq.py": {
+      "size": 3808,
+      "sha256": "ce61a1a40414dc3021492ed27740a1574c7523dcb7385123ef675a1b2c01fa50"
+    },
+    "src/m12/i10-runtime/halium-init-runtime": {
+      "size": 13355,
+      "sha256": "a5e7a5fb9aa2a6ae3c18f0a32ce3c1f8642ed12d2cfe350df8691193cdd56f0a"
+    },
+    "src/m12/i10-runtime/initramfs.list": {
+      "size": 19315,
+      "sha256": "fbeb8984de94df6a32cd9eccf56e434bd7c4ece141225474b4b87517016b8757"
+    },
+    "reference/m12-power/m13s1-build-results.json": {
+      "size": 23231,
+      "sha256": "56f6278cf8f9596348c2e3b00abc92b2df802bdd0a9710deb05760072760940e"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
