@@ -20,14 +20,14 @@ echo m13drain > /sys/power/wake_lock 2>/dev/null
 echo 1 > /sys/class/graphics/fb0/blank 2>/dev/null
 log "M13D2_READY panel=$(cat /sys/class/graphics/fb0/blank 2>/dev/null) (owner: unplug the USB cable now)"
 i=0
-while [ "$(p status)" != Discharging ] && [ $i -lt 60 ]; do sleep 5; i=$((i + 1)); done
+while [ "$(p status)" != Discharging ] && [ $i -lt 48 ]; do sleep 5; i=$((i + 1)); done
 log "M13D2_UNPLUGGED at=$(up) st=$(p status)"
 printf '0\n' > $params/cpd_cl1 2>/dev/null
 log "M13D2_PHASE c3_off"
-n=0; while [ $n -lt 10 ]; do n=$((n + 1)); snap; sleep 30; done
+n=0; while [ $n -lt 8 ]; do n=$((n + 1)); snap; sleep 30; done
 log "M13D2_PHASE c3_on"
 printf '1\n' > $params/cpd_cl1 2>/dev/null
-n=0; while [ $n -lt 10 ]; do n=$((n + 1)); snap; sleep 30; done
+n=0; while [ $n -lt 8 ]; do n=$((n + 1)); snap; sleep 30; done
 log "M13D2_C3 ok=$(cat $params/cpd_cl1_success) rej=$(cat $params/cpd_cl1_rejected)" 2>/dev/null
 printf '0\n' > $params/cpd_cl1 2>/dev/null
 echo 0 > /sys/class/graphics/fb0/blank 2>/dev/null
