@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-07 14:33 (M13.6: wake-filter dry runs passed; stock restored; real wake test paused)
+Updated: 2026-12-08 00:00 (M13.6: m13s14 real sleep entered, Power did not wake)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,33 +18,21 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-07 14:33 — M13.6 wake-filter dry runs and verified stock restore)
-- **Phone:** stock 4.14.194 verified over Wi-Fi SSH at `192.168.1.151` after the manual `m13s13`
-  rollback. BOOT, DTB and DTBO matched baseline, userdata fsck was clean (7,532 files), and stock
-  calibration matched. Stock booted at 14:32:12. Raw verification is in
-  `src/m13/chain-stock-20261207-143141/`. No test or flash is active. Owner asked to stop.
-- **Kernel:** worktree `src/m12/suspend-kernel` on clean `a50-m13-alive-eint-filter/066d56913`.
-  `m13s13` BOOT `9ddde8e21ad5c6ab…`; resolved config, DT image and initramfs match `m13s12`
-  (`a50-m13-cpu-off-affinity/485504a07`). Outer `main` / `origin/main` at `a7354ca`. This session's
-  outer changes are uncommitted.
-- **Proven on 6.18:** CPU offline/online incl. A73 cluster power-down with stock CPU_OFF states (m13s9/s10); the whole
-  syscore SYS_SLEEP path (m13s5+); the firmware sleep call **returns** (m13s10/s11, after the CPU_OFF fix + stock's four
-  central sequencer bits) — immediately, on a pending `INT_MBOX_WLBT2AP` (SCSC host-suspend reply), like stock's own trace;
-  with that bit masked (m13s12) the port stopped returning immediately. Power produced no observed
-  resume and no durable checkpoint survived to establish actual SoC sleep residency.
-- **New evidence:** one awake Power press on stock added two GPA1.7 GPIO-key interrupts and zero
-  S2MPU09 parent IRQs. `m13s13` adds ALIVE analog/digital filter switching and corrects GPA2's filter
-  offset. Its processor and core dry runs passed, digital filter readback matched, and a Power IRQ
-  was logged during core resume. SSH stopped at about 149 s of kernel uptime. The runner timed out
-  without an automatic rollback. The recovered dump belongs to a different boot, so the cause of
-  the late disconnect is open.
-- **On resumption:** `m13s14` is prepared and unflashed. It uses the same BOOT/DT to test one real
-  Power-key wake with the WLBT mailbox wake masked and no changes to radio settings. M13.6 still
-  needs sustained sleep, Power/RTC/charger wake and ten verified cycles.
-  [M13.6 log](log/2026-12-07-m13.6-deep-suspend.md).
-- **Chain mode** (owner approved 2026-12-07): `tools/m13/chain.sh test TAG IP` / `chain.sh stock IP`; Rule 3 updated.
-  Each flash still needs the owner's go. Collectors that change persistent state (rfkill) must restore it — a hang
-  leaves it changed (see above).
+## RESUME HERE (2026-12-08 00:00 — M13.6: m13s14 real sleep entered, Power did not wake)
+- **Phone:** stock 4.14 restored and verified at 23:59 (`CHAIN_STOCK_OK`, pre-flight, fsck clean 7539 files,
+  calibration). No test or flash active.
+- **Kernel:** worktree `src/m12/suspend-kernel`, branch `a50-m13-alive-eint-filter` head `066d56913` (m13s13/m13s14:
+  m13s12 + ALIVE analog/digital filter switching + GPA2 filter offset fix).
+- **Proven on 6.18:** CPU offline/online incl. A73 cluster power-down (stock CPU_OFF states); the full syscore SYS_SLEEP
+  path; the firmware call returns immediately on a pending wake (WLBT mailbox), like stock's trace. With that wake
+  masked (m13s12, m13s14) the SoC enters the firmware sleep and **never comes back**; the Power key (direct GPA1.7 IRQ,
+  EINT bit 15, armed) gives no reaction; nothing is logged after `SLEEP_NOW`.
+- **Open question:** asleep-with-broken-wake vs hung-in-entry (identical from outside).
+- **Next action (proposed):** m13s15 = keep the CL0 watchdog armed across the PSCI call (long timeout): self-reset ⇒
+  entry hang (checkpoint survives), no reset ⇒ really asleep, wake path broken. Then a stock trace boot left idle
+  (screen off) to capture stock's entry registers for a real long sleep. Log: `log/2026-12-07-m13.6-deep-suspend.md`.
+- **Chain mode:** `tools/m13/chain.sh test TAG IP` / `chain.sh stock IP` (owner approved 2026-12-07); each flash needs
+  the owner's go.
 
 ## Previous RESUME HERE (2026-12-07 — M13.6 firmware sleep entry comparison)
 
