@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-07 (M13.6 CPU_OFF affinity fix passes dry runs)
+Updated: 2026-12-07 13:45 (M13.6: firmware sleep returns; first real sleep; power-key wake missing)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,25 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-07 — M13.6 firmware sleep entry comparison)
+## RESUME HERE (2026-12-07 13:45 — M13.6: firmware sleep returns; first real sleep; power-key wake missing)
+- **Phone:** stock 4.14 flashed back (DTB/DTBO/BOOT uploads OK, `src/m13/chain-stock-20261207-133123/`), but **Wi-Fi is
+  off** (rfkill block from the hung m13s12 collector persisted). Owner must re-enable Wi-Fi; then run the pending
+  post-flight: pre-flight, `/run/e2fsck.out`, private calibration check (see `tools/m13/chain.sh` `stock` branch).
+- **Kernel:** worktree `src/m12/suspend-kernel`, branch `a50-m13-cpu-off-affinity`, head `485504a07` (m13s12 =
+  m13s10 `51a2dec49` + `extra_wake_mask` param). Builds: `tools/m12/build_m13s1{0,2}.py`.
+- **Proven on 6.18:** CPU offline/online incl. A73 cluster power-down with stock CPU_OFF states (m13s9/s10); the whole
+  syscore SYS_SLEEP path (m13s5+); the firmware sleep call **returns** (m13s10/s11, after the CPU_OFF fix + stock's four
+  central sequencer bits) — immediately, on a pending `INT_MBOX_WLBT2AP` (SCSC host-suspend reply), like stock's own trace;
+  with that bit masked (m13s12) the SoC **really slept** but the power key did not wake it.
+- **Next action:** match stock's ALIVE EINT wake mask (`0x650`: stock `0xffe27bf3`, 6.18 `0xffff7fff`; bit 16 = PMIC
+  interrupt) — find which IRQs stock arms with `enable_irq_wake` (gpio-keys, s2mpu09, muic/charger, hall) and arm the
+  same on 6.18; retest the m13s12 conditions (chain mode). Then a proper fix for the WLBT pending wake (SCSC suspend
+  handshake) instead of masking, RTC alarm, 10 cycles. Log: `log/2026-12-07-m13.6-deep-suspend.md`.
+- **Chain mode** (owner approved 2026-12-07): `tools/m13/chain.sh test TAG IP` / `chain.sh stock IP`; Rule 3 updated.
+  Each flash still needs the owner's go. Collectors that change persistent state (rfkill) must restore it — a hang
+  leaves it changed (see above).
+
+## Previous RESUME HERE (2026-12-07 — M13.6 firmware sleep entry comparison)
 
 - **Latest M13.6 state:** `m13s7` passed processor and full syscore dry runs, including A73 cluster
   offline/online, stock save/restore and early-wakeup sequences. Real `SYS_SLEEP` did not resume
