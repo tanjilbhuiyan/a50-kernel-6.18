@@ -1,0 +1,60 @@
+From 192614324a4c423140cfcdd2858396b7f64847a8 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 7 Dec 2026 03:08:29 +0600
+Subject: [PATCH] arm64: psci: match Exynos9610 CPU_OFF clusters by MPIDR
+
+Change-Id: I3235410886a6930804bba7a0aad6ef93306ca70d
+---
+ arch/arm64/kernel/psci.c | 17 ++++++++++++++---
+ 1 file changed, 14 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/kernel/psci.c b/arch/arm64/kernel/psci.c
+index 0af245e3f..7f676e41f 100644
+--- a/arch/arm64/kernel/psci.c
++++ b/arch/arm64/kernel/psci.c
+@@ -13,12 +13,12 @@
+ #include <linux/smp.h>
+ #include <linux/delay.h>
+ #include <linux/psci.h>
+-#include <linux/topology.h>
+ #include <linux/mm.h>
+ 
+ #include <uapi/linux/psci.h>
+ 
+ #include <asm/cpu_ops.h>
++#include <asm/cputype.h>
+ #include <asm/errno.h>
+ #include <asm/smp_plat.h>
+ 
+@@ -80,6 +80,18 @@ static int __init a50_psci_cluster_off_init(void)
+ }
+ early_initcall(a50_psci_cluster_off_init);
+ 
++static bool a50_psci_is_last_cluster_cpu(unsigned int cpu)
++{
++	unsigned long cluster = cpu_logical_map(cpu) & ~MPIDR_LEVEL_MASK;
++	unsigned int sibling;
++
++	/* __cpu_disable() has already removed @cpu from the topology masks. */
++	for_each_online_cpu(sibling)
++		if ((cpu_logical_map(sibling) & ~MPIDR_LEVEL_MASK) == cluster)
++			return false;
++	return true;
++}
++
+ static void cpu_psci_cpu_die(unsigned int cpu)
+ {
+ 	/*
+@@ -89,8 +101,7 @@ static void cpu_psci_cpu_die(unsigned int cpu)
+ 	u32 state = PSCI_POWER_STATE_TYPE_POWER_DOWN <<
+ 		    PSCI_0_2_POWER_STATE_TYPE_SHIFT;
+ 
+-	if (a50_psci_cluster_off &&
+-	    !cpumask_intersects(topology_cluster_cpumask(cpu), cpu_online_mask))
++	if (a50_psci_cluster_off && a50_psci_is_last_cluster_cpu(cpu))
+ 		state |= 1 << PSCI_0_2_POWER_STATE_AFFL_SHIFT;
+ 
+ 	pr_info("A50SLP cpu_off cpu%u state=%#x\n", cpu, state);
+-- 
+2.56.1
+

@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-06 (M13.6 C2-on dry run passes with the noirq guard, RTC remains open)
+Updated: 2026-12-07 (M13.6 CPU_OFF affinity fix passes dry runs)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,41 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-06 — C2-enabled platform dry run passes)
+## RESUME HERE (2026-12-07 — M13.6 firmware sleep entry comparison)
+
+- **Latest M13.6 state:** `m13s7` passed processor and full syscore dry runs, including A73 cluster
+  offline/online, stock save/restore and early-wakeup sequences. Real `SYS_SLEEP` did not resume
+  even with USB unplugged. The USB CMU bus-clock reference and the CPU_PM system-sleep exception
+  fixed the earlier dry-run blockers. [M13.6 log](log/2026-12-07-m13.6-deep-suspend.md).
+- **Stock reference:** BOOT `0d6f9f94…` captured 245 PMU offsets at entry and return and all seven
+  secondary CPU_OFF values in normal `SYS_SLEEP`. The firmware returned after 17 ms of suspended
+  timekeeping, and stock reported no memory-interface power-down. The baseline BOOT, DTB and DTBO
+  were verified after rollback, and stock fsck was clean (7,497 files). Stock booted at 03:03:38 on
+  `192.168.1.151`. [Stock PMU evidence](reference/m13-power/m13slp-stock-pmu.txt).
+- **6.18 comparison:** `m13s8` on `a50-m13-suspend-test/2b4bd55f2`, BOOT `b5561358…`, DT `78fcfcb4…`.
+  Processor and core tests passed, with all CPUs back, zero failed units and zero reported faults.
+  It requested cluster power-down for all seven CPU_OFF calls because the dying CPU's topology
+  masks had already been removed. Stock requested it only for the final A73 core. 57 of 245 PMU
+  values differ, including four stock central-sequencer initialization bits. [Comparison](reference/m13-power/m13s8-stock-pmu-diff.tsv).
+- **Verified CPU_OFF fix:** `m13s9` on `src/m12/suspend-kernel`, `a50-m13-cpu-off-affinity/192614324`,
+  BOOT `379ded3d29a81a1a…`, unchanged DT/config/cpio. Both dry runs passed. Only CPU4 requested
+  cluster power-down, as expected with the port's reverse offline order. All CPUs returned and
+  systemd was running with zero failed units. Outer start `059d092`, originally clean and tracking
+  `origin/main`. [Comparison after fix](reference/m13-power/m13s9-stock-pmu-diff.tsv).
+- **Last verified phone state:** stock 4.14.194 booted at 03:28:48 on `192.168.1.151`. BOOT, DTB and
+  DTBO matched. Userdata fsck was clean (7,524 files), and amplifier calibration matched. The user
+  asked to stop here. The outer repo carries the CPU_OFF patch and focused comparison evidence.
+- **Next:** investigate the four stock central SoC/MIF sequencer init bits at `0x8204`, `0x8210`,
+  `0x8224` and `0x8230`. They are still missing after the CPU_OFF fix. Treat the ACPM state as a
+  separate hypothesis. Actual firmware sleep and RTC alarm wake still need verification.
+- **M13 status:** stock idle, wake-source and drain measurements recorded (M13.1), s2idle route
+  dropped after its lockup and PMU binding verified (M13.2), inert CPU PM boot passed with patch
+  and DT validation pending (M13.3), ADR-0015 accepted (M13.4). C2 and A73 C3 work in diagnostics,
+  with C3 integration and the ~18 mA awake screen-off drain gap still open (M13.5). RTC alarm,
+  firmware sleep resume and ten cycles remain open (M13.6), followed by device and call/SMS wake
+  (M13.7) and automatic suspend, drain and final regression (M13.8).
+
+## Previous RESUME HERE (2026-12-06 — C2-enabled platform dry run passes)
 - **Latest M13.6 test:** `m13ufse` in `src/m12/ufs-trace-kernel` on clean `a50-m13-c2-pm-guard/c67470355`.
   BOOT `af58052132049587…`, DT `78fcfcb482002c3f…`. The only source change from `m13ufsd` vetoes
   per-core PSCI idle while `sys_insuspend` suppresses the required PMU preparation. The same C2-on

@@ -1,9 +1,9 @@
 #!/bin/bash
-# Owner present (flash confirmed per test): M13.6 stock comparison dump — stages A and B2 only, no real sleep; stages B1 core/stage1, B2 core/stage2, C real mem with owner power-key wake;
-# success = stage C resumes with a WAKEUP_STAT line and CPUs/systemd/storage intact. Dump 600 s.
+# Owner present (flash confirmed per test). M13.6 comparison uses processors and core dry runs only.
 # Hang possible: hold Power+Vol Down - INFORM3 is set, so the reset lands in Download mode and the runner restores stock.
 tag=${2:-m13s8}
 ip=${1:?usage: run_m13s8.sh BASELINE_WIFI_IP [TAG]}
+case "$tag" in m13s8|m13s9) ;; *) exit 2 ;; esac
 
 
 
@@ -37,7 +37,7 @@ options=(-o BatchMode=yes -o ConnectTimeout=6 -o ServerAliveInterval=5
     -o ServerAliveCountMax=2 -o StrictHostKeyChecking=yes -o HostKeyAlias=192.168.0.171)
 python3 -I tools/m54/watch_ssh.py "$raw/ssh.txt" 260 > "$raw/watch.txt" 2>&1 &
 watch_pid=$!
-DT_IMG=src/m10/dt-m13s8.img tools/m32_run_test.sh src/m10/boot-m13s8.img "$raw/dump.txt" "$ip" 1080 > "$raw/run.txt" 2>&1 &
+DT_IMG="src/m10/dt-$tag.img" tools/m32_run_test.sh "src/m10/boot-$tag.img" "$raw/dump.txt" "$ip" 1080 > "$raw/run.txt" 2>&1 &
 runner_pid=$!
 wait "$watch_pid"; watch_rc=$?
 soak_started=1
