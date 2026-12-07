@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-08 (M14.1 started: ACPM DVFS findings, m141a read-only boot ready)
+Updated: 2026-12-08 03:01 (M14.1: m141a result, m141b next)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,16 +18,16 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-08 — M14.1 ACPM DVFS tables, step 1 ready)
-- **Phone:** stock 4.14, verified after `m135i` (`CHAIN_STOCK_OK` 02:44:35). No test or flash active.
-- **M14.1 started** ([ticket](tasks/M14.1-acpm-dvfs-tables.md) "Findings"): mainline has the ACPM DVFS protocol and
-  `clk-acpm` (gs101, Exynos850); 9610 uses the same command on channel 0, IDs 0–9; stock never sends FREQ_GET, so the
-  rate comes from the CMU tree as in mainline's Exynos850 variant. Stock rate tables captured read-only
-  (`reference/m14-dvfs/stock-dvfs-state.txt`).
-- **Next action:** `m141a` = the validated M13.5 interim image unchanged + read-only collector (6.18 DVFS view,
-  `clk_summary`, APM SRAM copy for the fvmap parse), via `tools/m13/chain.sh test m141a 192.168.1.151`, then
-  `chain.sh stock`. Needs the owner's go. Chain mode's done marker now accepts `M1x*_DONE`.
-- M13.5 interim shipped (see below); M13.6/G2 open; M13.7/M13.8 blocked on M13.6.
+## RESUME HERE (2026-12-08 03:01 — M14.1: m141a done, m141b next)
+- **Phone:** stock 4.14 restored and verified after `m141a` (`CHAIN_STOCK_OK` 03:00:39, pre-flight, fsck clean 7545
+  files, calibration). No test or flash active.
+- **M14.1** ([ticket](tasks/M14.1-acpm-dvfs-tables.md) "Findings", "m141a result"): mainline route = backport
+  `exynos-acpm-dvfs` + `clk-acpm` with a 9610 variant (channel 0, IDs 0–9, CMU-derived rate like Exynos850). Stock
+  rate tables captured. `m141a` (interim image unchanged): 6.18 has no cpufreq/devfreq; the CMU driver lacks the
+  CPUCL0/CPUCL1/G3D/MIF PLLs; reading APM SRAM through `/dev/mem` hit a bus error (part is not readable).
+- **Next action:** prepare `m141b` (read-only, same interim image): PLL_CON reads for the four DVFS PLLs from stock's
+  CMU tables + page-by-page APM SRAM probe and fvmap copy via the plugin table at 0x6F00. Then the backport build.
+- M13.5 interim shipped; M13.6/G2 open; M13.7/M13.8 blocked on M13.6.
 
 ## Previous RESUME HERE (2026-12-08 — M13.5 deep-idle interim)
 - **Phone:** stock 4.14 restored after `m135i` and verified (`CHAIN_STOCK_OK` 02:44:35, pre-flight, fsck clean,
