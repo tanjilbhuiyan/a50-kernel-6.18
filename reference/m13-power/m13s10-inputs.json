@@ -1,0 +1,61 @@
+{
+  "test": "M13.6 deep suspend (m13s10)",
+  "reason": "m13s9 (CPU_OFF cluster affinity by MPIDR, dry runs passed) + stock pmucal_lpm_init central SoC/MIF sequencer IRQ options 0x8204 b15, 0x8210 b2, 0x8224 b15, 0x8230 b2 (set only on stock in the m13s8/m13s9 entry comparison). Stages A, B2, then real SYS_SLEEP with the USB cable connected as in the stock trace.",
+  "kernel_commit": "51a2dec49 (a50-m13-cpu-off-affinity)",
+  "config": "identical to m13s1",
+  "owner_presence": "flash requires explicit confirmation; owner presses the power key in stage C if it does not return by itself",
+  "files": {
+    "src/m10/boot-m13s10.img": {
+      "size": 33679360,
+      "sha256": "a19967a5cd421f3a683fbed88b5bbb942833b5b57ed1973c92b2da167d57441d"
+    },
+    "src/m10/dt-m13s10.img": {
+      "size": 8388608,
+      "sha256": "78fcfcb482002c3f8b4d06c4f330a9b2d206fabaeea62426bc09479183a04054"
+    },
+    "tools/m32_run_test.sh": {
+      "size": 4701,
+      "sha256": "fb03aa8a9411f6d5a4292a23342a18b24a0b597ba568c7c9def703d44bfc7235"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/run_m13s10.sh": {
+      "size": 7213,
+      "sha256": "1fc31ba54f4d9c41e3d0a2e888bdba9c6684cb752acc863511d04eb4836fb66c"
+    },
+    "tools/m12/collect_m13s10.sh": {
+      "size": 4260,
+      "sha256": "9158a30e7f9ca5a7669e071d14451b40a96b41a3f045555a1c8a1fbd4bbc7b1e"
+    },
+    "tools/m12/make_i10_runtime.py": {
+      "size": 2054,
+      "sha256": "204b408b64fffb1407d5ec358a8a248ebb817d6f3390fc205db8bceb9c0d0557"
+    },
+    "tools/m13/gen_9610_sleep_seq.py": {
+      "size": 3808,
+      "sha256": "ce61a1a40414dc3021492ed27740a1574c7523dcb7385123ef675a1b2c01fa50"
+    },
+    "tools/m13/gen_9610_pmu_dump_list.py": {
+      "size": 1871,
+      "sha256": "dfa1dd5ad8cd7a770fc0e46e14f3e066d869b1d2e5efdb6a890c2cf9489e7b72"
+    },
+    "src/m12/i10-runtime/halium-init-runtime": {
+      "size": 13355,
+      "sha256": "a5e7a5fb9aa2a6ae3c18f0a32ce3c1f8642ed12d2cfe350df8691193cdd56f0a"
+    },
+    "src/m12/i10-runtime/initramfs.list": {
+      "size": 19315,
+      "sha256": "fbeb8984de94df6a32cd9eccf56e434bd7c4ece141225474b4b87517016b8757"
+    },
+    "reference/m12-power/m13s10-build-results.json": {
+      "size": 23237,
+      "sha256": "6b8f4466cdadd44f93d30800244d2874ccc80aa6ae40dd9c9246fb11ccd1cc62"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
