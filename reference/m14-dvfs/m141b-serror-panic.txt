@@ -1,0 +1,47 @@
+[   91.176776] SError Interrupt on CPU4, code 0x00000000bf000000 -- SError
+[   91.176791] CPU: 4 UID: 0 PID: 3983 Comm: python3 Tainted: G   M    W           6.18.33-a50-diag+ #1 NONE 
+[   91.176800] Tainted: [M]=MACHINE_CHECK, [W]=WARN
+[   91.176802] Hardware name: Samsung Galaxy A50 (SM-A505F) (DT)
+[   91.176805] pstate: 800000c5 (Nzcv daIF -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[   91.176810] pc : el0_interrupt+0x18/0xb0
+[   91.176821] lr : __el0_irq_handler_common+0x14/0x1c
+[   91.176828] sp : ffff800087ffbe70
+[   91.176830] x29: ffff800087ffbe70 x28: ffff0000033e3700 x27: 0000000000000000
+[   91.176838] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[   91.176843] x23: 0000000080000000 x22: 000000000059e6f0 x21: 00000000ffffffff
+[   91.176849] x20: ffff8007f85e2000 x19: 0000000000000000 x18: 0000000000000000
+[   91.176855] x17: 0000000000000000 x16: 0000000000000000 x15: 0000000000000000
+[   91.176860] x14: 0000000000000000 x13: 0000000000000000 x12: 0000000000000000
+[   91.176865] x11: 0000000000000000 x10: 0000000000000000 x9 : 0000000000000000
+[   91.176870] x8 : 00000000000000c0 x7 : 0000000000000000 x6 : 0000000000000000
+[   91.176875] x5 : 0000000000000000 x4 : 0000000000000000 x3 : 0000000000000000
+[   91.176880] x2 : 0000000000000000 x1 : ffff800080138000 x0 : ffff800087ffbec0
+[   91.176887] Kernel panic - not syncing: Asynchronous SError Interrupt
+[   91.176890] CPU: 4 UID: 0 PID: 3983 Comm: python3 Tainted: G   M    W           6.18.33-a50-diag+ #1 NONE 
+[   91.176895] Tainted: [M]=MACHINE_CHECK, [W]=WARN
+[   91.176897] Hardware name: Samsung Galaxy A50 (SM-A505F) (DT)
+[   91.176899] Call trace:
+[   91.176901]  show_stack+0x14/0x1c (C)
+[   91.176908]  __dump_stack+0x24/0x30
+[   91.176914]  dump_stack_lvl+0x20/0x64
+[   91.176919]  dump_stack+0x14/0x1c
+[   91.176925]  vpanic+0x120/0x2ec
+[   91.176931]  vpanic+0x0/0x2ec
+[   91.176937]  nmi_panic+0x74/0x78
+[   91.176942]  arm64_serror_panic+0x68/0x74
+[   91.176947]  is_valid_bugaddr+0x0/0x8
+[   91.176953]  el1h_64_error_handler+0x38/0x54
+[   91.176959]  el1h_64_error+0x6c/0x70
+[   91.176964]  el0_interrupt+0x18/0xb0 (P)
+[   91.176971]  __el0_irq_handler_common+0x14/0x1c
+[   91.176977]  el0t_64_irq_handler+0xc/0x14
+[   91.176982]  el0t_64_irq+0x154/0x158
+[   91.176988] SMP: stopping secondary CPUs
+[   91.177132] Kernel Offset: disabled
+[   91.177133] CPU features: 0x000,00000000,00306800,00004000,0400400b
+[   91.177138] Memory Limit: none
+[   91.178586] abox_cpu_enable(0)
+[   91.178593] abox_cpu_power(0)
+[   91.178598] abox_cpu_power(1)
+[   91.178602] abox_cpu_enable(1)
+===== A50 6.18 DMESG END =====

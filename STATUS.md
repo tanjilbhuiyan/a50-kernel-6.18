@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-08 03:01 (M14.1: m141a result, m141b next)
+Updated: 2026-12-08 03:12 (M14.1: m141b panic, stop raw probing)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,16 +18,15 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-08 03:01 — M14.1: m141a done, m141b next)
-- **Phone:** stock 4.14 restored and verified after `m141a` (`CHAIN_STOCK_OK` 03:00:39, pre-flight, fsck clean 7545
-  files, calibration). No test or flash active.
-- **M14.1** ([ticket](tasks/M14.1-acpm-dvfs-tables.md) "Findings", "m141a result"): mainline route = backport
-  `exynos-acpm-dvfs` + `clk-acpm` with a 9610 variant (channel 0, IDs 0–9, CMU-derived rate like Exynos850). Stock
-  rate tables captured. `m141a` (interim image unchanged): 6.18 has no cpufreq/devfreq; the CMU driver lacks the
-  CPUCL0/CPUCL1/G3D/MIF PLLs; reading APM SRAM through `/dev/mem` hit a bus error (part is not readable).
-- **Next action:** prepare `m141b` (read-only, same interim image): PLL_CON reads for the four DVFS PLLs from stock's
-  CMU tables + page-by-page APM SRAM probe and fvmap copy via the plugin table at 0x6F00. Then the backport build.
-- M13.5 interim shipped; M13.6/G2 open; M13.7/M13.8 blocked on M13.6.
+## RESUME HERE (2026-12-08 03:12 — M14.1: m141b SError panic; stop raw register probing)
+- **Phone:** stock 4.14 restored and verified (`CHAIN_STOCK_OK` 03:09:59, pre-flight, fsck clean 7552 files,
+  calibration). No test or flash active.
+- **M14.1:** stock rate tables recorded; `m141a` (6.18: no cpufreq/devfreq, DVFS PLLs not in the CMU driver, APM SRAM
+  read SIGBUS); `m141b` (per-process `/dev/mem` probe of PLL registers + SRAM) caused an asynchronous SError kernel panic
+  about 1 s into the probe; faulting address unverified. Raw register probing stops here.
+- **Proposed next (owner decision):** close M14.1 with CPU boot rates from the PMU cycle counter, GPU 260 MHz from the
+  driver log, MIF and fvmap voltages as unverified; then M14.2 = backport `exynos-acpm-dvfs` + `clk-acpm` (9610 variant,
+  CMU-derived rate) + cpufreq-dt OPPs from stock's tables. [Ticket](tasks/M14.1-acpm-dvfs-tables.md).
 
 ## Previous RESUME HERE (2026-12-08 — M13.5 deep-idle interim)
 - **Phone:** stock 4.14 restored after `m135i` and verified (`CHAIN_STOCK_OK` 02:44:35, pre-flight, fsck clean,
