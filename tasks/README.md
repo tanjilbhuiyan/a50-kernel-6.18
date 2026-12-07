@@ -95,8 +95,8 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | deferred after `m13s17`; G2 stays open |
 | M13.7 | Device resume and call/SMS wake | yes | M13.6 | todo |
 | M13.8 | Automatic suspend, screen-off drain and M13 DoD | yes | M13.2–M13.7 | todo |
-| M14.1 | ACPM DVFS: firmware tables and boot rates (read-only) | yes (read-only) | M13.3 | in progress (2026-12-08) |
-| M14.2 | CPU frequency scaling and thermal throttling | yes | M14.1 | todo |
+| M14.1 | ACPM DVFS: firmware tables and boot rates (read-only) | yes (read-only) | M13.3 | done (2026-12-08) |
+| M14.2 | CPU frequency scaling and thermal throttling | yes | M14.1 | in progress (2026-12-08) |
 | M14.3 | GPU DVFS and devfreq (MIF/INT/DISP/CAM/AUD) | yes | M14.1 | todo |
 | M14.4 | Performance parity, Vulkan and M14 DoD | yes | M14.2, M14.3 | todo |
 | M15.1 | Stock parity audit (read-only on stock) | yes (read-only) | — (any time) | todo |

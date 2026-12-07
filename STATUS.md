@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-08 03:12 (M14.1: m141b panic, stop raw probing)
+Updated: 2026-12-08 (paused: M14.1 done, M14.2 branch written)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,15 +18,13 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-08 03:12 — M14.1: m141b SError panic; stop raw register probing)
-- **Phone:** stock 4.14 restored and verified (`CHAIN_STOCK_OK` 03:09:59, pre-flight, fsck clean 7552 files,
-  calibration). No test or flash active.
-- **M14.1:** stock rate tables recorded; `m141a` (6.18: no cpufreq/devfreq, DVFS PLLs not in the CMU driver, APM SRAM
-  read SIGBUS); `m141b` (per-process `/dev/mem` probe of PLL registers + SRAM) caused an asynchronous SError kernel panic
-  about 1 s into the probe; faulting address unverified. Raw register probing stops here.
-- **Proposed next (owner decision):** close M14.1 with CPU boot rates from the PMU cycle counter, GPU 260 MHz from the
-  driver log, MIF and fvmap voltages as unverified; then M14.2 = backport `exynos-acpm-dvfs` + `clk-acpm` (9610 variant,
-  CMU-derived rate) + cpufreq-dt OPPs from stock's tables. [Ticket](tasks/M14.1-acpm-dvfs-tables.md).
+## RESUME HERE (2026-12-08 — paused: M14.2 kernel branch written, build not done)
+- **Phone:** stock 4.14, verified at 03:09:59 (`CHAIN_STOCK_OK`). No test or flash active.
+- **M14.1 done** (owner, 2026-12-08). **M14.2 in progress**, paused by the owner: kernel branch `a50-m14-cpufreq`
+  (5 commits: ACPM DVFS protocol, 9610 ACPM clocks, TEST ONLY `armed_mask`, DT clocks/OPPs/PMU) and
+  `tools/m12/build_m142a.py` written; the first build was stopped; the m142a collector is not written. Details and
+  the planned one-cluster, one-step test: [M14.2 ticket](tasks/M14.2-cpufreq-thermal.md) "Work in progress".
+- M13.5 interim shipped; M13.6/G2 open; M13.7/M13.8 blocked on M13.6.
 
 ## Previous RESUME HERE (2026-12-08 — M13.5 deep-idle interim)
 - **Phone:** stock 4.14 restored after `m135i` and verified (`CHAIN_STOCK_OK` 02:44:35, pre-flight, fsck clean,
