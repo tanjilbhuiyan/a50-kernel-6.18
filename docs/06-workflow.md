@@ -36,6 +36,18 @@ rootfs/chroot step needs it.
   the "emergency recovery" screen is still Download mode and is flashable.
 - Never flash RECOVERY unless replacing TWRP is the task.
 
+## Chain mode (owner approved 2026-12-07)
+
+`tools/m13/chain.sh test TAG WIFI_IP` flashes `src/m10/{dt,boot}-TAG.img` + the 6.18 DTBO, runs
+`tools/m12/collect_TAG.sh` detached, waits for its `M13…_DONE/STOP/ABORT` line (up to 1200 s), saves
+`src/m12/TAG-raw/` (`collector.txt` = `/var/log/m13/TAG*.txt` + dmesg) and sends the phone straight to Download mode
+(`sync` + sysrq crash → diag DSS dump → Download). The next `chain.sh test NEXT` flashes from there; no stock boot in
+between. `tools/m13/chain.sh stock WIFI_IP` restores stock DT/DTBO + baseline BOOT, reads the saved 6.18 dumps
+(`m32_read_618.sh`, the last one), runs the pre-flight, userdata fsck and the private calibration check, and prints
+`CHAIN_STOCK_OK`. Run it at the end of every chain and after any hang or failure (a hang: owner recovery to Download
+mode first). Each flash still needs the owner's go right before it. The chain starts from stock (it refreshes the private
+SSID redaction list there).
+
 ## Getting logs from a failed boot
 
 - pstore/ramoops (once M1.5 verified): boot baseline or TWRP, read

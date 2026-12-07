@@ -45,7 +45,11 @@ unchanged. Full definition: `docs/00-goal.md`.
 3. **Heimdall flashes BOOT, DTB and DTBO only** (≤ ~67 MB works; ≥ 800 MB fails on
    this host). DTB/DTBO go only through the test runner (`tools/m32_run_test.sh`, directly or via a wrapper), which
    restores stock DTB/DTBO and the baseline BOOT in the same cycle (owner approved
-   2026-11-14). Large images go through TWRP + adb + dd with read-back hash.
+   2026-11-14). **Chain mode** (owner approved 2026-12-07, "yes, chain mode"): `tools/m13/chain.sh test TAG` may flash
+   several 6.18 test images in a row without stock in between; `tools/m13/chain.sh stock` restores stock DTB/DTBO + the
+   baseline BOOT with full verification (pre-flight, userdata fsck, calibration) at the end of every chain and after any
+   hang or failure. Each flash still needs the owner's go right before it. Large images go through TWRP + adb + dd with
+   read-back hash.
 4. **A known-good fallback must exist before every flash**: `baseline/…/boot.img`
    (sha256 `7d5855ef…`). Recovery path is in `docs/06-workflow.md`.
 5. **Never touch** EFS, SEC_EFS, CPEFS, PARAM, bootloader, or the vendor
