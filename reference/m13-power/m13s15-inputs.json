@@ -1,0 +1,37 @@
+{
+  "test": "M13.6 m13s15: watchdog through the firmware sleep",
+  "reason": "m13s13 + wdt_through_sleep (CL0 watchdog reloaded with 0xffff and left running across the PSCI SYS_SLEEP call). Collector as m13s14 (WLBT mailbox wake masked, radios as found) + wdt_through_sleep=1. Self-reset => hang in the entry; no reset => asleep with a broken wake path.",
+  "kernel_commit": "c3058d4c3 (a50-m13-alive-eint-filter)",
+  "config": "identical to m13s13",
+  "owner_presence": "flash requires explicit confirmation; no key press needed; run with tools/m13/chain.sh test m13s15",
+  "files": {
+    "src/m10/boot-m13s15.img": {
+      "size": 33679360,
+      "sha256": "e2007b7c453f9de287a1b3c128bf8a8c80c980abe0bbf84bd5de7788cd87f256"
+    },
+    "src/m10/dt-m13s15.img": {
+      "size": 8388608,
+      "sha256": "78fcfcb482002c3f8b4d06c4f330a9b2d206fabaeea62426bc09479183a04054"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8662,
+      "sha256": "f3974dd154c7bfc0a24bc53b9c111e30cf4a69dc14c26261644a021e21c5c891"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/collect_m13s15.sh": {
+      "size": 2761,
+      "sha256": "1aedcc618fc145d93a08ec52de7ca3bbf2b536d8809424addecfd6fcc2148113"
+    },
+    "reference/m12-power/m13s15-build-results.json": {
+      "size": 23237,
+      "sha256": "7ac69d4632251a399577771f7a720c160d5fdffa51772974183dd4c226de642a"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
