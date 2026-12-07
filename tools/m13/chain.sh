@@ -26,7 +26,7 @@ on_618() { timeout 10 ssh "${SSHO[@]}" "$USB618" 'uname -r' 2>/dev/null | grep -
 refresh_redact() {   # private list of saved network names/SSIDs, read on stock; never published
     timeout 15 ssh "${SSHO[@]}" root@"$1" \
         'nmcli -t -f NAME con show; grep -h "^ssid=" /etc/NetworkManager/system-connections/* 2>/dev/null | cut -d= -f2-' \
-        | grep -v -E '^(lo|ril_[0-9]+|rndis0|)$' | sort -u > "$REDACT.tmp" && mv "$REDACT.tmp" "$REDACT"; chmod 600 "$REDACT"
+        | grep -v -E '^((lo|ril_[0-9]+|rndis0))?$' | sort -u > "$REDACT.tmp" && mv "$REDACT.tmp" "$REDACT"; chmod 600 "$REDACT"
 }
 to_download() {      # from wherever the phone is: Download mode, stock (pre-flight first) or a 6.18 test boot
     local ip=$1
