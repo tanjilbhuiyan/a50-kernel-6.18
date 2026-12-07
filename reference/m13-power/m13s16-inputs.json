@@ -1,0 +1,37 @@
+{
+  "test": "M13.6 m13s16: incoming-call wake from the firmware sleep",
+  "reason": "m13s15 kernel + PSCI return-code logging (wdt_through_sleep stays off). Collector as m13s14 (WLBT mailbox wake masked, radios as found); the owner calls the phone ~30 s after SLEEP_NOW (INT_MBOX_CP2AP, WAKEUP bit 24, unmasked). Back => real sleep + working wake, Power-key path is the gap; down => entry hang or no wake.",
+  "kernel_commit": "e249f3caa (a50-m13-alive-eint-filter)",
+  "config": "identical to m13s15",
+  "owner_presence": "flash requires explicit confirmation; the owner calls the phone after SLEEP_NOW; run with tools/m13/chain.sh test m13s16",
+  "files": {
+    "src/m10/boot-m13s16.img": {
+      "size": 33679360,
+      "sha256": "dab17865068eed8453cea062d08d55e6f2669a1ea1948bb4f079e8bd4a4147d8"
+    },
+    "src/m10/dt-m13s16.img": {
+      "size": 8388608,
+      "sha256": "78fcfcb482002c3f8b4d06c4f330a9b2d206fabaeea62426bc09479183a04054"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8662,
+      "sha256": "f3974dd154c7bfc0a24bc53b9c111e30cf4a69dc14c26261644a021e21c5c891"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/collect_m13s16.sh": {
+      "size": 3329,
+      "sha256": "f3d98d867d2c6f7115b8af2e6fedeecedda7bb2de15c3eab274946c600ccb756"
+    },
+    "reference/m12-power/m13s16-build-results.json": {
+      "size": 23237,
+      "sha256": "4b455c886c307de34dc4483e0d2c79b102dd1eaef1dec66badb415197fd133aa"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
