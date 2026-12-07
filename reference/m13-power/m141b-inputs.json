@@ -1,0 +1,39 @@
+{
+  "test": "M14.1 m141b: DVFS PLL registers and ACPM fvmap (read-only)",
+  "reason": "m141b = the validated m135i BOOT/DT byte for byte (a50-m13-idle-interim/219427bb7). No kernel change, no ACPM request. Each /dev/mem read runs in its own process: CPUCL0/CPUCL1/MIF PLL_CON0 + CPU mux/div, G3D only when the GPU is bound (6.18 mali keeps the domain on); APM SRAM page by page, then the plugin table at 0x6F00 and the DVFS fvmap.",
+  "owner_presence": "flash requires explicit confirmation; no owner action during the run; run with tools/m13/chain.sh test m141b",
+  "files": {
+    "src/m10/boot-m141b.img": {
+      "size": 33613824,
+      "sha256": "73a82f4eb889818346e7938a32a8d756cc6ca38745b78e6d18c65e991497bf62"
+    },
+    "src/m10/dt-m141b.img": {
+      "size": 8388608,
+      "sha256": "78fcfcb482002c3f8b4d06c4f330a9b2d206fabaeea62426bc09479183a04054"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8670,
+      "sha256": "eeaff980f0650eba192f84af3c257ae8f021a7597ca71b3dd347983b0602fabb"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/collect_m141b.sh": {
+      "size": 7795,
+      "sha256": "9b4d9e2b51db2f3eba756e29b4ecf7d9044f2607b99ab64d8478ed833712c624"
+    },
+    "tools/m14/m141b_probe.py": {
+      "size": 6661,
+      "sha256": "2716a84b6304025106d817fa0c43f315df3560ffe7afa2bbf8c383b1a24f07c0"
+    },
+    "reference/m12-power/m135i-build-results.json": {
+      "size": 22994,
+      "sha256": "16a9fc6fb2785bf142ae22a547945ba1aef77b7056aefdf0a0376d76dc937084"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
