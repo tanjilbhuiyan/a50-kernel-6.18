@@ -19,6 +19,9 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
 ## RESUME HERE (2026-12-08 — M13.5 deep-idle interim)
+- **Phone:** stock 4.14 restored after `m135i` and verified (`CHAIN_STOCK_OK` 02:44:35, pre-flight, fsck clean,
+  calibration). `m135i` soak passed: C2/C3 active, CPUs 0-7, 0 failed units, no fault (the `faults=1` is the
+  `oops=panic` boot argument). [Interim log](log/2026-12-08-m13.5-interim.md#m135i-validation-result).
 - **Owner decision:** proceed with the M13.5 interim profile. M13.6/G2 stays open after the
   consolidated `m13s17` early return. M13.7 and M13.8 still depend on verified system resume.
 - **Kernel:** `src/m12/idle-interim-kernel` on `a50-m13-idle-interim/219427bb7`. It integrates
