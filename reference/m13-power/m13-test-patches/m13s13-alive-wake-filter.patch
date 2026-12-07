@@ -1,0 +1,39 @@
+From 066d56913c94828b25723092772b17bad5d3f249 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 7 Dec 2026 13:49:14 +0600
+Subject: [PATCH] pinctrl: samsung: switch Exynos9610 ALIVE wake filters for
+ suspend
+
+Change-Id: Ia04bf94960ed351798f6356986832040f61d022f
+---
+ drivers/pinctrl/samsung/pinctrl-exynos-arm64.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c b/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
+index 4dfc65c82..7404773b4 100644
+--- a/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
++++ b/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
+@@ -1618,7 +1618,7 @@ static const struct samsung_pin_bank_data exynos9610_pin_banks0[] __initconst =
+ 	EXYNOS850_PIN_BANK_EINTN(6, 0x000, "etc0"),
+ 	GS101_PIN_BANK_EINTW(8, 0x020, "gpa0", 0x00, 0x00),
+ 	GS101_PIN_BANK_EINTW(8, 0x040, "gpa1", 0x04, 0x08),
+-	GS101_PIN_BANK_EINTW(8, 0x060, "gpa2", 0x08, 0x0c),
++	GS101_PIN_BANK_EINTW(8, 0x060, "gpa2", 0x08, 0x10),
+ 	EXYNOS850_PIN_BANK_EINTN(5, 0x080, "gpq0"),
+ };
+ 
+@@ -1699,8 +1699,9 @@ static const struct samsung_pin_ctrl exynos9610_pin_ctrl[] __initconst = {
+ 		.nr_banks	= ARRAY_SIZE(exynos9610_pin_banks0),
+ 		.eint_wkup_init = exynos_eint_wkup_init,
+ 		.retention_data	= &exynos9610_alive_retention_data,
+-		.suspend	= exynos_pinctrl_suspend,
+-		.resume		= exynos_pinctrl_resume,
++		/* ALIVE wake banks switch to the analog filter during sleep. */
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* pin-controller instance 1 CMGP data */
+ 		.pin_banks	= exynos9610_pin_banks1,
+-- 
+2.56.1
+

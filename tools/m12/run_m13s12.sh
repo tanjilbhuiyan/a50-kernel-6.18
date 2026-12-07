@@ -4,6 +4,9 @@
 # Hang possible: hold Power+Vol Down - INFORM3 is set, so the reset lands in Download mode and the runner restores stock.
 tag=${2:-m13s12}
 ip=${1:?usage: run_m13s12.sh BASELINE_WIFI_IP [TAG]}
+case "$tag" in m13s12|m13s14) ;; *) exit 2 ;; esac
+collector=tools/m12/collect_$tag.sh
+marker=${tag^^}
 
 
 
@@ -37,7 +40,7 @@ options=(-o BatchMode=yes -o ConnectTimeout=6 -o ServerAliveInterval=5
     -o ServerAliveCountMax=2 -o StrictHostKeyChecking=yes -o HostKeyAlias=192.168.0.171)
 python3 -I tools/m54/watch_ssh.py "$raw/ssh.txt" 260 > "$raw/watch.txt" 2>&1 &
 watch_pid=$!
-DT_IMG=src/m10/dt-m13s12.img tools/m32_run_test.sh src/m10/boot-m13s12.img "$raw/dump.txt" "$ip" 1080 > "$raw/run.txt" 2>&1 &
+DT_IMG="src/m10/dt-$tag.img" tools/m32_run_test.sh "src/m10/boot-$tag.img" "$raw/dump.txt" "$ip" 1080 > "$raw/run.txt" 2>&1 &
 runner_pid=$!
 wait "$watch_pid"; watch_rc=$?
 soak_started=1
@@ -46,27 +49,27 @@ if [ "$watch_rc" -eq 0 ]; then
         'case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac; dmesg --color=never --follow' > "$raw/kernel-follow.txt" 2>&1 &
     kernel_pid=$!
     # Copy, verify the hash, then start detached; a retry after a successful start sees the log and counts as started.
-    sum=$(sha256sum tools/m12/collect_m13s12.sh | cut -d' ' -f1)
+    sum=$(sha256sum "$collector" | cut -d' ' -f1)
     for i in 1 2 3 4 5 6 7 8 9 10; do
         timeout 15 ssh "${options[@]}" root@10.15.19.82 \
-            'case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac; test ! -e /run/m13s12-live.txt || exit 0
-             (umask 077; echo '"$exp"' > /run/m13s12-expect) || exit 3
-             cat > /run/collect_m13s12.tmp && echo "'"$sum"'  /run/collect_m13s12.tmp" | sha256sum -c --quiet &&
-                 mv /run/collect_m13s12.tmp /run/collect_m13s12.sh || exit 3
-             setsid nohup sh /run/collect_m13s12.sh > /run/m13s12-live.txt 2>&1 < /dev/null & exit 0' \
-            < tools/m12/collect_m13s12.sh && { soak_started=0; break; }
+            "case \"\$(uname -r)\" in 6.18*) ;; *) exit 1;; esac; test ! -e /run/$tag-live.txt || exit 0
+             (umask 077; echo '$exp' > /run/$tag-expect) || exit 3
+             cat > /run/collect_$tag.tmp && echo '$sum  /run/collect_$tag.tmp' | sha256sum -c --quiet &&
+                 mv /run/collect_$tag.tmp /run/collect_$tag.sh || exit 3
+             setsid nohup sh /run/collect_$tag.sh > /run/$tag-live.txt 2>&1 < /dev/null & exit 0" \
+            < "$collector" && { soak_started=0; break; }
         sleep 5
     done
     echo "soak_started=$soak_started"
     end=$((SECONDS + 900))
     while [ "$SECONDS" -lt "$end" ]; do
-        timeout 10 ssh "${options[@]}" root@10.15.19.82 'cat /run/m13s12-live.txt' > "$raw/live.tmp" 2>/dev/null \
+        timeout 10 ssh "${options[@]}" root@10.15.19.82 "cat /run/$tag-live.txt" > "$raw/live.tmp" 2>/dev/null \
             && mv "$raw/live.tmp" "$raw/live.txt"
-        grep -q '^M13S12_DONE' "$raw/live.txt" 2>/dev/null && break
+        grep -q -E "^${marker}_(DONE|ABORT)" "$raw/live.txt" 2>/dev/null && break
         sleep 5
     done
     rm -f "$raw/live.tmp"
-    grep -q '^M13S12_DONE' "$raw/live.txt" 2>/dev/null; echo "soak=$?"
+    grep -q "^${marker}_DONE" "$raw/live.txt" 2>/dev/null; echo "soak=$?"
     # Late snapshot: 780 s budget from ~uptime 200 leaves room to reach 850 before the 900 s dump.
     timeout 780 ssh "${options[@]}" root@10.15.19.82 '
         case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac

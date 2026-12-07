@@ -3,7 +3,7 @@
 # Hang possible: hold Power+Vol Down - INFORM3 is set, so the reset lands in Download mode and the runner restores stock.
 tag=${2:-m13s8}
 ip=${1:?usage: run_m13s8.sh BASELINE_WIFI_IP [TAG]}
-case "$tag" in m13s8|m13s9) ;; *) exit 2 ;; esac
+case "$tag" in m13s8|m13s9|m13s13) ;; *) exit 2 ;; esac
 
 
 
@@ -41,6 +41,7 @@ DT_IMG="src/m10/dt-$tag.img" tools/m32_run_test.sh "src/m10/boot-$tag.img" "$raw
 runner_pid=$!
 wait "$watch_pid"; watch_rc=$?
 soak_started=1
+filter_rc=0
 if [ "$watch_rc" -eq 0 ]; then
     timeout 960 ssh "${options[@]}" root@10.15.19.82 \
         'case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac; dmesg --color=never --follow' > "$raw/kernel-follow.txt" 2>&1 &
@@ -67,6 +68,19 @@ if [ "$watch_rc" -eq 0 ]; then
     done
     rm -f "$raw/live.tmp"
     grep -q '^M13S8_DONE' "$raw/live.txt" 2>/dev/null; echo "soak=$?"
+    if [ "$tag" = m13s13 ]; then
+        timeout 15 ssh "${options[@]}" root@10.15.19.82 'set -eu
+            case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
+            grep -q "^M13S8_DONE" /run/m13s8-live.txt
+            gpa1=$(busybox devmem 0x1185080c 32)
+            gpa2=$(busybox devmem 0x11850810 32)
+            gpa2_hi=$(busybox devmem 0x11850814 32)
+            printf "GPA1_FLT1=%s GPA2_FLT0=%s GPA2_FLT1=%s\n" "$gpa1" "$gpa2" "$gpa2_hi"
+            [ "$(( (gpa1 >> 30) & 3 ))" -eq 3 ]' > "$raw/wake-filters.txt" 2>&1
+        filter_rc=$?
+        cat "$raw/wake-filters.txt"
+        echo "wake_filters=$filter_rc"
+    fi
     # Late snapshot: 780 s budget from ~uptime 200 leaves room to reach 850 before the 900 s dump.
     timeout 780 ssh "${options[@]}" root@10.15.19.82 '
         case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
@@ -79,6 +93,7 @@ if [ "$watch_rc" -eq 0 ]; then
     wait "$kernel_pid"; echo "kernel_stream=$?"
 else
     echo "USB watch failed=$watch_rc; waiting for restore"
+    [ "$tag" != m13s13 ] || filter_rc=1
 fi
 # Never skip rollback because a collector failed.
 wait "$runner_pid"; runner_rc=$?
@@ -120,4 +135,7 @@ for p in raw.glob('*.txt'):
     Path(prefix+'-'+p.name).write_text('\n'.join(x.rstrip() for x in s.splitlines())+'\n')
 print('published', len(list(raw.glob('*.txt'))), 'redacted copies')
 PY
-exit "$runner_rc"
+if [ "$runner_rc" -ne 0 ]; then
+    exit "$runner_rc"
+fi
+exit "$filter_rc"
