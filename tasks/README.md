@@ -91,8 +91,8 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M13.2 | Suspend-to-idle (s2idle) cycles, RTC wake and PMU binding | yes | M13.1 | s2idle dropped after lockup, PMU binding verified, RTC carried forward |
 | M13.3 | CPU power sequences in mainline `exynos-pmu` (gs101 model, inert) | build no / test yes | M13.1, M13.2 | inert boot passed, patch and DT validation open |
 | M13.4 | ADR: idle/suspend route (mainline model vs downstream cpupm/PMUCAL) | no | M13.1, M13.3 | done (ADR-0015 accepted) |
-| M13.5 | Deep idle: C2 and C3 | yes | M13.3, M13.4 | in progress (C2 and A73 C3 observed, C3 integration and drain gap open) |
-| M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | in progress (early firmware return works, sustained sleep and power-key wake unverified) |
+| M13.5 | Deep idle: C2 and C3 | yes | M13.3, M13.4 | interim integration in validation; screen-off drain parity open |
+| M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | deferred after `m13s17`; G2 stays open |
 | M13.7 | Device resume and call/SMS wake | yes | M13.6 | todo |
 | M13.8 | Automatic suspend, screen-off drain and M13 DoD | yes | M13.2–M13.7 | todo |
 | M14.1 | ACPM DVFS: firmware tables and boot rates (read-only) | yes (read-only) | M13.3 | todo |

@@ -321,6 +321,11 @@ The owner accepted [ADR-0015](decisions/ADR-0015-exynos9610-idle-and-suspend-rou
 cluster-idle evidence. Continue with the S2MPU09 RTC alarm and external wake mask; port the stock system sequence
 using its actual save/restore and clock dependencies.
 
+Plan change (2026-12-08, owner approved): release M13.5 deep idle as an interim profile after validation.
+Enable C2 on all eight cores and the tested A73 C3 route on the Galaxy A50. Keep the existing automatic suspend
+masks. M13.6–M13.8 and G2–G4 retain their original acceptance criteria. The interim release does not close M13.
+The stock trace and the consolidated `m13s17` result are recorded in the [M13.6 log](../log/2026-12-07-m13.6-deep-suspend.md#2026-12-08-stock-reference-14714-seconds-of-real-sys_sleep).
+
 Plan change (2026-12-05, owner decision): **parity with stock 4.14 is required** — "this new kernel must be equal or
 better than 4.14, so all features must work equally or better". The former M14 stretch list (camera, MFC, sensors,
 GNSS, Waydroid) becomes required, and the gaps found in the parity audit (CPU/GPU/devfreq DVFS, microSD, headset,

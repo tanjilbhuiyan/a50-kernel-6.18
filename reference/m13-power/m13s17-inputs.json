@@ -1,0 +1,54 @@
+{
+  "test": "M13.6 consolidated stock PMU boot-time initialization (m13s17)",
+  "kernel_commit": "f5be4ed93f3af857394461a217dc47c6d74e5519",
+  "kernel_branch": "a50-m13-stock-lpm-test",
+  "build": "A50_BRANCH=a50-m13-stock-lpm-test python3 -I tools/m12/build_m13s16.py m13s17",
+  "compare_to": "m13s16, byte-identical resolved config, DTB, DT image, and embedded initramfs",
+  "procedure": "One unplugged sleep with the default WLBT wake unmasked and watchdog disabled. Owner present and stock restore verified.",
+  "files": {
+    "src/m10/boot-m13s17.img": {
+      "size": 33679360,
+      "sha256": "829097949bf439da4864b6307952d7425060de6de1ea1d7f25eb9fd9e8f286c4"
+    },
+    "src/m10/dt-m13s17.img": {
+      "size": 8388608,
+      "sha256": "78fcfcb482002c3f8b4d06c4f330a9b2d206fabaeea62426bc09479183a04054"
+    },
+    "tools/m12/collect_m13s17.sh": {
+      "size": 2774,
+      "sha256": "f8d2b6c7d4847cf0bad9dcafd62d1165897d89975ba0257ef53983ed9b8155ee"
+    },
+    "reference/m13-power/m13-test-patches/m13s17-stock-system-lpm.patch": {
+      "size": 6391,
+      "sha256": "7002f2a8d8fb5cac8234af6f2cbd41313003665ef85b98eac60648710b3740b4"
+    },
+    "reference/m13-power/m13slp-stock-sustained.txt": {
+      "size": 9980,
+      "sha256": "2ab2043330894db619cd1f784cc2cdba65c1d4f4f0ac3dbb03c9f58ef4fa367d"
+    },
+    "reference/m13-power/m13slp-stock-sustained-vs-s16.tsv": {
+      "size": 2285,
+      "sha256": "14ad7a665bf47193c07a3ae0e7d6cb471d82c30ba6580e9231779832a384e364"
+    },
+    "reference/m12-power/m13s17-build-results.json": {
+      "size": 23237,
+      "sha256": "8d90e0e937a7c3d4e20a7b4db344f3370cddd476c52999fdb42654ed66fbb407"
+    },
+    "tools/m12/build_m13s16.py": {
+      "size": 6603,
+      "sha256": "dbd96dfa8a16b51fcc347f2a2905951170bfb4bc53a801a0096021bcf40d033e"
+    },
+    "tools/m10/build_a1.py": {
+      "size": 5809,
+      "sha256": "5934b27775c47588382c82987f75a8c05d808784be406131e0e4b678a1110e80"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8662,
+      "sha256": "f3974dd154c7bfc0a24bc53b9c111e30cf4a69dc14c26261644a021e21c5c891"
+    },
+    "tools/m24_preflight.sh": {
+      "size": 4118,
+      "sha256": "6beca4aa8634c3e1b687e4242d700a311c89f2f18322398ef7a9d08a3fc13d8e"
+    }
+  }
+}

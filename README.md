@@ -82,6 +82,9 @@ Full plan with each milestone's Definition of Done: [docs/05-plan.md](docs/05-pl
 
 ## Kernel source
 
+- **Build the M13.5 deep-idle interim profile:** [reproduce/m13-idle/](reproduce/m13-idle/README.md).
+  Run `python3 -I tools/reproduce_m13_idle.py --jobs 16` for C2 on all eight cores and A73 cluster idle.
+  System suspend and the remaining screen-off drain gap stay open.
 - **Build the stable M9 driver stack:** [reproduce/m8/](reproduce/m8/README.md).
   After cloning, run `python3 -I tools/reproduce_m8.py --jobs 16`. This fetches pinned public inputs, applies all
   70 patches, reconstructs the current Halium runtime and builds Image, raw DTB and BOOT without private backups.

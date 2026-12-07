@@ -1,0 +1,45 @@
+{
+  "test": "M13.5 interim C2/C3 from boot, diagnostic image with 900-second fallback",
+  "kernel_commit": "219427bb784e74aa61d080df238d2b2545dd4dd8",
+  "kernel_branch": "a50-m13-idle-interim",
+  "config_dtb_and_initramfs": "Byte-identical to m13c3a",
+  "owner_presence": "Explicit go for test and stock restore",
+  "files": {
+    "reference/m12-power/m135i-build-results.json": {
+      "size": 22994,
+      "sha256": "16a9fc6fb2785bf142ae22a547945ba1aef77b7056aefdf0a0376d76dc937084"
+    },
+    "src/m10/boot-m135i.img": {
+      "size": 33613824,
+      "sha256": "73a82f4eb889818346e7938a32a8d756cc6ca38745b78e6d18c65e991497bf62"
+    },
+    "src/m10/dt-m135i.img": {
+      "size": 8388608,
+      "sha256": "78fcfcb482002c3f8b4d06c4f330a9b2d206fabaeea62426bc09479183a04054"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8662,
+      "sha256": "f3974dd154c7bfc0a24bc53b9c111e30cf4a69dc14c26261644a021e21c5c891"
+    },
+    "tools/m12/build_m13n.py": {
+      "size": 6895,
+      "sha256": "e502216c018285bf0e573e90fe750c7acc86c702efc746b5ed333416af480ae7"
+    },
+    "tools/m12/collect_m135i.sh": {
+      "size": 1602,
+      "sha256": "041e75f06f611d32443eb02a25126e5793191b390cbffcd8610b70265154e813"
+    },
+    "tools/m24_preflight.sh": {
+      "size": 4118,
+      "sha256": "6beca4aa8634c3e1b687e4242d700a311c89f2f18322398ef7a9d08a3fc13d8e"
+    },
+    "reference/m13-power/m135-idle-patches/0001-wifi-scsc-retain-the-SAE-configuration-options.patch": {
+      "size": 1351,
+      "sha256": "e8a3c789d001e80ed2e6c60d3ce9e82dac9fc3ac718ec2cebb0a2e66f5570c12"
+    },
+    "reference/m13-power/m135-idle-patches/0002-arm64-exynos9610-integrate-A50-core-and-A73-cluster-.patch": {
+      "size": 20672,
+      "sha256": "ad006cb92b9d4b31d24c605a8302ca37d59de2d4cc0abf7ac7cb0363b9c7cce2"
+    }
+  }
+}

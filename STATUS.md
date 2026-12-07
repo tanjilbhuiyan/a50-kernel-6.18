@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-08 00:31 (M13.6: course correction, capture a real stock sleep first)
+Updated: 2026-12-08 (M13.5: deep-idle interim integration and validation)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,49 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-08 00:31 — M13.6: stop blind sleep tests; capture a real stock sleep first)
+## RESUME HERE (2026-12-08 — M13.5 deep-idle interim)
+- **Owner decision:** proceed with the M13.5 interim profile. M13.6/G2 stays open after the
+  consolidated `m13s17` early return. M13.7 and M13.8 still depend on verified system resume.
+- **Kernel:** `src/m12/idle-interim-kernel` on `a50-m13-idle-interim/219427bb7`. It integrates
+  C2 on all eight cores and the A73 C3 path. The runtime C3 switch and the PMU write test
+  are removed. Both automatic suspend masks remain. The previously tested C3 drain result
+  is ~90 mA awake with the screen off, against ~72 mA on stock. That gap stays open.
+- **Validation:** `m135i` BOOT `73a82f4eb8898183…`, DT `78fcfcb482002c3f…`.
+  Config, DTB and I10 cpio match `m13c3a`. The owner approved one validation boot and
+  stock restore. [Pinned inputs](reference/m13-power/m135i-inputs.json).
+- **Release source:** [M13.5 interim profile](reproduce/m13-idle/README.md) with 131 locked
+  patches, config and I10 initramfs. A fresh cached checkout reproduced the locked kernel
+  tree, DTB and cpio and passed the UFS and sense tests. The clean BOOT is `1f2643d8afed00bd…`.
+  It uses the same kernel source as `m135i` and disables the timed diagnostic reset.
+  [Public build record](reference/m13-power/m135-idle-public-build.json).
+
+## Previous RESUME HERE (2026-12-08 01:00 — M13.6 stock reference captured and m13s17 tested)
+- **Phone:** stock 4.14.194 booted at 01:00:11 and was verified on Wi-Fi at `192.168.1.151`.
+  BOOT, DTB and DTBO match baseline. Userdata fsck was clean (7,542 files), calibration matched,
+  and the chain reported `CHAIN_STOCK_OK` at 01:00:48. No phone test is running.
+- **Stock reference:** the logging-only stock image (`0d6f9f949c07fb57…`) recorded 14.714 s of
+  normal SYS_SLEEP with USB unplugged. The MIF-down counter increased from 0 to 29. Stock resumed
+  before the Power prompt, with the WLBT mailbox flag set and no EINT shown. A Power-key wake and a
+  full minute of stock sleep remain unverified. [Log](log/2026-12-07-m13.6-deep-suspend.md#2026-12-08-stock-reference-14714-seconds-of-real-sys_sleep).
+- **Candidate:** `m13s17`, BOOT `829097949bf439da…`, `src/m12/suspend-kernel` on clean
+  `a50-m13-stock-lpm-test/f5be4ed93`. Build and host tests passed. Resolved config, DTB, DT image
+  (`78fcfcb482002c3f…`) and initramfs match `m13s16` byte-for-byte.
+  The comparison of 245 offsets found 52 differences vs `m13s16`. The patch applies the stock-verified
+  masked initialization at 46 offsets, including top/memory power and oscillator settings. The remaining
+  six differences are wake masks, status and CPU-offline-order effects. Shared `src/ack-6.18/common` stays
+  on clean `a50-usb`. Outer `main` started at `630c6f9`; this session's outer changes are uncommitted.
+- **`m13s17` result:** booted with the added PMU options and attempted unplugged SYS_SLEEP with stock
+  internal wake masks. The PSCI call and return share a timestamp, Linux reported `-95`, and wake status
+  was zero. The user saw the screen light up on USB reconnection. The capture shows the sleep request
+  had already returned. The stock comparison fell from 52 differences to six. `CONNECT_SLEEP_STATUS`
+  remains `0x00020000` on stock vs `0x00000001` on the port. The three CPU register differences track
+  offline order or status. The remaining two are the external wake mask and one PPC bit.
+  [Entry comparison](reference/m13-power/m13slp-stock-sustained-vs-s17.tsv).
+- **Decision pending:** the consolidated test did not enter sustained sleep. Power/RTC/charger wake and ten
+  cycles remain open. Under the agreed timebox, the owner decides whether to ship M13.5 deep idle as an
+  interim state and keep M13.6/G2 open. No further 6.18 sleep boot is planned in this cycle.
+
+## Previous RESUME HERE (2026-12-08 00:31 — M13.6 course correction)
 - **Phone:** stock 4.14 restored and verified at 00:30 (`CHAIN_STOCK_OK`, pre-flight, fsck clean 7540 files,
   calibration). No test or flash active.
 - **Kernel:** worktree `src/m12/suspend-kernel`, branch `a50-m13-alive-eint-filter` head `e249f3caa` (m13s16: ALIVE

@@ -1,0 +1,39 @@
+From aca596be346b1f849c89e9f3aabca39360a6937d Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 8 Dec 2026 02:23:44 +0600
+Subject: [PATCH 1/2] wifi: scsc: retain the SAE configuration options
+
+Change-Id: I2a1521462d5427ff9c3fc5cd1b531279c2bb6b5f
+---
+ drivers/net/wireless/samsung/scsc/Kconfig | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/drivers/net/wireless/samsung/scsc/Kconfig b/drivers/net/wireless/samsung/scsc/Kconfig
+index d72b6f311..22c8f77c2 100644
+--- a/drivers/net/wireless/samsung/scsc/Kconfig
++++ b/drivers/net/wireless/samsung/scsc/Kconfig
+@@ -32,4 +32,21 @@ config SCSC_AP_INTERFACE_NAME
+ 	string "AP interface name"
+ 	default "swlan0"
+ 
++config SCSC_WLAN_SAE_CONFIG
++	bool "WPA3 (SAE) support"
++	default n
++	help
++	  Builds the driver's SAE/external-authentication paths: NL80211_FEATURE_SAE
++	  and cfg80211_ops.external_auth, as the stock 4.14 configuration does.
++	  Without it cfg80211 refuses WPA3-only BSSs ("Failed to select
++	  authenticated key management type") and NL80211_CMD_EXTERNAL_AUTH fails.
++
++config SCSC_WLAN_SAE_PWE
++	bool "WPA3 SAE PWE (hash-to-element)"
++	default n
++	depends on SCSC_WLAN_SAE_CONFIG
++	help
++	  Passes NL80211_SAE_PWE_HASH_TO_ELEMENT through to the firmware; the stock
++	  configuration enables it together with SAE.
++
+ endif
+-- 
+2.56.1
+

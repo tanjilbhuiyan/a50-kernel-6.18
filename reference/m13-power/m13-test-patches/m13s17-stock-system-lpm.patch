@@ -1,0 +1,151 @@
+From f5be4ed93f3af857394461a217dc47c6d74e5519 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 8 Dec 2026 00:45:33 +0600
+Subject: [PATCH] TEST ONLY: exynos9610: apply stock system low-power PMU
+ options
+
+Change-Id: Ica5a88ee0c0220d32bf6e889f827d237cc4c57d7
+---
+ drivers/soc/samsung/exynos-pmu.c | 119 +++++++++++++++++++++++++++++++
+ 1 file changed, 119 insertions(+)
+
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index 6ba3ddfce..fb33f79f0 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -548,6 +548,123 @@ static void exynos9610_lpm_cpu_init(struct device *dev)
+ 	}
+ }
+ 
++/*
++ * PMU-only parts of the stock Exynos9610 pmucal_lpm_init which differed at
++ * the SYS_SLEEP entry checkpoint. Keep the stock masks and ordering. The
++ * CPU, L2 and central sequencer IRQ settings are initialized separately.
++ */
++#define EXYNOS9610_OSC_CON0		0x0c00
++#define EXYNOS9610_OSC_ENABLE		BIT(31)
++#define EXYNOS9610_OSC_READY		BIT(29)
++#define EXYNOS9610_OSC_DIV		0x0c14
++#define EXYNOS9610_CHIPID_OTP		0x10000010
++
++static const struct exynos9610_pmu_seq exynos9610_lpm_system_seq[] = {
++	{ 0x0148, 0x00000001, 0x00000001 }, /* CENTRAL_SEQ_SHUB_OPTION */
++	{ 0x2c88, 0x00000003, 0x00000002 }, /* TOP_PWR_OPTION */
++	{ 0x2ca8, 0x00000003, 0x00000002 }, /* TOP_PWR_MIF_OPTION */
++	{ 0x2cc8, 0x00000003, 0x00000002 }, /* TOP_PWR_APM_OPTION */
++	{ 0x2ce8, 0x00000003, 0x00000002 }, /* TOP_PWR_SHUB_OPTION */
++	{ 0x4008, 0x00000003, 0x00000002 }, /* DISPAUD_OPTION */
++	{ 0x4028, 0x00000003, 0x00000002 }, /* CAM_OPTION */
++	{ 0x4048, 0x00000003, 0x00000002 }, /* G2D_OPTION */
++	{ 0x4088, 0x00000003, 0x00000002 }, /* ISP_OPTION */
++	{ 0x40a8, 0x00000003, 0x00000002 }, /* MFC_OPTION */
++	{ 0x40c8, 0x00000003, 0x00000002 }, /* USB_OPTION */
++	{ 0x40e8, 0x00000003, 0x00000002 }, /* VIPX1_OPTION */
++	{ 0x3408, 0x00000003, 0x00000002 }, /* MEMORY_TOP_OPTION */
++	{ 0x3428, 0x00000003, 0x00000002 }, /* MEMORY_MIF_TOP_OPTION */
++	{ 0x3448, 0x00000003, 0x00000002 }, /* MEMORY_APM_TOP_OPTION */
++	{ 0x3468, 0x00000003, 0x00000002 }, /* MEMORY_HOSTIRAM_OPTION */
++	{ 0x3488, 0x00000003, 0x00000002 }, /* MEMORY_SHUB_TOP0_OPTION */
++	{ 0x34a8, 0x00000003, 0x00000002 }, /* MEMORY_SHUB_TOP1_OPTION */
++	{ 0x4a08, 0x00000003, 0x00000002 }, /* MEMORY_DISPAUD_OPTION */
++	{ 0x4a28, 0x00000003, 0x00000002 }, /* MEMORY_CAM_OPTION */
++	{ 0x4a48, 0x00000003, 0x00000002 }, /* MEMORY_G2D_OPTION */
++	{ 0x4a68, 0x00000003, 0x00000002 }, /* MEMORY_G3D_OPTION */
++	{ 0x4a88, 0x00000003, 0x00000002 }, /* MEMORY_ISP_OPTION */
++	{ 0x4aa8, 0x00000003, 0x00000002 }, /* MEMORY_MFC_OPTION */
++	{ 0x4ac8, 0x00000003, 0x00000002 }, /* MEMORY_USB_OPTION */
++	{ 0x4ae8, 0x00000003, 0x00000002 }, /* MEMORY_VIPX1_OPTION */
++	{ 0x12c8, 0x00000001, 0x00000000 }, /* EXT_REGULATOR_CON */
++	{ 0x0120, 0x00000007, 0x00000007 }, /* UP_SCHEDULER */
++	{ 0x3928, 0x00000001, 0x00000000 }, /* CLEANY_BUS_CP_OPTION */
++	{ 0x3a28, 0x00000001, 0x00000000 }, /* CLEANY_BUS_GNSS_OPTION */
++	{ 0x3b28, 0x00000001, 0x00000000 }, /* CLEANY_BUS_WLBT_OPTION */
++	{ 0x0418, 0x00000001, 0x00000001 }, /* WDTRESET_LPI */
++	{ 0x0040, 0x00100000, 0x00000000 }, /* GNSS_CTRL_NS */
++	{ 0x0050, 0x00100000, 0x00000000 }, /* WLBT_CTRL_NS */
++	{ 0x0c00, 0x80000000, 0x80000000 }, /* OSC_CON0_OSC */
++	{ 0x0c00, 0x00000010, 0x00000010 }, /* OSC_CON0_OSC */
++	{ 0x0c1c, 0x00000010, 0x00000010 }, /* CTRL_REFCLK_PMU */
++	{ 0x0c18, 0x00000010, 0x00000010 }, /* CTRL_REFCLK_OSC__MUX_SEL */
++	{ 0x0900, 0x00000001, 0x00000001 }, /* PMU_SPARE0 */
++	{ 0x0c14, 0x000003ff, 0x000000ff }, /* CLK_CON_DIV_DIV_OSC_PMU__DIVRATIO */
++	{ 0x0740, 0x00200000, 0x00000000 }, /* PPC_CPUCL0__USE_PPC_BY_SW */
++	{ 0x0740, 0x00100000, 0x00100000 }, /* PPC_CPUCL0__MANUAL_CONTROL_USE_PPC */
++	{ 0x113c, 0x00000001, 0x00000000 }, /* DISABLE_PLL_CMU_SHUB */
++	{ 0x118c, 0x00000007, 0x00000000 }, /* TOP_BUS_SHUB */
++	{ 0x11d0, 0x00000001, 0x00000000 }, /* OSCCLK_GATE_SHUB */
++	{ 0x1238, 0x00000001, 0x00000001 }, /* PAD_RETENTION_SHUB */
++	{ 0x1290, 0x00000003, 0x00000000 }, /* MEMORY_SHUB_TOP0 */
++	{ 0x1294, 0x00000003, 0x00000000 }, /* MEMORY_SHUB_TOP1 */
++};
++
++static int exynos9610_lpm_system_init(struct device *dev)
++{
++	struct regmap *pmu = pmu_context->pmureg;
++	unsigned int saved[ARRAY_SIZE(exynos9610_lpm_system_seq)];
++	DECLARE_BITMAP(applied, ARRAY_SIZE(exynos9610_lpm_system_seq)) = {};
++	void __iomem *chipid;
++	unsigned int i, value, chip;
++	int ret;
++
++	chipid = ioremap(EXYNOS9610_CHIPID_OTP, sizeof(u32));
++	if (!chipid)
++		return -ENOMEM;
++	chip = readl(chipid);
++	iounmap(chipid);
++
++	for (i = 0; i < ARRAY_SIZE(exynos9610_lpm_system_seq); i++) {
++		const struct exynos9610_pmu_seq *entry = &exynos9610_lpm_system_seq[i];
++
++		/* Stock skips the oscillator divider write for this chip ID field. */
++		if (entry->off == EXYNOS9610_OSC_DIV && !(chip & GENMASK(19, 16)))
++			continue;
++
++		ret = regmap_read(pmu, entry->off, &saved[i]);
++		if (ret)
++			goto rollback;
++		__set_bit(i, applied);
++
++		ret = regmap_update_bits(pmu, entry->off, entry->mask, entry->val);
++		if (ret)
++			goto rollback;
++
++		if (entry->off == EXYNOS9610_OSC_CON0 && entry->mask == EXYNOS9610_OSC_ENABLE) {
++			ret = regmap_read_poll_timeout(pmu, entry->off, value,
++						       value & EXYNOS9610_OSC_READY, 10, 20000);
++			if (ret)
++				goto rollback;
++		}
++	}
++
++	dev_info(dev, "stock PMU system low-power options applied\n");
++	return 0;
++
++rollback:
++	dev_warn(dev, "stock PMU low-power setup failed at %#x: %d\n",
++		 exynos9610_lpm_system_seq[i].off, ret);
++	for (i++; i > 0; i--) {
++		const struct exynos9610_pmu_seq *entry = &exynos9610_lpm_system_seq[i - 1];
++
++		if (test_bit(i - 1, applied) &&
++		    regmap_update_bits(pmu, entry->off, entry->mask, saved[i - 1]))
++			dev_err(dev, "could not restore PMU option %#x\n", entry->off);
++	}
++	return ret;
++}
++
+ static int exynos9610_cpupm_setup(struct device *dev)
+ {
+ 	int cpu;
+@@ -562,6 +679,8 @@ static int exynos9610_cpupm_setup(struct device *dev)
+ 
+ 	exynos9610_pmu_dump(dev, "before");
+ 	exynos9610_lpm_cpu_init(dev);
++	if (exynos9610_lpm_system_init(dev))
++		dev_warn(dev, "stock PMU low-power setup unavailable\n");
+ 	exynos9610_cpucl1_cmu = ioremap(EXYNOS9610_CPUCL1_CMU_BASE, 0x1000);
+ 	if (!exynos9610_cpucl1_cmu)
+ 		dev_warn(dev, "CMU_CPUCL1 not mapped: A73 on-sequence without SHORTSTOP\n");
+-- 
+2.56.1
+
