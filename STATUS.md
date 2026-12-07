@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-08 (M13.5: deep-idle interim integration and validation)
+Updated: 2026-12-08 (M14.1 started: ACPM DVFS findings, m141a read-only boot ready)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,18 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-08 — M13.5 deep-idle interim)
+## RESUME HERE (2026-12-08 — M14.1 ACPM DVFS tables, step 1 ready)
+- **Phone:** stock 4.14, verified after `m135i` (`CHAIN_STOCK_OK` 02:44:35). No test or flash active.
+- **M14.1 started** ([ticket](tasks/M14.1-acpm-dvfs-tables.md) "Findings"): mainline has the ACPM DVFS protocol and
+  `clk-acpm` (gs101, Exynos850); 9610 uses the same command on channel 0, IDs 0–9; stock never sends FREQ_GET, so the
+  rate comes from the CMU tree as in mainline's Exynos850 variant. Stock rate tables captured read-only
+  (`reference/m14-dvfs/stock-dvfs-state.txt`).
+- **Next action:** `m141a` = the validated M13.5 interim image unchanged + read-only collector (6.18 DVFS view,
+  `clk_summary`, APM SRAM copy for the fvmap parse), via `tools/m13/chain.sh test m141a 192.168.1.151`, then
+  `chain.sh stock`. Needs the owner's go. Chain mode's done marker now accepts `M1x*_DONE`.
+- M13.5 interim shipped (see below); M13.6/G2 open; M13.7/M13.8 blocked on M13.6.
+
+## Previous RESUME HERE (2026-12-08 — M13.5 deep-idle interim)
 - **Phone:** stock 4.14 restored after `m135i` and verified (`CHAIN_STOCK_OK` 02:44:35, pre-flight, fsck clean,
   calibration). `m135i` soak passed: C2/C3 active, CPUs 0-7, 0 failed units, no fault (the `faults=1` is the
   `oops=panic` boot argument). [Interim log](log/2026-12-08-m13.5-interim.md#m135i-validation-result).

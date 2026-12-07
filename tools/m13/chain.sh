@@ -81,13 +81,13 @@ PY
     end=$((SECONDS + 1200)); done=1
     while [ "$SECONDS" -lt "$end" ]; do
         timeout 10 ssh "${SSHO[@]}" "$USB618" "cat /run/$tag-live.txt" > "$raw/live.tmp" 2>/dev/null && mv "$raw/live.tmp" "$raw/live.txt"
-        if grep -q -E '^M13[A-Z0-9]*_(DONE|STOP|ABORT)' "$raw/live.txt" 2>/dev/null; then done=0; break; fi
+        if grep -q -E '^M1[0-9][A-Z0-9]*_(DONE|STOP|ABORT)' "$raw/live.txt" 2>/dev/null; then done=0; break; fi
         sleep 5
     done
     rm -f "$raw/live.tmp"
     if [ "$done" -ne 0 ]; then log "collector did not finish within 1200 s (HANG?): owner recovery to Download mode, then chain.sh stock $ip" | tee -a "$raw/run.txt"; exit 2; fi
     timeout 30 ssh "${SSHO[@]}" "$USB618" "cat /var/log/m13/$tag*.txt 2>/dev/null; echo ===DMESG===; dmesg" > "$raw/collector.txt" 2>&1 || true
-    log "$(grep -E '^M13[A-Z0-9]*_(DONE|STOP|ABORT)' "$raw/live.txt" | tail -1)" | tee -a "$raw/run.txt"
+    log "$(grep -E '^M1[0-9][A-Z0-9]*_(DONE|STOP|ABORT)' "$raw/live.txt" | tail -1)" | tee -a "$raw/run.txt"
     to_download "$ip" 2>&1 | tee -a "$raw/run.txt" || { log "could not return to Download mode; owner recovery, then chain.sh stock $ip"; exit 2; }
     log "CHAIN_READY: $tag done, phone in Download mode (next: chain.sh test NEXT_TAG $ip, or chain.sh stock $ip)" | tee -a "$raw/run.txt"
     python3 -I tools/m13/redact_raw.py "$raw" "$prefix"

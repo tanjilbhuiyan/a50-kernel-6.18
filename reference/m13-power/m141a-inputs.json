@@ -1,0 +1,39 @@
+{
+  "test": "M14.1 step 1: read-only DVFS state and APM SRAM copy on the M13.5 interim image",
+  "reason": "m141a = the validated m135i BOOT/DT byte for byte (a50-m13-idle-interim/219427bb7). No kernel change and no ACPM request. Collector records cpufreq/devfreq/GPU, clk_summary (6.18 boot rates) and a read-only /dev/mem copy of APM SRAM 0x02039000+0x15000 for the offline fvmap parse.",
+  "owner_presence": "flash requires explicit confirmation; no owner action during the run; run with tools/m13/chain.sh test m141a",
+  "files": {
+    "src/m10/boot-m141a.img": {
+      "size": 33613824,
+      "sha256": "73a82f4eb889818346e7938a32a8d756cc6ca38745b78e6d18c65e991497bf62"
+    },
+    "src/m10/dt-m141a.img": {
+      "size": 8388608,
+      "sha256": "78fcfcb482002c3f8b4d06c4f330a9b2d206fabaeea62426bc09479183a04054"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8670,
+      "sha256": "eeaff980f0650eba192f84af3c257ae8f021a7597ca71b3dd347983b0602fabb"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/collect_m141a.sh": {
+      "size": 4181,
+      "sha256": "9a1bff1182bfd9c0415acfc5b560f778a0bcba5b21c861e8266f8689c5ead36b"
+    },
+    "tools/m14/collect_dvfs_state.sh": {
+      "size": 2133,
+      "sha256": "0333b9c4fb24e46fc52fbd2079e742c4502af5c46f2441774c12487a28fa26f4"
+    },
+    "reference/m12-power/m135i-build-results.json": {
+      "size": 22994,
+      "sha256": "16a9fc6fb2785bf142ae22a547945ba1aef77b7056aefdf0a0376d76dc937084"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
