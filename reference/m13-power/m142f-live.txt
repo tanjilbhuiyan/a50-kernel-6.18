@@ -1,0 +1,49 @@
+M142F_START uptime=120 kernel=6.18.33-a50-diag+
+M142F_POLICY policy0 driver=cpufreq-dt gov=userspace cpus=0 1 2 3 cur=403000 min=403000 max=1742000
+M142F_POLICY policy4 driver=cpufreq-dt gov=userspace cpus=4 5 6 7 cur=936000 min=936000 max=2314000
+M142F_GATE armed_mask=0
+    [    0.638489] exynos-acpm-protocol firmware:power-management: A50ACPM chan[6] id=6 field=0x40 owner=4 type=2 ap_poll=0 qlen=1 elem=16 credit=2 mbox=0xa1900000 rx(r=0x73e8 f=0x73ec b=0x73f0) tx(r=0x73c8 f=0x73cc b=0x73d0)
+    [    0.638507] exynos-acpm-protocol firmware:power-management: A50ACPM chan[7] id=7 field=0x80 owner=16 type=1 ap_poll=1 qlen=5 elem=16 credit=2 mbox=0xa1900000 rx(r=0x7468 f=0x746c b=0x7470) tx(r=0x7408 f=0x740c b=0x7410)
+    [    0.638523] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[0] id=0 base=0x0 attached=1 stay=1 size=0x0 name@0x0=''
+    [    0.638537] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[1] id=1 base=0xc401 attached=1 stay=1 size=0x8c00 name@0x5730='plugin_DVFS_0_0_0.fw'
+    [    0.638551] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[2] id=2 base=0x9001 attached=0 stay=1 size=0x1400 name@0x5748='exynos9610_acpm_fvp.fw'
+    [    0.638563] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[3] id=3 base=0x4975 attached=1 stay=1 size=0x0 name@0x0=''
+    [    0.638577] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[4] id=4 base=0xa401 attached=0 stay=1 size=0x1400 name@0x5760='exynos9610_acpm_tmu.fw'
+    [    0.638588] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[5] id=5 base=0xb801 attached=1 stay=1 size=0xc00 name@0x0=''
+    [    0.638667] exynos-acpm-protocol firmware:power-management: plugin 2 attach: 0 (reply 0a010000 00000000 00000000 00000000)
+    [    0.638677] exynos-acpm-protocol firmware:power-management: plugin 2 'exynos9610_acpm_fvp.fw' loaded at 0x9000 (5120 bytes), attach 0, is_attached=1
+    [    0.638692] exynos-acpm-protocol firmware:power-management: plugin 4 'exynos9610_acpm_tmu.fw' not attached: not enabled for this SoC
+    [    1.064256] acpm-clk: cpucl0 1000 -> 403000000 Hz recorded, not sent (domain not armed)
+    [    1.064274] cpufreq: cpufreq_policy_online: CPU0: Running at unlisted initial frequency: 1 kHz, changing to: 403000 kHz
+    [    1.064380] acpm-clk: cpucl1 1000 -> 936000000 Hz recorded, not sent (domain not armed)
+    [    1.064389] cpufreq: cpufreq_policy_online: CPU4: Running at unlisted initial frequency: 1 kHz, changing to: 936000 kHz
+    [   63.679410] audit: type=1400 audit(<digits>.113:366): apparmor="DENIED" operation="open" class="file" profile="/usr/bin/media-hub-server" name="/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq" pid=2840 comm="gst-plugin-scan" requested_mask="r" denied_mask="r" fsuid=32011 ouid=0
+    [   63.679452] audit: type=1400 audit(<digits>.113:367): apparmor="DENIED" operation="open" class="file" profile="/usr/bin/media-hub-server" name="/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_min_freq" pid=2840 comm="gst-plugin-scan" requested_mask="r" denied_mask="r" fsuid=32011 ouid=0
+    [   63.679554] audit: type=1400 audit(<digits>.113:369): apparmor="DENIED" operation="open" class="file" profile="/usr/bin/media-hub-server" name="/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq" pid=2840 comm="gst-plugin-scan" requested_mask="r" denied_mask="r" fsuid=32011 ouid=0
+    [   63.679573] audit: type=1400 audit(<digits>.113:370): apparmor="DENIED" operation="open" class="file" profile="/usr/bin/media-hub-server" name="/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_min_freq" pid=2840 comm="gst-plugin-scan" requested_mask="r" denied_mask="r" fsuid=32011 ouid=0
+    [   63.679655] audit: type=1400 audit(<digits>.113:372): apparmor="DENIED" operation="open" class="file" profile="/usr/bin/media-hub-server" name="/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq" pid=2840 comm="gst-plugin-scan" requested_mask="r" denied_mask="r" fsuid=32011 ouid=0
+    [    0.638354] exynos-acpm-protocol firmware:power-management: A50ACPM framework initdata=0x6f00 plugins=0x5970 num_plugins=6 ipc_channels=0x5ad8 num_ipc_channels=15 ipc_ap_max=8 driver_chans=8
+    [    0.638523] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[0] id=0 base=0x0 attached=1 stay=1 size=0x0 name@0x0=''
+    [    0.638537] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[1] id=1 base=0xc401 attached=1 stay=1 size=0x8c00 name@0x5730='plugin_DVFS_0_0_0.fw'
+    [    0.638551] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[2] id=2 base=0x9001 attached=0 stay=1 size=0x1400 name@0x5748='exynos9610_acpm_fvp.fw'
+    [    0.638563] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[3] id=3 base=0x4975 attached=1 stay=1 size=0x0 name@0x0=''
+    [    0.638577] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[4] id=4 base=0xa401 attached=0 stay=1 size=0x1400 name@0x5760='exynos9610_acpm_tmu.fw'
+    [    0.638588] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[5] id=5 base=0xb801 attached=1 stay=1 size=0xc00 name@0x0=''
+    [    0.638667] exynos-acpm-protocol firmware:power-management: plugin 2 attach: 0 (reply 0a010000 00000000 00000000 00000000)
+    [    0.638677] exynos-acpm-protocol firmware:power-management: plugin 2 'exynos9610_acpm_fvp.fw' loaded at 0x9000 (5120 bytes), attach 0, is_attached=1
+    [    0.638692] exynos-acpm-protocol firmware:power-management: plugin 4 'exynos9610_acpm_tmu.fw' not attached: not enabled for this SoC
+M142F_FVP attached_lines=1
+M142F_BOOT_RATE cpu=0 mhz=1049 samples=1049,1049,1052 pmu=armv8_cortex_a53 | cpu=4 mhz=1452 samples=1451,1452,1453 pmu=armv8_cortex_a73
+M142F_PLAN a53 1049MHz: 910000 then 1053000 | a73 1452MHz: 1352000 then 1456000
+M142F_STEP a53-down target=910000kHz rc=0 measured=908MHz gate=0 | cpu=0 mhz=908 samples=907,908,908 pmu=armv8_cortex_a53
+    [  125.113732] acpm-clk: cpucl0 403000000 -> 910000000 Hz sent to ACPM: 0
+M142F_STEP a53-up target=1053000kHz rc=0 measured=1052MHz gate=0 | cpu=0 mhz=1052 samples=1051,1052,1052 pmu=armv8_cortex_a53
+    [  128.078334] acpm-clk: cpucl0 910000000 -> <digits> Hz sent to ACPM: 0
+M142F_A73_WHILE_A53 cpu=4 mhz=1453 samples=1453,1453,1454 pmu=armv8_cortex_a73
+M142F_STEP a73-down target=1352000kHz rc=0 measured=1349MHz gate=0 | cpu=4 mhz=1349 samples=1349,1349,1349 pmu=armv8_cortex_a73
+    [  132.847641] acpm-clk: cpucl1 936000000 -> <digits> Hz sent to ACPM: 0
+M142F_STEP a73-up target=1456000kHz rc=0 measured=1453MHz gate=0 | cpu=4 mhz=1453 samples=1453,1453,1454 pmu=armv8_cortex_a73
+    [  135.960933] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142F_A53_AFTER_A73 cpu=0 mhz=1053 samples=1053,1053,1053 pmu=armv8_cortex_a53
+M142F_SYSTEM online=0-7 state=running failed=0 acpm_errors=0
+M142F_DONE uptime=141
