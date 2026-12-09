@@ -1,0 +1,40 @@
+{
+  "test": "M14.2 m142g: every CPU level on both clusters (m142e images)",
+  "reason": "m142g = m142e BOOT/DT byte for byte (a50-m14-cpufreq/f506fe6fa). Collector: FVP attach check, boot rates, then per cluster one gated request per level: boot level down to the minimum, up through every level to the maximum, back to the boot level (A53 18 steps, A73 20); each verified by the cycle counter within 3 %, stop at the first miss.",
+  "kernel_commit": "f506fe6fa (a50-m14-cpufreq)",
+  "owner_presence": "flash requires explicit confirmation; no owner action during the run; run with tools/m13/chain.sh test m142g",
+  "files": {
+    "src/m10/boot-m142g.img": {
+      "size": 33617920,
+      "sha256": "a0efcfdaa3abc08601b13ef5518007e22fd10acdec935dd60ec1e6523c1a47c6"
+    },
+    "src/m10/dt-m142g.img": {
+      "size": 8388608,
+      "sha256": "93e83fd88e176d63e22a2bc74d58df64c97e696a60dca3f73e6f6a29edbfd26b"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8670,
+      "sha256": "eeaff980f0650eba192f84af3c257ae8f021a7597ca71b3dd347983b0602fabb"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/collect_m142g.sh": {
+      "size": 8052,
+      "sha256": "adfab33dd808504d07ff76bb8e878b7e1ef341853c7e266372dc12e0b624c1ad"
+    },
+    "tools/m14/cpu_mhz.py": {
+      "size": 3158,
+      "sha256": "7b7995379849f8603e1d32fdfda98edf1730dbcd16d82c6f6caca8c21072ed84"
+    },
+    "reference/m12-power/m142e-build-results.json": {
+      "size": 24631,
+      "sha256": "157bdc3adf20dd19bc68297c5458ac07446f226bb95511d28481efa04da7c784"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
