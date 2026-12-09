@@ -1,0 +1,48 @@
+{
+  "test": "M14.2 m142e: ACPM FVP plugin load+attach, then one A53 DVFS step",
+  "reason": "a50-m14-cpufreq/f506fe6fa = m142d + DVFS byte-length fix (415ab14e1) + Exynos9610 FVP plugin load/attach as stock plugins_init (f506fe6fa), FVP firmware built in from the stock source (ihex -> 5120 bytes at 0x9000). DT identical to m142a-d. Collector aborts before any DVFS request unless FVP reports attach 0 and is_attached=1; then measure, one armed A53 step down, measure.",
+  "kernel_commit": "f506fe6fa (a50-m14-cpufreq)",
+  "owner_presence": "flash requires explicit confirmation; no owner action during the run; run with tools/m13/chain.sh test m142e",
+  "files": {
+    "src/m10/boot-m142e.img": {
+      "size": 33617920,
+      "sha256": "a0efcfdaa3abc08601b13ef5518007e22fd10acdec935dd60ec1e6523c1a47c6"
+    },
+    "src/m10/dt-m142e.img": {
+      "size": 8388608,
+      "sha256": "93e83fd88e176d63e22a2bc74d58df64c97e696a60dca3f73e6f6a29edbfd26b"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8670,
+      "sha256": "eeaff980f0650eba192f84af3c257ae8f021a7597ca71b3dd347983b0602fabb"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/collect_m142e.sh": {
+      "size": 7002,
+      "sha256": "17e33abadca7e9dbe76cc5ba3f0ed9a0f611c7dcb1cb05d363376c48812d35f5"
+    },
+    "tools/m14/cpu_mhz.py": {
+      "size": 3158,
+      "sha256": "7b7995379849f8603e1d32fdfda98edf1730dbcd16d82c6f6caca8c21072ed84"
+    },
+    "src/m14/acpm-firmware/exynos9610_acpm_fvp.fw": {
+      "size": 5120,
+      "sha256": "8f71dccbd234d6380951bfc0e84e9309054bf5acc97738a4f49279e320691219"
+    },
+    "tools/m14/ihex2bin.py": {
+      "size": 1165,
+      "sha256": "6b0bfbba4d32212c65f30f19661b1d4516ebacdd362b48e889b4a516fdf0f609"
+    },
+    "reference/m12-power/m142e-build-results.json": {
+      "size": 24631,
+      "sha256": "157bdc3adf20dd19bc68297c5458ac07446f226bb95511d28481efa04da7c784"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
