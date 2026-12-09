@@ -1,0 +1,49 @@
+== Initial collector ==
+M142K_ABORT t=120.04 too many values to unpack (expected 1)
+
+== Corrected collector (same boot) ==
+M142K_START t=163.30 cpu_mc=(45000, 48389) battery_dc=331 cpu_stop_mc=85000 battery_stop_dc=430
+M142K_IDLE_COUNTERS t=163.31 c2=[37305, 18722, 26125, 14665, 17140, 23545, 11299, 10386] c3_success=12027
+M142K_PEAK t=163.34 policy4 highest_sample_khz=2314000 target_khz=2314000 max_ticks=1
+M142K_PEAK t=163.43 policy0 highest_sample_khz=1742000 target_khz=1742000 max_ticks=4
+M142K_MIN t=188.44 policy0 target_khz=403000 min_ticks=1097
+M142K_MIN t=188.44 policy4 target_khz=936000 min_ticks=1345
+M142K_HEAT t=188.54 policy4 cpu_mc=(42000, 43305) battery_dc=330 max_khz=2314000 state=0
+M142K_ABORT t=189.44 temperature cutoff or missing telemetry: cpu_mc=(44000, 85000) battery_dc=330
+
+== Post-load read-only check ==
+uptime_s=280.76
+system=running
+cpus=0-7
+userdata=rw,relatime,nodioread_nolock,discard,nodelalloc,data=journal
+battery_dc=318
+big-thermal_mc=43305
+little-thermal_mc=42000
+policy0 max_khz=1742000
+policy4 max_khz=2314000
+c3_success=24858
+cpu0 c2_usage=70827
+cpu1 c2_usage=31945
+cpu2 c2_usage=44411
+cpu3 c2_usage=44116
+cpu4 c2_usage=26687
+cpu5 c2_usage=37979
+cpu6 c2_usage=17376
+cpu7 c2_usage=18747
+test_workers=0
+
+== Late read-only check ==
+uptime_s=791.33
+system=running
+cpus=0-7
+userdata=rw,relatime,nodioread_nolock,discard,nodelalloc,data=journal
+battery_dc=313
+c3_success=69917
+cpu0 c2_usage=156699
+cpu1 c2_usage=71436
+cpu2 c2_usage=90014
+cpu3 c2_usage=80342
+cpu4 c2_usage=58092
+cpu5 c2_usage=67662
+cpu6 c2_usage=44317
+cpu7 c2_usage=47809

@@ -38,8 +38,8 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | G2 | System suspend (S9: 10 cycles) | 4.1 % failed in M12.2 | ❌ `m13s17` returned immediately from the firmware call. Deep `mem`, RTC alarm and wake validation remain open beyond the interim release. | [M13.6 comparison](../log/2026-12-07-m13.6-deep-suspend.md#m13s17-result), M13.2, M13.6, M13.7 |
 | G3 | Deep idle C2/C3, screen-off drain | ✅ | ⚠️ C2 works on all cores and A73 C3 powered down the cluster in diagnostics. Awake screen-off samples averaged ~90 mA with C3 vs ~72 mA on stock. The interim build integrates A73 C3. | [M13.5 C3 test and drain comparison](../log/2026-12-05-m13.5-c3a.md), M13.5, M13.8 |
 | G4 | Automatic suspend (`sleep.target`, autosuspend unmasked) | ✅ | ❌ masked | M13.8 |
-| G5 | CPU frequency scaling | ✅ `energy_adaptive`, LITTLE 1.742 GHz / big 2.314 GHz | ❌ fixed bootloader rate | M14.1, M14.2 |
-| G6 | Thermal throttling through DVFS | ✅ | ❌ no DVFS cooling | M14.2 |
+| G5 | CPU frequency scaling | ✅ `energy_adaptive`, LITTLE 1.742 GHz / big 2.314 GHz | ⚠️ All 28 levels independently measured. Both `schedutil` policies reach their stock maximums under load and minimums at idle. Stock energy-model parity remains open. | [M14.2](../tasks/M14.2-cpufreq-thermal.md#m142k-real-load-validation) |
+| G6 | Thermal throttling through DVFS | ✅ | ⚠️ Five stock-derived CPU caps and releases passed thermal emulation. A 900 s soak completed after real CPU load. The A73 run reached the test cutoff before a cap was captured, so physical throttling remains unverified. | [M14.2](../tasks/M14.2-cpufreq-thermal.md#m142k-real-load-validation) |
 | G7 | GPU DVFS | ✅ | ❌ fixed 260 MHz | M14.3 |
 | G8 | devfreq MIF/INT/DISP/CAM/AUD | ✅ `simple_interactive` | ❌ boot rates | M14.3 |
 | G9 | Sensors (rotation, proximity in calls, light) via the sensor hub | ✅ `sensorfwd` active | ❌ `contexthub` not ported | M16.1, M16.2 |

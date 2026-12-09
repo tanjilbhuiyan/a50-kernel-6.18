@@ -1,0 +1,45 @@
+{
+  "test": "M14.2 m142j: repeat m142i cooling caps with fixed-state release; no CPU workload",
+  "kernel_commit": "209fb648389ffb1d73ca32b93dad0493d3a155a9",
+  "kernel_branch": "a50-m14-cpu-cooling-release",
+  "config_dtb_and_initramfs": "byte-identical to m142i",
+  "owner_presence": "explicit go for test and stock restore",
+  "files": {
+    "reference/m12-power/m142j-build-results.json": {
+      "size": 1313,
+      "sha256": "e97a79d10be0ce80965c521306386156333215ec49cd750b0c2c4587ae0de878"
+    },
+    "src/m10/boot-m142j.img": {
+      "size": 33617920,
+      "sha256": "2ef5aed1a46bbb8946685f156fad63be37eb3c5a44a4bdae1f06c76b18cc0294"
+    },
+    "src/m10/dt-m142j.img": {
+      "size": 8388608,
+      "sha256": "f22b91c182c5ac230e67833a2761d36ecf0f099613f7456655b41fdec21e8479"
+    },
+    "tools/m12/build_m142i.py": {
+      "size": 1440,
+      "sha256": "b8d0a467c36727f761b08847da2a37a093ea0088001ed6e49d886662eba5c214"
+    },
+    "tools/m12/collect_m142j.sh": {
+      "size": 3265,
+      "sha256": "da3336bc331a8d0d09a842730301f94e881f3e5ffc918c0b5bc8233b3ea3f784"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8670,
+      "sha256": "eeaff980f0650eba192f84af3c257ae8f021a7597ca71b3dd347983b0602fabb"
+    },
+    "tools/m14/check_step_wise.py": {
+      "size": 3385,
+      "sha256": "8df1bb5f9935282b9c15d08eed4e0401153d685279a5200d82e4086a5db70b8f"
+    },
+    "reference/m14-dvfs/m142i-dtb-caps.tsv": {
+      "size": 173,
+      "sha256": "359a8c2835bfe635f0141febff3e3362e42c3203bfce42f39a0c2e649b91e514"
+    },
+    "reference/m14-dvfs/m142j-patches/0001-thermal-step_wise-release-fixed-cooling-states-with-.patch": {
+      "size": 1043,
+      "sha256": "88a02562d29c6865d7c9e7711a6e2e251543d05d11224da6786a6a7bc3ecccde"
+    }
+  }
+}

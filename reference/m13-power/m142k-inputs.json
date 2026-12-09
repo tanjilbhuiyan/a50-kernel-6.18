@@ -1,0 +1,64 @@
+{
+  "test": "M14.2 m142k: unchanged m142j, physical schedutil and cooling plus 900 s soak",
+  "kernel_commit": "209fb648389ffb1d73ca32b93dad0493d3a155a9",
+  "kernel_branch": "a50-m14-cpu-cooling-release",
+  "files": {
+    "src/m10/boot-m142j.img": {
+      "size": 33617920,
+      "sha256": "2ef5aed1a46bbb8946685f156fad63be37eb3c5a44a4bdae1f06c76b18cc0294"
+    },
+    "src/m10/dt-m142j.img": {
+      "size": 8388608,
+      "sha256": "f22b91c182c5ac230e67833a2761d36ecf0f099613f7456655b41fdec21e8479"
+    },
+    "src/m10/m142j-out/.config": {
+      "size": 129381,
+      "sha256": "ea6850e296e29621b3894eba4be34768806e6778f256fce18b6ddebbd7bf1987"
+    },
+    "reference/dt-6.18/images/dtbo.img": {
+      "size": 8388608,
+      "sha256": "6d81cce87faca914d75f024f36e183ae6592e61adc786bbb6c7c47cdd3a151fe"
+    },
+    "baseline/ut-26.04-2026-10-19-aa17rf2/boot.img": {
+      "size": 53624832,
+      "sha256": "7d5855efd34e01f09659c7d47ecb0773c30f2acc7443ee87181a0536804086c5"
+    },
+    "reference/stock-images/dt.img": {
+      "size": 8388608,
+      "sha256": "59209aa52dc3b35e2c7cc025c465ed1cdb48dadaa13cf5d1f50324b3bf503547"
+    },
+    "reference/stock-images/dtbo.img": {
+      "size": 8388608,
+      "sha256": "40e47ed1477a8ffb6cbb34e5cb59a1af786c2552544f3b556373f3c553d40d21"
+    },
+    "tools/m12/run_m142k.sh": {
+      "size": 3659,
+      "sha256": "603c3654bbfcda2cdab36c5325a58648502bbd8cfee00e1509f759cc34cd6d4a"
+    },
+    "tools/m14/collect_m142k.py": {
+      "size": 7250,
+      "sha256": "a76badb74099f8dd6ac4f9c6db2256717c6f9602d23f473034dea236d3776478"
+    },
+    "tools/m32_run_test.sh": {
+      "size": 4701,
+      "sha256": "fb03aa8a9411f6d5a4292a23342a18b24a0b597ba568c7c9def703d44bfc7235"
+    },
+    "tools/m32_read_618.sh": {
+      "size": 1238,
+      "sha256": "e750045b3417db5a9f9a6aad25e96cf85f1367aef897c45f039e8e440ac765c7"
+    },
+    "tools/m24_preflight.sh": {
+      "size": 4118,
+      "sha256": "6beca4aa8634c3e1b687e4242d700a311c89f2f18322398ef7a9d08a3fc13d8e"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    }
+  },
+  "initial_collector": {
+    "size": 7240,
+    "sha256": "aab8cfce75dc23a19b9b627c42afa9eaf5fb8e2f5cd6341e22a034c6e612fedf",
+    "result": "aborted before applying load because a cooling device has multiple thermal-trip links"
+  }
+}

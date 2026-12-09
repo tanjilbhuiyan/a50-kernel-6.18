@@ -1,0 +1,29 @@
+From 209fb648389ffb1d73ca32b93dad0493d3a155a9 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 10 Dec 2026 00:54:02 +0600
+Subject: [PATCH] thermal: step_wise: release fixed cooling states with their
+ trips
+
+Change-Id: I25fe4b72daf2c195e49b3b201e8778ac5fb10c1f
+---
+ drivers/thermal/gov_step_wise.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/thermal/gov_step_wise.c b/drivers/thermal/gov_step_wise.c
+index ea277c466..fd3821a44 100644
+--- a/drivers/thermal/gov_step_wise.c
++++ b/drivers/thermal/gov_step_wise.c
+@@ -35,6 +35,10 @@ static unsigned long get_target_state(struct thermal_instance *instance,
+ 	struct thermal_cooling_device *cdev = instance->cdev;
+ 	unsigned long cur_state;
+ 
++	/* A fixed state follows its trip, independently of requests from other trips. */
++	if (instance->lower == instance->upper)
++		return throttle ? instance->lower : THERMAL_NO_TARGET;
++
+ 	/*
+ 	 * We keep this instance the way it is by default.
+ 	 * Otherwise, we use the current state of the
+-- 
+2.56.1
+

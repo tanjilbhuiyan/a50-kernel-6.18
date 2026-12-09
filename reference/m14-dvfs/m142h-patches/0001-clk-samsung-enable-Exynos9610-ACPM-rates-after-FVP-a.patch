@@ -1,0 +1,230 @@
+From a260bedf50a24deb21e5736be4282519f6e64e93 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 10 Dec 2026 00:22:26 +0600
+Subject: [PATCH] clk: samsung: enable Exynos9610 ACPM rates after FVP attach
+
+Change-Id: Id06e98811e6ec3551ad4da3b4d72e47b49b7fea6
+---
+ drivers/clk/samsung/clk-acpm.c         | 29 +++-------
+ drivers/firmware/samsung/exynos-acpm.c | 74 +++++++++++++++-----------
+ 2 files changed, 50 insertions(+), 53 deletions(-)
+
+diff --git a/drivers/clk/samsung/clk-acpm.c b/drivers/clk/samsung/clk-acpm.c
+index 91efd8822..5ce08ce8b 100644
+--- a/drivers/clk/samsung/clk-acpm.c
++++ b/drivers/clk/samsung/clk-acpm.c
+@@ -18,7 +18,6 @@
+ #include <linux/err.h>
+ #include <linux/firmware/samsung/exynos-acpm-protocol.h>
+ #include <linux/module.h>
+-#include <linux/moduleparam.h>
+ #include <linux/overflow.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
+@@ -94,36 +93,24 @@ static int acpm_clk_determine_rate(struct clk_hw *hw,
+ 	return 0;
+ }
+ 
+-/*
+- * M14.2 (TEST ONLY): bit N set = rate requests for ACPM domain N reach the firmware. Requests for a domain
+- * whose bit is clear are logged and recorded but not sent, so the first test changes exactly one cluster by
+- * one step. /sys/module/clk_acpm/parameters/armed_mask
+- */
+-static unsigned int acpm_clk_armed_mask;
+-module_param_named(armed_mask, acpm_clk_armed_mask, uint, 0644);
+-
+ static int acpm_clk_set_rate(struct clk_hw *hw, unsigned long rate,
+ 			     unsigned long parent_rate)
+ {
+ 	struct acpm_clk *clk = to_acpm_clk(hw);
+ 	int ret;
+ 
+-	if (!(READ_ONCE(acpm_clk_armed_mask) & BIT(clk->id))) {
+-		pr_info("acpm-clk: %s %lu -> %lu Hz recorded, not sent (domain not armed)\n",
+-			clk_hw_get_name(hw), clk->rate, rate);
+-		clk->rate = rate;
+-		return 0;
+-	}
+-
+ 	ret = clk->handle->ops.dvfs_ops.set_rate(clk->handle,
+ 						 clk->mbox_chan_id, clk->id,
+ 						 rate);
+-	pr_info("acpm-clk: %s %lu -> %lu Hz sent to ACPM: %d\n",
+-		clk_hw_get_name(hw), clk->rate, rate, ret);
+-	if (!ret)
+-		clk->rate = rate;
++	if (ret) {
++		pr_err_ratelimited("acpm-clk: %s rejected rate %lu Hz: %d\n",
++				   clk_hw_get_name(hw), rate, ret);
++		return ret;
++	}
+ 
+-	return ret;
++	clk->rate = rate;
++
++	return 0;
+ }
+ 
+ static const struct clk_ops acpm_clk_ops = {
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index bb2f425e3..7b2ec64eb 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -181,13 +181,13 @@ struct acpm_info {
+  * struct acpm_match_data - of_device_id data.
+  * @initdata_base:	offset in SRAM where the channels configuration resides.
+  * @acpm_clk_dev_name:	base name for the ACPM clocks device that we're registering.
+- * @plugin_fw:		NULL-terminated list of firmware plugins this driver loads and attaches.
++ * @plugin_fw:		Firmware plugin required by the ACPM clock provider.
+  * @framework_chan:	channel of the ACPM framework (dynamic plugin attach/detach).
+  */
+ struct acpm_match_data {
+ 	loff_t initdata_base;
+ 	const char *acpm_clk_dev_name;
+-	const char * const *plugin_fw;
++	const char *plugin_fw;
+ 	unsigned int framework_chan;
+ };
+ 
+@@ -329,10 +329,10 @@ static int acpm_dequeue_by_polling(struct acpm_chan *achan,
+ 		udelay(20);
+ 	} while (ktime_before(ktime_get(), timeout));
+ 
+-	dev_err(dev, "Timeout! ch:%u s:%u bitmap:%lx.\n",
++	dev_err_ratelimited(dev, "Timeout! ch:%u s:%u bitmap:%lx.\n",
+ 		achan->id, seqnum, achan->bitmap_seqnum[0]);
+ 	/* M14.2 m142d (TEST ONLY): did the firmware consume the request (tx rear) or answer (rx front)? */
+-	dev_err(dev, "A50ACPM timeout ch:%u tx front=%u rear=%u rx front=%u rear=%u qlen=%u\n",
++	dev_err_ratelimited(dev, "A50ACPM timeout ch:%u tx front=%u rear=%u rx front=%u rear=%u qlen=%u\n",
+ 		achan->id, readl(achan->tx.front), readl(achan->tx.rear),
+ 		readl(achan->rx.front), readl(achan->rx.rear), achan->qlen);
+ 
+@@ -698,55 +698,58 @@ static int acpm_attach_plugin(struct acpm_info *acpm, unsigned int chan, u32 id)
+ 	return ret;
+ }
+ 
+-static void acpm_load_plugins(struct acpm_info *acpm,
+-			      const struct acpm_match_data *match_data,
+-			      resource_size_t sram_size)
++static int acpm_init_clock_plugin(struct acpm_info *acpm,
++				 const struct acpm_match_data *match_data,
++				 resource_size_t sram_size)
+ {
+ 	void __iomem *fw = (void __iomem *)acpm->shmem;
+ 	u32 plugins = readl(fw), nplug = readl(fw + 4);
+ 	struct device *dev = acpm->dev;
+ 	u32 i;
+ 
+-	if (!match_data->plugin_fw)
+-		return;
++	if (plugins > sram_size || nplug > (sram_size - plugins) / ACPM_PLUGIN_ENTRY_SIZE ||
++	    nplug > 32)
++		return -EINVAL;
+ 
+-	for (i = 0; i < nplug && i < 32; i++) {
++	for (i = 0; i < nplug; i++) {
+ 		void __iomem *e = acpm->sram_base + plugins + i * ACPM_PLUGIN_ENTRY_SIZE;
+ 		u32 id = readl(e), base = readl(e + 4) & ~1U, size = readl(e + 36);
+ 		u32 name_off = readl(e + 44);
+-		const char * const *want;
+ 		const struct firmware *fwe;
+ 		char name[32];
+-		int k, ret;
++		size_t k, limit;
++		int ret;
+ 
+-		if (readb(e + 32) || !readb(e + 40) || !name_off || name_off >= sram_size)
+-			continue;		/* attached, not meant to stay attached, or unnamed */
++		if (!name_off || name_off >= sram_size)
++			continue;
+ 
+-		for (k = 0; k < sizeof(name) - 1; k++) {
++		limit = min_t(resource_size_t, sizeof(name), sram_size - name_off);
++		for (k = 0; k < limit; k++) {
+ 			name[k] = readb(acpm->sram_base + name_off + k);
+ 			if (!name[k])
+ 				break;
+ 		}
+-		name[sizeof(name) - 1] = '\0';
+-
+-		for (want = match_data->plugin_fw; *want; want++)
+-			if (!strcmp(*want, name))
+-				break;
+-		if (!*want) {
+-			dev_info(dev, "plugin %u '%s' not attached: not enabled for this SoC\n", id, name);
++		if (k == limit || strcmp(match_data->plugin_fw, name))
+ 			continue;
++
++		if (readb(e + 32)) {
++			dev_info(dev, "plugin %u '%s' already attached\n", id, name);
++			return 0;
+ 		}
++		if (!readb(e + 40) || id > FIELD_MAX(ACPM_IPC_PLUGIN_ID))
++			return -EINVAL;
+ 
+ 		ret = request_firmware(&fwe, name, dev);
+ 		if (ret) {
+ 			dev_err(dev, "plugin %u '%s': firmware not found: %d\n", id, name, ret);
+-			continue;
++			return ret;
+ 		}
+-		if (!base || fwe->size != size || size % 4 || base + size > sram_size) {
++		if (!base || base % 4 || !size || size % 4 || fwe->size != size ||
++		    base > sram_size || size > sram_size - base) {
+ 			dev_err(dev, "plugin %u '%s': %zu bytes do not fit %#x+%#x\n",
+ 				id, name, fwe->size, base, size);
+ 			release_firmware(fwe);
+-			continue;
++			return -EINVAL;
+ 		}
+ 		__iowrite32_copy(acpm->sram_base + base, fwe->data, size / 4);
+ 		release_firmware(fwe);
+@@ -754,7 +757,12 @@ static void acpm_load_plugins(struct acpm_info *acpm,
+ 		ret = acpm_attach_plugin(acpm, match_data->framework_chan, id);
+ 		dev_info(dev, "plugin %u '%s' loaded at %#x (%u bytes), attach %d, is_attached=%u\n",
+ 			 id, name, base, size, ret, readb(e + 32));
++		if (ret)
++			return ret;
++		return readb(e + 32) ? 0 : -EIO;
+ 	}
++
++	return -ENOENT;
+ }
+ 
+ static void acpm_clk_pdev_unregister(void *data)
+@@ -807,7 +815,14 @@ static int acpm_probe(struct platform_device *pdev)
+ 	platform_set_drvdata(pdev, acpm);
+ 
+ 	a50_acpm_dump_tables(acpm);
+-	acpm_load_plugins(acpm, match_data, size);
++	if (match_data->plugin_fw) {
++		ret = acpm_init_clock_plugin(acpm, match_data, size);
++		if (ret) {
++			dev_err(dev, "ACPM clocks unavailable: plugin %s not ready (%d)\n",
++				match_data->plugin_fw, ret);
++			return devm_of_platform_populate(dev);
++		}
++	}
+ 
+ 	if (match_data->acpm_clk_dev_name) {
+ 		acpm_clk_pdev = platform_device_register_data(dev,
+@@ -927,15 +942,10 @@ static const struct acpm_match_data acpm_gs101 = {
+ };
+ 
+ /* FVP owns the DVFS channels. TMU is not loaded: 6.18 drives the TMU registers through exynos_tmu. */
+-static const char * const acpm_exynos9610_plugin_fw[] = {
+-	"exynos9610_acpm_fvp.fw",
+-	NULL,
+-};
+-
+ static const struct acpm_match_data acpm_exynos9610 = {
+ 	.initdata_base = ACPM_EXYNOS9610_INITDATA_BASE,
+ 	.acpm_clk_dev_name = "exynos9610-acpm-clk",
+-	.plugin_fw = acpm_exynos9610_plugin_fw,
++	.plugin_fw = "exynos9610_acpm_fvp.fw",
+ 	.framework_chan = 4,
+ };
+ 
+-- 
+2.56.1
+

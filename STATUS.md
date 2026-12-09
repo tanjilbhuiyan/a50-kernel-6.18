@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-09 11:39 (M14.2: all CPU levels work, stock restored)
+Updated: 2026-12-10 01:42 (M14.2: both schedutil ranges and 900 s soak verified)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,50 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-09 11:39 — M14.2: all CPU levels work; stock restored)
+## RESUME HERE (2026-12-10 01:42 — M14.2 real-load validation)
+- **Phone:** stock 4.14.194 at `192.168.1.151`, booted 01:42:00. Stock verification passed
+  at 01:42:32: all three hashes matched, fsck clean (7,630 files), calibration matched.
+  The automatic rollback completed. The owner asked to stop after this cycle.
+  [Rollback and dump verification](reference/m13-power/m142k-verification.txt).
+- **Kernel:** clean `src/m14/cpufreq-kernel` on `a50-m14-cpu-cooling-release/209fb6483`,
+  shared ACK tree clean on `a50-usb/4fbb731f5`. The outer repo carries the M14.2
+  schedutil and cooling patch exports and test evidence. `m142k` used the unchanged
+  `m142j` BOOT `2ef5aed1a46bbb89…` and DTB `f22b91c182c5ac23…`.
+  [Pinned inputs](reference/m13-power/m142k-inputs.json).
+- **Result:** A53 403–1742 MHz and A73 936–2314 MHz under `schedutil`. Full 900 s dump
+  with no matching fatal-kernel, ACPM/cpufreq or storage fault signatures. Awake C2/C3
+  counters advanced and userdata stayed read-write. Deep suspend remains open in M13.6.
+  [Evidence](reference/m13-power/m142k-results.txt).
+- **Next:** Verify physical thermal caps with a smaller load ramp and kernel tracepoints
+  for TMU trip, cooling state and cpufreq limit. The four-core A73 burst reached the
+  85°C stop point before the collector captured a cap, so the A53 sustained phase was
+  skipped. Stock energy-model parity and FVP channel-5 MIF notifications remain open.
+  [Test log](log/2026-12-10-m14.2-physical-validation.md).
+
+## Previous RESUME HERE (2026-12-10 01:04 — M14.2 cooling emulation passed)
+- **Phone:** stock 4.14.194 restored after `m142j`, reachable at `192.168.1.151`.
+  At 01:04:41, pre-flight passed, all three partitions matched, fsck was clean (7,559 files),
+  and calibration matched. `CHAIN_STOCK_OK` in `src/m13/chain-stock-20261210-010335/run.txt`.
+  No test or restore is active. The owner asked to stop after this cycle.
+- **Kernel:** `src/m14/cpufreq-kernel` on clean `a50-m14-cpu-cooling-release/209fb6483`.
+  The cooling maps are on `a50-m14-cpu-cooling/beffb002e`. The tested schedutil base
+  remains at `a50-m14-cpufreq/a260bedf5`. The ACPM test gate
+  is removed, clock publication requires FVP attached, and `schedutil` is default. Shared
+  ACK tree was clean on `a50-usb`. Outer work started at `751906c`.
+- **Test:** `m142h` BOOT `d6608cd856dd89c2…`, DT `93e83fd88e176d63…`. Both policies registered
+  with `schedutil`; A53 reached 1742 MHz. A73 hit the 63°C test cutoff (64.661°C observed)
+  before its peak could be recorded. The retry `m142h2` used the same image and a two-second A73
+  pulse but reached 63.644°C at the cutoff. The A73 peak and both idle minimums remain unverified.
+  No ACPM rate errors in either collected log. [Ticket and evidence](tasks/M14.2-cpufreq-thermal.md#m142h-result).
+- **Cooling:** stock ECT shows BIG 2080 MHz at the 80°C limit with release at 76°C, and LITTLE
+  caps 1326/1053/702/403 MHz at 81/91/96/101°C. `m142i` exposed a stale 1053 MHz cap after clearing
+  emulation. The fixed-state release change in `m142j` passed all five caps and releases with
+  emulated temperatures and no workload. BOOT `2ef5aed1a46bbb89…`, DT `f22b91c182c5ac23…`.
+  [Session log](log/2026-12-10-m14.2-schedutil.md).
+- **Remaining:** A73 automatic maximum, post-load idle minimum on both policies, physical thermal
+  throttling and 900 s soak, stock energy model, and FVP channel-5 MIF notifications.
+
+## Previous RESUME HERE (2026-12-09 11:39 — M14.2: all CPU levels work; stock restored)
 - **Phone:** stock 4.14 restored and verified (`CHAIN_STOCK_OK` 11:38:20, pre-flight, fsck clean 7555 files,
   calibration). No test or flash active.
 - **M14.2:** kernel `a50-m14-cpufreq` (worktree `src/m14/cpufreq-kernel`, head `f506fe6fa`): ACPM DVFS + clk-acpm (9610)
