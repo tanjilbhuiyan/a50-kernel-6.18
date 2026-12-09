@@ -1,0 +1,36 @@
+{
+  "test": "M14.2 m142d: ACPM framework/channel/plugin table logging (read-only diagnostic)",
+  "reason": "a50-m14-cpufreq/04db036f3 = m142b + TEST ONLY probe logging of the ACPM framework header, channel descriptors and (only inside SRAM pages the driver already reads) the plugin table, plus tx/rx pointers on a channel timeout. DT and config identical to m142b. No DVFS request: armed_mask stays 0.",
+  "kernel_commit": "04db036f3 (a50-m14-cpufreq)",
+  "owner_presence": "flash requires explicit confirmation; no owner action during the run; run with tools/m13/chain.sh test m142d",
+  "files": {
+    "src/m10/boot-m142d.img": {
+      "size": 33617920,
+      "sha256": "9345348d12a59aa688d6c7862df46f2c59360705ed0d476c3909496708019c4c"
+    },
+    "src/m10/dt-m142d.img": {
+      "size": 8388608,
+      "sha256": "93e83fd88e176d63e22a2bc74d58df64c97e696a60dca3f73e6f6a29edbfd26b"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8670,
+      "sha256": "eeaff980f0650eba192f84af3c257ae8f021a7597ca71b3dd347983b0602fabb"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/collect_m142d.sh": {
+      "size": 1314,
+      "sha256": "1d90a54b547e0f1cb24438c60448929af5cd71808e77b489408c2d41797d644b"
+    },
+    "reference/m12-power/m142d-build-results.json": {
+      "size": 24397,
+      "sha256": "c5faf9abab3d011d5e61b306e8963e9ed8338a9e0b3b3920f3f0b6f1478ed9c7"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
