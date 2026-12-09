@@ -1,0 +1,13 @@
+M142B_START uptime=120 kernel=6.18.33-a50-diag+
+M142B_POLICY policy0 driver=cpufreq-dt gov=userspace cpus=0 1 2 3 cur=403000 min=403000 max=1742000
+M142B_POLICY policy4 driver=cpufreq-dt gov=userspace cpus=4 5 6 7 cur=936000 min=936000 max=2314000
+M142B_GATE armed_mask=0
+    [    0.127400] shm_ipc cp-shmem: acpm_base=0x00000000, acpm_size=0x00000000
+    [    0.498990] hw perfevents: enabled with armv8_cortex_a53 PMU driver, 7 (0,8000003f) counters available
+    [    0.500231] hw perfevents: enabled with armv8_cortex_a73 PMU driver, 7 (0,8000003f) counters available
+    [    0.966887] acpm-clk: cpucl0 1000 -> 403000000 Hz recorded, not sent (domain not armed)
+    [    0.966906] cpufreq: cpufreq_policy_online: CPU0: Running at unlisted initial frequency: 1 kHz, changing to: 403000 kHz
+    [    0.967064] acpm-clk: cpucl1 1000 -> 936000000 Hz recorded, not sent (domain not armed)
+    [    0.967073] cpufreq: cpufreq_policy_online: CPU4: Running at unlisted initial frequency: 1 kHz, changing to: 936000 kHz
+M142B_BOOT_RATE cpu=0 mhz=0 samples=0,0,0 | cpu=4 mhz=1454 samples=1454,1454,1454
+M142B_ABORT no target below the measured rate (boot=0 MHz); nothing sent

@@ -1,0 +1,40 @@
+{
+  "test": "M14.2 m142c: first ACPM DVFS change, A53 cluster, one step (m142b images, fixed cycle counter)",
+  "reason": "m142c = m142b BOOT/DT byte for byte (a50-m14-cpufreq/a85719fe8). m142b measured CPU0 as 0 MHz: the generic cycles event bound to the A73 PMU only. cpu_mhz.py now opens raw event 0x11 on the PMU whose cpus list holds the CPU. Same collector logic.",
+  "kernel_commit": "a85719fe8 (a50-m14-cpufreq)",
+  "owner_presence": "flash requires explicit confirmation; no owner action during the run; run with tools/m13/chain.sh test m142c",
+  "files": {
+    "src/m10/boot-m142c.img": {
+      "size": 33617920,
+      "sha256": "2adbbb0a029ef77d5d9acb69f4989bd33fa2f77c724ccd28836329d6e097d2d6"
+    },
+    "src/m10/dt-m142c.img": {
+      "size": 8388608,
+      "sha256": "93e83fd88e176d63e22a2bc74d58df64c97e696a60dca3f73e6f6a29edbfd26b"
+    },
+    "tools/m13/chain.sh": {
+      "size": 8670,
+      "sha256": "eeaff980f0650eba192f84af3c257ae8f021a7597ca71b3dd347983b0602fabb"
+    },
+    "tools/m54/watch_ssh.py": {
+      "size": 4321,
+      "sha256": "f656a6f1092266c2214ba0f3afee37ac81b0b62620b7feb57cadf6a71db52bfd"
+    },
+    "tools/m12/collect_m142c.sh": {
+      "size": 6635,
+      "sha256": "d48f582c1ebdcd8c9d17ffe3ab2c30a50806d95852e7eba7718c44ca5b300816"
+    },
+    "tools/m14/cpu_mhz.py": {
+      "size": 3158,
+      "sha256": "7b7995379849f8603e1d32fdfda98edf1730dbcd16d82c6f6caca8c21072ed84"
+    },
+    "reference/m12-power/m142b-build-results.json": {
+      "size": 24397,
+      "sha256": "35b9dd97f741f3698c4cb209ccf0b6e3fbbce87c932c87b8b214e18ed7e381df"
+    },
+    "src/m10/b2-stock/post-b2a-calibration.txt": {
+      "size": 126,
+      "sha256": "70e0abfad1a815ba04da6fc7b6c4eac5fc52c55a681957cc4bba1ba7b0df5290"
+    }
+  }
+}
