@@ -1,0 +1,118 @@
+M142G_START uptime=120 kernel=6.18.33-a50-diag+
+M142G_POLICY policy0 driver=cpufreq-dt gov=userspace cpus=0 1 2 3 cur=403000 min=403000 max=1742000
+M142G_POLICY policy4 driver=cpufreq-dt gov=userspace cpus=4 5 6 7 cur=936000 min=936000 max=2314000
+M142G_GATE armed_mask=0
+    [    0.537352] exynos-acpm-protocol firmware:power-management: A50ACPM chan[1] id=1 field=0x2 owner=4 type=1 ap_poll=1 qlen=3 elem=16 credit=1 mbox=0xa1900000 rx(r=0x7248 f=0x724c b=0x7250) tx(r=0x7208 f=0x720c b=0x7210)
+    [    0.537363] exynos-acpm-protocol firmware:power-management: A50ACPM chan[2] id=2 field=0x4 owner=8 type=1 ap_poll=1 qlen=3 elem=16 credit=2 mbox=0xa1900000 rx(r=0x72c8 f=0x72cc b=0x72d0) tx(r=0x7288 f=0x728c b=0x7290)
+    [    0.537374] exynos-acpm-protocol firmware:power-management: A50ACPM chan[3] id=3 field=0x8 owner=2 type=2 ap_poll=0 qlen=1 elem=16 credit=2 mbox=0xa1900000 rx(r=0x0 f=0x0 b=0xa1900080) tx(r=0x0 f=0x0 b=0xa1900088)
+    [    0.537384] exynos-acpm-protocol firmware:power-management: A50ACPM chan[4] id=4 field=0x10 owner=1 type=1 ap_poll=1 qlen=3 elem=16 credit=2 mbox=0xa1900000 rx(r=0x7348 f=0x734c b=0x7350) tx(r=0x7308 f=0x730c b=0x7310)
+    [    0.537394] exynos-acpm-protocol firmware:power-management: A50ACPM chan[5] id=5 field=0x20 owner=4 type=2 ap_poll=0 qlen=1 elem=16 credit=2 mbox=0xa1900000 rx(r=0x73a8 f=0x73ac b=0x73b0) tx(r=0x7388 f=0x738c b=0x7390)
+    [    0.537404] exynos-acpm-protocol firmware:power-management: A50ACPM chan[6] id=6 field=0x40 owner=4 type=2 ap_poll=0 qlen=1 elem=16 credit=2 mbox=0xa1900000 rx(r=0x73e8 f=0x73ec b=0x73f0) tx(r=0x73c8 f=0x73cc b=0x73d0)
+    [    0.537413] exynos-acpm-protocol firmware:power-management: A50ACPM chan[7] id=7 field=0x80 owner=16 type=1 ap_poll=1 qlen=5 elem=16 credit=2 mbox=0xa1900000 rx(r=0x7468 f=0x746c b=0x7470) tx(r=0x7408 f=0x740c b=0x7410)
+    [    0.537422] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[0] id=0 base=0x0 attached=1 stay=1 size=0x0 name@0x0=''
+    [    0.537431] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[1] id=1 base=0xc401 attached=1 stay=1 size=0x8c00 name@0x5730='plugin_DVFS_0_0_0.fw'
+    [    0.537441] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[2] id=2 base=0x9001 attached=0 stay=1 size=0x1400 name@0x5748='exynos9610_acpm_fvp.fw'
+    [    0.537447] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[3] id=3 base=0x4975 attached=1 stay=1 size=0x0 name@0x0=''
+    [    0.537457] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[4] id=4 base=0xa401 attached=0 stay=1 size=0x1400 name@0x5760='exynos9610_acpm_tmu.fw'
+    [    0.537463] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[5] id=5 base=0xb801 attached=1 stay=1 size=0xc00 name@0x0=''
+    [    0.537531] exynos-acpm-protocol firmware:power-management: plugin 2 attach: 0 (reply 0a010000 00000000 00000000 00000000)
+    [    0.537538] exynos-acpm-protocol firmware:power-management: plugin 2 'exynos9610_acpm_fvp.fw' loaded at 0x9000 (5120 bytes), attach 0, is_attached=1
+    [    0.537548] exynos-acpm-protocol firmware:power-management: plugin 4 'exynos9610_acpm_tmu.fw' not attached: not enabled for this SoC
+    [    0.939225] acpm-clk: cpucl0 1000 -> 403000000 Hz recorded, not sent (domain not armed)
+    [    0.939237] cpufreq: cpufreq_policy_online: CPU0: Running at unlisted initial frequency: 1 kHz, changing to: 403000 kHz
+    [    0.939288] acpm-clk: cpucl1 1000 -> 936000000 Hz recorded, not sent (domain not armed)
+    [    0.939292] cpufreq: cpufreq_policy_online: CPU4: Running at unlisted initial frequency: 1 kHz, changing to: 936000 kHz
+    [    0.537325] exynos-acpm-protocol firmware:power-management: A50ACPM framework initdata=0x6f00 plugins=0x5970 num_plugins=6 ipc_channels=0x5ad8 num_ipc_channels=15 ipc_ap_max=8 driver_chans=8
+    [    0.537422] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[0] id=0 base=0x0 attached=1 stay=1 size=0x0 name@0x0=''
+    [    0.537431] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[1] id=1 base=0xc401 attached=1 stay=1 size=0x8c00 name@0x5730='plugin_DVFS_0_0_0.fw'
+    [    0.537441] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[2] id=2 base=0x9001 attached=0 stay=1 size=0x1400 name@0x5748='exynos9610_acpm_fvp.fw'
+    [    0.537447] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[3] id=3 base=0x4975 attached=1 stay=1 size=0x0 name@0x0=''
+    [    0.537457] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[4] id=4 base=0xa401 attached=0 stay=1 size=0x1400 name@0x5760='exynos9610_acpm_tmu.fw'
+    [    0.537463] exynos-acpm-protocol firmware:power-management: A50ACPM plugin[5] id=5 base=0xb801 attached=1 stay=1 size=0xc00 name@0x0=''
+    [    0.537531] exynos-acpm-protocol firmware:power-management: plugin 2 attach: 0 (reply 0a010000 00000000 00000000 00000000)
+    [    0.537538] exynos-acpm-protocol firmware:power-management: plugin 2 'exynos9610_acpm_fvp.fw' loaded at 0x9000 (5120 bytes), attach 0, is_attached=1
+    [    0.537548] exynos-acpm-protocol firmware:power-management: plugin 4 'exynos9610_acpm_tmu.fw' not attached: not enabled for this SoC
+M142G_FVP attached_lines=1
+M142G_BOOT_RATE cpu=0 mhz=1051 samples=1050,1051,1052 pmu=armv8_cortex_a53 | cpu=4 mhz=1454 samples=1453,1454,1454 pmu=armv8_cortex_a73
+M142G_WALK a53 boot=1053000 down=[910000 806000 702000 598000 403000] up=[598000 702000 806000 910000 1053000 1118000 1222000 1326000 1456000 1534000 1638000 1742000] return=1053000
+M142G_STEP a53-910000 target=910000kHz rc=0 measured=909MHz gate=0 | cpu=0 mhz=909 samples=909,909,910 pmu=armv8_cortex_a53
+    [  125.849449] acpm-clk: cpucl0 403000000 -> 910000000 Hz sent to ACPM: 0
+M142G_STEP a53-806000 target=806000kHz rc=0 measured=806MHz gate=0 | cpu=0 mhz=806 samples=805,806,806 pmu=armv8_cortex_a53
+    [  128.815927] acpm-clk: cpucl0 910000000 -> 806000000 Hz sent to ACPM: 0
+M142G_STEP a53-702000 target=702000kHz rc=0 measured=700MHz gate=0 | cpu=0 mhz=700 samples=698,700,701 pmu=armv8_cortex_a53
+    [  131.968058] acpm-clk: cpucl0 806000000 -> 702000000 Hz sent to ACPM: 0
+M142G_STEP a53-598000 target=598000kHz rc=0 measured=590MHz gate=0 | cpu=0 mhz=590 samples=577,590,597 pmu=armv8_cortex_a53
+    [  135.247774] acpm-clk: cpucl0 702000000 -> 598000000 Hz sent to ACPM: 0
+M142G_STEP a53-403000 target=403000kHz rc=0 measured=402MHz gate=0 | cpu=0 mhz=402 samples=401,402,402 pmu=armv8_cortex_a53
+    [  139.021947] acpm-clk: cpucl0 598000000 -> 403000000 Hz sent to ACPM: 0
+M142G_STEP a53-598000 target=598000kHz rc=0 measured=597MHz gate=0 | cpu=0 mhz=597 samples=597,597,597 pmu=armv8_cortex_a53
+    [  142.167915] acpm-clk: cpucl0 403000000 -> 598000000 Hz sent to ACPM: 0
+M142G_STEP a53-702000 target=702000kHz rc=0 measured=700MHz gate=0 | cpu=0 mhz=700 samples=699,700,701 pmu=armv8_cortex_a53
+    [  145.313126] acpm-clk: cpucl0 598000000 -> 702000000 Hz sent to ACPM: 0
+M142G_STEP a53-806000 target=806000kHz rc=0 measured=804MHz gate=0 | cpu=0 mhz=804 samples=802,804,805 pmu=armv8_cortex_a53
+    [  148.575417] acpm-clk: cpucl0 702000000 -> 806000000 Hz sent to ACPM: 0
+M142G_STEP a53-910000 target=910000kHz rc=0 measured=908MHz gate=0 | cpu=0 mhz=908 samples=908,908,909 pmu=armv8_cortex_a53
+    [  151.543073] acpm-clk: cpucl0 806000000 -> 910000000 Hz sent to ACPM: 0
+M142G_STEP a53-1053000 target=1053000kHz rc=0 measured=1049MHz gate=0 | cpu=0 mhz=1049 samples=1049,1049,1052 pmu=armv8_cortex_a53
+    [  154.577553] acpm-clk: cpucl0 910000000 -> <digits> Hz sent to ACPM: 0
+M142G_STEP a53-1118000 target=1118000kHz rc=0 measured=1117MHz gate=0 | cpu=0 mhz=1117 samples=1115,1117,1117 pmu=armv8_cortex_a53
+    [  157.683039] acpm-clk: cpucl0 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a53-1222000 target=1222000kHz rc=0 measured=1220MHz gate=0 | cpu=0 mhz=1220 samples=1219,1220,1220 pmu=armv8_cortex_a53
+    [  160.580204] acpm-clk: cpucl0 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a53-1326000 target=1326000kHz rc=0 measured=1323MHz gate=0 | cpu=0 mhz=1323 samples=1323,1323,1325 pmu=armv8_cortex_a53
+    [  163.599258] acpm-clk: cpucl0 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a53-1456000 target=1456000kHz rc=0 measured=1454MHz gate=0 | cpu=0 mhz=1454 samples=1452,1454,1455 pmu=armv8_cortex_a53
+    [  166.538734] acpm-clk: cpucl0 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a53-1534000 target=1534000kHz rc=0 measured=1532MHz gate=0 | cpu=0 mhz=1532 samples=1532,1532,1533 pmu=armv8_cortex_a53
+    [  169.573661] acpm-clk: cpucl0 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a53-1638000 target=1638000kHz rc=0 measured=1635MHz gate=0 | cpu=0 mhz=1635 samples=1635,1635,1636 pmu=armv8_cortex_a53
+    [  172.476505] acpm-clk: cpucl0 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a53-1742000 target=1742000kHz rc=0 measured=1740MHz gate=0 | cpu=0 mhz=1740 samples=1740,1740,1741 pmu=armv8_cortex_a53
+    [  175.534854] acpm-clk: cpucl0 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a53-1053000 target=1053000kHz rc=0 measured=1051MHz gate=0 | cpu=0 mhz=1051 samples=1051,1051,1052 pmu=armv8_cortex_a53
+    [  178.473900] acpm-clk: cpucl0 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_A73_AFTER_A53 cpu=4 mhz=1455 samples=1455,1455,1455 pmu=armv8_cortex_a73
+M142G_WALK a73 boot=1456000 down=[1352000 1248000 1144000 1040000 936000] up=[1040000 1144000 1248000 1352000 1456000 1508000 1664000 1768000 1898000 1976000 2080000 2184000 2210000 2314000] return=1456000
+M142G_STEP a73-1352000 target=1352000kHz rc=0 measured=1351MHz gate=0 | cpu=4 mhz=1351 samples=1351,1351,1351 pmu=armv8_cortex_a73
+    [  183.855787] acpm-clk: cpucl1 936000000 -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1248000 target=1248000kHz rc=0 measured=1247MHz gate=0 | cpu=4 mhz=1247 samples=1247,1247,1247 pmu=armv8_cortex_a73
+    [  186.663334] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1144000 target=1144000kHz rc=0 measured=1143MHz gate=0 | cpu=4 mhz=1143 samples=1143,1143,1143 pmu=armv8_cortex_a73
+    [  189.915275] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1040000 target=1040000kHz rc=0 measured=1039MHz gate=0 | cpu=4 mhz=1039 samples=1039,1039,1040 pmu=armv8_cortex_a73
+    [  192.940306] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-936000 target=936000kHz rc=0 measured=935MHz gate=0 | cpu=4 mhz=935 samples=935,935,935 pmu=armv8_cortex_a73
+    [  195.949115] acpm-clk: cpucl1 <digits> -> 936000000 Hz sent to ACPM: 0
+M142G_STEP a73-1040000 target=1040000kHz rc=0 measured=1038MHz gate=0 | cpu=4 mhz=1038 samples=1038,1038,1038 pmu=armv8_cortex_a73
+    [  198.968572] acpm-clk: cpucl1 936000000 -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1144000 target=1144000kHz rc=0 measured=1141MHz gate=0 | cpu=4 mhz=1141 samples=1141,1141,1142 pmu=armv8_cortex_a73
+    [  202.027735] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1248000 target=1248000kHz rc=0 measured=1246MHz gate=0 | cpu=4 mhz=1246 samples=1245,1246,1246 pmu=armv8_cortex_a73
+    [  204.862456] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1352000 target=1352000kHz rc=0 measured=1350MHz gate=0 | cpu=4 mhz=1350 samples=1349,1350,1350 pmu=armv8_cortex_a73
+    [  207.875323] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1456000 target=1456000kHz rc=0 measured=1454MHz gate=0 | cpu=4 mhz=1454 samples=1453,1454,1454 pmu=armv8_cortex_a73
+    [  210.716478] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1508000 target=1508000kHz rc=0 measured=1505MHz gate=0 | cpu=4 mhz=1505 samples=1505,1505,1506 pmu=armv8_cortex_a73
+    [  213.516126] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1664000 target=1664000kHz rc=0 measured=1661MHz gate=0 | cpu=4 mhz=1661 samples=1661,1661,1662 pmu=armv8_cortex_a73
+    [  216.326022] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1768000 target=1768000kHz rc=0 measured=1765MHz gate=0 | cpu=4 mhz=1765 samples=1765,1765,1766 pmu=armv8_cortex_a73
+    [  219.359650] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1898000 target=1898000kHz rc=0 measured=1895MHz gate=0 | cpu=4 mhz=1895 samples=1895,1895,1895 pmu=armv8_cortex_a73
+    [  222.319241] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1976000 target=1976000kHz rc=0 measured=1973MHz gate=0 | cpu=4 mhz=1973 samples=1973,1973,1974 pmu=armv8_cortex_a73
+    [  225.498941] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-2080000 target=2080000kHz rc=0 measured=2077MHz gate=0 | cpu=4 mhz=2077 samples=2076,2077,2077 pmu=armv8_cortex_a73
+    [  228.252493] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-2184000 target=2184000kHz rc=0 measured=2181MHz gate=0 | cpu=4 mhz=2181 samples=2181,2181,2181 pmu=armv8_cortex_a73
+    [  231.221562] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-2210000 target=2210000kHz rc=0 measured=2208MHz gate=0 | cpu=4 mhz=2208 samples=2207,2208,2208 pmu=armv8_cortex_a73
+    [  234.055523] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-2314000 target=2314000kHz rc=0 measured=2311MHz gate=0 | cpu=4 mhz=2311 samples=2311,2311,2312 pmu=armv8_cortex_a73
+    [  236.834864] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_STEP a73-1456000 target=1456000kHz rc=0 measured=1454MHz gate=0 | cpu=4 mhz=1454 samples=1454,1454,1454 pmu=armv8_cortex_a73
+    [  239.801978] acpm-clk: cpucl1 <digits> -> <digits> Hz sent to ACPM: 0
+M142G_A53_AFTER_A73 cpu=0 mhz=1052 samples=1052,1052,1053 pmu=armv8_cortex_a53
+M142G_SYSTEM online=0-7 state=running failed=0 acpm_errors=0 sent=38
+M142G_DONE uptime=245

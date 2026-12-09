@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-09 11:05 (M14.2: CPU DVFS both clusters, stock restored)
+Updated: 2026-12-09 11:39 (M14.2: all CPU levels work, stock restored)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,17 +18,15 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-09 11:05 — M14.2: CPU DVFS works on both clusters; stock restored)
-- **Phone:** stock 4.14 restored and verified (`CHAIN_STOCK_OK` 11:04:46, pre-flight, fsck clean 7560 files,
+## RESUME HERE (2026-12-09 11:39 — M14.2: all CPU levels work; stock restored)
+- **Phone:** stock 4.14 restored and verified (`CHAIN_STOCK_OK` 11:38:20, pre-flight, fsck clean 7555 files,
   calibration). No test or flash active.
-- **M14.2:** kernel `a50-m14-cpufreq` (worktree `src/m14/cpufreq-kernel`, head `f506fe6fa`): ACPM DVFS protocol +
-  clk-acpm (9610) + cpufreq-dt (stock OPPs, userspace governor) + PMU nodes + ACPM FVP plugin load/attach + byte-length
-  fix; TEST ONLY `armed_mask` gate and ACPM table logging. `m142e`: first change (A53 1053 → 910 MHz). `m142f`: A53
-  910/1053 and A73 1352/1456 MHz, each measured within 0.3 % (cycle counter), no ACPM errors.
-  [Ticket](tasks/M14.2-cpufreq-thermal.md).
-- **Next (proposed):** `m142g` = every level on both clusters (13 + 15) incl. maxima, measured; then drop the gate and
-  the userspace default for `schedutil` (min..max under load, back at idle); then thermal (cpufreq cooling, ACPM TMU
-  plugin question) and the FVP MIF notifications (ch5).
+- **M14.2:** kernel `a50-m14-cpufreq` (worktree `src/m14/cpufreq-kernel`, head `f506fe6fa`): ACPM DVFS + clk-acpm (9610)
+  + cpufreq-dt (stock OPPs) + PMU nodes + ACPM FVP plugin load/attach + byte-length fix; TEST ONLY `armed_mask` gate and
+  ACPM table logging; default governor `userspace`. `m142g`: all 28 stock levels (A53 403–1742, A73 936–2314 MHz), 38
+  steps, every one within 1.34 % (cycle counter), no ACPM errors. [Ticket](tasks/M14.2-cpufreq-thermal.md).
+- **Next (proposed):** `m142h` = gate removed, default governor `schedutil`; test load → max and idle → min on both
+  clusters. Then thermal (cpufreq cooling; ACPM TMU plugin question) and the FVP MIF notifications (ch5).
 - M13.5 interim shipped; M13.6/G2 open; M13.7/M13.8 blocked on M13.6.
 
 ## Previous RESUME HERE (2026-12-08 — M13.5 deep-idle interim)
