@@ -1,0 +1,126 @@
+#!/bin/sh
+# M14.2 m142a: first ACPM DVFS change - one cluster (A53, ACPM domain 2), one step. Kernel a50-m14-cpufreq:
+# cpufreq-dt on clk-acpm, default governor userspace (nothing changes a rate on its own), TEST armed_mask=0 at
+# boot (requests logged, not sent). Steps:
+#   1. record cpufreq/clk state and the boot-time (not sent) requests,
+#   2. measure CPU0 and CPU4 with the PMU cycle counter (6.18 boot rates),
+#   3. target = the stock A53 level just below the measured CPU0 rate,
+#   4. armed_mask=0x4, ONE scaling_setspeed write on policy0, armed_mask=0 again,
+#   5. measure CPU0 and CPU4 again, log the ACPM reply line.
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
+out=/var/log/m13/m142a.txt; mkdir -p /var/log/m13; : > "$out"
+log() { printf '%s\n' "$*" | tee -a "$out"; sync; }
+up() { cut -d. -f1 /proc/uptime; }
+p0=/sys/devices/system/cpu/cpufreq/policy0
+p4=/sys/devices/system/cpu/cpufreq/policy4
+gate=/sys/module/clk_acpm/parameters/armed_mask
+cat > /run/cpu_mhz.py <<'PYEOF'
+#!/usr/bin/env python3
+"""Measure the effective clock of one CPU with the ARM PMU cycle counter (no clock or CMU register access).
+
+A busy loop runs pinned to the CPU; two per-task perf counters run alongside it: hardware CPU cycles and the
+software task clock (ns the task was actually on the CPU). MHz = cycles / task-clock-ns * 1000, so preemption
+and idle do not distort the result. Prints one line: 'cpu=N mhz=M samples=a,b,c' (median of three ~0.4 s
+samples) or 'cpu=N error=...'.
+
+Usage: python3 -I cpu_mhz.py CPU
+"""
+import ctypes
+import os
+import struct
+import sys
+import time
+
+NR_PERF_EVENT_OPEN = 241          # arm64
+PERF_TYPE_HARDWARE, PERF_TYPE_SOFTWARE = 0, 1
+PERF_COUNT_HW_CPU_CYCLES, PERF_COUNT_SW_TASK_CLOCK = 0, 1
+ATTR_SIZE = 128
+
+libc = ctypes.CDLL(None, use_errno=True)
+libc.syscall.restype = ctypes.c_long
+
+
+def open_counter(typ, config):
+    attr = bytearray(ATTR_SIZE)
+    struct.pack_into('<IIQ', attr, 0, typ, ATTR_SIZE, config)   # type, size, config
+    # flags word at offset 40: all zero = enabled from creation, counts user and kernel
+    buf = (ctypes.c_char * ATTR_SIZE).from_buffer(attr)
+    fd = libc.syscall(NR_PERF_EVENT_OPEN, buf, 0, -1, -1, 0)   # this task, any CPU, no group
+    if fd < 0:
+        raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()))
+    return fd
+
+
+def value(fd):
+    return struct.unpack('<Q', os.read(fd, 8))[0]
+
+
+def sample(cyc, clk, seconds):
+    c0, t0 = value(cyc), value(clk)
+    end = time.monotonic() + seconds
+    x = 0
+    while time.monotonic() < end:
+        for i in range(2000):
+            x += i
+    c1, t1 = value(cyc), value(clk)
+    return (c1 - c0) * 1000.0 / max(t1 - t0, 1)
+
+
+def main():
+    cpu = int(sys.argv[1])
+    try:
+        os.sched_setaffinity(0, {cpu})
+        cyc = open_counter(PERF_TYPE_HARDWARE, PERF_COUNT_HW_CPU_CYCLES)
+        clk = open_counter(PERF_TYPE_SOFTWARE, PERF_COUNT_SW_TASK_CLOCK)
+        sample(cyc, clk, 0.2)                     # warm-up: let idle exit and any governor settle
+        s = sorted(sample(cyc, clk, 0.4) for _ in range(3))
+        print('cpu=%d mhz=%.0f samples=%s' % (cpu, s[1], ','.join('%.0f' % v for v in s)))
+    except Exception as e:  # noqa: BLE001 - report any failure as data
+        print('cpu=%d error=%s' % (cpu, e))
+
+
+if __name__ == '__main__':
+    main()
+PYEOF
+mhz() { python3 -I /run/cpu_mhz.py "$1"; }
+while [ "$(up)" -lt 120 ]; do sleep 2; done
+log "M142A_START uptime=$(up) kernel=$(uname -r)"
+for p in "$p0" "$p4"; do
+    [ -d "$p" ] || { log "M142A_ABORT no $p"; exit 1; }
+    log "M142A_POLICY $(basename "$p") driver=$(cat "$p/scaling_driver") gov=$(cat "$p/scaling_governor") cpus=$(cat "$p/related_cpus") cur=$(cat "$p/scaling_cur_freq") min=$(cat "$p/cpuinfo_min_freq") max=$(cat "$p/cpuinfo_max_freq")"
+done
+log "M142A_GATE armed_mask=$(cat "$gate")"
+dmesg | grep -a -E 'acpm-clk|cpufreq|cpufreq-dt|armv8-pmu|hw perfevents|acpm' | tail -20 | sed 's/^/    /' | tee -a "$out"
+[ "$(cat "$p0/scaling_governor")" = userspace ] || { log "M142A_ABORT governor is not userspace"; exit 1; }
+[ "$(cat "$gate")" = 0 ] || { log "M142A_ABORT armed_mask is not 0"; exit 1; }
+b0=$(mhz 0); b4=$(mhz 4)
+log "M142A_BOOT_RATE $b0 | $b4"
+m0=$(printf '%s\n' "$b0" | sed -n 's/.* mhz=\([0-9]*\).*/\1/p')
+target=""
+if [ -n "$m0" ]; then
+    # highest stock A53 level at least 3 % below the measured boot rate (one step down)
+    for f in $(tr ' ' '\n' < "$p0/scaling_available_frequencies" | sort -n); do
+        [ "$f" -le $(( m0 * 970 )) ] && target=$f
+    done
+fi
+[ -n "$target" ] || { log "M142A_ABORT no target below the measured rate (boot=${m0:-unknown} MHz); nothing sent"; exit 1; }
+cur=$(cat "$p0/scaling_cur_freq")
+if [ "$cur" = "$target" ]; then
+    # cpufreq skips a write equal to its (not sent) cached rate: move the cache first, still unarmed
+    other=$(tr ' ' '\n' < "$p0/scaling_available_frequencies" | grep -v -x "$target" | head -n 1)
+    printf '%s\n' "$other" > "$p0/scaling_setspeed"
+    log "M142A_PRESET cache $cur -> $other (not sent)"
+fi
+log "M142A_STEP boot=${m0}MHz target=${target}kHz cached_cur=$(cat "$p0/scaling_cur_freq")"
+printf '4\n' > "$gate"
+printf '%s\n' "$target" > "$p0/scaling_setspeed"; rc=$?
+printf '0\n' > "$gate"
+log "M142A_SENT rc=$rc cur=$(cat "$p0/scaling_cur_freq") armed_mask=$(cat "$gate")"
+dmesg | grep -a 'acpm-clk' | tail -3 | sed 's/^/    /' | tee -a "$out"
+sleep 1
+a0=$(mhz 0); a4=$(mhz 4)
+log "M142A_AFTER_RATE $a0 | $a4"
+log "M142A_SYSTEM online=$(cat /sys/devices/system/cpu/online) state=$(systemctl is-system-running) failed=$(systemctl show -p NFailedUnits --value) acpm_errors=$(dmesg | grep -a -c -i -E 'acpm.*(timeout|timed out|error|fail)')"
+log "M142A_DONE uptime=$(up)"
