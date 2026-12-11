@@ -1,0 +1,43 @@
+{
+  "test": "M14.2 slow-ramp cooling with tracing",
+  "reason": "Ramp A73 then A53 one core at a time with ftrace of thermal trips, cooling state and cpufreq limits; capture the cap that the 4-core burst skipped.",
+  "owner_presence": "owner present: the phone gets hot; flash requires explicit confirmation",
+  "files": {
+    "src/m10/boot-m142j.img": {
+      "size": 33617920,
+      "sha256": "2ef5aed1a46bbb8946685f156fad63be37eb3c5a44a4bdae1f06c76b18cc0294"
+    },
+    "src/m10/dt-m142j.img": {
+      "size": 8388608,
+      "sha256": "f22b91c182c5ac230e67833a2761d36ecf0f099613f7456655b41fdec21e8479"
+    },
+    "src/m10/m142j-out/.config": {
+      "size": 129381,
+      "sha256": "ea6850e296e29621b3894eba4be34768806e6778f256fce18b6ddebbd7bf1987"
+    },
+    "reference/dt-6.18/images/dtbo.img": {
+      "size": 8388608,
+      "sha256": "6d81cce87faca914d75f024f36e183ae6592e61adc786bbb6c7c47cdd3a151fe"
+    },
+    "baseline/ut-26.04-2026-10-19-aa17rf2/boot.img": {
+      "size": 53624832,
+      "sha256": "7d5855efd34e01f09659c7d47ecb0773c30f2acc7443ee87181a0536804086c5"
+    },
+    "reference/stock-images/dt.img": {
+      "size": 8388608,
+      "sha256": "59209aa52dc3b35e2c7cc025c465ed1cdb48dadaa13cf5d1f50324b3bf503547"
+    },
+    "reference/stock-images/dtbo.img": {
+      "size": 8388608,
+      "sha256": "40e47ed1477a8ffb6cbb34e5cb59a1af786c2552544f3b556373f3c553d40d21"
+    },
+    "tools/m12/run_m142l.sh": {
+      "size": 3659,
+      "sha256": "6362fcc391122a1cf8ca5c7a46c28b1e781c07d973bd7415d071ba7e2d22ad84"
+    },
+    "tools/m14/collect_m142l.py": {
+      "size": 8844,
+      "sha256": "c3c3fd6e3235bae950f23bdebb69ee7ed606db4ea9eefd20c789ba38431ff198"
+    }
+  }
+}
