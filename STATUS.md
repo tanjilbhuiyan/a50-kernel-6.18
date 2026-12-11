@@ -18,25 +18,27 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-10 01:42 — M14.2 real-load validation)
-- **Phone:** stock 4.14.194 at `192.168.1.151`, booted 01:42:00. Stock verification passed
-  at 01:42:32: all three hashes matched, fsck clean (7,630 files), calibration matched.
-  The automatic rollback completed. The owner asked to stop after this cycle.
-  [Rollback and dump verification](reference/m13-power/m142k-verification.txt).
-- **Kernel:** clean `src/m14/cpufreq-kernel` on `a50-m14-cpu-cooling-release/209fb6483`,
-  shared ACK tree clean on `a50-usb/4fbb731f5`. The outer repo carries the M14.2
-  schedutil and cooling patch exports and test evidence. `m142k` used the unchanged
-  `m142j` BOOT `2ef5aed1a46bbb89…` and DTB `f22b91c182c5ac23…`.
-  [Pinned inputs](reference/m13-power/m142k-inputs.json).
-- **Result:** A53 403–1742 MHz and A73 936–2314 MHz under `schedutil`. Full 900 s dump
-  with no matching fatal-kernel, ACPM/cpufreq or storage fault signatures. Awake C2/C3
-  counters advanced and userdata stayed read-write. Deep suspend remains open in M13.6.
-  [Evidence](reference/m13-power/m142k-results.txt).
-- **Next:** Verify physical thermal caps with a smaller load ramp and kernel tracepoints
-  for TMU trip, cooling state and cpufreq limit. The four-core A73 burst reached the
-  85°C stop point before the collector captured a cap, so the A53 sustained phase was
-  skipped. Stock energy-model parity and FVP channel-5 MIF notifications remain open.
-  [Test log](log/2026-12-10-m14.2-physical-validation.md).
+## RESUME HERE (2026-12-12 — M14.2 physical cooling evidence complete; EM/IPA decision open)
+- **M14.2 done so far:** cpufreq on ACPM DVFS (FVP plugin loaded+attached as stock), `schedutil`, all stock levels on both
+  clusters (m142g, 38 steps), emulated cooling caps applied/released (m142j, step_wise fixed-state fix `209fb6483`),
+  replay under real load reached both maxima and both minima (m142k).
+- **m142l (2026-12-12, slow ramp + ftrace, same m142j image):** the **A73 cap was captured physically** - at 80.9 C the
+  PASSIVE trip fires, `cdev_update cpufreq-cpu4 target=3`, `cpu_frequency 2080000` on all four A73 CPUs within 0.4 ms;
+  release at 75.8 C back to 2314 MHz. Traces: reference/m14-dvfs/m142l-trace-filtered.txt.gz.
+- **New finding: the BIG loop flaps at 1 Hz** - the TMU samples at 1.024 s and the big zone alternates 80.9/75.8 C, so the
+  DT 4 C hysteresis is smaller than the sample step. Stock's BIG zone uses `power_allocator` (not trip-driven).
+- **LITTLE caps are emulation-only:** four A53 cores at 100 % for 90 s stabilised at 54 C (peak 55), ~27 C below its first
+  cap; the zones are effectively independent. Evidence reference/m14-dvfs/m142m-little-sustained.txt.
+- **Transport note:** the 6.18 USB gadget did not enumerate on the m142l boot; the collector and traces were driven and
+  read over **Wi-Fi** (192.168.1.228), and download mode + rollback still worked. Wi-Fi SSH is a valid fallback channel.
+- **Next M14.2:** (1) decide the BIG control loop (accept the flap with the stock 76 C release, widen hysteresis, or move
+  BIG to `power_allocator` as stock - the latter needs the EM first); (2) translate the stock energy data
+  (`capacity-mips` 230/480, `power-coefficient` 450/870 in `exynos9610.dts`) into a mainline EM/CPU-cooling configuration;
+  (3) verify the ACPM FVP MIF notification path (channel 5, async); (4) closing items: 900 s dump clean (done), M13 idle
+  counters unaffected, stock restore verified (done each run).
+- **Phone:** stock 4.14.194 restored 2026-12-12 00:26:46, battery 84 % charging, reachable at **192.168.1.151** (Wi-Fi
+  power-saves; broadcast ping wakes it). 6.18 boots are reachable over Wi-Fi too (e.g. 192.168.1.228) - use that when the
+  USB gadget does not enumerate.
 
 ## Previous RESUME HERE (2026-12-10 01:04 — M14.2 cooling emulation passed)
 - **Phone:** stock 4.14.194 restored after `m142j`, reachable at `192.168.1.151`.
