@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.." || exit 1
 ip=${1:?usage: run_m142n.sh BASELINE_WIFI_IP}
 raw=src/m12/m142n-raw
 manifest=reference/m13-power/m142n-inputs.json
-collector=tools/m14/collect_m142n.py
+collector=tools/m12/collect_m142n.sh
 ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=6)
 usb_opts=("${ssh_opts[@]}" -o HostKeyAlias=192.168.0.171 -o ServerAliveInterval=4 -o ServerAliveCountMax=2)
 usb=root@10.15.19.82
