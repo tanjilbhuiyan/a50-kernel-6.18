@@ -1,0 +1,10 @@
+# Stock 4.14 BIG-zone reference under the M14.2 ramp (same device, same load ladder)
+# read over Wi-Fi from the stock boot with tools/m14/stock_ramp.py
+STOCKR_START  policy=power_allocator sustainable=2000 mW temp=47C  cdev0 cpufreq state=0
+1 core  15 s : 2314 MHz throughout, temp 47 -> 61 C, cdev state 0
+2 cores 15 s : 2184/2314 MHz,        temp 73-74 C,   cdev state 0
+3 cores 15 s : temp 80-81 C -> cdev state 4 (2080 MHz cap), cur 1976/1898 MHz
+SUMMARY      : peak 83 C, max_khz=2314 with 1113 ticks at 2314, ticks at 2080 = 0
+IDLE  15 s   : back to 936 MHz, 42 C, cdev state 0
+# ECT PIDTM BIG: k_po=150 k_pu=90 k_i=3 i_max=300 integral_cutoff=8 p_control_t=2000
+#                 limited_frequency=2080000, limited_threshold=80, limited_threshold_release=76
