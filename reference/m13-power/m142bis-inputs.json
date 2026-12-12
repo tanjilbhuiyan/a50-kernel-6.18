@@ -1,0 +1,43 @@
+{
+  "test": "M14 bisect (m142e build)",
+  "reason": "Does the m142e image apply explicit CPU DVFS requests? PMU-verified, one request per cluster.",
+  "owner_presence": "flash requires explicit confirmation",
+  "files": {
+    "src/m10/boot-m142e.img": {
+      "size": 33617920,
+      "sha256": "a0efcfdaa3abc08601b13ef5518007e22fd10acdec935dd60ec1e6523c1a47c6"
+    },
+    "src/m10/dt-m142e.img": {
+      "size": 8388608,
+      "sha256": "93e83fd88e176d63e22a2bc74d58df64c97e696a60dca3f73e6f6a29edbfd26b"
+    },
+    "reference/dt-6.18/images/dtbo.img": {
+      "size": 8388608,
+      "sha256": "6d81cce87faca914d75f024f36e183ae6592e61adc786bbb6c7c47cdd3a151fe"
+    },
+    "baseline/ut-26.04-2026-10-19-aa17rf2/boot.img": {
+      "size": 53624832,
+      "sha256": "7d5855efd34e01f09659c7d47ecb0773c30f2acc7443ee87181a0536804086c5"
+    },
+    "reference/stock-images/dt.img": {
+      "size": 8388608,
+      "sha256": "59209aa52dc3b35e2c7cc025c465ed1cdb48dadaa13cf5d1f50324b3bf503547"
+    },
+    "reference/stock-images/dtbo.img": {
+      "size": 8388608,
+      "sha256": "40e47ed1477a8ffb6cbb34e5cb59a1af786c2552544f3b556373f3c553d40d21"
+    },
+    "tools/m12/run_m142bis.sh": {
+      "size": 3682,
+      "sha256": "13190b36530e4f1556fe700d10f85536621c942c1cc63ad0c5164cda51ebed74"
+    },
+    "tools/m12/collect_m142bis.sh": {
+      "size": 4818,
+      "sha256": "1bae589b068d420de78a5bc994f049d53e3fa26f254ac2beed77cc012555dc78"
+    },
+    "tools/m14/cpu_mhz.py": {
+      "size": 3158,
+      "sha256": "7b7995379849f8603e1d32fdfda98edf1730dbcd16d82c6f6caca8c21072ed84"
+    }
+  }
+}
