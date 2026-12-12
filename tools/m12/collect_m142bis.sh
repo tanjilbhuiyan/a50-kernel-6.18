@@ -1,12 +1,17 @@
 #!/bin/sh
 # M14.2/M14.4 bisect probe: does this build APPLY explicit CPU frequency requests? One userspace request per cluster,
-# verified with the PMU cycle counter (tools/m14/cpu_mhz.py). Read-only apart from the governor/setspeed writes.
+# verified with the PMU cycle counter (tools/m14/cpu_mhz.py).
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
 LOG=/var/log/m13; mkdir -p "$LOG" 2>/dev/null; OUT=$LOG/m142bis.txt; : > "$OUT" 2>/dev/null
-log() { echo "$*" | tee -a "$OUT"; }
+log() { printf 'M142BIS_%s\n' "$*" | tee -a "$OUT"; }
+abort() { log "ABORT $*"; exit 1; }
+gate=/sys/module/clk_acpm/parameters/armed_mask
+[ "$(cat "$gate")" = 0 ] || abort 'expected m142e with its test gate closed'
+trap 'printf "0\n" > "$gate"' EXIT
+trap 'exit 1' INT TERM HUP
 i=0; while [ "$(systemctl is-system-running 2>/dev/null)" != running ] && [ $i -lt 60 ]; do sleep 2; i=$((i + 1)); done
-cat > /tmp/cpu_mhz.py <<'CPU_MHZ_EOF'
+cat > /run/m142bis-cpu_mhz.py <<'CPU_MHZ_EOF'
 #!/usr/bin/env python3
 """Measure the effective clock of one CPU with the ARM PMU cycle counter (no clock or CMU register access).
 
@@ -95,21 +100,26 @@ def main():
 if __name__ == '__main__':
     main()
 CPU_MHZ_EOF
-chmod +x /tmp/cpu_mhz.py
-log "BIS_START kernel=$(uname -r) uptime=$(cut -d. -f1 /proc/uptime)"
-for pair in "0 1 1053 1742" "4 7 1456 2314"; do
-    set -- $pair; pol=$1; cpu=$2; lo=$3; hi=$4
-    p=/sys/devices/system/cpu/cpufreq/policy$pol
-    log "BIS_POLICY policy$pol gov=$(cat $p/scaling_governor) max=$(cat $p/scaling_max_freq)"
-    echo userspace > $p/scaling_governor 2>/dev/null
-    for r in "${lo}000" "${hi}000"; do
-        echo "$r" > $p/scaling_setspeed 2>/dev/null
-        sleep 0.5
-        m=$(python3 -I /tmp/cpu_mhz.py "$cpu" 2>/dev/null)
-        log "BIS_REQ policy$pol req=$((r / 1000))MHz cached=$(cat $p/scaling_cur_freq) actual=[$m]"
-    done
-    echo schedutil > $p/scaling_governor 2>/dev/null
+measure() {
+    result=$(python3 -I /run/m142bis-cpu_mhz.py "$1") || return 1
+    case "$result" in *' mhz='*) printf '%s\n' "$result";; *) return 1;; esac
+}
+
+log "START kernel=$(uname -r) uptime=$(cut -d. -f1 /proc/uptime)"
+for pair in '0 1 4 910000' '4 7 8 1248000'; do
+    set -- $pair
+    policy=/sys/devices/system/cpu/cpufreq/policy$1
+    cpu=$2 mask=$3 rate=$4
+    [ "$(cat "$policy/scaling_governor")" = userspace ] || abort "policy$1 is not on userspace"
+    before=$(measure "$cpu") || abort "policy$1 baseline PMU sample failed"
+    log "BASELINE policy$1 measured=[$before]"
+    printf '%s\n' "$mask" > "$gate" || abort "cannot arm policy$1"
+    [ "$(cat "$gate")" = "$mask" ] || abort "policy$1 gate readback mismatch"
+    printf '%s\n' "$rate" > "$policy/scaling_setspeed"
+    write_rc=$?
+    printf '0\n' > "$gate" || abort "cannot disarm policy$1"
+    after=$(measure "$cpu") || abort "policy$1 post-request PMU sample failed"
+    log "REQUEST policy$1 req_khz=$rate write_rc=$write_rc cached=$(cat "$policy/scaling_cur_freq") measured=[$after]"
 done
-log "BIS_CACHED cpucl0=$(cat /sys/kernel/debug/clk/cpucl0/clk_rate 2>/dev/null) cpucl1=$(cat /sys/kernel/debug/clk/cpucl1/clk_rate 2>/dev/null)"
-log "BIS_ERRS rejected=$(dmesg | grep -a -c 'rejected rate') timeouts=$(dmesg | grep -a -c 'Timeout!')"
-log "BIS_DONE uptime=$(cut -d. -f1 /proc/uptime)"
+dmesg | awk '/acpm-clk: cpucl[01].*sent to ACPM:/ { print "M142BIS_FW " $0 }' | tee -a "$OUT"
+log "DONE uptime=$(cut -d. -f1 /proc/uptime)"

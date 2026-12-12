@@ -38,9 +38,9 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | G2 | System suspend (S9: 10 cycles) | 4.1 % failed in M12.2 | ❌ `m13s17` returned immediately from the firmware call. Deep `mem`, RTC alarm and wake validation remain open beyond the interim release. | [M13.6 comparison](../log/2026-12-07-m13.6-deep-suspend.md#m13s17-result), M13.2, M13.6, M13.7 |
 | G3 | Deep idle C2/C3, screen-off drain | ✅ | ⚠️ C2 works on all cores and A73 C3 powered down the cluster in diagnostics. Awake screen-off samples averaged ~90 mA with C3 vs ~72 mA on stock. The interim build integrates A73 C3. | [M13.5 C3 test and drain comparison](../log/2026-12-05-m13.5-c3a.md), M13.5, M13.8 |
 | G4 | Automatic suspend (`sleep.target`, autosuspend unmasked) | ✅ | ❌ masked | M13.8 |
-| G5 | CPU frequency scaling | ✅ `energy_adaptive`, LITTLE 1.742 GHz / big 2.314 GHz | ❌ **sustained clock not applied**: requests are accepted (all 28 levels measured transiently) but the hardware stays at the boot rates (A53 1052 / A73 1454 MHz) - 34 % below stock in the M14.4 benchmark. Both `schedutil` policies reach their stock maximums under load and minimums at idle. Stock energy-model parity remains open. | [M14.2](../tasks/M14.2-cpufreq-thermal.md#m142k-real-load-validation) |
-| G6 | Thermal throttling through DVFS | ✅ | ⚠️ Five stock-derived CPU caps and releases passed thermal emulation. A 900 s soak completed after real CPU load. The A73 run reached the test cutoff before a cap was captured, so physical throttling remains unverified. | [M14.2](../tasks/M14.2-cpufreq-thermal.md#m142k-real-load-validation) |
-| G7 | GPU DVFS | ✅ | ❌ fixed 260 MHz | M14.3 |
+| G5 | CPU frequency scaling | ✅ `energy_adaptive`, LITTLE 1.742 GHz / big 2.314 GHz | ❌ `m143b` acknowledged CPU rate requests while PMU samples stayed at the boot rates during the parity check. A73 benchmark throughput was about 34% below stock. The gated `m142e` image applied both clusters' requests at early and late uptime. The later-build regression remains open. | [M14.4](../tasks/M14.4-performance-parity.md) |
+| G6 | Thermal throttling through DVFS | ✅ | ⚠️ `m142j` applied and released five emulated caps. `m142l` captured the A73 physical thermal trip and cap transition in the kernel trace. The final image still needs a physical clock and temperature comparison after the CPU rate regression is resolved. | [M14.2](../tasks/M14.2-cpufreq-thermal.md#m142l-slow-ramp-physical-cooling-2026-12-12-big-cap-captured-little-needs-sustained-load) |
+| G7 | GPU DVFS | ✅ | ⚠️ `m143b` selects firmware G3D OPPs through `simple_ondemand`, with three reported transitions and no ACPM or GPU faults. Hardware-rate or comparative load validation remains open. | [M14.3](../tasks/M14.3-gpu-dvfs-devfreq.md) |
 | G8 | devfreq MIF/INT/DISP/CAM/AUD | ✅ `simple_interactive` | ❌ boot rates | M14.3 |
 | G9 | Sensors (rotation, proximity in calls, light) via the sensor hub | ✅ `sensorfwd` active | ❌ `contexthub` not ported | M16.1, M16.2 |
 | G10 | GNSS / location | ✅ HAL + NMEA (fix not tested, UD3) | ❌ `gnss_if` not ported | M16.1, M16.3 |
@@ -61,7 +61,7 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | P3 | Wi-Fi throughput/latency/power save vs stock; `swlan0` profile migration | 6.18: avg 124 ms, ~9 Mbit/s, stock not measured | M15.2 |
 | P4 | Hall sensor / cover transitions | probes, never exercised (no magnet) | M15.5 |
 | P5 | Bluetooth HFP (headset calls), VoLTE | untested on both kernels (UD8) | M15.1, M15.4 |
-| P6 | Vulkan (`vulkan.universal9610`) | unverified on both (M7 owner request) | M14.4 |
+| P6 | Vulkan (`vulkan.universal9610`) | Stock and the 6.18 `m142e` control match for Mali-G72, Vulkan 1.1.131, 57 device extensions, and all 4,096 offscreen pixels with a process-local HAL search path. On-screen presentation and final-image recheck remain open. | [M14.4](../tasks/M14.4-performance-parity.md) |
 | P7 | S1: 10/10 cold boots | never logged as a series | M18.1 |
 | P8 | The published clean image on the phone | never flashed (only hash-equal parts) | M18.1 |
 | P9 | Audio after a contained storm | dead until reboot (re-arm not exercised) | M13.7 (resume path re-arms) |

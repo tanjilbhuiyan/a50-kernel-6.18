@@ -96,9 +96,9 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M13.7 | Device resume and call/SMS wake | yes | M13.6 | todo |
 | M13.8 | Automatic suspend, screen-off drain and M13 DoD | yes | M13.2–M13.7 | todo |
 | M14.1 | ACPM DVFS: firmware tables and boot rates (read-only) | yes (read-only) | M13.3 | done (2026-12-08) |
-| M14.2 | CPU frequency scaling and thermal throttling | yes | M14.1 | in progress (28 rates verified; both schedutil ranges pass; physical cooling pending) |
-| M14.3 | GPU DVFS and devfreq (MIF/INT/DISP/CAM/AUD) | yes | M14.1 | todo |
-| M14.4 | Performance parity, Vulkan and M14 DoD | yes | M14.2, M14.3 | todo |
+| M14.2 | CPU frequency scaling and thermal throttling | yes | M14.1 | done on the M14.2 images (physical A73 cap, LITTLE emulation, energy model; later CPU regression tracked in M14.4) |
+| M14.3 | GPU DVFS and devfreq (MIF/INT/DISP/CAM/AUD) | yes | M14.1 | in progress (G3D devfreq configured and transitions reported; bus QoS/devfreq remains open) |
+| M14.4 | Performance parity, Vulkan and M14 DoD | yes | M14.2, M14.3 | in progress (CPU frequency bisect; Vulkan offscreen matches stock) |
 | M15.1 | Stock parity audit (read-only on stock) | yes (read-only) | — (any time) | todo |
 | M15.2 | Wi-Fi performance, power save and profile migration | yes | M12.10, M15.1 | todo |
 | M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | todo |

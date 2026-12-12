@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-10 01:42 (M14.2: both schedutil ranges and 900 s soak verified)
+Updated: 2026-12-13 04:06 (M14.4: m142e and m142h PMU rechecks passed; stock verified)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,36 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-12 — M14.2 physical cooling evidence complete; EM/IPA decision open)
+## RESUME HERE (2026-12-13 04:06 — M14.4 CPU rate bisect, stock restored)
+
+- **Phone:** stock 4.14.194 at `192.168.1.152`, booted 04:05:36. The stock chain verified
+  BOOT/DTB/DTBO, clean userdata fsck (7,653 files), and matching amplifier calibration
+  at 04:06:14. The complete m142h 900 s dump has no fatal-kernel or ACPM channel-0
+  error signature. The first wrapper exited after the measurement because it was edited
+  while running. The kernel timer still reached Download mode and the recovery runner
+  completed the restore. No test or build remains active. The owner asked to stop here.
+  [Verification](reference/m14-dvfs/m142h-pmu-rollback.txt).
+- **M14.2:** closed on its tested images. CPU scaling, stock-derived cooling and the FVMap
+  Energy Model passed. M14.4 tracks the later-build CPU rate regression. **M14.3** has
+  G3D devfreq and reported OPP transitions on m143b; sustained GPU load comparison and
+  MIF/INT/DISP/CAM/AUD QoS/devfreq are open. Stock Exynos9610's bus governor consumes QoS votes.
+  [M14.3](tasks/M14.3-gpu-dvfs-devfreq.md).
+- **M14.4:** m142e and m142h both applied explicit requests at boot and after 600 s, as
+  verified by PMU. The previously observed m143b CPU clock lock is still open. Both stock and
+  m142e passed Mali-G72 Vulkan 1.1.131 offscreen readback with identical versions for 57
+  extensions. The in-RAM graphics probes avoid installing packages. The final-kernel graphics
+  and performance comparisons, on-screen presentation, S3–S9 and publication remain open.
+  [Session log](log/2026-12-13-m14.4-dvfs-bisect-and-graphics.md).
+- **Next:** boot `m143c` and check both CPU clocks by PMU early and after 600 s, then
+  compare CPU and GLES performance to stock. The candidate removes only the test-only
+  FVMap scan from ACPM probe. Config, DTB and initramfs match m143b. Candidate BOOT
+  `db7725637555970f…`, DTB `5fcc0ae8df7fe0f7…`. Candidate source is clean on
+  `a50-m14-no-fvmap-dump/6a188b925` in `src/m14/no-fvmap-dump-kernel`. The original
+  worktree is clean on `a50-m14-em/3978de3ca`; shared ACK is clean on `a50-usb/4fbb731f5`.
+  The outer repository carries the bisect evidence, graphics probes and m143c kernel patch.
+  [Pinned inputs](reference/m13-power/m143c-inputs.json).
+
+## Previous RESUME HERE (2026-12-12 — M14.2 physical cooling evidence complete; EM/IPA decision open)
 - **M14.2 done so far:** cpufreq on ACPM DVFS (FVP plugin loaded+attached as stock), `schedutil`, all stock levels on both
   clusters (m142g, 38 steps), emulated cooling caps applied/released (m142j, step_wise fixed-state fix `209fb6483`),
   replay under real load reached both maxima and both minima (m142k).

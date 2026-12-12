@@ -1,0 +1,27 @@
+== m142e early PMU requests ==
+M142BIS_START kernel=6.18.33-a50-diag+ uptime=41
+M142BIS_BASELINE policy0 measured=[cpu=1 mhz=1042 samples=1041,1042,1045 pmu=armv8_cortex_a53]
+M142BIS_REQUEST policy0 req_khz=910000 write_rc=0 cached=910000 measured=[cpu=1 mhz=901 samples=899,901,903 pmu=armv8_cortex_a53]
+M142BIS_BASELINE policy4 measured=[cpu=7 mhz=1441 samples=1427,1441,1442 pmu=armv8_cortex_a73]
+M142BIS_REQUEST policy4 req_khz=1248000 write_rc=0 cached=1248000 measured=[cpu=7 mhz=1246 samples=1245,1246,1246 pmu=armv8_cortex_a73]
+M142BIS_FW [   43.985197] acpm-clk: cpucl0 403000000 -> 910000000 Hz sent to ACPM: 0
+M142BIS_FW [   49.080369] acpm-clk: cpucl1 936000000 -> 1248000000 Hz sent to ACPM: 0
+M142BIS_DONE uptime=51
+
+== m142e late PMU requests ==
+M142BIS_START kernel=6.18.33-a50-diag+ uptime=602
+M142BIS_BASELINE policy0 measured=[cpu=1 mhz=910 samples=909,910,910 pmu=armv8_cortex_a53]
+M142BIS_REQUEST policy0 req_khz=806000 write_rc=0 cached=806000 measured=[cpu=1 mhz=805 samples=805,805,805 pmu=armv8_cortex_a53]
+M142BIS_BASELINE policy4 measured=[cpu=7 mhz=1246 samples=1246,1246,1247 pmu=armv8_cortex_a73]
+M142BIS_REQUEST policy4 req_khz=1144000 write_rc=0 cached=1144000 measured=[cpu=7 mhz=1143 samples=1143,1143,1143 pmu=armv8_cortex_a73]
+M142BIS_FW [   43.985197] acpm-clk: cpucl0 403000000 -> 910000000 Hz sent to ACPM: 0
+M142BIS_FW [   49.080369] acpm-clk: cpucl1 936000000 -> 1248000000 Hz sent to ACPM: 0
+M142BIS_FW [  604.243418] acpm-clk: cpucl0 910000000 -> 806000000 Hz sent to ACPM: 0
+M142BIS_FW [  607.605753] acpm-clk: cpucl1 1248000000 -> 1144000000 Hz sent to ACPM: 0
+M142BIS_DONE uptime=609
+
+Initial collector SHA256: da0e7a5e69979cbb3d60c05f2ccb4e3d51c292c2fbdfda0a8236aebb79070987
+
+Late collector SHA256: a3d0078f5507cd0d0852d0e34429100968ef2295730faeb59eeb660b87e4fb9c
+
+Host runner SHA256: ba79771a79e4bb067ca54971559407f35135129d3b6490c953d2e228a5dd5f2a
