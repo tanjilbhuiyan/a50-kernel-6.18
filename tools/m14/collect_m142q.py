@@ -109,7 +109,7 @@ def main():
         p = big / f
         if p.exists():
             log('IPA', f'{f}={p.read_text().strip()}')
-    for c in big.glob('cdev[0-9]*'):
+    for c in [d for d in big.glob('cdev[0-9]*') if d.is_dir()]:
         if (c / 'type').read_text().strip() == 'cpufreq-cpu4':
             log('CDEV', f'{c.name} weight={c.joinpath("weight").read_text().strip()} '
                         f'trip={c.joinpath("trip_point").read_text().strip()}')
@@ -131,7 +131,7 @@ def main():
                         log('HEAT', f'cores={cores} temp_mc={t} '
                                     f'max_khz={big_policy.joinpath("scaling_max_freq").read_text().strip()} '
                                     f'cur_khz={big_policy.joinpath("scaling_cur_freq").read_text().strip()} '
-                                    f'cdev={[c.joinpath("cur_state").read_text().strip() for c in big.glob("cdev[0-9]*") if (c / "type").read_text().strip() == "cpufreq-cpu4"]}')
+                                    f'cdev={[c.joinpath("cur_state").read_text().strip() for c in big.glob("cdev[0-9]*") if c.is_dir() and (c / "type").read_text().strip() == "cpufreq-cpu4"]}')
                         nxt += 5
                     time.sleep(0.25)
             if peak >= 80000:
