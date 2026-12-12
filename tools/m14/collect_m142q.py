@@ -120,7 +120,7 @@ def main():
     for c in [d for d in big.glob('cdev[0-9]*') if d.is_dir()]:
         if (c / 'type').read_text().strip() == 'cpufreq-cpu4':
             log('CDEV', f'{c.name} weight={c.joinpath("weight").read_text().strip()} '
-                        f'trip={c.joinpath("trip_point").read_text().strip()}')
+                        f"trip={c.joinpath('trip_point').read_text().strip() if c.joinpath('trip_point').exists() else '?'}"')
     tracer = Tracer()
     t_max0, t_2080_0 = ticks(2314000), ticks(2080000)
     peak, capped, released, trace = 0, 0, 0, None
