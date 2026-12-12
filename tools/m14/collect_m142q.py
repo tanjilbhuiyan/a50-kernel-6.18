@@ -30,12 +30,20 @@ while time.monotonic() < d:
 '''
 
 
+def ticks(rate):
+    for line in (CPU / 'cpufreq' / 'policy4' / 'stats' / 'time_in_state').read_text().splitlines():
+        k, v = line.split()
+        if int(k) * 1000 == rate:
+            return int(v)
+    return 0
+
+
 def up():
     return float(Path('/proc/uptime').read_text().split()[0])
 
 
 def log(e, d):
-    print(f'M142Q_{e} t={up():.2f} {d}', flush=True)
+    print(f'M142R_{e} t={up():.2f} {d}', flush=True)
 
 
 def zone(kind):
@@ -114,6 +122,7 @@ def main():
             log('CDEV', f'{c.name} weight={c.joinpath("weight").read_text().strip()} '
                         f'trip={c.joinpath("trip_point").read_text().strip()}')
     tracer = Tracer()
+    t_max0, t_2080_0 = ticks(2314000), ticks(2080000)
     peak, capped, released, trace = 0, 0, 0, None
     try:
         for cores in (1, 2, 3):
@@ -141,7 +150,8 @@ def main():
     data = Path(trace).read_text(errors='replace')
     capped = len(re.findall(r'cdev_update: type=cpufreq-cpu4 target=3', data))
     released = len(re.findall(r'cdev_update: type=cpufreq-cpu4 target=0', data))
-    log('SUMMARY', f'peak_mc={peak} cap_apply={capped} cap_release={released}')
+    log('SUMMARY', f'peak_mc={peak} cap_apply={capped} cap_release={released} '
+                   f'max_ticks={ticks(2314000) - t_max0} at_2080_ticks={ticks(2080000) - t_2080_0}')
     (big / 'policy').write_text('step_wise\n')
     log('DONE', f'big policy restored to {(big / "policy").read_text().strip()}')
 
