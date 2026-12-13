@@ -1,0 +1,36 @@
+From 149cc00c8f70d0750aef80ebd733bc8ea0ecb06d Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 13 Dec 2026 13:04:37 +0600
+Subject: [PATCH] arm64: dts: exynos9610: hold MIF/INT at their top stock OPP
+ (M14.4 bandwidth test)
+
+Test-only change: 6.18 has no bus devfreq device yet, so the memory bus stays at the boot
+rate and the GPU is bandwidth-starved (212 fps vs stock 375 at the same 1053 MHz). Assigning
+the top FVMap OPPs for MIF (2093 MHz) and INT (667 MHz) at clock registration isolates that.
+
+Change-Id: I8389af160af2b4cc1a70ac5e8b3373caa61a895d
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index ad3339a1f..6953d1c6f 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -452,6 +452,13 @@ acpm_ipc: power-management {
+ 			/* ACPM DVFS clocks (clk-acpm): ids 0 mif, 1 int, 2 cpucl0, 3 cpucl1, 4 g3d,
+ 			 * 5 intcam, 6 cam, 7 disp, 8 aud, 9 cp (4.14 dt-bindings ACPM_DVFS_*). */
+ 			#clock-cells = <1>;
++			/* M14.3/M14.4 test: hold the memory bus at its top stock OPP to check whether the
++			 * GLES gap (212 vs stock 375 fps at 1053 MHz) is MIF bandwidth. Stock runs the MIF at
++			 * its top level under load (devfreq_mif, simple_interactive); 6.18 has no bus devfreq
++			 * device yet, so the MIF stays at the boot rate. Remove once bus DVFS is implemented.
++			 */
++			assigned-clocks = <&acpm_ipc 0>, <&acpm_ipc 1>;
++			assigned-clock-rates = <2093000000>, <667000000>;
+ 
+ 			pmic {
+ 				compatible = "samsung,s2mpu09-pmic";
+-- 
+2.56.1
+

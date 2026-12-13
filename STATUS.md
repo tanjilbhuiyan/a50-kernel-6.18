@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-13 12:53 (M14.4: CPU OPP units fixed and validated; stock verified)
+Updated: 2026-12-14 00:20 (M14.3: GPU-driven MIF validated; stock restored)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,39 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
+## RESUME HERE (2026-12-14 00:01 — m143f MIF crossover and m143g)
+
+- **Latest result:** m143g finished. GPU-driven MIF requests rose from 1014 to
+  1539 to 2093 MHz and returned to 1014. GLES reached 465.70 fps at the top
+  GPU rate. Automatic GLES stayed at 120–130 fps. Offscreen Vulkan passed.
+  The owner saw no window in either Wayland cube trial. The next GPU test,
+  m143h, is built and unflashed.
+- **Phone:** automatic Download at 00:16:09, all three stock uploads succeeded.
+  Independent post-flight at 192.168.1.152 verified live BOOT, DTB and DTBO.
+  Userdata fsck clean (7,652 files) and amplifier calibration matched.
+  Raw verification in `src/m12/m143g-raw.u15ODR`.
+- **m143f:** At a physically measured 1053 MHz G3D, the shared GLES benchmark
+  scored **469.32–507.50 fps** with a 2093 MHz MIF request. It scored **361.87 fps**
+  when MIF was lowered to 1014 MHz. Lowering INT alone to 400 MHz gave 500.35 fps.
+  Stock reference was 375.05 fps. The firmware's MIF and INT acknowledgments
+  are cached rates. Board bus frequencies are still unmeasured. m143f's 900 s
+  dump completed with no GPU/SysMMU faults, ACPM rate errors or kernel panic.
+  [Crossover evidence](reference/m14-dvfs/m143f-gles.txt) ·
+  [Session log](log/2026-12-13-m14.3-mif-crossover.md).
+- **m143g:** `src/m14/mif-passive-kernel` is clean on
+  `a50-m14-mif-passive/cffde9aa8`. The existing passive bus driver selects MIF
+  OPPs from GPU OPP phandles. The diagnostic floor is 1014 MHz while other
+  bandwidth votes are pending. BOOT `24824daec655f46d…`, DTB partition
+  `6a833195c07f974c…`, cpio `f4a013de70b210a4…` (same as m143f).
+  [m143g inputs](reference/m12-power/m143g-build-results.json).
+- **Trees:** Outer `main` at `60995f9` with uncommitted crossover evidence,
+  tools and documentation. m143f checkout clean on `a50-m14-mif/149cc00c8`.
+  Shared ACK clean on `a50-usb/4fbb731f5`.
+- **Next:** verify m143g's idle → intermediate → load → idle transitions and
+  restore. Automatic G3D governor parity, non-GPU bandwidth votes, sustained
+  thermal/UI checks, Vulkan presentation, S3–S9 and publication remain open.
+
+## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 
 - **Phone:** stock 4.14.194 at `192.168.1.152`, booted 12:52:35. All three
   partition hashes, userdata fsck (7,655 files) and calibration passed at

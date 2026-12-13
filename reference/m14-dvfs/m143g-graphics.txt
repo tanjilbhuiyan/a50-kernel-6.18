@@ -1,0 +1,83 @@
+=== Passive MIF transition check ===
+available_mif_hz=1014000000 1352000000 1539000000 1794000000 2002000000 2093000000
+=== idle ===
+gpu_hz=260000000 mif_devfreq_hz=1014000000 mif_accepted_hz=1014000000
+=== intermediate floor ===
+gpu_hz=683000000 mif_devfreq_hz=1539000000 mif_accepted_hz=1539000000
+gpu_hz=260000000 mif_devfreq_hz=1014000000 mif_accepted_hz=1014000000
+=== matched GLES at 1053 MHz ===
+gpu_hz=260000000 mif_devfreq_hz=1014000000 mif_accepted_hz=1014000000
+kernel=6.18.33-a50-diag+ uptime=125.95
+811a10ca3ff0ea6ca43904ff172fa2c498c295c99614916ddfbc08ff25b0b68d  /run/m143g.STAGE/a50-gles-probe
+android_state=RUNNING
+ccf_mif_hz=1014000000
+ccf_int_hz=1000
+ccf_g3d_hz=260000000
+temperature big_mc=49406 little_mc=44000 gpu_mc=45000 battery_dc=331
+forced_floor_hz=1053000000
+before_clock cycles=6120875 elapsed_ns=5812653 measured_khz=1053026
+gpu_hz=1053000000 mif_devfreq_hz=2093000000 mif_accepted_hz=2093000000
+temperature big_mc=50423 little_mc=44000 gpu_mc=54000 battery_dc=331
+during_clock cycles=6373232 elapsed_ns=6052423 measured_khz=1053005
+temperature big_mc=51440 little_mc=46000 gpu_mc=55000 battery_dc=331
+during_clock cycles=6362251 elapsed_ns=6042039 measured_khz=1052997
+GL_VENDOR=ARM
+GL_RENDERER=Mali-G72
+GL_VERSION=OpenGL ES 3.2 v1.r26p0-01eac0.###other-sha0123456789ABCDEF0###
+frames=1398 elapsed=3.0020 fps=465.70 pixel=63,127,254,255
+temperature big_mc=53474 little_mc=47000 gpu_mc=53000 battery_dc=335
+during_clock cycles=6469064 elapsed_ns=6143385 measured_khz=1053012
+after_clock cycles=6455849 elapsed_ns=6130769 measured_khz=1053024
+temperature big_mc=49406 little_mc=46000 gpu_mc=48000 battery_dc=335
+restored_floor_hz=260000000
+M143F_DONE
+=== release ===
+gpu_hz=260000000 mif_devfreq_hz=1014000000 mif_accepted_hz=1014000000
+     From  :   To
+           :101400000013520000001539000000179400000020020000002093000000   time(ms)
+*1014000000:         0         0         1         0         0         1    125272
+ 1352000000:         0         0         0         0         0         0         0
+ 1539000000:         1         0         0         0         0         0        48
+ 1794000000:         0         0         0         0         0         0         0
+ 2002000000:         0         0         0         0         0         0         0
+ 2093000000:         1         0         0         0         0         0      4564
+Total transition : 4
+M143G_DONE
+
+=== Automatic GLES plus offscreen Vulkan ===
+kernel=6.18.33-a50-diag+
+big-thermal=45338
+little-thermal=42000
+frames=362 elapsed=3.0084 fps=120.33 pixel=63,127,250,255
+device=Mali-G72 vendor=0x13b5 api=1.1.131 driver=0x6800000
+readback_pixels=4096 mismatches=0
+
+=== Automatic GLES with utilization trace ===
+kernel=6.18.33-a50-diag+
+big-thermal=50423
+little-thermal=43000
+frames=390 elapsed=3.0003 fps=129.99 pixel=63,127,150,255
+device=Mali-G72 vendor=0x13b5 api=1.1.131 driver=0x6800000
+readback_pixels=4096 mismatches=0
+   kworker/u36:2-452     [003] .....   298.766014: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u36:2-452     [003] .....   298.874027: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u36:2-452     [003] .....   299.005992: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u36:2-452     [003] .....   299.114143: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u36:2-452     [003] .....   299.218175: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=57
+   kworker/u36:2-452     [003] .....   299.374194: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=72
+   kworker/u36:2-452     [003] .....   299.506430: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=74
+   kworker/u36:2-452     [001] .....   299.706320: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=75
+   kworker/u34:2-109     [001] .....   300.226221: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=73
+   kworker/u34:2-109     [001] .....   300.406315: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=74
+   kworker/u34:2-109     [001] .....   300.550331: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=75
+   kworker/u34:2-109     [001] .....   301.350813: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=79
+   kworker/u34:2-109     [001] .....   301.662523: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=86
+   kworker/u34:2-109     [000] .....   301.847219: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=80
+   kworker/u33:2-192     [000] .....   301.950808: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=78
+   kworker/u33:2-192     [000] .....   302.054641: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=89
+   kworker/u33:2-192     [000] .....   302.158647: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=86
+   kworker/u33:2-192     [000] .....   302.266966: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=34
+   kworker/u33:2-192     [000] .....   302.374629: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u33:2-192     [000] .....   302.478815: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u33:2-192     [000] .....   302.578787: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u33:2-192     [000] .....   302.722736: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
