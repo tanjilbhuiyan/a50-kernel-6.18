@@ -18,37 +18,29 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-14 00:01 — m143f MIF crossover and m143g)
-
-- **Latest result:** m143g finished. GPU-driven MIF requests rose from 1014 to
-  1539 to 2093 MHz and returned to 1014. GLES reached 465.70 fps at the top
-  GPU rate. Automatic GLES stayed at 120–130 fps. Offscreen Vulkan passed.
-  The owner saw no window in either Wayland cube trial. The next GPU test,
-  m143h, is built and unflashed.
-- **Phone:** automatic Download at 00:16:09, all three stock uploads succeeded.
-  Independent post-flight at 192.168.1.152 verified live BOOT, DTB and DTBO.
-  Userdata fsck clean (7,652 files) and amplifier calibration matched.
-  Raw verification in `src/m12/m143g-raw.u15ODR`.
-- **m143f:** At a physically measured 1053 MHz G3D, the shared GLES benchmark
-  scored **469.32–507.50 fps** with a 2093 MHz MIF request. It scored **361.87 fps**
-  when MIF was lowered to 1014 MHz. Lowering INT alone to 400 MHz gave 500.35 fps.
-  Stock reference was 375.05 fps. The firmware's MIF and INT acknowledgments
-  are cached rates. Board bus frequencies are still unmeasured. m143f's 900 s
-  dump completed with no GPU/SysMMU faults, ACPM rate errors or kernel panic.
-  [Crossover evidence](reference/m14-dvfs/m143f-gles.txt) ·
-  [Session log](log/2026-12-13-m14.3-mif-crossover.md).
-- **m143g:** `src/m14/mif-passive-kernel` is clean on
-  `a50-m14-mif-passive/cffde9aa8`. The existing passive bus driver selects MIF
-  OPPs from GPU OPP phandles. The diagnostic floor is 1014 MHz while other
-  bandwidth votes are pending. BOOT `24824daec655f46d…`, DTB partition
-  `6a833195c07f974c…`, cpio `f4a013de70b210a4…` (same as m143f).
-  [m143g inputs](reference/m12-power/m143g-build-results.json).
-- **Trees:** Outer `main` at `60995f9` with uncommitted crossover evidence,
-  tools and documentation. m143f checkout clean on `a50-m14-mif/149cc00c8`.
-  Shared ACK clean on `a50-usb/4fbb731f5`.
-- **Next:** verify m143g's idle → intermediate → load → idle transitions and
-  restore. Automatic G3D governor parity, non-GPU bandwidth votes, sustained
-  thermal/UI checks, Vulkan presentation, S3–S9 and publication remain open.
+## RESUME HERE (2026-12-14 — M14.3 done, GPU/MIF parity beats stock; M14.4 soak passed)
+- **M14.3 done.** GPU DVFS on the **ACPM G3D clock** with the bootloader **FVMap** G3D table (260..1053 MHz) and
+  `MALI_DEVFREQ`; the kbase cycle counter verified 260.0 / 682.5 / 1053.1 MHz (m143e). The GPU's memory vote is linked
+  through `exynos-bus` **MIF as a passive devfreq device** with `required-opps`: G3D 260/683/1053 -> MIF 1014/1539/2093,
+  releasing to 1014 (m143g). The earlier GLES shortfall was **memory bandwidth**, not GPU clock (MIF 1014 loses 23-29 %).
+- **Automatic scaling beats stock.** With a TEST-ONLY `simple_ondemand` upthreshold of 70 % (stock Mali uses its own
+  aggressive `Interactive` governor) the GPU ramps during ordinary GLES work **without any manual pinning**: 498.59 fps in
+  the matched run vs stock 375.05 (+33 %), and a **97-run/5.5 min soak gives median 395.4 fps (+5 %), p90 491.7 (+31 %),
+  max 555.9**, peaks 64.7 C big / 68.0 C g3d, 568 MIF transitions, **0 GPU/SysMMU faults**, idle return to 260/1014.
+- **M14.2 done** (cpufreq on ACPM DVFS, schedutil, cooling verified physically at the stock 80 C cap, EM from the FVMap
+  validated). **CPU OPP unit fix** (kHz -> Hz) restored real frequency changes; short SHA-256 benchmarks beat stock
+  (4.4 % one A73, 6.7 % A53+A73).
+- **Still open in M14.4:** interactive **UI** parity (real session, not the offscreen probe), **on-screen Vulkan**
+  presentation (the cube showed no window on 6.18 in both trials; the next comparison is the same cube on stock,
+  helpers `tools/m14/run_vulkan_wayland.sh` + `vulkan_wayland_extent.c`), the **S3-S9 regression sample**, and the
+  **publication/DoD refresh** (`reproduce/` profile with the M14 series, parity G5-G8/P6 closure).
+- **Decision pending (owner):** ship the 70 % GPU upthreshold (parity with stock's Interactive behaviour) or keep 90 %
+  (leftover power bias; the probe workload then stays at 260 MHz).
+- **Phone:** stock `4.14.194` restored 2026-12-14 01:05:07 after the m143i soak; pre-flight passed, fsck clean,
+  calibration matched. Reachable at **192.168.1.152** (Wi-Fi power-saves; broadcast ping wakes it).
+- **Repo:** `main` clean at the m143i commit; worktrees `src/m14/cpufreq-kernel` (a50-m14-em), `cpu-opp-hz-kernel`
+  (a50-m14-cpu-opp-hz), `no-fvmap-dump-kernel`, `g3d-counter-kernel` (a50-m14-mif, the m143f-MIF and m143h-threshold
+  test commits).
 
 ## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 
