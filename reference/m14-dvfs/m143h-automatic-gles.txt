@@ -1,0 +1,198 @@
+big-thermal=44322
+little-thermal=42000
+g3d-thermal=44000
+=== before workload ===
+11500000.mali governor=simple_ondemand min_hz=260000000 cur_hz=260000000
+     From  :   To
+           :1053000000 949000000 839000000 764000000 683000000 572000000 546000000 455000000 385000000 338000000 260000000   time(ms)
+ 1053000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  949000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  839000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  764000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  683000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  572000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  546000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  455000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  385000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  338000000:         0         0         0         0         0         0         0         0         0         0         0         0
+* 260000000:         0         0         0         0         0         0         0         0         0         0         0    127488
+Total transition : 0
+bus-mif governor=passive min_hz=1014000000 cur_hz=1014000000
+     From  :   To
+           :101400000013520000001539000000179400000020020000002093000000   time(ms)
+*1014000000:         0         0         0         0         0         0    127656
+ 1352000000:         0         0         0         0         0         0         0
+ 1539000000:         0         0         0         0         0         0         0
+ 1794000000:         0         0         0         0         0         0         0
+ 2002000000:         0         0         0         0         0         0         0
+ 2093000000:         0         0         0         0         0         0         0
+Total transition : 0
+kernel=6.18.33-a50-diag+
+big-thermal=45338
+little-thermal=42000
+811a10ca3ff0ea6ca43904ff172fa2c498c295c99614916ddfbc08ff25b0b68d  /run/a50-m14-graphics.tgOphT/a50-gles-probe
+3dd4bc7b1906839a0b83c49550bf77e5ca81d3eac4f8fce2baae41a60abcb988  /run/a50-m14-graphics.tgOphT/a50-vulkan-probe
+GL_VENDOR=ARM
+GL_RENDERER=Mali-G72
+GL_VERSION=OpenGL ES 3.2 v1.r26p0-01eac0.###other-sha0123456789ABCDEF0###
+frames=1496 elapsed=3.0005 fps=498.59 pixel=63,127,159,255
+a50-gles-probe exit=0
+no Mali hardware from Android libvulkan
+Vulkan HAL vulkan.universal9610.so: dlopen failed: library "vulkan.universal9610.so" not found
+physical_device_count=0
+Vulkan HAL /vendor/lib64/hw/vulkan.universal9610.so loaded, HMI=yes
+a50-vulkan-probe exit=1
+retry Vulkan with a process-local HAL search path
+physical_device_count=1
+candidate=Mali-G72 vendor=0x13b5 type=1
+device=Mali-G72 vendor=0x13b5 api=1.1.131 driver=0x6800000
+extension=VK_KHR_incremental_present spec=1
+extension=VK_EXT_hdr_metadata spec=2
+extension=VK_KHR_shared_presentable_image spec=1
+extension=VK_GOOGLE_display_timing spec=1
+extension=VK_KHR_16bit_storage spec=1
+extension=VK_KHR_8bit_storage spec=1
+extension=VK_KHR_bind_memory2 spec=1
+extension=VK_KHR_buffer_device_address spec=1
+extension=VK_KHR_create_renderpass2 spec=1
+extension=VK_KHR_dedicated_allocation spec=3
+extension=VK_KHR_depth_stencil_resolve spec=1
+extension=VK_KHR_descriptor_update_template spec=1
+extension=VK_KHR_device_group spec=4
+extension=VK_KHR_driver_properties spec=1
+extension=VK_KHR_external_fence spec=1
+extension=VK_KHR_external_fence_fd spec=1
+extension=VK_KHR_external_memory spec=1
+extension=VK_KHR_external_memory_fd spec=1
+extension=VK_KHR_external_semaphore spec=1
+extension=VK_KHR_external_semaphore_fd spec=1
+extension=VK_KHR_get_memory_requirements2 spec=1
+extension=VK_KHR_image_format_list spec=1
+extension=VK_KHR_imageless_framebuffer spec=1
+extension=VK_KHR_maintenance1 spec=2
+extension=VK_KHR_maintenance2 spec=1
+extension=VK_KHR_maintenance3 spec=1
+extension=VK_KHR_multiview spec=1
+extension=VK_KHR_relaxed_block_layout spec=1
+extension=VK_KHR_sampler_mirror_clamp_to_edge spec=3
+extension=VK_KHR_sampler_ycbcr_conversion spec=14
+extension=VK_KHR_separate_depth_stencil_layouts spec=1
+extension=VK_KHR_shader_draw_parameters spec=1
+extension=VK_KHR_shader_float16_int8 spec=1
+extension=VK_KHR_shader_float_controls spec=4
+extension=VK_KHR_shader_subgroup_extended_types spec=1
+extension=VK_KHR_spirv_1_4 spec=1
+extension=VK_KHR_storage_buffer_storage_class spec=1
+extension=VK_KHR_timeline_semaphore spec=2
+extension=VK_KHR_uniform_buffer_standard_layout spec=1
+extension=VK_KHR_variable_pointers spec=1
+extension=VK_KHR_vulkan_memory_model spec=3
+extension=VK_EXT_global_priority spec=2
+extension=VK_EXT_host_query_reset spec=1
+extension=VK_EXT_index_type_uint8 spec=1
+extension=VK_EXT_inline_uniform_block spec=1
+extension=VK_EXT_line_rasterization spec=1
+extension=VK_EXT_queue_family_foreign spec=1
+extension=VK_EXT_scalar_block_layout spec=1
+extension=VK_EXT_separate_stencil_usage spec=1
+extension=VK_EXT_texture_compression_astc_hdr spec=1
+extension=VK_EXT_shader_subgroup_ballot spec=1
+extension=VK_EXT_shader_subgroup_vote spec=1
+extension=VK_EXT_transform_feedback spec=1
+extension=VK_EXT_external_memory_dma_buf spec=1
+extension=VK_EXT_image_drm_format_modifier spec=1
+extension=VK_ANDROID_external_memory_android_hardware_buffer spec=3
+extension=VK_KHR_swapchain spec=70
+readback_pixels=4096 mismatches=0
+a50-vulkan-probe retry exit=0
+=== after workload ===
+11500000.mali governor=simple_ondemand min_hz=260000000 cur_hz=260000000
+     From  :   To
+           :1053000000 949000000 839000000 764000000 683000000 572000000 546000000 455000000 385000000 338000000 260000000   time(ms)
+ 1053000000:         0         0         0         0         0         0         0         0         0         0         1      3008
+  949000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  839000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  764000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  683000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  572000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  546000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  455000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  385000000:         0         0         0         0         0         0         0         0         0         0         0         0
+  338000000:         0         0         0         0         0         0         0         0         0         0         0         0
+* 260000000:         1         0         0         0         0         0         0         0         0         0         0    133448
+Total transition : 2
+bus-mif governor=passive min_hz=1014000000 cur_hz=1014000000
+     From  :   To
+           :101400000013520000001539000000179400000020020000002093000000   time(ms)
+*1014000000:         0         0         0         0         0         1    133604
+ 1352000000:         0         0         0         0         0         0         0
+ 1539000000:         0         0         0         0         0         0         0
+ 1794000000:         0         0         0         0         0         0         0
+ 2002000000:         0         0         0         0         0         0         0
+ 2093000000:         1         0         0         0         0         0      3008
+Total transition : 2
+   kworker/u34:2-108     [001] .....   128.973371: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   129.093553: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   129.245638: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   129.402746: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=71
+   kworker/u34:2-108     [001] .....   129.513773: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=74
+   kworker/u34:2-108     [001] .....   129.633884: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=76
+   kworker/u34:2-108     [001] .....   129.785872: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=76
+   kworker/u34:2-108     [001] .....   129.929998: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=75
+   kworker/u34:2-108     [001] .....   130.054078: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=78
+   kworker/u34:2-108     [001] .....   130.158264: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=76
+   kworker/u34:2-108     [001] .....   130.310328: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=74
+   kworker/u34:2-108     [001] .....   130.458228: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=79
+   kworker/u34:2-108     [001] .....   130.614330: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=76
+   kworker/u34:2-108     [001] .....   130.718235: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=76
+   kworker/u34:2-108     [001] .....   130.826180: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=78
+   kworker/u34:2-108     [001] .....   131.170186: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=78
+   kworker/u34:2-108     [001] .....   131.290325: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=81
+   kworker/u34:2-108     [001] .....   131.394280: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=79
+   kworker/u34:2-108     [001] .....   131.508926: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=71
+   kworker/u34:2-108     [001] .....   131.615581: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=71
+   kworker/u34:2-108     [001] .....   131.789617: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=64
+   kworker/u34:2-108     [001] .....   131.979494: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=65
+   kworker/u34:2-108     [001] .....   132.085940: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=69
+   kworker/u34:2-108     [001] .....   132.188697: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=71
+   kworker/u34:2-108     [001] .....   132.295472: devfreq_monitor: dev_name=11500000.mali                  freq=1053000000   polling_ms=100 load=71
+   kworker/u34:2-108     [001] .....   132.399277: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=12
+   kworker/u34:2-108     [001] .....   132.505111: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   132.608016: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   132.710850: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   132.872984: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   132.987718: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   133.090847: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   133.209459: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   133.399471: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   133.506409: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   133.704728: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   133.886822: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   133.993650: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   134.168271: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   134.366214: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   134.556584: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   134.679625: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   134.838237: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   135.024918: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   135.127988: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   135.318302: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   135.437581: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   135.540623: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   135.659743: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   135.763578: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   136.092466: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   136.207771: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   136.322777: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   136.430037: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   136.624822: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   136.732108: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   136.843360: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [001] .....   136.982536: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u34:2-108     [003] .....   137.097730: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u36:3-435     [003] .....   137.205033: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u36:3-435     [003] .N...   137.312251: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u36:3-435     [003] .....   137.415687: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u36:3-435     [003] .....   137.519036: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+   kworker/u36:3-435     [003] .....   137.626402: devfreq_monitor: dev_name=11500000.mali                  freq=260000000    polling_ms=100 load=0 
+M143H_DONE
