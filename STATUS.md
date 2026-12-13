@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-13 04:06 (M14.4: m142e and m142h PMU rechecks passed; stock verified)
+Updated: 2026-12-13 12:53 (M14.4: CPU OPP units fixed and validated; stock verified)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,38 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-13 04:06 — M14.4 CPU rate bisect, stock restored)
+## RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
+
+- **Phone:** stock 4.14.194 at `192.168.1.152`, booted 12:52:35. All three
+  partition hashes, userdata fsck (7,655 files) and calibration passed at
+  12:53:05. Complete m143d 900 s dump with no fatal kernel, ACPM rate, or
+  GPU/SysMMU fault signature. No phone test or build active. The owner asked
+  to stop after this cycle. [Verification](reference/m14-dvfs/m143d-rollback.txt).
+- **CPU:** m143c removed the FVMap diagnostic SRAM scan and still reproduced
+  the clock lock. `3d9d14a15` had encoded kHz as Hz in CPU `opp-hz`.
+  m143d reuses m143c BOOT `db7725637555970f…` with DT `2fe269187bfbb958…`.
+  The corrected 28 stock rates and Energy Model entries passed, with real
+  hardware frequency changes early and after 600 s. In short SHA-256 tests
+  CPU throughput was +4.4% single A73 and +6.7% for the A53/A73 pair.
+  Sustained thermal parity is still open. Corrected DT source is clean on
+  `a50-m14-cpu-opp-hz/e77d1fcc7` in `src/m14/cpu-opp-hz-kernel`.
+  [m143d inputs](reference/m13-power/m143d-inputs.json).
+- **Graphics:** m143d and stock matched Vulkan 1.1.131, all 57 device
+  extensions and offscreen readback. Stock GLES gave 375 fps versus 105 fps
+  automatic and 212 fps with a reported 1053 MHz GPU minimum on m143d.
+  The original 260 MHz floor was restored. MIF/INT/DISP/CAM/AUD QoS/devfreq,
+  sustained thermal and graphics parity, UI/Vulkan presentation, S3–S9,
+  and the final publication remain open. [Results](reference/m14-dvfs/m143d-benchmarks.txt).
+- **Next:** m143e at BOOT `6aa89d93dce5d8ef…`, same DT, config and initramfs
+  as m143d. Source `a50-m14-g3d-counter/8828a5670` in `src/m14/g3d-counter-kernel`.
+  It is built and unflashed. Use the kbase cycle-counter reader to verify
+  hardware G3D rates before tuning the governor or implementing bus votes.
+  Shared ACK remains clean on `a50-usb/4fbb731f5`. The outer repo is at
+  `2bba0da` with uncommitted test results, OPP fix and diagnostic patches.
+  [Session log](log/2026-12-13-m14.4-cpu-opp-unit-fix.md) ·
+  [m143e inputs](reference/m13-power/m143e-inputs.json).
+
+## Previous RESUME HERE (2026-12-13 04:06 — M14.4 CPU rate bisect, stock restored)
 
 - **Phone:** stock 4.14.194 at `192.168.1.152`, booted 04:05:36. The stock chain verified
   BOOT/DTB/DTBO, clean userdata fsck (7,653 files), and matching amplifier calibration

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.." || exit 1
 tag=${1:?usage: run_m14_dvfs_check.sh IMAGE_TAG STOCK_IP [TEST_WIFI_IP]}
 ip=${2:?provide the current stock IP}
 wifi=${3:-}
-case "$tag" in m142h|m142p|m143b|m143c) ;; *) exit 1;; esac
+case "$tag" in m142h|m142p|m143b|m143c|m143d) ;; *) exit 1;; esac
 raw=src/m12/${tag}-pmu-raw
 ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlias=192.168.0.171 -o ConnectTimeout=5)
 usb=10.15.19.82

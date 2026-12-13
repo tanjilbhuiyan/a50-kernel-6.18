@@ -1,0 +1,301 @@
+== Stock OpenSSL PMU ==
+af3d567c4e06a390308b0659112bbe383ee70c8f2d655dca1c2e5abacbefe75b  cpu_openssl_pmu.py
+7b7995379849f8603e1d32fdfda98edf1730dbcd16d82c6f6caca8c21072ed84  cpu_mhz.py
+CPU_BENCH kernel=4.14.194 - Mint-user 1763150940 cpus=[7] start={'big_mc': 49000, 'little_mc': 42000, 'battery_dc': 303}
+CPU_RESULT cpu=7 sha256_bytes_per_s=1085403955 pmu_mhz=2213.4 cycles=11103638527 task_ns=5016629827
+CPU_BENCH_DONE sha256_total_bytes_per_s=1085403955 peak={'big_mc': 59000, 'little_mc': 47000, 'battery_dc': 303}
+CPU_BENCH kernel=4.14.194 - Mint-user 1763150940 cpus=[1, 7] start={'big_mc': 45000, 'little_mc': 40000, 'battery_dc': 303}
+CPU_RESULT cpu=1 sha256_bytes_per_s=653370982 pmu_mhz=1677.7 cycles=8467725219 task_ns=5047159019
+CPU_RESULT cpu=7 sha256_bytes_per_s=1062338560 pmu_mhz=2165.7 cycles=10848370925 task_ns=5009170826
+CPU_BENCH_DONE sha256_total_bytes_per_s=1715709542 peak={'big_mc': 61000, 'little_mc': 49000, 'battery_dc': 303}
+
+== m143d CPU ranges and live EM ==
+policy0 governor=schedutil min_khz=403000 max_khz=1742000
+OPPS policy0 403000 598000 702000 806000 910000 1053000 1118000 1222000 1326000 1456000 1534000 1638000 1742000 
+EM cpu0 frequency_khz=1053000 power_uw=298544
+EM cpu0 frequency_khz=1118000 power_uw=332125
+EM cpu0 frequency_khz=1222000 power_uw=397303
+EM cpu0 frequency_khz=1326000 power_uw=469994
+EM cpu0 frequency_khz=1456000 power_uw=575859
+EM cpu0 frequency_khz=1534000 power_uw=664656
+EM cpu0 frequency_khz=1638000 power_uw=793419
+EM cpu0 frequency_khz=1742000 power_uw=937771
+EM cpu0 frequency_khz=403000 power_uw=65286
+EM cpu0 frequency_khz=598000 power_uw=115892
+EM cpu0 frequency_khz=702000 power_uw=149312
+EM cpu0 frequency_khz=806000 power_uw=187371
+EM cpu0 frequency_khz=910000 power_uw=230344
+policy4 governor=schedutil min_khz=936000 max_khz=2314000
+OPPS policy4 936000 1040000 1144000 1248000 1352000 1456000 1508000 1664000 1768000 1898000 1976000 2080000 2184000 2210000 2314000 
+EM cpu4 frequency_khz=1040000 power_uw=451304
+EM cpu4 frequency_khz=1144000 power_uw=523144
+EM cpu4 frequency_khz=1248000 power_uw=610740
+EM cpu4 frequency_khz=1352000 power_uw=717920
+EM cpu4 frequency_khz=1456000 power_uw=836233
+EM cpu4 frequency_khz=1508000 power_uw=906534
+EM cpu4 frequency_khz=1664000 power_uw=1172621
+EM cpu4 frequency_khz=1768000 power_uw=1369984
+EM cpu4 frequency_khz=1898000 power_uw=1610237
+EM cpu4 frequency_khz=1976000 power_uw=1828244
+EM cpu4 frequency_khz=2080000 power_uw=2140135
+EM cpu4 frequency_khz=2184000 power_uw=2431583
+EM cpu4 frequency_khz=2210000 power_uw=2654528
+EM cpu4 frequency_khz=2314000 power_uw=3021028
+EM cpu4 frequency_khz=936000 power_uw=384893
+
+== m143d OpenSSL PMU ==
+af3d567c4e06a390308b0659112bbe383ee70c8f2d655dca1c2e5abacbefe75b  cpu_openssl_pmu.py
+7b7995379849f8603e1d32fdfda98edf1730dbcd16d82c6f6caca8c21072ed84  cpu_mhz.py
+CPU_BENCH kernel=6.18.33-a50-diag+ cpus=[7] start={'little_mc': 44000, 'big_mc': 51440, 'battery_dc': 331}
+CPU_RESULT cpu=7 sha256_bytes_per_s=1132727501 pmu_mhz=2302.1 cycles=11503763720 task_ns=4997035208
+CPU_BENCH_DONE sha256_total_bytes_per_s=1132727501 peak={'little_mc': 50000, 'big_mc': 65677, 'battery_dc': 333}
+CPU_BENCH kernel=6.18.33-a50-diag+ cpus=[1, 7] start={'little_mc': 42000, 'big_mc': 43305, 'battery_dc': 331}
+CPU_RESULT cpu=1 sha256_bytes_per_s=692538573 pmu_mhz=1738.4 cycles=8714298072 task_ns=5012933978
+CPU_RESULT cpu=7 sha256_bytes_per_s=1138135859 pmu_mhz=2304.3 cycles=11531742749 task_ns=5004470331
+CPU_BENCH_DONE sha256_total_bytes_per_s=1830674432 peak={'little_mc': 52000, 'big_mc': 66694, 'battery_dc': 333}
+
+== Stock Android graphics ==
+kernel=4.14.194 - Mint-user 1763150940
+BIG=50000
+LITTLE=46000
+811a10ca3ff0ea6ca43904ff172fa2c498c295c99614916ddfbc08ff25b0b68d  a50-gles-probe
+3dd4bc7b1906839a0b83c49550bf77e5ca81d3eac4f8fce2baae41a60abcb988  a50-vulkan-probe
+GL_VENDOR=ARM
+GL_RENDERER=Mali-G72
+GL_VERSION=OpenGL ES 3.2 v1.r26p0-01eac0.###other-sha0123456789ABCDEF0###
+frames=1126 elapsed=3.0023 fps=375.05 pixel=63,127,255,255
+a50-gles-probe exit=0
+no Mali hardware from Android libvulkan
+Vulkan HAL vulkan.universal9610.so: dlopen failed: library "vulkan.universal9610.so" not found
+physical_device_count=0
+Vulkan HAL /vendor/lib64/hw/vulkan.universal9610.so loaded, HMI=yes
+a50-vulkan-probe exit=1
+retry Vulkan with a process-local HAL search path
+physical_device_count=1
+candidate=Mali-G72 vendor=0x13b5 type=1
+device=Mali-G72 vendor=0x13b5 api=1.1.131 driver=0x6800000
+extension=VK_KHR_incremental_present spec=1
+extension=VK_EXT_hdr_metadata spec=2
+extension=VK_KHR_shared_presentable_image spec=1
+extension=VK_GOOGLE_display_timing spec=1
+extension=VK_KHR_16bit_storage spec=1
+extension=VK_KHR_8bit_storage spec=1
+extension=VK_KHR_bind_memory2 spec=1
+extension=VK_KHR_buffer_device_address spec=1
+extension=VK_KHR_create_renderpass2 spec=1
+extension=VK_KHR_dedicated_allocation spec=3
+extension=VK_KHR_depth_stencil_resolve spec=1
+extension=VK_KHR_descriptor_update_template spec=1
+extension=VK_KHR_device_group spec=4
+extension=VK_KHR_driver_properties spec=1
+extension=VK_KHR_external_fence spec=1
+extension=VK_KHR_external_fence_fd spec=1
+extension=VK_KHR_external_memory spec=1
+extension=VK_KHR_external_memory_fd spec=1
+extension=VK_KHR_external_semaphore spec=1
+extension=VK_KHR_external_semaphore_fd spec=1
+extension=VK_KHR_get_memory_requirements2 spec=1
+extension=VK_KHR_image_format_list spec=1
+extension=VK_KHR_imageless_framebuffer spec=1
+extension=VK_KHR_maintenance1 spec=2
+extension=VK_KHR_maintenance2 spec=1
+extension=VK_KHR_maintenance3 spec=1
+extension=VK_KHR_multiview spec=1
+extension=VK_KHR_relaxed_block_layout spec=1
+extension=VK_KHR_sampler_mirror_clamp_to_edge spec=3
+extension=VK_KHR_sampler_ycbcr_conversion spec=14
+extension=VK_KHR_separate_depth_stencil_layouts spec=1
+extension=VK_KHR_shader_draw_parameters spec=1
+extension=VK_KHR_shader_float16_int8 spec=1
+extension=VK_KHR_shader_float_controls spec=4
+extension=VK_KHR_shader_subgroup_extended_types spec=1
+extension=VK_KHR_spirv_1_4 spec=1
+extension=VK_KHR_storage_buffer_storage_class spec=1
+extension=VK_KHR_timeline_semaphore spec=2
+extension=VK_KHR_uniform_buffer_standard_layout spec=1
+extension=VK_KHR_variable_pointers spec=1
+extension=VK_KHR_vulkan_memory_model spec=3
+extension=VK_EXT_global_priority spec=2
+extension=VK_EXT_host_query_reset spec=1
+extension=VK_EXT_index_type_uint8 spec=1
+extension=VK_EXT_inline_uniform_block spec=1
+extension=VK_EXT_line_rasterization spec=1
+extension=VK_EXT_queue_family_foreign spec=1
+extension=VK_EXT_scalar_block_layout spec=1
+extension=VK_EXT_separate_stencil_usage spec=1
+extension=VK_EXT_texture_compression_astc_hdr spec=1
+extension=VK_EXT_shader_subgroup_ballot spec=1
+extension=VK_EXT_shader_subgroup_vote spec=1
+extension=VK_EXT_transform_feedback spec=1
+extension=VK_EXT_external_memory_dma_buf spec=1
+extension=VK_EXT_image_drm_format_modifier spec=1
+extension=VK_ANDROID_external_memory_android_hardware_buffer spec=3
+extension=VK_KHR_swapchain spec=70
+readback_pixels=4096 mismatches=0
+a50-vulkan-probe retry exit=0
+
+== m143d Android graphics at automatic GPU rate ==
+kernel=6.18.33-a50-diag+
+big-thermal=43305
+little-thermal=42000
+811a10ca3ff0ea6ca43904ff172fa2c498c295c99614916ddfbc08ff25b0b68d  a50-gles-probe
+3dd4bc7b1906839a0b83c49550bf77e5ca81d3eac4f8fce2baae41a60abcb988  a50-vulkan-probe
+GL_VENDOR=ARM
+GL_RENDERER=Mali-G72
+GL_VERSION=OpenGL ES 3.2 v1.r26p0-01eac0.###other-sha0123456789ABCDEF0###
+frames=314 elapsed=3.0041 fps=104.52 pixel=63,127,175,255
+a50-gles-probe exit=0
+no Mali hardware from Android libvulkan
+Vulkan HAL vulkan.universal9610.so: dlopen failed: library "vulkan.universal9610.so" not found
+physical_device_count=0
+Vulkan HAL /vendor/lib64/hw/vulkan.universal9610.so loaded, HMI=yes
+a50-vulkan-probe exit=1
+retry Vulkan with a process-local HAL search path
+physical_device_count=1
+candidate=Mali-G72 vendor=0x13b5 type=1
+device=Mali-G72 vendor=0x13b5 api=1.1.131 driver=0x6800000
+extension=VK_KHR_incremental_present spec=1
+extension=VK_EXT_hdr_metadata spec=2
+extension=VK_KHR_shared_presentable_image spec=1
+extension=VK_GOOGLE_display_timing spec=1
+extension=VK_KHR_16bit_storage spec=1
+extension=VK_KHR_8bit_storage spec=1
+extension=VK_KHR_bind_memory2 spec=1
+extension=VK_KHR_buffer_device_address spec=1
+extension=VK_KHR_create_renderpass2 spec=1
+extension=VK_KHR_dedicated_allocation spec=3
+extension=VK_KHR_depth_stencil_resolve spec=1
+extension=VK_KHR_descriptor_update_template spec=1
+extension=VK_KHR_device_group spec=4
+extension=VK_KHR_driver_properties spec=1
+extension=VK_KHR_external_fence spec=1
+extension=VK_KHR_external_fence_fd spec=1
+extension=VK_KHR_external_memory spec=1
+extension=VK_KHR_external_memory_fd spec=1
+extension=VK_KHR_external_semaphore spec=1
+extension=VK_KHR_external_semaphore_fd spec=1
+extension=VK_KHR_get_memory_requirements2 spec=1
+extension=VK_KHR_image_format_list spec=1
+extension=VK_KHR_imageless_framebuffer spec=1
+extension=VK_KHR_maintenance1 spec=2
+extension=VK_KHR_maintenance2 spec=1
+extension=VK_KHR_maintenance3 spec=1
+extension=VK_KHR_multiview spec=1
+extension=VK_KHR_relaxed_block_layout spec=1
+extension=VK_KHR_sampler_mirror_clamp_to_edge spec=3
+extension=VK_KHR_sampler_ycbcr_conversion spec=14
+extension=VK_KHR_separate_depth_stencil_layouts spec=1
+extension=VK_KHR_shader_draw_parameters spec=1
+extension=VK_KHR_shader_float16_int8 spec=1
+extension=VK_KHR_shader_float_controls spec=4
+extension=VK_KHR_shader_subgroup_extended_types spec=1
+extension=VK_KHR_spirv_1_4 spec=1
+extension=VK_KHR_storage_buffer_storage_class spec=1
+extension=VK_KHR_timeline_semaphore spec=2
+extension=VK_KHR_uniform_buffer_standard_layout spec=1
+extension=VK_KHR_variable_pointers spec=1
+extension=VK_KHR_vulkan_memory_model spec=3
+extension=VK_EXT_global_priority spec=2
+extension=VK_EXT_host_query_reset spec=1
+extension=VK_EXT_index_type_uint8 spec=1
+extension=VK_EXT_inline_uniform_block spec=1
+extension=VK_EXT_line_rasterization spec=1
+extension=VK_EXT_queue_family_foreign spec=1
+extension=VK_EXT_scalar_block_layout spec=1
+extension=VK_EXT_separate_stencil_usage spec=1
+extension=VK_EXT_texture_compression_astc_hdr spec=1
+extension=VK_EXT_shader_subgroup_ballot spec=1
+extension=VK_EXT_shader_subgroup_vote spec=1
+extension=VK_EXT_transform_feedback spec=1
+extension=VK_EXT_external_memory_dma_buf spec=1
+extension=VK_EXT_image_drm_format_modifier spec=1
+extension=VK_ANDROID_external_memory_android_hardware_buffer spec=3
+extension=VK_KHR_swapchain spec=70
+readback_pixels=4096 mismatches=0
+a50-vulkan-probe retry exit=0
+
+GPU polls: 38; maximum load: 67%; median nonzero load: 64%
+
+== m143d Android graphics with temporary maximum GPU rate ==
+forced_min_hz=1053000000
+before_gpu_hz=1053000000
+kernel=6.18.33-a50-diag+
+big-thermal=43305
+little-thermal=41000
+811a10ca3ff0ea6ca43904ff172fa2c498c295c99614916ddfbc08ff25b0b68d  a50-gles-probe
+3dd4bc7b1906839a0b83c49550bf77e5ca81d3eac4f8fce2baae41a60abcb988  a50-vulkan-probe
+GL_VENDOR=ARM
+GL_RENDERER=Mali-G72
+GL_VERSION=OpenGL ES 3.2 v1.r26p0-01eac0.###other-sha0123456789ABCDEF0###
+frames=637 elapsed=3.0005 fps=212.30 pixel=63,127,139,255
+a50-gles-probe exit=0
+no Mali hardware from Android libvulkan
+Vulkan HAL vulkan.universal9610.so: dlopen failed: library "vulkan.universal9610.so" not found
+physical_device_count=0
+Vulkan HAL /vendor/lib64/hw/vulkan.universal9610.so loaded, HMI=yes
+a50-vulkan-probe exit=1
+retry Vulkan with a process-local HAL search path
+physical_device_count=1
+candidate=Mali-G72 vendor=0x13b5 type=1
+device=Mali-G72 vendor=0x13b5 api=1.1.131 driver=0x6800000
+extension=VK_KHR_incremental_present spec=1
+extension=VK_EXT_hdr_metadata spec=2
+extension=VK_KHR_shared_presentable_image spec=1
+extension=VK_GOOGLE_display_timing spec=1
+extension=VK_KHR_16bit_storage spec=1
+extension=VK_KHR_8bit_storage spec=1
+extension=VK_KHR_bind_memory2 spec=1
+extension=VK_KHR_buffer_device_address spec=1
+extension=VK_KHR_create_renderpass2 spec=1
+extension=VK_KHR_dedicated_allocation spec=3
+extension=VK_KHR_depth_stencil_resolve spec=1
+extension=VK_KHR_descriptor_update_template spec=1
+extension=VK_KHR_device_group spec=4
+extension=VK_KHR_driver_properties spec=1
+extension=VK_KHR_external_fence spec=1
+extension=VK_KHR_external_fence_fd spec=1
+extension=VK_KHR_external_memory spec=1
+extension=VK_KHR_external_memory_fd spec=1
+extension=VK_KHR_external_semaphore spec=1
+extension=VK_KHR_external_semaphore_fd spec=1
+extension=VK_KHR_get_memory_requirements2 spec=1
+extension=VK_KHR_image_format_list spec=1
+extension=VK_KHR_imageless_framebuffer spec=1
+extension=VK_KHR_maintenance1 spec=2
+extension=VK_KHR_maintenance2 spec=1
+extension=VK_KHR_maintenance3 spec=1
+extension=VK_KHR_multiview spec=1
+extension=VK_KHR_relaxed_block_layout spec=1
+extension=VK_KHR_sampler_mirror_clamp_to_edge spec=3
+extension=VK_KHR_sampler_ycbcr_conversion spec=14
+extension=VK_KHR_separate_depth_stencil_layouts spec=1
+extension=VK_KHR_shader_draw_parameters spec=1
+extension=VK_KHR_shader_float16_int8 spec=1
+extension=VK_KHR_shader_float_controls spec=4
+extension=VK_KHR_shader_subgroup_extended_types spec=1
+extension=VK_KHR_spirv_1_4 spec=1
+extension=VK_KHR_storage_buffer_storage_class spec=1
+extension=VK_KHR_timeline_semaphore spec=2
+extension=VK_KHR_uniform_buffer_standard_layout spec=1
+extension=VK_KHR_variable_pointers spec=1
+extension=VK_KHR_vulkan_memory_model spec=3
+extension=VK_EXT_global_priority spec=2
+extension=VK_EXT_host_query_reset spec=1
+extension=VK_EXT_index_type_uint8 spec=1
+extension=VK_EXT_inline_uniform_block spec=1
+extension=VK_EXT_line_rasterization spec=1
+extension=VK_EXT_queue_family_foreign spec=1
+extension=VK_EXT_scalar_block_layout spec=1
+extension=VK_EXT_separate_stencil_usage spec=1
+extension=VK_EXT_texture_compression_astc_hdr spec=1
+extension=VK_EXT_shader_subgroup_ballot spec=1
+extension=VK_EXT_shader_subgroup_vote spec=1
+extension=VK_EXT_transform_feedback spec=1
+extension=VK_EXT_external_memory_dma_buf spec=1
+extension=VK_EXT_image_drm_format_modifier spec=1
+extension=VK_ANDROID_external_memory_android_hardware_buffer spec=3
+extension=VK_KHR_swapchain spec=70
+readback_pixels=4096 mismatches=0
+a50-vulkan-probe retry exit=0
+after_gpu_hz=1053000000
+restored_min_hz=260000000

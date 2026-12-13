@@ -1,0 +1,27 @@
+[12:36:11] test image src/m10/boot-m143d.img db7725637555970f
+[12:36:31] Download mode; flashing our DT + test BOOT with reboot
+DTB upload successful
+DTBO upload successful
+BOOT upload successful
+[12:52:05] Download mode detected after test boot (automatic or owner recovery)
+DTB upload successful
+DTBO upload successful
+BOOT upload successful
+[12:52:22] rolled back (stock DT, baseline BOOT); waiting for UT
+last_kmsg 2097152 bytes; dumps in it: 1
+saved src/m12/m143d-pmu-raw/dump.txt: 960160 bytes; header: ===== A50 6.18 DMESG BEGIN (dump_after=900) =====
+== live phone <lan-ip> (read-only)
+      kernel 4.14.194 - Mint-user 1763150940, up since 2026-12-13 12:52:35, battery 100% Full
+ok    live DTB == stock
+ok    live DTBO == stock
+ok    live BOOT == baseline boot.img
+PRE-FLIGHT: ALL CHECKS PASSED
+[12:53:05] Stock fsck clean and calibration matches
+
+e2fsck 1.43.4 (31-Jan-2017)
+/dev/sda32: clean, 7655/3440640 files, 1999677/13745152 blocks
+
+Dump SHA256: 659edd01e481113b011810c9e426ad8a0e0733f02460c029d21a7fa84077a36a
+Fatal kernel signatures: 0
+ACPM DVFS timeouts or refusals: 0
+GPU or SysMMU fault reports: 0

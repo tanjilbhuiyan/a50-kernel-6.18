@@ -11,7 +11,9 @@
   `{u32 rate_khz; u32 volt_uv}` arrays (`cal-if/fvmap.h`).
 - Recovered with a **read-only** dump at ACPM probe (`m142o`, TEST ONLY, commit in `src/m14/cpufreq-kernel` branch
   `a50-m14-fvmap`): `reference/m14-dvfs/fvmap-dump.txt` (150 log lines), decoded by `tools/m14/fvmap_decode.py` into
-  `reference/m14-dvfs/m14-cpu-opp-energy.txt` and the DT fragment `m14-cpu-opp-energy.dtsi`.
+  `reference/m14-dvfs/m14-cpu-opp-energy.txt`. Run the decoder with `--dts` to
+  reproduce `m14-cpu-opp-energy.dtsi`. The emitted `opp-hz` values are 64-bit
+  Hz, and the stock cpufreq listing selects the 28 supported CPU rates.
   (That boot dumped the tables and then faulted on a *garbage* domain entry - idx 29 has an odd `o_ratevolt` and an
   unaligned `readl` oopsed; the dump code now skips unaligned/unused entries. No shipping code is affected.)
 
@@ -36,6 +38,10 @@ See `m14-cpu-opp-energy.txt` for the full listing. Highlights:
 | A73 | 2314 MHz | 1225000 | 1024 | 3021.0 | 3 021 028 |
 
 ## Unit verification
+- FVMap rates are in kHz. The DT requires Hz. The original generated fragment
+  omitted this conversion, which produced the m142p–m143c CPU clock regression.
+  The two A73 FVMap rates below stock's 936 MHz floor are excluded from the
+  corrected fragment.
 - `coefficient * f * v² / 1e9` with f in MHz and v in mV yields numbers in the **milliwatt** range: A53 at 1742 MHz and
   1.094 V -> 0.94 W/core, A73 at 2314 MHz and 1.225 V -> 3.0 W/core. A four-core A73 cluster at max is therefore
   ~12 W dynamic; A53 cluster at max ~3.8 W. These are plausible dynamic powers for a 10 nm-class SoC and consistent with
