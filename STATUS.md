@@ -18,29 +18,28 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-14 01:40 — **M14 CLOSED (with limits)**; next milestone M15/M16)
-- **M14 is closed.** All DoD lines met except two owner-side items: the **interactive UI-smoothness check** and, in the
-  close-out boot, the S7 call/SMS + S8 A2DP sample. Close-out evidence `log/2026-12-14-m14-closeout.md`,
-  `reference/m14-dvfs/m144a-closeout.txt` (image `m144a` = `aa930667a`, byte-identical binaries to m143h).
-- **What M14 shipped:** ACPM DVFS protocol + Exynos9610 ACPM clock driver with the FVP plugin attach; CPU cpufreq on the
-  FVMap tables under `schedutil` (**all 28 stock levels**; the earlier "boot-rate lock" was a kHz/Hz OPP bug); stock
-  thermal limits with `step_wise` and the fixed-state release fix (**physical 80.9 C -> 2080 MHz, release 75.8 C**);
-  energy model recovered from the bootloader FVMap; GPU DVFS on the ACPM G3D clock (**260/683/1053 MHz verified**); the
-  GPU's memory vote through `exynos-bus` **MIF as a passive devfreq device** (`required-opps`); and a permanent 70 %
-  `simple_ondemand` upthreshold so the GPU actually ramps (stock's vendor governor is an aggressive Interactive one).
-- **Performance now beats stock:** CPU SHA-256 +4.4 % (one A73) / +6.7 % (A53+A73); GPU GLES **498.59 fps** matched run vs
-  375.05 (+33 %), sustained 5.5-min soak median **395.4** / p90 **491.7** fps; close-out boot 384.47 fps automatic; idle
-  return to 260 MHz / 1014 MHz every time; **0 GPU/SysMMU faults**; 906 s dump clean.
-- **Vulkan:** offscreen identical to stock; on-screen presentation confirmed through the Wayland path (cube attaches and
-  commits buffers, the compositor answers 13 frame callbacks on both kernels, DECON scans every commit). A visual check is
-  still owner-side because 6.18 `/dev/fb0` is a static handover snapshot (no live screenshot API on this image).
-- **Publication:** `reference/m14-dvfs/m14-series/` (README + `m14-performance.patch`, base `219427bb7` -> tip
-  `aa930667a`, 28 commits). Parity register G5-G8 and P6 updated.
-- **Phone:** stock `4.14.194` restored 2026-12-14 01:34:11, pre-flight passed, fsck clean, calibration matched; reachable at
-  **192.168.1.152** (Wi-Fi power-saves; a broadcast ping wakes it).
-- **Next:** the owner-side M14 leftovers can ride along with the next session (UI scroll check, one call/SMS, one A2DP
-  tone). Then **M15** (stock parity audit M15.1 is read-only and can start immediately) and **M16** (sensors/GNSS);
-  M13 leftovers (deep `mem` RTC discriminator, resume/call wake, autosuspend + screen-off drain) remain the project DoD gaps.
+## RESUME HERE (2026-12-14 02:15 — M14 closed; M15.1 audit + M15.2 Wi-Fi parity done)
+- **M15.1 (partial, stock-side):** read-only audit of stock 4.14 done (`reference/m15/stock-audit-2026-12-14.md`,
+  `tools/m15/stock_audit.sh`): microSD (`13550000.dwmmc2` + `mmc0`, no card), headset (`h2w` + `sec/switch` + audio HALs,
+  nothing plugged), torch = **camera flash node** `/sys/class/camera/flash/rear_flash` (stock has **no LED class**), NFC
+  `sec-nfc` bound but **no vendor HAL/firmware**, hall devices registered, **no VoLTE/IMS properties**, Wi-Fi 2.4 GHz only
+  (2422 MHz, 6-11 Mbit/s PHY, ping avg 78.6 ms, TCP 5.6/4.3 Mbit/s). Owner-side items (card, headset, magnet, torch toggle,
+  NFC tag) still needed.
+- **M15.2 (Wi-Fi) essentially answered:** the latency is the **power-save state, not the port** — stock 79.9 ms (PS on) vs
+  14.8 ms (PS off); 6.18 87.7 ms vs 12.9 ms, i.e. same-state parity within 10 % and **better than stock with PS off**;
+  throughput 5.6 Mbit/s both. Decision: ship with PS on (stock behaviour, better idle power), document
+  `iw dev wlan0 set power_save off`. Remaining: `swlan0` profile migration (association across suspend is blocked on M13.6).
+- **Boot `m15a`** (m144a binaries, one variable = Wi-Fi): 906 s dump clean, 0 faults, S3/S4/S5/S9 OK, GPU/MIF idle
+  correctly, stock restored 02:12:16 (`fsck clean and calibration matches`). Evidence `reference/m15/m15a-boot.txt`.
+- **M15.3/M15.5/M15.6 scoped** from the stock audit + the vendor tree (see the tickets): 6.18 has **no mmc host and no NFC
+  device at all**; stock has no LED class (torch lives on the camera flash node) and no NFC HAL/firmware, so M15.6 is a
+  **disposition candidate** (no consumer on either side) pending owner approval.
+- **Next actions:** (1) owner rides along: microSD card, wired headset, magnet/flip cover, torch toggle - and the M14
+  leftovers (UI scroll check, one call/SMS, one A2DP tone); (2) implement `dwmmc2` DT + `dw_mmc-exynos` (M15.3) and the
+  SM5713 flash cell (M15.5) as the two kernel tasks; (3) M12.9/M12.10 owner items and M13 leftovers still stand.
+- **Disk:** 64 GB of old `src/m10` build artefacts and the 14 GB publication scratch clone removed; kept `m144a-out`,
+  `boot-m144a.img`, `dt-m144a.img` and all `reference/` manifests.
+- **Phone:** stock `4.14.194` verified 2026-12-14 02:12:16 at **192.168.1.152** (Wi-Fi power-saves; broadcast ping wakes it).
 
 ## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 
