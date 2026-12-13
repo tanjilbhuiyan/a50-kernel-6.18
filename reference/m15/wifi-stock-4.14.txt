@@ -1,0 +1,24 @@
+kernel=4.14.194 - Mint-user <digits>
+power_save knob: Power save: on
+  param EnableRfTestMode=N
+  param EnableTestMode=N
+  param ba_mpdu_reorder_age_timeout=100
+  param ba_out_of_range_delba_enable=Y
+  param epno_disabled=N
+  param gscan_disabled=Y
+  param hip4_dynamic_logging=Y
+  param hip4_dynamic_logging_tput_in_mbps=150
+  param hip4_qos_enable=Y
+  param hip4_qos_max_tput_in_mbps=250
+  param hip4_qos_med_tput_in_mbps=150
+  param hip4_sampler_bot=Y
+link: 	freq: 2422.0 	signal: -64 dBm 	rx bitrate: 13.0 MBit/s MCS 1 	tx bitrate: 57.8 MBit/s MCS 5 short GI 
+== power save ON (as booted) ==
+  ping 10x:  rtt min/avg/max/mdev = 4.943/79.948/133.688/38.754 ms
+  host->phone 20 MiB: 29.9 s  0.0 Mbit/s
+== power save OFF ==
+  state: Power save: off
+  ping 10x:  rtt min/avg/max/mdev = 7.129/14.842/30.856/7.706 ms
+  host->phone 20 MiB: 61.8 s  0.0 Mbit/s
+== restore power save ON ==
+  state: Power save: on

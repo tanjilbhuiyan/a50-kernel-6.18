@@ -13,6 +13,7 @@ case "$tag" in
     m143h) collectors=(collect_m143h.sh run_graphics_probes.sh); probes+=(a50-vulkan-probe); marker=M143H_DONE;;
     m143i) collectors=(collect_m143i.sh); marker=M143I_DONE;;
     m144a) collectors=(collect_m144a.sh run_graphics_probes.sh); probes+=(a50-vulkan-probe); marker=M144A_DONE;;
+    m15a) collectors=(collect_m15a.sh); marker=M15A_DONE;;
     *) exit 1;;
 esac
 raw=$(mktemp -d "src/m12/$tag-raw.XXXXXX") || exit 1
