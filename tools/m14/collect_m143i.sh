@@ -4,6 +4,7 @@
 # temperatures, GPU/MIF frequencies and utilisation every 10 s. Reports the plateau, transitions and any fault.
 set -eu
 export LC_ALL=C
+stage=${1:?usage: collect_m143i.sh STAGED_DIR}
 case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
 LOG=/var/log/m13; mkdir -p "$LOG" 2>/dev/null; OUT=$LOG/m143i.txt; : > "$OUT" 2>/dev/null
 log() { echo "$*" | tee -a "$OUT"; }
@@ -29,8 +30,7 @@ dev=/proc/$pid/root/dev
 dir=$(mktemp -d /run/a50-m143i.XXXXXX); name=${dir##*/}
 mkdir -m 755 "$dev/$name"
 trap 'rm -f "$dev/$name/a50-gles-probe"; rmdir "$dev/$name" 2>/dev/null; rm -f "$dir/a50-gles-probe"; rmdir "$dir" 2>/dev/null' EXIT
-tar -x -C "$dir" -f - a50-gles-probe
-install -m 755 "$dir/a50-gles-probe" "$dev/$name/a50-gles-probe"
+install -m 755 "$stage/a50-gles-probe" "$dev/$name/a50-gles-probe"
 log "SOAK_START uptime=$(cut -d. -f1 /proc/uptime) kernel=$(uname -r) thermal_start=$(for z in /sys/class/thermal/thermal_zone*; do case "$(cat $z/type 2>/dev/null)" in big-thermal|g3d-thermal) printf '%s=%s ' "$(cat $z/type)" "$(cat $z/temp)";; esac; done)"
 snap
 # continuous workload: 90 probe runs of ~3 s each, overlapping sampling every 10 s
