@@ -1,0 +1,79 @@
+== identity (read-only) ==
+kernel=4.14.194 - Mint-user <digits>
+halium_arm64
+11
+
+== G14 microSD (dwmmc2) ==
+mmc0 
+/sys/class/mmc_host/mmc0 type= name=mmc0
+blocks:
+dwmmc devices:
+13550000.dwmmc2
+
+== G15 headset jack (RT5665 JD1/JD2, switch class) ==
+ccic_dock dock h2w uart3 
+0
+/sys/class/sec/switch/adc=1f
+/sys/class/sec/switch/afc_disable=0
+/sys/class/sec/switch/apo_factory=NOT_FACTORY_MODE
+/sys/class/sec/switch/attached_dev=USB
+/sys/class/sec/switch/audio_path=
+/sys/class/sec/switch/hiccup=ENABLE
+/sys/class/sec/switch/otg_test=
+/sys/class/sec/switch/power=
+/sys/class/sec/switch/subsystem=
+/sys/class/sec/switch/uart_en=1
+/sys/class/sec/switch/uart_sel=AP
+/sys/class/sec/switch/uevent=
+input switches:
+
+== G16 flashlight (sm5713-fled / leds class) ==
+/sys/class/leds
+leds-sec:
+torch:
+fled devices:
+
+== G17 NFC (sec-nfc) ==
+
+  sec-nfc
+
+== P4 hall (SW_LID / gpio-keys) ==
+P: Phys=gpio-keys/input0
+S: Sysfs=/devices/platform/gpio_keys/input/input3
+U: Uniq=
+H: Handlers=sec_key_notifier kbd event3 
+B: PROP=0
+B: EV=3
+B: KEY=1c<digits> 0
+
+I: Bus=0018 Vendor=0000 Product=0000 Version=0000
+gpio_keys
+hall
+certify_hall
+
+== P5 VoLTE / HFP capability flags ==
+[ro.multisim.simslotcount]: [2]
+[ril.volte.911call]: [0,0]
+[ro.vendor.multisim.simslotcount]: [2]
+
+== Wi-Fi link (P3) ==
+operstate=up
+	ssid obsolete
+	freq: 2422.0
+	signal: -59 dBm
+	rx bitrate: 6.0 MBit/s
+	tx bitrate: 11.0 MBit/s
+
+== Wi-Fi latency + throughput (host->phone, /dev/null sink) ==
+gateway=<ip>
+ping (10x): host->phone 50 MiB: 74367.0 ms  0.0 Mbit/s
+phone->host 50 MiB: 52428800 bytes  96580.0 ms  4.3 Mbit/s
+
+== audio/telephony consumers present on stock (for M15.4/M15.2) ==
+android.hardware.audio.effect@2.0-impl.so
+android.hardware.audio.effect@5.0-impl.so
+android.hardware.audio@2.0-impl.so
+android.hardware.audio@5.0-impl.so
+audio.primary.default.so
+audio.primary.exynos9610.so
+audio.hidl_compat.default.so
