@@ -334,7 +334,9 @@ new success criterion S11 in `00-goal.md`. Tickets for M13–M18 are written now
 milestone. Order: M13 → M14 → M15 → M16 → M17 → M18; M15.1 (read-only stock audit) may run at any time, like the
 M1 host-only exception.
 
-## M14 — Performance: CPU DVFS, devfreq, GPU DVFS, thermal throttling
+## M14 — Performance: CPU DVFS, devfreq, GPU DVFS, thermal throttling — **closed 2026-12-14 (with limits)**
+DoD result: all lines met except the interactive UI-smoothness check (owner) and the unimplemented INT/DISP/CAM/AUD bus
+votes; see [the close-out log](../log/2026-12-14-m14-closeout.md). CPU and GPU performance now **beat stock**.
 Why: 6.18 runs the CPUs at the bootloader rate and the GPU at a fixed 260 MHz; stock scales LITTLE to 1.742 GHz and big
 to 2.314 GHz (`energy_adaptive`) and runs devfreq on MIF/INT/DISP/CAM/AUD (`reference/m12-power/contract.md`). Without
 DVFS there is no frequency-based thermal throttling. Firmware path: ACPM DVFS (channel 5, `fvmap`), shared with M13.3.

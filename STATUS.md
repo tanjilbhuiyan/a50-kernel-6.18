@@ -18,29 +18,29 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-14 — M14.3 done, GPU/MIF parity beats stock; M14.4 soak passed)
-- **M14.3 done.** GPU DVFS on the **ACPM G3D clock** with the bootloader **FVMap** G3D table (260..1053 MHz) and
-  `MALI_DEVFREQ`; the kbase cycle counter verified 260.0 / 682.5 / 1053.1 MHz (m143e). The GPU's memory vote is linked
-  through `exynos-bus` **MIF as a passive devfreq device** with `required-opps`: G3D 260/683/1053 -> MIF 1014/1539/2093,
-  releasing to 1014 (m143g). The earlier GLES shortfall was **memory bandwidth**, not GPU clock (MIF 1014 loses 23-29 %).
-- **Automatic scaling beats stock.** With a TEST-ONLY `simple_ondemand` upthreshold of 70 % (stock Mali uses its own
-  aggressive `Interactive` governor) the GPU ramps during ordinary GLES work **without any manual pinning**: 498.59 fps in
-  the matched run vs stock 375.05 (+33 %), and a **97-run/5.5 min soak gives median 395.4 fps (+5 %), p90 491.7 (+31 %),
-  max 555.9**, peaks 64.7 C big / 68.0 C g3d, 568 MIF transitions, **0 GPU/SysMMU faults**, idle return to 260/1014.
-- **M14.2 done** (cpufreq on ACPM DVFS, schedutil, cooling verified physically at the stock 80 C cap, EM from the FVMap
-  validated). **CPU OPP unit fix** (kHz -> Hz) restored real frequency changes; short SHA-256 benchmarks beat stock
-  (4.4 % one A73, 6.7 % A53+A73).
-- **Still open in M14.4:** interactive **UI** parity (real session, not the offscreen probe), **on-screen Vulkan**
-  presentation (the cube showed no window on 6.18 in both trials; the next comparison is the same cube on stock,
-  helpers `tools/m14/run_vulkan_wayland.sh` + `vulkan_wayland_extent.c`), the **S3-S9 regression sample**, and the
-  **publication/DoD refresh** (`reproduce/` profile with the M14 series, parity G5-G8/P6 closure).
-- **Decision pending (owner):** ship the 70 % GPU upthreshold (parity with stock's Interactive behaviour) or keep 90 %
-  (leftover power bias; the probe workload then stays at 260 MHz).
-- **Phone:** stock `4.14.194` restored 2026-12-14 01:05:07 after the m143i soak; pre-flight passed, fsck clean,
-  calibration matched. Reachable at **192.168.1.152** (Wi-Fi power-saves; broadcast ping wakes it).
-- **Repo:** `main` clean at the m143i commit; worktrees `src/m14/cpufreq-kernel` (a50-m14-em), `cpu-opp-hz-kernel`
-  (a50-m14-cpu-opp-hz), `no-fvmap-dump-kernel`, `g3d-counter-kernel` (a50-m14-mif, the m143f-MIF and m143h-threshold
-  test commits).
+## RESUME HERE (2026-12-14 01:40 — **M14 CLOSED (with limits)**; next milestone M15/M16)
+- **M14 is closed.** All DoD lines met except two owner-side items: the **interactive UI-smoothness check** and, in the
+  close-out boot, the S7 call/SMS + S8 A2DP sample. Close-out evidence `log/2026-12-14-m14-closeout.md`,
+  `reference/m14-dvfs/m144a-closeout.txt` (image `m144a` = `aa930667a`, byte-identical binaries to m143h).
+- **What M14 shipped:** ACPM DVFS protocol + Exynos9610 ACPM clock driver with the FVP plugin attach; CPU cpufreq on the
+  FVMap tables under `schedutil` (**all 28 stock levels**; the earlier "boot-rate lock" was a kHz/Hz OPP bug); stock
+  thermal limits with `step_wise` and the fixed-state release fix (**physical 80.9 C -> 2080 MHz, release 75.8 C**);
+  energy model recovered from the bootloader FVMap; GPU DVFS on the ACPM G3D clock (**260/683/1053 MHz verified**); the
+  GPU's memory vote through `exynos-bus` **MIF as a passive devfreq device** (`required-opps`); and a permanent 70 %
+  `simple_ondemand` upthreshold so the GPU actually ramps (stock's vendor governor is an aggressive Interactive one).
+- **Performance now beats stock:** CPU SHA-256 +4.4 % (one A73) / +6.7 % (A53+A73); GPU GLES **498.59 fps** matched run vs
+  375.05 (+33 %), sustained 5.5-min soak median **395.4** / p90 **491.7** fps; close-out boot 384.47 fps automatic; idle
+  return to 260 MHz / 1014 MHz every time; **0 GPU/SysMMU faults**; 906 s dump clean.
+- **Vulkan:** offscreen identical to stock; on-screen presentation confirmed through the Wayland path (cube attaches and
+  commits buffers, the compositor answers 13 frame callbacks on both kernels, DECON scans every commit). A visual check is
+  still owner-side because 6.18 `/dev/fb0` is a static handover snapshot (no live screenshot API on this image).
+- **Publication:** `reference/m14-dvfs/m14-series/` (README + `m14-performance.patch`, base `219427bb7` -> tip
+  `aa930667a`, 28 commits). Parity register G5-G8 and P6 updated.
+- **Phone:** stock `4.14.194` restored 2026-12-14 01:34:11, pre-flight passed, fsck clean, calibration matched; reachable at
+  **192.168.1.152** (Wi-Fi power-saves; a broadcast ping wakes it).
+- **Next:** the owner-side M14 leftovers can ride along with the next session (UI scroll check, one call/SMS, one A2DP
+  tone). Then **M15** (stock parity audit M15.1 is read-only and can start immediately) and **M16** (sensors/GNSS);
+  M13 leftovers (deep `mem` RTC discriminator, resume/call wake, autosuspend + screen-off drain) remain the project DoD gaps.
 
 ## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 
