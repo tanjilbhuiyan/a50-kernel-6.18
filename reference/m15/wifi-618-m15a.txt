@@ -1,0 +1,24 @@
+kernel=6.18.33-a50-diag+
+power_save knob: Power save: on
+  param EnableRfTestMode=N
+  param EnableTestMode=N
+  param ba_mpdu_reorder_age_timeout=100
+  param ba_out_of_range_delba_enable=Y
+  param epno_disabled=N
+  param gscan_disabled=N
+  param hip4_system_wq=N
+  param keep_alive_period=10
+  param lls_disabled=N
+  param llslogs_disabled=N
+  param local_mib_file=localmib.hcf
+  param mac_addr=<mac>
+link: 	freq: 2422.0 	signal: -59 dBm 	rx bitrate: 39.0 MBit/s MCS 4 	tx bitrate: 52.0 MBit/s MCS 5 
+== power save ON (as booted) ==
+  ping 10x:  rtt min/avg/max/mdev = 4.491/87.735/245.557/62.875 ms
+  host->phone 20 MiB: 28.4 s  5.6 Mbit/s
+== power save OFF ==
+  state: Power save: off
+  ping 10x:  rtt min/avg/max/mdev = 2.700/12.858/24.482/6.915 ms
+  host->phone 20 MiB: 38.7 s  4.1 Mbit/s
+== restore power save ON ==
+  state: Power save: on
