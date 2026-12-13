@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     if len(sys.argv) == 1:
         sys.argv.append("m143g")
-    if len(sys.argv) != 2 or sys.argv[1] not in {"m143g", "m143h"}:
-        raise SystemExit("usage: build_m143g.py [m143g|m143h]")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"m143g", "m143h", "m144a"}:
+        raise SystemExit("usage: build_m143g.py [m143g|m143h|m144a]")
     tag = sys.argv[1]
     if tag == "m143g":
         kernel, branch, base = "mif-passive-kernel", "a50-m14-mif-passive", "m143f"
@@ -24,8 +24,11 @@ def main():
             "CONFIG_PM_DEVFREQ_EVENT": "y",
             "CONFIG_DEVFREQ_EVENT_EXYNOS_PPMU": "y",
         }
-    else:
+    elif tag == "m143h":
         kernel, branch, base = "gpu-ondemand-kernel", "a50-m14-gpu-ondemand", "m143g"
+        flags = {}
+    else:  # m144a: the M14 close-out image - persistent 70% upthreshold on top of m143h
+        kernel, branch, base = "gpu-ondemand-kernel", "a50-m14-gpu-ondemand", "m143h"
         flags = {}
     os.environ["A50_KERNEL"] = f"src/m14/{kernel}"
     os.environ["A50_BRANCH"] = branch
