@@ -48,7 +48,7 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | G12 | Camera (rear/front sensors, ISP, flash, actuator) | ✅ in Waydroid (UT app crashes, UD4) | ❌ fimc-is not ported | M17.2, M17.3 |
 | G13 | Waydroid | ✅ shipped by the port | ? untested | M17.4 |
 | G14 | microSD card (`dwmmc2`) | ✅ `13550000.dwmmc2` + `mmc0` host registered; card slot works on stock (no card present during the audit) | ❌ not ported | M15.1, M15.3 |
-| G15 | Wired headset: jack detection, playback, mic, buttons | ✅ `h2w` switch + `sec/switch/adc` + "Audio Headset Jack" input + exynos9610 audio HALs (no headset plugged during the audit) | ❌ jack detection not ported | M15.1, M15.4 |
+| G15 | Wired headset: jack detection, playback, mic, buttons | ✅ `h2w` switch + `sec/switch/adc` + "Audio Headset Jack" input + exynos9610 audio HALs (no headset plugged during the audit) | ⏸️ **owner disposition 2026-12-15**: no wired headset to exercise or verify with - jack detection/RD5665 JD1+JD2 path not ported, closed as disposition | M15.4 |
 | G16 | Flashlight / torch (`sm5713-fled`) | ✅ via the camera flash node `/sys/class/camera/flash/rear_flash` (`fimc-is-flash-gpio@0`); stock exposes **no LED class device** | ❌ not ported | M15.1, M15.5 |
 | G17 | NFC (`sec-nfc`) | ✅ driver bound on stock (`8-0027`), but **no vendor HAL/firmware** on the A50 image and no Ubuntu Touch consumer | ⏸️ **owner disposition 2026-12-14**: no NFC hardware path/consumer to verify - closed as disposition (not ported) | M15.6 |
 
@@ -60,7 +60,7 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | P2 | A2DP, call/SMS and app open/close memory review on the final M12 images | deferred by the owner | M12.9 |
 | P3 | Wi-Fi throughput/latency/power save vs stock; `swlan0` profile migration | Stock 4.14: 2.4 GHz only (2422 MHz, 6-11 Mbit/s PHY), ping avg **78.6 ms**, TCP 5.6 Mbit/s down / 4.3 up. 6.18: ~9 Mbit/s (better) but avg 124 ms (worse - power save suspected) | M15.2 |
 | P4 | Hall sensor / cover transitions | stock registers `hall` + `certify_hall` input devices | ⏸️ **owner disposition 2026-12-14**: no magnet/flip cover available - transitions cannot be exercised; closed as disposition | M15.5 |
-| P5 | Bluetooth HFP (headset calls), VoLTE | stock UT has **no IMS/VoLTE properties** (VoLTE not usable -> disposition); HFP untested on both kernels (UD8) | M15.1, M15.4 |
+| P5 | Bluetooth HFP (headset calls), VoLTE | stock UT has **no IMS/VoLTE properties** (VoLTE not usable); no headset to exercise HFP | ⏸️ **owner dispositions 2026-12-15**: VoLTE (no IMS on stock UT) and HFP (no headset) closed as dispositions | M15.4 |
 | P6 | Vulkan (`vulkan.universal9610`) | Stock and the 6.18 candidate match for Mali-G72, Vulkan 1.1.131, 57 device extensions and all 4,096 offscreen pixels. On-screen presentation is present on both: the cube attaches and commits `android_wlegl` buffers and the compositor answers its `wl_surface.frame` callbacks (13 `done` events on 4.14 and on 6.18) and scans every commit (`win_configs == scanned`). A live visual/screenshot confirmation remains owner-side because 6.18 `/dev/fb0` is a static handover snapshot. | [M14.4](../tasks/M14.4-performance-parity.md) · [close-out](../log/2026-12-14-m14-closeout.md) |
 | P7 | S1: 10/10 cold boots | never logged as a series | M18.1 |
 | P8 | The published clean image on the phone | never flashed (only hash-equal parts) | M18.1 |

@@ -7,8 +7,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 TAG = sys.argv[1] if len(sys.argv) > 1 else "m15c"
-if TAG not in {"m15c", "m15d", "m15e", "m15f", "m15g", "m15h", "m15i", "m15j", "m15k", "m15l"}:
-    raise SystemExit("usage: build_m15c.py [m15c|m15d|m15e|m15f|m15g|m15h|m15i|m15j|m15k|m15l]")
+if TAG not in {"m15c", "m15d", "m15e", "m15f", "m15g", "m15h", "m15i", "m15j", "m15k", "m15l", "m15m"}:
+    raise SystemExit("usage: build_m15c.py [m15c|m15d|m15e|m15f|m15g|m15h|m15i|m15j|m15k|m15l|m15m]")
 
 os.environ["A50_KERNEL"] = "src/m14/gpu-ondemand-kernel"
 os.environ["A50_BRANCH"] = "a50-m15-microsd"
