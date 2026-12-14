@@ -59,6 +59,23 @@ unchanged. Full definition: `docs/00-goal.md`.
 7. Root-only operations on the phone and every flash require the owner present.
 8. Destructive host operations (rm of `../backup`, the firmware zip) are forbidden.
 
+## Mandatory skills (every session, every AI tool)
+
+Owner rule, 2026-12-15: **before any work in this project, read and follow these four skills** (they live under
+`/home/bs01808/.agents/skills/`; load each `SKILL.md` at session start and re-read the relevant one when the work
+touches it):
+
+1. **`karpathy-guidelines`** - think before coding, simplest solution, surgical changes, goal-driven verified steps.
+2. **`caveman-compress`** - the compression rules for memory/notes files when asked to compress one (never invent a
+   compression without a filepath; the readable backup lives in the out-of-tree data dir).
+3. **`linux-phone-porting`** - the binding bring-up protocol: evidence first, one variable per flash, falsifier before
+   build, pre-flight, stock restore + verification, operator hands only where no channel reaches, physical-test
+   envelopes, reconcile records before reporting.
+4. **`reverse-engineer-anything`** - use for reading vendor artefacts (4.14 sources, DTBO, firmware, blobs, sysfs
+   contracts) to establish facts before writing code.
+
+Record in `STATUS.md` / the session log that the skills were loaded. Skipping them is a process defect, not a shortcut.
+
 ## Phone access (today)
 
 - Ubuntu Touch over Wi-Fi: `ssh phablet@<phone-ip>` (key auth; DHCP, IP was 192.168.0.171).

@@ -5,6 +5,10 @@ the current milestone in `docs/05-plan.md`, and the active ticket in `tasks/`.
 `CLAUDE.md` is the shared project guidance; keep it authoritative rather than
 duplicating its rules here.
 
+Every session, whichever AI tool runs it, must load the four mandatory skills listed
+in `CLAUDE.md` (karpathy-guidelines, caveman-compress, linux-phone-porting,
+reverse-engineer-anything) before any work.
+
 Use the same handoff files in both tools:
 
 - `STATUS.md`: current ticket, latest result, next action, and last verified
