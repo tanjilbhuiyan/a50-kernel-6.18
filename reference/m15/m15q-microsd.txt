@@ -1,0 +1,52 @@
+m15q Exynos9610 CLKSEL validation, 2026-12-15
+Kernel 81aa8ca88, BOOT bdc001039a0ae5d5, DT 2930574e8510918a
+Read-only SD tests
+
+kernel=6.18.33-a50-diag+
+clock:		50000000 Hz
+vdd:		21 (3.3 ~ 3.4 V)
+bus mode:	2 (push-pull)
+chip select:	0 (don't care)
+power mode:	2 (on)
+bus width:	2 (4 bits)
+timing spec:	2 (sd high-speed)
+signal voltage:	0 (3.30 V)
+driver type:	0 (driver type B)
+mmcblk0  0
+mmcblk0p1 ext4 0
+mmcblk0p2 squashfs 0
+mmcblk0p3 ext4 0
+mmcblk0p4 squashfs 0
+mmcblk0p5 ext4 0
+mount_types
+sample 1
+256+0 records in
+256+0 records out
+268435456 bytes (268 MB, 256 MiB) copied, 55.3759 s, 4.8 MB/s
+sample 2
+256+0 records in
+256+0 records out
+268435456 bytes (268 MB, 256 MiB) copied, 56.2718 s, 4.8 MB/s
+[    0.975372] mmc_host mmc0: Bus speed (slot 0) = 10324998Hz (slot req 400000Hz, actual 397115HZ div = 13)
+[    1.148908] mmc0: error -110 whilst initialising SD card
+[    1.164307] mmc_host mmc0: Bus speed (slot 0) = 10324998Hz (slot req 300000Hz, actual 286805HZ div = 18)
+[    1.350848] mmc_host mmc0: Bus speed (slot 0) = 10324998Hz (slot req 50000000Hz, actual 10324998HZ div = 0)
+[    1.350954] mmc0: new high speed SDXC card at address <card>
+[    1.351480] mmcblk0: mmc0:<card> USDU1 57.8 GiB
+[    1.365312]  mmcblk0: p1 p2 p3 p4 p5
+[   32.616835] init: Could not open file '/d/mmc0/mmc0:0001/ext_csd': Failed to open file '/d/mmc0/mmc0:0001/ext_csd': No such file or directory
+[  128.860701] mmc_host mmc0: Bus speed (slot 0) = 10324998Hz (slot req 300000Hz, actual 286805HZ div = 18)
+[  129.032607] mmc_host mmc0: Bus speed (slot 0) = 10324998Hz (slot req 50000000Hz, actual 10324998HZ div = 0)
+[  316.368640] mmc_host mmc0: Bus speed (slot 0) = 10324998Hz (slot req 300000Hz, actual 286805HZ div = 18)
+[  316.512204] mmc_host mmc0: Bus speed (slot 0) = 10324998Hz (slot req 50000000Hz, actual 10324998HZ div = 0)
+M15Q_READ_DONE
+
+Temporary ext4 mount and unmount
+
+/dev/mmcblk0p1 ext4 ro,relatime,norecovery
+filesystem=ext2/ext3 blocks=56037
+M15Q_READONLY_MOUNT_DONE
+
+Hotplug was deferred by the owner. The monitor observed no removal or reinsert.
+
+Stock rollback at 02:38:11 verified partition hashes, clean fsck (8,000 files) and matching calibration.

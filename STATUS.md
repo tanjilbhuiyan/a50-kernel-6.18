@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-14 00:20 (M14.3: GPU-driven MIF validated; stock restored)
+Updated: 2026-12-15 02:38 (M15.3: card reads and read-only mount verified, stock restored)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,18 +18,32 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-15 01:50 — M15 closed except M15.3 card; m15o staged; skills rule recorded)
-- **Skills rule (owner, 2026-12-15):** every session/AI loads karpathy-guidelines, caveman-compress, linux-phone-porting and
-  reverse-engineer-anything before any work (recorded in `CLAUDE.md` "Mandatory skills" + `AGENTS.md`).
-- **M15 closed as far as it can go:** M15.1 stock audit done; M15.2 Wi-Fi parity done (power save is the latency
-  variable; 6.18 12.9 ms vs stock 14.8 ms with PS off; ship PS on); M15.4 headset + HFP **deferred to after the kernel
-  port** (owner: no headset; revisit later); M15.5 torch works, hall dispositioned (no magnet); M15.6 NFC dispositioned.
-- **M15.3 microSD is the one open item** (parity G14): host binds, CD polarity fixed, both SD rails now on at 3.3 V
-  (LDO2 0xc0, LDO35 0xfc readbacks) - but the card still times out (`mmc0: error -110 whilst initialising SD card`).
-  Next: `m15o` (`6f2a98d84`, built 01:40, `src/m10/boot-m15o.img`) sets the HWACG control bit in FORCE_CLK_STOP like
-  stock's `card-init-hwacg-ctrl`; runner `tools/m12/run_m15o.sh` ready, not yet flashed. If that is not it: compare
-  CLKSEL/CLKEN against stock and raise the CIU clock (41.3 MHz here vs stock's 800 MHz source / ciu-div 3).
-- **Phone:** stock `4.14.194` restored 2026-12-15 01:46:41, fsck clean, calibration matches, at 192.168.1.152.
+## RESUME HERE (2026-12-15 02:38 — M15.3 card usable on m15q, stock restored)
+
+- **Skills loaded for M15.3:** karpathy-guidelines, caveman-compress,
+  linux-phone-porting and reverse-engineer-anything.
+- **Phone:** stock 4.14.194 at `192.168.1.152`, booted at 02:37:39.
+  BOOT, DTB and DTBO match the baseline. At 02:38:11 userdata fsck was
+  clean (8,000 files) and amplifier calibration matched. The 900 s dump
+  completed. The test is finished and the owner asked to defer hotplug.
+- **M15.3 result:** m15p still failed at all four identification speeds.
+  m15q switches the Exynos9610 CLKSEL register from 0x9c to the stock
+  64-bit IDMAC offset 0xa8. After one timeout at 400 kHz, the same
+  57.8 GiB card enumerated on the 300 kHz retry with all five partitions.
+  Two 256 MiB reads passed at 4.8 MB/s and partition 1 mounted and
+  unmounted read-only. [Evidence](reference/m15/m15q-microsd.txt).
+- **Open:** physical removal/reinsertion, Ubuntu Touch mounting, writes
+  and throughput parity. Stock reached 43–67 MB/s in SDR104. m15q uses
+  SD high speed at a 10.325 MHz controller clock. Next microSD work is
+  the SD clock rate and UHS path, followed by hotplug and filesystem
+  validation. M15.4 headset/HFP remains deferred. M15.5 torch passed,
+  hall events await a magnet, and M15.6 NFC has its recorded disposition.
+- **Trees:** outer main baseline `b36724f` with local M15.3 edits and
+  evidence. Clean `src/m14/gpu-ondemand-kernel` on
+  `a50-m15-microsd/81aa8ca88`; shared ACK clean on `a50-usb/4fbb731f5`.
+  m15q BOOT `bdc001039a0ae5d5…`, DT `2930574e8510918a…`, config and
+  ramdisk match m15p. [Manifest](reference/m12-power/m15q-build-results.json) ·
+  [Log](log/2026-12-14-m15.3-m15.5-microsd-and-torch.md).
 - **Other open:** M14/M12.9 owner checks (call+SMS, A2DP, UI scroll); M15.2 nothing; M13.6 deep suspend desk work;
   M16, M17, M18.
 

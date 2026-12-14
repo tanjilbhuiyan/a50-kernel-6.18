@@ -1,0 +1,212 @@
+From 81aa8ca886e235e0d21e149c7c5768bab424e310 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 02:05:00 +0600
+Subject: [PATCH] mmc: dw_mmc-exynos: use the 64-bit IDMAC CLKSEL offset on
+ Exynos9610
+
+Change-Id: Id9c4e912720c0aff1678d763891088675868618c
+---
+ drivers/mmc/host/dw_mmc-exynos.c | 120 +++++++++----------------------
+ 1 file changed, 32 insertions(+), 88 deletions(-)
+
+diff --git a/drivers/mmc/host/dw_mmc-exynos.c b/drivers/mmc/host/dw_mmc-exynos.c
+index 4d17089ad..c912a5e4e 100644
+--- a/drivers/mmc/host/dw_mmc-exynos.c
++++ b/drivers/mmc/host/dw_mmc-exynos.c
+@@ -23,7 +23,7 @@ enum dw_mci_exynos_type {
+ 	DW_MCI_TYPE_EXYNOS4210,
+ 	DW_MCI_TYPE_EXYNOS4412,
+ 	DW_MCI_TYPE_EXYNOS5250,
+-	/* Exynos9610: 32-bit CLKSEL, DT ctu divider, no HS400 strobe registers (stock driver behaviour) */
++	/* Exynos9610 SD: 64-bit IDMAC register layout, DT CIU divider. */
+ 	DW_MCI_TYPE_EXYNOS9610,
+ 	DW_MCI_TYPE_EXYNOS5420,
+ 	DW_MCI_TYPE_EXYNOS5420_SMU,
+@@ -88,22 +88,35 @@ static struct dw_mci_exynos_compatible {
+ 	},
+ };
+ 
++static void __iomem *dw_mci_exynos_clksel_reg(struct dw_mci *host)
++{
++	struct dw_mci_exynos_priv_data *priv = host->priv;
++
++	switch (priv->ctrl_type) {
++	case DW_MCI_TYPE_EXYNOS9610:
++	case DW_MCI_TYPE_EXYNOS7:
++	case DW_MCI_TYPE_EXYNOS7_SMU:
++	case DW_MCI_TYPE_EXYNOS7870:
++	case DW_MCI_TYPE_EXYNOS7870_SMU:
++	case DW_MCI_TYPE_ARTPEC8:
++		return host->regs + SDMMC_CLKSEL64;
++	default:
++		return host->regs + SDMMC_CLKSEL;
++	}
++}
++
+ static inline u8 dw_mci_exynos_get_ciu_div(struct dw_mci *host)
+ {
+ 	struct dw_mci_exynos_priv_data *priv = host->priv;
++	u32 clksel;
+ 
+ 	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS4412)
+ 		return EXYNOS4412_FIXED_CIU_CLK_DIV;
+-	else if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS4210)
++	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS4210)
+ 		return EXYNOS4210_FIXED_CIU_CLK_DIV;
+-	else if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-			priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-			priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-			priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-			priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-		return SDMMC_CLKSEL_GET_DIV(mci_readl(host, CLKSEL64)) + 1;
+-	else
+-		return SDMMC_CLKSEL_GET_DIV(mci_readl(host, CLKSEL)) + 1;
++
++	clksel = readl_relaxed(dw_mci_exynos_clksel_reg(host));
++	return SDMMC_CLKSEL_GET_DIV(clksel) + 1;
+ }
+ 
+ static void dw_mci_exynos_config_smu(struct dw_mci *host)
+@@ -163,28 +176,13 @@ static int dw_mci_exynos_priv_init(struct dw_mci *host)
+ 
+ static void dw_mci_exynos_set_clksel_timing(struct dw_mci *host, u32 timing)
+ {
+-	struct dw_mci_exynos_priv_data *priv = host->priv;
+ 	u32 clksel;
+ 
+-	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-		clksel = mci_readl(host, CLKSEL64);
+-	else
+-		clksel = mci_readl(host, CLKSEL);
++	clksel = readl_relaxed(dw_mci_exynos_clksel_reg(host));
+ 
+ 	clksel = (clksel & ~SDMMC_CLKSEL_TIMING_MASK) | timing;
+ 
+-	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-		mci_writel(host, CLKSEL64, clksel);
+-	else
+-		mci_writel(host, CLKSEL, clksel);
++	writel_relaxed(clksel, dw_mci_exynos_clksel_reg(host));
+ 
+ 	/*
+ 	 * Exynos4412 and Exynos5250 extends the use of CMD register with the
+@@ -238,7 +236,6 @@ static int dw_mci_exynos_suspend_noirq(struct device *dev)
+ static int dw_mci_exynos_resume_noirq(struct device *dev)
+ {
+ 	struct dw_mci *host = dev_get_drvdata(dev);
+-	struct dw_mci_exynos_priv_data *priv = host->priv;
+ 	u32 clksel;
+ 	int ret;
+ 
+@@ -246,24 +243,10 @@ static int dw_mci_exynos_resume_noirq(struct device *dev)
+ 	if (ret)
+ 		return ret;
+ 
+-	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-		clksel = mci_readl(host, CLKSEL64);
+-	else
+-		clksel = mci_readl(host, CLKSEL);
++	clksel = readl_relaxed(dw_mci_exynos_clksel_reg(host));
+ 
+ 	if (clksel & SDMMC_CLKSEL_WAKEUP_INT) {
+-		if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-			priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-			priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-			priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-			priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-			mci_writel(host, CLKSEL64, clksel);
+-		else
+-			mci_writel(host, CLKSEL, clksel);
++		writel_relaxed(clksel, dw_mci_exynos_clksel_reg(host));
+ 	}
+ 
+ 	pm_runtime_put(dev);
+@@ -445,68 +428,29 @@ static int dw_mci_exynos_parse_dt(struct dw_mci *host)
+ 
+ static inline u8 dw_mci_exynos_get_clksmpl(struct dw_mci *host)
+ {
+-	struct dw_mci_exynos_priv_data *priv = host->priv;
+-
+-	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-		return SDMMC_CLKSEL_CCLK_SAMPLE(mci_readl(host, CLKSEL64));
+-	else
+-		return SDMMC_CLKSEL_CCLK_SAMPLE(mci_readl(host, CLKSEL));
++	return SDMMC_CLKSEL_CCLK_SAMPLE(readl_relaxed(dw_mci_exynos_clksel_reg(host)));
+ }
+ 
+ static inline void dw_mci_exynos_set_clksmpl(struct dw_mci *host, u8 sample)
+ {
+ 	u32 clksel;
+-	struct dw_mci_exynos_priv_data *priv = host->priv;
+ 
+-	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-		clksel = mci_readl(host, CLKSEL64);
+-	else
+-		clksel = mci_readl(host, CLKSEL);
++	clksel = readl_relaxed(dw_mci_exynos_clksel_reg(host));
+ 	clksel = SDMMC_CLKSEL_UP_SAMPLE(clksel, sample);
+-	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-		mci_writel(host, CLKSEL64, clksel);
+-	else
+-		mci_writel(host, CLKSEL, clksel);
++	writel_relaxed(clksel, dw_mci_exynos_clksel_reg(host));
+ }
+ 
+ static inline u8 dw_mci_exynos_move_next_clksmpl(struct dw_mci *host)
+ {
+-	struct dw_mci_exynos_priv_data *priv = host->priv;
+ 	u32 clksel;
+ 	u8 sample;
+ 
+-	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-		clksel = mci_readl(host, CLKSEL64);
+-	else
+-		clksel = mci_readl(host, CLKSEL);
++	clksel = readl_relaxed(dw_mci_exynos_clksel_reg(host));
+ 
+ 	sample = (clksel + 1) & 0x7;
+ 	clksel = SDMMC_CLKSEL_UP_SAMPLE(clksel, sample);
+ 
+-	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS7 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870 ||
+-		priv->ctrl_type == DW_MCI_TYPE_EXYNOS7870_SMU ||
+-		priv->ctrl_type == DW_MCI_TYPE_ARTPEC8)
+-		mci_writel(host, CLKSEL64, clksel);
+-	else
+-		mci_writel(host, CLKSEL, clksel);
++	writel_relaxed(clksel, dw_mci_exynos_clksel_reg(host));
+ 
+ 	return sample;
+ }
+-- 
+2.56.1
+

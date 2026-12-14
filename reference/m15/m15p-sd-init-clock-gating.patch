@@ -1,0 +1,85 @@
+From bca16d919549c4a5cfa13250a1710a1e04e5b8dd Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 01:55:50 +0600
+Subject: [PATCH] mmc: dw_mmc-exynos: keep Exynos9610 identification clocks
+ running
+
+Change-Id: I6228bf8d8bbc66391eebd7d7179286472ae1ceeb
+---
+ drivers/mmc/host/dw_mmc-exynos.c | 23 +++++++++++++----------
+ drivers/mmc/host/dw_mmc.c        |  4 +++-
+ drivers/mmc/host/dw_mmc.h        |  2 ++
+ 3 files changed, 18 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/mmc/host/dw_mmc-exynos.c b/drivers/mmc/host/dw_mmc-exynos.c
+index f918fb95e..4d17089ad 100644
+--- a/drivers/mmc/host/dw_mmc-exynos.c
++++ b/drivers/mmc/host/dw_mmc-exynos.c
+@@ -148,16 +148,8 @@ static int dw_mci_exynos_priv_init(struct dw_mci *host)
+ 		host->quirks |= DW_MMC_QUIRK_FIFO64_32;
+ 	}
+ 
+-	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS9610) {
+-		/* The stock node has card-init-hwacg-ctrl: stock sets the HWACG control bit in FORCE_CLK_STOP
+-		 * (SDMMC_FORCE_CLK_STOP 0x0b0 bit 4) for the card interface. Log the value so the effect is
+-		 * visible in the boot log. */
+-		u32 hwacg = mci_readl(host, FORCE_CLK_STOP);
+-
+-		dev_info(host->dev, "FORCE_CLK_STOP 0x%08x -> ", hwacg);
+-		mci_writel(host, FORCE_CLK_STOP, hwacg | MMC_HWACG_CONTROL);
+-		dev_info(host->dev, "0x%08x (HWACG)\n", mci_readl(host, FORCE_CLK_STOP));
+-	}
++	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS9610)
++		host->quirks |= DW_MMC_QUIRK_NO_INIT_CLK_GATING;
+ 
+ 	if (priv->ctrl_type == DW_MCI_TYPE_ARTPEC8) {
+ 		/* Quirk needed for the ARTPEC-8 SoC */
+@@ -384,6 +376,17 @@ static void dw_mci_exynos_set_ios(struct dw_mci *host, struct mmc_ios *ios)
+ 
+ 	/* Configure clock rate */
+ 	dw_mci_exynos_adjust_clock(host, wanted);
++
++	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS9610) {
++		u32 force_clk_stop = mci_readl(host, FORCE_CLK_STOP);
++
++		/* Keep the card interface clock running during identification. */
++		if (ios->clock && ios->clock <= 400000)
++			force_clk_stop &= ~MMC_HWACG_CONTROL;
++		else
++			force_clk_stop |= MMC_HWACG_CONTROL;
++		mci_writel(host, FORCE_CLK_STOP, force_clk_stop);
++	}
+ }
+ 
+ static int dw_mci_exynos_parse_dt(struct dw_mci *host)
+diff --git a/drivers/mmc/host/dw_mmc.c b/drivers/mmc/host/dw_mmc.c
+index c5db92bbb..48892d8e6 100644
+--- a/drivers/mmc/host/dw_mmc.c
++++ b/drivers/mmc/host/dw_mmc.c
+@@ -1263,7 +1263,9 @@ static void dw_mci_setup_bus(struct dw_mci_slot *slot, bool force_clkinit)
+ 
+ 		/* enable clock; only low power if no SDIO */
+ 		clk_en_a = SDMMC_CLKEN_ENABLE << slot->id;
+-		if (!test_bit(DW_MMC_CARD_NO_LOW_PWR, &slot->flags))
++		if (!test_bit(DW_MMC_CARD_NO_LOW_PWR, &slot->flags) &&
++		    (!(host->quirks & DW_MMC_QUIRK_NO_INIT_CLK_GATING) ||
++		     clock > 400000))
+ 			clk_en_a |= SDMMC_CLKEN_LOW_PWR << slot->id;
+ 		mci_writel(host, CLKENA, clk_en_a);
+ 
+diff --git a/drivers/mmc/host/dw_mmc.h b/drivers/mmc/host/dw_mmc.h
+index 648b4a564..447d4f990 100644
+--- a/drivers/mmc/host/dw_mmc.h
++++ b/drivers/mmc/host/dw_mmc.h
+@@ -283,6 +283,8 @@ struct dw_mci_board {
+ #define DW_MMC_QUIRK_EXTENDED_TMOUT            BIT(0)
+ /* Force 32-bit access to the FIFO */
+ #define DW_MMC_QUIRK_FIFO64_32                 BIT(1)
++/* Keep the card clock running at identification speeds. */
++#define DW_MMC_QUIRK_NO_INIT_CLK_GATING        BIT(2)
+ 
+ #define DW_MMC_240A		0x240a
+ #define DW_MMC_280A		0x280a
+-- 
+2.56.1
+

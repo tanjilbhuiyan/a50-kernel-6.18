@@ -101,7 +101,7 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M14.4 | Performance parity, Vulkan and M14 DoD | yes | M14.2, M14.3 | done 2026-12-14 with limits (CPU/GPU beat stock, 906 s dump clean; owner UI check + S7/S8 sample outstanding) |
 | M15.1 | Stock parity audit (read-only on stock) | yes (read-only) | — (any time) | todo |
 | M15.2 | Wi-Fi performance, power save and profile migration | yes | M12.10, M15.1 | todo |
-| M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | todo |
+| M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | in progress |
 | M15.4 | Wired headset (jack detect, audio, buttons) and Bluetooth HFP | yes | M15.1 | todo |
 | M15.5 | Flashlight (`sm5713-fled`) and hall transitions | yes | M15.1, M12.4 | todo |
 | M15.6 | NFC (`sec-nfc`) | yes | M15.1 | todo |
