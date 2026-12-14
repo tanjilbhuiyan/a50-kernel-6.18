@@ -18,23 +18,24 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-14 15:25 — M15.3 host + M15.5 torch work; card/magnet/NFC disposition needed)
-- **M15.3 microSD host binds** (`a50-m15-microsd`, `m15c`-`m15f`): new `samsung,exynos9610-dw-mshc` `dw_mmc-exynos` type
-  (32-bit CLKSEL, DT ciu divider, no HS400 strobe, matching the vendor driver), `mmc@13550000` node with stock pins
-  (`gpf2-0..5`, `gpa2-4` CD active low) and `MMC`/`MMC_DW`/`MMC_DW_EXYNOS` enabled. Boot: `hosts=mmc0`,
-  `13550000.mmc -> dwmmc_exynos`, `400 kHz` id clock, 0 faults. **Needs a microSD card** to finish (detect/mount/throughput).
-- **M15.5 torch works** (`m15f`, `leds-sm5713-torch.c`): `/sys/class/leds/torch` on the SM5713 charger; needs the charger
-  flash-boost op-mode (`CNTL2=0x8`), FLED1CNTL2 step 4 (150 mA), FLED1CNTL1 `external`, `gpa1-3` high. Verified by the
-  fuel-gauge draw: idle +50 mA -> torch on **-431 mA** -> off +62 mA, 0 faults (`reference/m15/m15f-torch.txt`).
-  Hall transition still needs a magnet (owner has none -> disposition candidate).
-- **M13.5 C3 ship verification** (`m15b`, shipping image): C3 active - 121 k ok / 111 k rejected, 563 s request time,
-  A73 C2 87 % residency, 0 faults; no longer test-only in practice (the gate is the machine compatible + 3 ms deadlines).
-- **Still open from M15:** hall (magnet), NFC (disposition), headset (owner has none -> disposition), Wi-Fi `swlan0` migration,
-  M15.1 owner measurements (card/headset/magnet/torch/NFC).
-- **Phone:** stock 4.14.194 restored 2026-12-14 15:20:15 (fsck clean, calibration matches), office Wi-Fi `192.168.180.130`.
-- **Builds:** `src/m10/m15f-out` (MMC + torch), `m144a-out` retained; older out dirs cleaned earlier.
-- **Next:** owner input needed for the M15 blockers (card, magnet, NFC disposition, call/SMS/A2DP); kernel side next is
-  microSD UHS + the hall `gpio-keys` check, then M16 sensors (G9) / M13.6 deep suspend (G2) desk work.
+## RESUME HERE (2026-12-15 00:27 — M15.3 card: rails need a PMIC write; m15k image staged, waiting for USB cable)
+- **M15.3 microSD state:** host binds (`mmc0`/`dwmmc_exynos`); card detect polarity fixed to **active high** (measured);
+  with the card in, init commands time out because the SD rails are **off** on 6.18 (`vmmc`/`vqmmc state=disabled`;
+  stock has them enabled at 3.3 V / 1.8 V). Root cause: the `s2mpu09-acpm` regulator driver was **read-only**.
+- **m15j** (generic enable/set_voltage via `ACPM_PMIC_WRITE`) **hung the boot** - the DT marks 23 rails always-on with
+  voltage ranges (incl. `buck1` vdd_mif, `buck2` vdd_cpucl1), so registration wrote CPU/MIF bucks. Owner key-combo recovery
+  + stock reflash done; stock verified (preflight passed at 2026-12-15 00:22, 192.168.1.152).
+- **m15k** (`7c6b02669`, built 00:26, `src/m10/boot-m15k.img`) whitelists writes to **LDO35 (vmmc)** and **LDO2 (vqmmc)**
+  only; everything else returns -EINVAL so the boot matches m144a. Runner copy `tools/m12/run_m15k.sh`, manifest
+  `reference/m12-power/m15k-build-results.json`. **Needs the phone plugged in via USB** (no `04e8` device / no 10.15
+  gadget seen at 00:26; phone on stock at 192.168.1.152).
+- **Dispositions recorded (owner):** G17 NFC (no hardware path/consumer) and P4 hall (no magnet).
+- **Done earlier today:** M13.5 C3 verified shipping (121k ok/111k rejected, 0 faults); M15.5 torch works
+  (`/sys/class/leds/torch`, idle +50 mA -> on -431 mA -> off +62 mA); M15.1 stock audit; M15.2 Wi-Fi parity (power save
+  is the latency variable; 6.18 better than stock with PS off).
+- **Still open:** M15.3 card verify (m15k boot) + SDR50/SDR104; M15.4 headset disposition (owner has no headset);
+  M15.2 `swlan0` migration; M14/M12.9 owner checks (call/SMS, A2DP, UI scroll); then M13.6 suspend desk work, M16,
+  M17, M18.
 
 ## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 
