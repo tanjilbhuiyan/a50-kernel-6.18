@@ -19,6 +19,7 @@ case "$tag" in
     m15d) collectors=(collect_m15d.sh); marker=M15D_DONE;;
     m15e) collectors=(collect_m15d.sh); marker=M15D_DONE;;
     m15f) collectors=(collect_m15d.sh); marker=M15D_DONE;;
+    m15k) collectors=(collect_m15g.sh); marker=M15G_DONE;;
     *) exit 1;;
 esac
 # IMAGE GUARD: refuse to reboot the phone unless both images the tag needs exist and are readable.
