@@ -30,7 +30,7 @@ echo "== tools"
 for t in heimdall adb; do command -v $t >/dev/null && echo "ok    $t: $($t version 2>&1 | head -1)" || { echo "FAIL  $t not installed"; fail=1; }; done
 if [ -n "${1:-}" ]; then
   echo "== live phone $1 (read-only)"
-  LIVE=$(ssh -o BatchMode=yes -o ConnectTimeout=15 root@"$1" '
+  LIVE=$(ssh -o BatchMode=yes -o ConnectTimeout=15 -o HostKeyAlias=192.168.0.171 root@"$1" '
     echo "kernel $(uname -r), up since $(uptime -s), battery $(cat /sys/class/power_supply/battery/capacity)% $(cat /sys/class/power_supply/battery/status)"
     for p in dtb dtbo; do echo "$p $(sha256sum /dev/disk/by-partlabel/$p | cut -c1-64)"; done
     echo "boot $(head -c 53624832 /dev/disk/by-partlabel/boot | sha256sum | cut -c1-64)"' 2>&1) || { echo "FAIL  live phone $1 not readable over ssh: $(echo "$LIVE" | tail -1)"; fail=1; LIVE=""; }

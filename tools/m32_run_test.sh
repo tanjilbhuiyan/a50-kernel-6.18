@@ -18,7 +18,7 @@ echo "[$(date +%T)] test image $IMG $(sha256sum "$IMG" | cut -c1-16)"
 # START_IN_DL=1: the phone is already in Download mode, on the baseline (pre-flight passed recently, nothing flashed since).
 if [ -z "${START_IN_DL:-}" ]; then
 tools/m24_preflight.sh "$IP" 2>&1 | tail -1 | grep -q "ALL CHECKS PASSED" || { echo "pre-flight FAILED, stop"; exit 1; }
-timeout 20 ssh -o BatchMode=yes root@"$IP" "sync; setsid nohup sh -c 'sleep 2; systemctl reboot --reboot-argument=download' >/dev/null 2>&1 < /dev/null &" || true
+timeout 20 ssh -o BatchMode=yes -o HostKeyAlias=192.168.0.171 root@"$IP" "sync; setsid nohup sh -c 'sleep 2; systemctl reboot --reboot-argument=download' >/dev/null 2>&1 < /dev/null &" || true
 waitdl 90 || { echo "phone did not reach Download mode by software, stop"; exit 1; }
 else settle 60 || { echo "START_IN_DL: phone not steadily in Download mode, stop (nothing flashed)"; exit 1; }; echo "[$(date +%T)] START_IN_DL: already in Download mode, no pre-flight or software reboot"; fi
 sleep 3; echo "[$(date +%T)] Download mode; flashing our DT + test BOOT with reboot"
@@ -37,7 +37,7 @@ RBLOG=$(mktemp); if ! heimdall flash --DTB "$SDT" --DTBO "$SDTBO" --BOOT "$BASE"
   echo "  Re-enter Download mode with the key combo (this overwrites the test log), then run: $RB"; exit 3; fi
 tr '\r' '\n' <"$RBLOG" | grep -E "upload successful|ERROR|failed"
 echo "[$(date +%T)] rolled back (stock DT, baseline BOOT); waiting for UT"
-for i in $(seq 1 60); do ssh -o BatchMode=yes -o ConnectTimeout=5 root@"$IP" true 2>/dev/null && break; sleep 4; done
+for i in $(seq 1 60); do ssh -o BatchMode=yes -o ConnectTimeout=5 -o HostKeyAlias=192.168.0.171 root@"$IP" true 2>/dev/null && break; sleep 4; done
 # A manual recovery can erase the dump. That must not skip verification of
 # the stock restore; keep evidence failure separate from restore failure.
 dump_rc=0
