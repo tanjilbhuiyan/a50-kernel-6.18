@@ -18,6 +18,7 @@ case "$tag" in
     m15c) collectors=(collect_m15c.sh); marker=M15C_DONE;;
     m15d) collectors=(collect_m15d.sh); marker=M15D_DONE;;
     m15e) collectors=(collect_m15d.sh); marker=M15D_DONE;;
+    m15f) collectors=(collect_m15d.sh); marker=M15D_DONE;;
     *) exit 1;;
 esac
 raw=$(mktemp -d "src/m12/$tag-raw.XXXXXX") || exit 1
