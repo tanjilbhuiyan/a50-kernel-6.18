@@ -16,11 +16,13 @@ case "$tag" in
     m15a) collectors=(collect_m15a.sh); marker=M15A_DONE;;
     m15b) collectors=(collect_m15b.sh); marker=M15B_DONE;;
     m15c) collectors=(collect_m15c.sh); marker=M15C_DONE;;
+    m15d) collectors=(collect_m15d.sh); marker=M15D_DONE;;
+    m15e) collectors=(collect_m15d.sh); marker=M15D_DONE;;
     *) exit 1;;
 esac
 raw=$(mktemp -d "src/m12/$tag-raw.XXXXXX") || exit 1
 printf 'Evidence directory: %s\n' "$raw"
-ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5)
+ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -o HostKeyAlias=192.168.0.171)
 test_opts=("${ssh_opts[@]}" -o HostKeyAlias=192.168.0.171 -o ServerAliveInterval=5 -o ServerAliveCountMax=2)
 probe_dir=src/m14/probes
 

@@ -7,8 +7,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 TAG = sys.argv[1] if len(sys.argv) > 1 else "m15c"
-if TAG not in {"m15c", "m15d"}:
-    raise SystemExit("usage: build_m15c.py [m15c|m15d]")
+if TAG not in {"m15c", "m15d", "m15e"}:
+    raise SystemExit("usage: build_m15c.py [m15c|m15d|m15e]")
 
 os.environ["A50_KERNEL"] = "src/m14/gpu-ondemand-kernel"
 os.environ["A50_BRANCH"] = "a50-m15-microsd"
@@ -24,6 +24,8 @@ build_a1.AUDIO = {
     "CONFIG_MMC_DW": "y",
     "CONFIG_MMC_DW_EXYNOS": "y",
     "CONFIG_MMC_BLOCK": "y",
+    "CONFIG_LEDS_SM5713_TORCH": "y",
+    "CONFIG_LEDS_CLASS_FLASH": "y",
 }
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
 build_a1.main()
