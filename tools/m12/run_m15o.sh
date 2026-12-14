@@ -3,11 +3,11 @@
 set -uo pipefail
 umask 077
 cd "$(dirname "$0")/../.." || exit 1
-ip=${1:?usage: run_m15o.sh STOCK_IP [TEST_WIFI_IP] [m15o|m15p|m15q]}
+ip=${1:?usage: run_m15o.sh STOCK_IP [TEST_WIFI_IP] [m15o|m15p|m15q|m15r|m15s]}
 wifi=${2:-}
 tag=${3:-m15q}
 case "$tag" in
-    m15o|m15p|m15q) ;;
+    m15o|m15p|m15q|m15r|m15s) ;;
     *) exit 1;;
 esac
 collector=collect_m15_sd.sh
