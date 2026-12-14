@@ -18,28 +18,23 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-14 02:15 — M14 closed; M15.1 audit + M15.2 Wi-Fi parity done)
-- **M15.1 (partial, stock-side):** read-only audit of stock 4.14 done (`reference/m15/stock-audit-2026-12-14.md`,
-  `tools/m15/stock_audit.sh`): microSD (`13550000.dwmmc2` + `mmc0`, no card), headset (`h2w` + `sec/switch` + audio HALs,
-  nothing plugged), torch = **camera flash node** `/sys/class/camera/flash/rear_flash` (stock has **no LED class**), NFC
-  `sec-nfc` bound but **no vendor HAL/firmware**, hall devices registered, **no VoLTE/IMS properties**, Wi-Fi 2.4 GHz only
-  (2422 MHz, 6-11 Mbit/s PHY, ping avg 78.6 ms, TCP 5.6/4.3 Mbit/s). Owner-side items (card, headset, magnet, torch toggle,
-  NFC tag) still needed.
-- **M15.2 (Wi-Fi) essentially answered:** the latency is the **power-save state, not the port** — stock 79.9 ms (PS on) vs
-  14.8 ms (PS off); 6.18 87.7 ms vs 12.9 ms, i.e. same-state parity within 10 % and **better than stock with PS off**;
-  throughput 5.6 Mbit/s both. Decision: ship with PS on (stock behaviour, better idle power), document
-  `iw dev wlan0 set power_save off`. Remaining: `swlan0` profile migration (association across suspend is blocked on M13.6).
-- **Boot `m15a`** (m144a binaries, one variable = Wi-Fi): 906 s dump clean, 0 faults, S3/S4/S5/S9 OK, GPU/MIF idle
-  correctly, stock restored 02:12:16 (`fsck clean and calibration matches`). Evidence `reference/m15/m15a-boot.txt`.
-- **M15.3/M15.5/M15.6 scoped** from the stock audit + the vendor tree (see the tickets): 6.18 has **no mmc host and no NFC
-  device at all**; stock has no LED class (torch lives on the camera flash node) and no NFC HAL/firmware, so M15.6 is a
-  **disposition candidate** (no consumer on either side) pending owner approval.
-- **Next actions:** (1) owner rides along: microSD card, wired headset, magnet/flip cover, torch toggle - and the M14
-  leftovers (UI scroll check, one call/SMS, one A2DP tone); (2) implement `dwmmc2` DT + `dw_mmc-exynos` (M15.3) and the
-  SM5713 flash cell (M15.5) as the two kernel tasks; (3) M12.9/M12.10 owner items and M13 leftovers still stand.
-- **Disk:** 64 GB of old `src/m10` build artefacts and the 14 GB publication scratch clone removed; kept `m144a-out`,
-  `boot-m144a.img`, `dt-m144a.img` and all `reference/` manifests.
-- **Phone:** stock `4.14.194` verified 2026-12-14 02:12:16 at **192.168.1.152** (Wi-Fi power-saves; broadcast ping wakes it).
+## RESUME HERE (2026-12-14 15:25 — M15.3 host + M15.5 torch work; card/magnet/NFC disposition needed)
+- **M15.3 microSD host binds** (`a50-m15-microsd`, `m15c`-`m15f`): new `samsung,exynos9610-dw-mshc` `dw_mmc-exynos` type
+  (32-bit CLKSEL, DT ciu divider, no HS400 strobe, matching the vendor driver), `mmc@13550000` node with stock pins
+  (`gpf2-0..5`, `gpa2-4` CD active low) and `MMC`/`MMC_DW`/`MMC_DW_EXYNOS` enabled. Boot: `hosts=mmc0`,
+  `13550000.mmc -> dwmmc_exynos`, `400 kHz` id clock, 0 faults. **Needs a microSD card** to finish (detect/mount/throughput).
+- **M15.5 torch works** (`m15f`, `leds-sm5713-torch.c`): `/sys/class/leds/torch` on the SM5713 charger; needs the charger
+  flash-boost op-mode (`CNTL2=0x8`), FLED1CNTL2 step 4 (150 mA), FLED1CNTL1 `external`, `gpa1-3` high. Verified by the
+  fuel-gauge draw: idle +50 mA -> torch on **-431 mA** -> off +62 mA, 0 faults (`reference/m15/m15f-torch.txt`).
+  Hall transition still needs a magnet (owner has none -> disposition candidate).
+- **M13.5 C3 ship verification** (`m15b`, shipping image): C3 active - 121 k ok / 111 k rejected, 563 s request time,
+  A73 C2 87 % residency, 0 faults; no longer test-only in practice (the gate is the machine compatible + 3 ms deadlines).
+- **Still open from M15:** hall (magnet), NFC (disposition), headset (owner has none -> disposition), Wi-Fi `swlan0` migration,
+  M15.1 owner measurements (card/headset/magnet/torch/NFC).
+- **Phone:** stock 4.14.194 restored 2026-12-14 15:20:15 (fsck clean, calibration matches), office Wi-Fi `192.168.180.130`.
+- **Builds:** `src/m10/m15f-out` (MMC + torch), `m144a-out` retained; older out dirs cleaned earlier.
+- **Next:** owner input needed for the M15 blockers (card, magnet, NFC disposition, call/SMS/A2DP); kernel side next is
+  microSD UHS + the hall `gpio-keys` check, then M16 sensors (G9) / M13.6 deep suspend (G2) desk work.
 
 ## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 
