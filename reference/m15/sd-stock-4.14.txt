@@ -1,0 +1,16 @@
+kernel=4.14.194 - Mint-user <digits>
+hosts=mmc0 
+card name=USDU1 type=SD manfid=0x000074
+block=mmcblk0 size_mb=59136 partitions=5
+read_test:
+  268435456 bytes (268 MB, 256 MiB) copied, 4.02882 s, 67 MB/s
+  268435456 bytes (268 MB, 256 MiB) copied, 6.25967 s, 43 MB/s
+dmesg:
+  [ 2787.402087] dwmmc_exynos 13550000.dwmmc2: Tuning Abnormal_result 0x0000ffff.
+  [ 2787.402672] mmc_host mmc0: Tuning error: cmd.error:-84, data.error:-115 CLKSEL = 0x03030041, EN_SHIFT = 0x00000000
+  [ 2787.404495] dwmmc_exynos 13550000.dwmmc2: divratio: 3 map: 0x 0000fff7
+  [ 2787.404515] dwmmc_exynos 13550000.dwmmc2: sample_good: 0xfff7 best_sample: 0x0d
+  [ 2787.404535] dwmmc_exynos 13550000.dwmmc2: CLKSEL = 0x03030007, EN_SHIFT = 0x00000000
+  [ 2787.404562] mmc0: new ultra high speed SDR104 SDXC card at address 59b4
+  [ 2787.405712] mmcblk0: mmc0:59b4 USDU1 57.8 GiB 
+  [ 2787.411126]  mmcblk0: p1 p2 p3 p4 p5
