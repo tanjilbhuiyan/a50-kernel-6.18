@@ -21,6 +21,9 @@ case "$tag" in
     m15f) collectors=(collect_m15d.sh); marker=M15D_DONE;;
     *) exit 1;;
 esac
+# IMAGE GUARD: refuse to reboot the phone unless both images the tag needs exist and are readable.
+[ -r "src/m10/boot-$tag.img" ] && [ -r "src/m10/dt-$tag.img" ] || {
+    echo "FAIL: src/m10/boot-$tag.img and src/m10/dt-$tag.img must both exist; not touching the phone"; exit 1; }
 raw=$(mktemp -d "src/m12/$tag-raw.XXXXXX") || exit 1
 printf 'Evidence directory: %s\n' "$raw"
 ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -o HostKeyAlias=192.168.0.171)
