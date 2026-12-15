@@ -18,27 +18,23 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-15 14:53 — M16.1 audit done; next M16.2 sensor hub port)
+## RESUME HERE (2026-12-15 16:31 — M16.2 sensor hub ported; driver probes, data blocked on poweron/firmware)
 
 - **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
-- **M16.1 done (stock audit + contract):** `reference/m16/stock-audit-2026-12-15.md`,
-  `log/2026-12-15-m16.1-stock-sensor-gnss-audit.md`, tickets M16.1/M16.2/M16.3 updated.
-  - Sensor hub: DT `contexthub` (`samsung,exynos-nanohub`, IRQ 39/111, mailbox 0x11980000, sram 0x11200000,
-    chub_reset 0x11863d20, baaw 0x11100000, cmu_chub_qch 0x11003010, reset-mode block, os-type
-    sensorhub/shub_exynos9610_a50.fw); vendor `drivers/staging/nanohub` (~9.3k lines) + `drivers/sensorhub` (~15.4k
-    lines) create `/dev/ssp_sensorhub` + `/sys/class/sensors/*`; stock Innov HAL `sensors.sensorhub.so` opens those;
-    sensors ICM42605M (accel+gyro), AK09918C (mag), TCS3701 (light/prox), STK3031 (grip); MCU `CHUB_EXYNOS9610`
-    running resident firmware (the .fw file is **not** on the UT image).
-  - GNSS: DT `gnss_pdata` (`samsung,gnss_shdmem_if`, shmem KEPLER); vendor `drivers/misc/gnss_if` (~5.3k lines) ->
-    `/dev/gnss_ipc` (10,77) + `/dev/umts_boot0`; stock consumers vendor gnss service + `gpsd -c /vendor/etc/gnss/gps.cfg`
-    + `lomiri-location-service.service`; HALs `android.hardware.gnss@2.1-impl.so` /
-    `vendor.samsung.hardware.gnss@2.0-impl.so`.
-  - 6.18 has none of these drivers; mainline `drivers/gnss/{core.c,mtk.c}` only.
-  - Still to measure on stock: outdoor GNSS fix (TTFF/satellites) — needs to be outdoors.
-- **Next (M16.2):** port the sensor hub — bring `drivers/staging/nanohub` + the `drivers/sensorhub` core that creates
-  `/dev/ssp_sensorhub` and `/sys/class/sensors` onto 6.18 (mailbox + sram + reset), verify the stock sensors HAL lists
-  the same sensors, then rotation / proximity / light. Watch for the firmware download path (file absent).
-- **Phone:** stock `4.14.194` at 192.168.180.130, booted 13:25:09 (verified after the m15w run); battery ~64 %.
+- **M16.2 in progress** (branch `a50-m16-sensors` @ `e6fad68fe`, images m16a..m16d, log
+  `log/2026-12-15-m16.2-sensor-hub-port.md`, evidence `reference/m16/m16d-sensors.txt`):
+  - Ported `drivers/staging/nanohub` + `drivers/sensorhub` (+ `drivers/soc/samsung/cal-if/pmucal_shub.c`,
+    `drivers/soc/samsung/exynos-smc.c`, `linux/wakelock.h`, `linux/smc.h`) and the `contexthub` DT node (root) with
+    A50 props; `chub@fd000000` `exynos,chub_rmem` (no-map removed), PMU/QCH regs via `devm_ioremap`.
+  - m16d: probe succeeds -> `/dev/ssp_sensorhub`, `/dev/batch_io`, `/dev/ssp_data_injection`,
+    `/sys/class/sensors/{accelerometer,gyro,light,magnetic,proximity}_sensor` + `ssp_sensor`, `mcu_name=CHUB_EXYNOS9610`,
+    0 faults.
+  - **Blocker:** at ~39 s the HAL writes the `poweron` attr -> `contexthub_download_image(BL)` fails on
+    `sensorhub/shub_bl.fw` (-2, file absent everywhere and in the stock images) -> `poweron failed -2`; `raw_data` empty.
+    Next: check whether the hub is already alive from the bootloader (skip/alt poweron), whether IRQ 39 fires
+    (`/proc/interrupts`), and that `ssp_platform_start_refrsh_task()` runs.
+- **M16.3 GNSS not started** (port `drivers/misc/gnss_if` -> `/dev/gnss_ipc`; outdoor fix test needs outdoors).
+- **Phone:** stock 4.14.194 restored 2026-12-15 16:29:43 (fsck clean, calibration matches) at 192.168.180.130.
 
 ## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 

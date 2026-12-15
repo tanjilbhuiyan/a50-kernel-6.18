@@ -1,0 +1,24 @@
+[    0.000000] OF: reserved mem: 0x0000000091202000..0x0000000091387fff (1560 KiB) nomap non-reusable sec_debug_bufs@91202000
+[    0.000000] OF: reserved mem: 0x0000000091388000..0x0000000091b87fff (8192 KiB) nomap non-reusable sec_debug_next@91388000
+[    0.000000] OF: reserved mem: 0x00000000fb000000..0x00000000fb7fffff (8192 KiB) nomap non-reusable gnss_if@fb000000
+[    0.000000] contexthub_rmem_setup: base=0x00000000fd000000, size=0x0000000000080000
+[    0.000000] OF: reserved mem: initialized node chub@fd000000, compatible id exynos,chub_rmem
+[    0.000000] OF: reserved mem: 0x00000000fd000000..0x00000000fd07ffff (512 KiB) nomap non-reusable chub@fd000000
+[    0.000000] OF: reserved mem: 0x0000000087000000..0x00000000871fffff (2048 KiB) map non-reusable el2_code
+--
+[    0.516358] ashmem_rust: Using Rust implementation.
+[    0.516651] exynos-ufshc 13520000.ufs: A50_UFS_SAFE: blocked query opcode 0x4 idn 0x3
+[    0.516885] scsi 0:0:0:49488: Well-known LUN    SAMSUNG  KLUCG4J1ED-B0C1  0003 PQ: 0 ANSI: 6
+[    0.517112] chub_dbg_get_memory: chub_rmem: (____ptrval____)
+[    0.517123] Unable to handle kernel paging request at virtual address ffff00007d000050
+[    0.517127] Mem abort info:
+[    0.517129]   ESR = 0x0000000096000047
+--
+[    0.517181] Hardware name: Samsung Galaxy A50 (SM-A505F) (DT)
+[    0.517185] pstate: 20000005 (nzCv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[    0.517190] pc : __pi_memset_generic+0x148/0x188
+[    0.517203] lr : chub_dbg_get_memory+0x5c/0x70
+[    0.517210] sp : ffff80008007bae0
+[    0.517212] x29: ffff80008007bae0 x28: 0000000000000000 x27: 0000000000000000
+[    0.517218] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+--

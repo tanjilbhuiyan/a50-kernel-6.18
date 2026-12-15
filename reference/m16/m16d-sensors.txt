@@ -1,0 +1,53 @@
+M16_START uptime=125 kernel=6.18.33-a50-diag+
+M16_DMESG
+    [    0.000000] contexthub_rmem_setup: base=0x00000000fd000000, size=0x0000000000080000
+    [    0.000000] OF: reserved mem: initialized node chub@fd000000, compatible id exynos,chub_rmem
+    [    0.000000] OF: reserved mem: 0x00000000fd000000..0x00000000fd07ffff (512 KiB) map non-reusable chub@fd000000
+    [    0.504609] chub_dbg_get_memory: chub_rmem: (____ptrval____)
+    [    0.505067] nanohub-ipc 11980000.contexthub: clk_name: gout_apm_lhm_axi_p_shub_clk enable
+    [    0.505076] nanohub-ipc 11980000.contexthub: clk_name: gout_clk_cmgp_i2c_cmgp00_ipclk enable
+    [    0.505115] nanohub-ipc 11980000.contexthub: [nanohub] sensor ldo en = -517
+    [    0.505123] nanohub-ipc 11980000.contexthub: [nanohub] sensor 3p3 ldo en = -2
+    [    0.506237] nanohub-ipc 11980000.contexthub: contexthub_ipc_probe with sensorhub/shub_exynos9610_a50.fw FW and 199875000 clk is done
+    [   39.249150] nanohub-ipc 11980000.contexthub: contexthub_download_image: enter for bl:1
+    [   39.249779] nanohub-ipc 11980000.contexthub: Direct firmware load for sensorhub/shub_bl.fw failed with error -2
+    [   39.249787] nanohub-ipc 11980000.contexthub: contexthub_download_image, bl(1) request_firmware failed
+    [   39.249792] nanohub-ipc 11980000.contexthub: fails to download bootloader
+    [   39.249794] nanohub-ipc 11980000.contexthub: poweron failed -2
+M16_DEV ls: cannot access '/dev/shub_sensorhub': No such file or directory ls: cannot access '/dev/context_hub': No such file or directory /dev/batch_io /dev/ssp_data_injection /dev/ssp_sensorhub 
+M16_SYSFS_SENSORS accelerometer_sensor gyro_sensor light_sensor magnetic_sensor proximity_sensor sensor_dev ssp_sensor 
+M16_SYSFS_EVENT symlink 
+M16_SSP_SENSOR debug_enable enable hall_ic mcu_name mcu_reset mcu_rev mcu_sleep_test mcu_test mcu_update mcu_update2 power reset_info scontext_list sensor_axis sensor_dump sensor_spec sensor_state ssp_dump ssp_flush subsystem uevent 
+M16_RAW accelerometer_sensor=
+M16_RAW light_sensor=
+M16_RAW proximity_sensor=
+M16_RAW magnetic_sensor=
+M16_MCU mcu_name=CHUB_EXYNOS9610
+M16_MCU mcu_rev=SLSI010,SLSI0121030800
+M16_MCU reset_info=Kernel No Event
+M16_RAW2 accelerometer_sensor=
+M16_RAW2 light_sensor=
+M16_RAW2 proximity_sensor=
+M16_DMESG_TAIL
+    [   39.249779] nanohub-ipc 11980000.contexthub: Direct firmware load for sensorhub/shub_bl.fw failed with error -2
+    [   39.249787] nanohub-ipc 11980000.contexthub: contexthub_download_image, bl(1) request_firmware failed
+    [   39.249792] nanohub-ipc 11980000.contexthub: fails to download bootloader
+    [   39.249794] nanohub-ipc 11980000.contexthub: poweron failed -2
+    [   40.207497] init: starting service 'vendor.sensors-hal-2-0-multihal'...
+    [   40.210155] init: createProcessGroup(1000, 137) failed for service 'vendor.sensors-hal-2-0-multihal': Read-only file system
+    [   41.507260] init: Control message: Could not find 'android.hardware.sensors@1.0::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   41.524729] init: Control message: Could not find 'android.hardware.sensors@2.0::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   41.525799] init: Control message: Could not find 'android.hardware.sensors@2.1::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   41.936535] init: Control message: Could not find 'android.frameworks.sensorservice@1.0::ISensorManager/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   41.940854] init: Control message: Could not find 'android.frameworks.sensorservice@1.0::ISensorManager/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   42.365381] init: Control message: Could not find 'android.hardware.sensors@2.1::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   42.365582] init: Control message: Could not find 'android.hardware.sensors@2.0::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   42.373063] init: Control message: Could not find 'android.hardware.sensors@1.0::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   42.944305] init: Control message: Could not find 'android.frameworks.sensorservice@1.0::ISensorManager/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   43.380042] init: Control message: Could not find 'android.hardware.sensors@2.1::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   43.385118] init: Control message: Could not find 'android.hardware.sensors@2.0::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   43.385356] init: Control message: Could not find 'android.hardware.sensors@1.0::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   44.388536] init: Control message: Could not find 'android.hardware.sensors@2.1::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+    [   44.391526] init: Control message: Could not find 'android.hardware.sensors@2.1::ISensors/default' for ctl.interface_start from pid: 42 (/system/bin/hwservicemanager)
+faults=0
+M16_SENSORS_DONE uptime=160
