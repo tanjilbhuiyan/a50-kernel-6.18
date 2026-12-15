@@ -4,7 +4,7 @@
 set -euo pipefail
 IP=${1:?usage: m32_read_618.sh PHONE_IP OUT_FILE}; OUTF=${2:?}
 TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
-ssh -o BatchMode=yes -o ConnectTimeout=20 root@"$IP" 'cat /proc/last_kmsg' > "$TMP"
+ssh -o BatchMode=yes -o ConnectTimeout=20 -o HostKeyAlias=192.168.0.171 root@"$IP" 'cat /proc/last_kmsg' > "$TMP"
 python3 -I - "$TMP" "$OUTF" <<'PY'
 import sys,re
 d=open(sys.argv[1],'rb').read()
