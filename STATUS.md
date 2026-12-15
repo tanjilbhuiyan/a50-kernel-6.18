@@ -18,34 +18,24 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-15 02:38 — M15.3 card usable on m15q, stock restored)
-
-- **Skills loaded for M15.3:** karpathy-guidelines, caveman-compress,
-  linux-phone-porting and reverse-engineer-anything.
-- **Phone:** stock 4.14.194 at `192.168.1.152`, booted at 02:37:39.
-  BOOT, DTB and DTBO match the baseline. At 02:38:11 userdata fsck was
-  clean (8,000 files) and amplifier calibration matched. The 900 s dump
-  completed. The test is finished and the owner asked to defer hotplug.
-- **M15.3 result:** m15p still failed at all four identification speeds.
-  m15q switches the Exynos9610 CLKSEL register from 0x9c to the stock
-  64-bit IDMAC offset 0xa8. After one timeout at 400 kHz, the same
-  57.8 GiB card enumerated on the 300 kHz retry with all five partitions.
-  Two 256 MiB reads passed at 4.8 MB/s and partition 1 mounted and
-  unmounted read-only. [Evidence](reference/m15/m15q-microsd.txt).
-- **Open:** physical removal/reinsertion, Ubuntu Touch mounting, writes
-  and throughput parity. Stock reached 43–67 MB/s in SDR104. m15q uses
-  SD high speed at a 10.325 MHz controller clock. Next microSD work is
-  the SD clock rate and UHS path, followed by hotplug and filesystem
-  validation. M15.4 headset/HFP remains deferred. M15.5 torch passed,
-  hall events await a magnet, and M15.6 NFC has its recorded disposition.
-- **Trees:** outer main baseline `b36724f` with local M15.3 edits and
-  evidence. Clean `src/m14/gpu-ondemand-kernel` on
-  `a50-m15-microsd/81aa8ca88`; shared ACK clean on `a50-usb/4fbb731f5`.
-  m15q BOOT `bdc001039a0ae5d5…`, DT `2930574e8510918a…`, config and
-  ramdisk match m15p. [Manifest](reference/m12-power/m15q-build-results.json) ·
-  [Log](log/2026-12-14-m15.3-m15.5-microsd-and-torch.md).
-- **Other open:** M14/M12.9 owner checks (call+SMS, A2DP, UI scroll); M15.2 nothing; M13.6 deep suspend desk work;
-  M16, M17, M18.
+## RESUME HERE (2026-12-15 13:06 — M15.3 card at SDR104, 44-46 MB/s = stock parity; stock restored)
+- **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything (project rule).
+- **M15.3 microSD kernel parity reached (m15v, `04d0cdfba`):** card enumerates as **UHS-I SDR104 at 1.80 V**, actual clock
+  **103.25 MHz** (bus_hz 206.5 MHz, ciu-div 1), raw 256 MiB reads **46 / 44 MB/s** vs stock's **43-67 MB/s** on the same
+  card. Evidence `reference/m15/m15v-sd.txt`, log `log/2026-12-15-m15.3-microsd-parity.md`.
+  - Clock chain: m15q 10.3 MHz/bus 10.3 (4.8 MB/s) -> m15s 25.8 MHz (12) -> m15t ciu-div 0 broke init -> m15u 34.4 MHz (16)
+    -> **m15v SDR104 103.25 MHz (46/44)**. The key m15v fix: `dw_mmc` defers the probe when `vmmc-supply`/`vqmmc-supply` are
+    in the DT but the S2MPU09 regulators register later (was `-ENODEV`, so the core never claimed vqmmc and could not
+    switch to 1.8 V), plus `sd-uhs-sdr50`/`sd-uhs-sdr104` in the DT.
+- **M15.3 still open:** UT-stack mount + **write** test (m15q proved an ext4 read-only mount only); removal/reinsertion
+  hotplug deferred by the owner.
+- **M15 status:** M15.1 stock audit done; M15.2 Wi-Fi parity done (PS is the latency variable); M15.4 headset + HFP
+  **deferred post-port**; M15.5 torch works, hall disposition (no magnet); M15.6 NFC disposition. Only M15.3's UT test
+  and M15.1 owner checks (one call+SMS, one A2DP tone, UI scroll) remain before M15 can be formally closed.
+- **Phone:** stock `4.14.194` restored **2026-12-15 13:04:38** (fsck clean, calibration matches), at 192.168.180.130
+  (office network this session), battery 54 %.
+- **Next:** UT mount/write test with the card (one boot with the 6.18 image m15v); then M13.6 deep suspend desk work,
+  M16 sensors/GNSS, M17 MFC/camera/Waydroid, M18 close-out.
 
 ## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 
