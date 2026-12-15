@@ -30,8 +30,10 @@ for s in accelerometer_sensor light_sensor proximity_sensor; do
     fi
 done
 log "M16_IRQ $(grep -i -E 'chub|shub|mailbox' /proc/interrupts | tr -s ' ' | tr '\n' ';')"
-log "M16_GPIO_GPM2 $(grep -A3 -i 'gpm2' /sys/kernel/debug/gpio 2>&1 | tr -s ' ' | tr '\n' ';')"
-log "M16_GPIOCHIPS $(cat /sys/class/gpio/gpiochip*/label 2>/dev/null | tr '\n' ' ')"
+log "M16_GPIO_LDO $(grep -A1 -i 'gpm21:' /sys/kernel/debug/gpio 2>&1 | tr -s ' ' | tr '\n' ';')"
+log "M16_HAL $(pgrep -fa 'sensors@2.0-service.multihal' | head -1)"
+log "M16_SCONTEXT $(od -An -tx1 /sys/class/sensors/ssp_sensor/scontext_list 2>&1 | head -2 | tr -s ' ' | tr '\n' ' ')"
+log "M16_SPEC $(head -c 300 /sys/class/sensors/ssp_sensor/sensor_spec 2>/dev/null | od -An -c | head -3 | tr -s ' ' | tr '\n' ' ')"
 log "M16_DMESG_TAIL"
 dmesg | grep -a -iE "nanohub|contexthub|chub|sensorhub|ssp_|sensors|firmware" | tail -40 | sed 's/^/    /' | tee -a "$OUT"
 log "faults=$(faults)"
