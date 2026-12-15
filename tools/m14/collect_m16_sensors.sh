@@ -34,6 +34,17 @@ log "M16_GPIO_LDO $(grep -A1 -i 'gpm21:' /sys/kernel/debug/gpio 2>&1 | tr -s ' '
 log "M16_HAL $(pgrep -fa 'sensors@2.0-service.multihal' | head -1)"
 log "M16_SCONTEXT $(od -An -tx1 /sys/class/sensors/ssp_sensor/scontext_list 2>&1 | head -2 | tr -s ' ' | tr '\n' ' ')"
 log "M16_SPEC $(head -c 300 /sys/class/sensors/ssp_sensor/sensor_spec 2>/dev/null | od -An -c | head -3 | tr -s ' ' | tr '\n' ' ')"
+log "M16_IIO $(cat /sys/bus/iio/devices/*/name 2>/dev/null | tr '\n' ' ')"
+log "M16_ENABLE $(cat /sys/class/sensors/ssp_sensor/enable 2>&1)"
+log "M16_SENSORFWD $(journalctl -b -u sensorfwd --no-pager -o cat 2>/dev/null | tail -15 | tr '\n' '|')"
+log "M16_HALLOG $(timeout 15 lxc-attach -n android -- /system/bin/logcat -d -b all 2>/dev/null | grep -a -i -E 'sensor|ssp|multihal' | tail -25 | tr '\n' '|')"
+# Control: enable the accelerometer (legacy type 1) at the kernel level, read, then restore the previous state.
+if [ "$(cat /sys/class/sensors/ssp_sensor/enable 2>/dev/null)" = "0" ]; then
+    echo 11 > /sys/class/sensors/ssp_sensor/enable 2>/dev/null; log "M16_CTRL_EN rc=$? enable=$(cat /sys/class/sensors/ssp_sensor/enable)"
+    sleep 2; log "M16_CTRL_RAW1 $(cat /sys/class/sensors/accelerometer_sensor/raw_data 2>&1)"
+    sleep 1; log "M16_CTRL_RAW2 $(cat /sys/class/sensors/accelerometer_sensor/raw_data 2>&1)"
+    echo 10 > /sys/class/sensors/ssp_sensor/enable 2>/dev/null; log "M16_CTRL_DIS enable=$(cat /sys/class/sensors/ssp_sensor/enable)"
+fi
 log "M16_DMESG_TAIL"
 dmesg | grep -a -iE "nanohub|contexthub|chub|sensorhub|ssp_|sensors|firmware" | tail -40 | sed 's/^/    /' | tee -a "$OUT"
 log "faults=$(faults)"
