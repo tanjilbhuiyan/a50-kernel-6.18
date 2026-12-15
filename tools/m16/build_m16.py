@@ -49,7 +49,9 @@ if TAG[3] >= "i":
     for chip in ("ACCELOMETER_ICM42605M", "GYROSCOPE_ICM42605M", "MAGNETIC_AK09918C", "PROXIMITY_STK3X3X",
                  "LIGHT_TCS3701"):
         build_a1.AUDIO["CONFIG_SENSORS_SSP_" + chip] = "y"
-if TAG[3] == "h" or TAG[3] >= "j":
+if TAG[3] >= "j":
+    build_a1.AUDIO["CONFIG_USI_V2"] = "y"  # m16j on: CMGP USI mode switches for the hub's sensor ports (stock overlay)
+if TAG[3] == "h" or TAG[3] >= "k":
     build_a1.AUDIO["CONFIG_I2C_ALGOBIT"] = "y"  # selected by I2C_GPIO
     build_a1.AUDIO["CONFIG_I2C_GPIO"] = "y"  # m16h on: grip sensor (tc3xxk) on its bit-banged bus, as stock i2c@20
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"

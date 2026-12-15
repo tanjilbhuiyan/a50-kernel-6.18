@@ -46,6 +46,8 @@ if [ "$(cat /sys/class/sensors/ssp_sensor/enable 2>/dev/null)" = "0" ]; then
     sleep 1; log "M16_CTRL_RAW2 $(cat /sys/class/sensors/accelerometer_sensor/raw_data 2>&1)"
     echo 10 > /sys/class/sensors/ssp_sensor/enable 2>/dev/null; log "M16_CTRL_DIS enable=$(cat /sys/class/sensors/ssp_sensor/enable)"
 fi
+log "M16_USI $(dmesg | grep -a usi_v2 | tr -s ' ' | tr '\n' '|')"
+log "M16_SPECFULL $(tr -c '[:print:]' ' ' < /sys/class/sensors/ssp_sensor/sensor_spec 2>/dev/null | tr -s ' ' | head -c 600)"
 log "M16_DMESG_TAIL"
 dmesg | grep -a -iE "nanohub|contexthub|chub|sensorhub|ssp_|sensors|firmware" | tail -40 | sed 's/^/    /' | tee -a "$OUT"
 log "faults=$(faults)"
