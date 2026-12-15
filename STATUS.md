@@ -18,27 +18,27 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-15 13:28 — M15 CLOSED (with limits/deferred); next: M16 or M13.6 desk work)
-- **M15.3 microSD done (with limits):** kernel parity on `m15v` (`04d0cdfba`) — UHS-I **SDR104 at 1.80 V**, 103.25 MHz,
-  raw 256 MiB reads **46 / 44 MB/s** (stock 43-67 MB/s on the same card); UT layer on `m15w` — udisks2 auto-mounted
-  `/dev/mmcblk0p1` (ext4, BOOT_A) rw at `/run/media/root/BOOT_A`, 16 MiB write **30 MB/s** (`conv=fsync`), file removed,
-  `udisksctl unmount` ok. Limits: removal/reinsertion hotplug deferred by the owner; the collector's write step had an
-  awk field bug (fixed in the live recheck); write baseline on stock was not taken (card protection).
-  Evidence `reference/m15/m15v-sd.txt`, `reference/m15/m15w-sd-ut.txt`, log `log/2026-12-15-m15.3-microsd-parity.md`.
-- **M15 closed:**
-  - M15.1 stock audit done; **owner checks pending**: one call + SMS, one A2DP tone, one UI scroll (also clears M14/M12.9).
-  - M15.2 Wi-Fi parity done (power save is the latency variable; 6.18 12.9 ms vs stock 14.8 ms with PS off; ship PS on;
-    `wlan0` names match, no migration needed).
-  - M15.4 headset + HFP **deferred post-port** (owner: no headset). M15.5 torch works (idle +50 mA -> on -431 mA -> off
-    +62 mA), hall dispositioned (no magnet). M15.6 NFC dispositioned (no hardware path/consumer).
-- **Kernel tree:** `src/m14/gpu-ondemand-kernel`, branch `a50-m15-microsd` @ `04d0cdfba` (microSD + torch + rails). Images:
-  `m144a` (M14 close-out), `m15v`/`m15w` (card parity). Only `src/m10/m144a-out` and the recent `m15*-out` remain; clean
-  the `m15c..m15v-out` dirs when convenient.
-- **Phone:** stock `4.14.194` restored **2026-12-15 13:25:34** (fsck clean, calibration matches), at 192.168.180.130,
-  battery 64 %.
-- **Next:** M13.6 deep suspend desk work (the long pole: stock `enter_sleep` port + PSCI `0x400` + ACPM RTC discriminator),
-  or M16 (sensors/GNSS) when the phone is free; then M17 (MFC/camera/Waydroid) and M18 (S1, full regression, soak,
-  publication).
+## RESUME HERE (2026-12-15 14:53 — M16.1 audit done; next M16.2 sensor hub port)
+
+- **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
+- **M16.1 done (stock audit + contract):** `reference/m16/stock-audit-2026-12-15.md`,
+  `log/2026-12-15-m16.1-stock-sensor-gnss-audit.md`, tickets M16.1/M16.2/M16.3 updated.
+  - Sensor hub: DT `contexthub` (`samsung,exynos-nanohub`, IRQ 39/111, mailbox 0x11980000, sram 0x11200000,
+    chub_reset 0x11863d20, baaw 0x11100000, cmu_chub_qch 0x11003010, reset-mode block, os-type
+    sensorhub/shub_exynos9610_a50.fw); vendor `drivers/staging/nanohub` (~9.3k lines) + `drivers/sensorhub` (~15.4k
+    lines) create `/dev/ssp_sensorhub` + `/sys/class/sensors/*`; stock Innov HAL `sensors.sensorhub.so` opens those;
+    sensors ICM42605M (accel+gyro), AK09918C (mag), TCS3701 (light/prox), STK3031 (grip); MCU `CHUB_EXYNOS9610`
+    running resident firmware (the .fw file is **not** on the UT image).
+  - GNSS: DT `gnss_pdata` (`samsung,gnss_shdmem_if`, shmem KEPLER); vendor `drivers/misc/gnss_if` (~5.3k lines) ->
+    `/dev/gnss_ipc` (10,77) + `/dev/umts_boot0`; stock consumers vendor gnss service + `gpsd -c /vendor/etc/gnss/gps.cfg`
+    + `lomiri-location-service.service`; HALs `android.hardware.gnss@2.1-impl.so` /
+    `vendor.samsung.hardware.gnss@2.0-impl.so`.
+  - 6.18 has none of these drivers; mainline `drivers/gnss/{core.c,mtk.c}` only.
+  - Still to measure on stock: outdoor GNSS fix (TTFF/satellites) — needs to be outdoors.
+- **Next (M16.2):** port the sensor hub — bring `drivers/staging/nanohub` + the `drivers/sensorhub` core that creates
+  `/dev/ssp_sensorhub` and `/sys/class/sensors` onto 6.18 (mailbox + sram + reset), verify the stock sensors HAL lists
+  the same sensors, then rotation / proximity / light. Watch for the firmware download path (file absent).
+- **Phone:** stock `4.14.194` at 192.168.180.130, booted 13:25:09 (verified after the m15w run); battery ~64 %.
 
 ## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 
