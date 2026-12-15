@@ -44,6 +44,9 @@ if TAG[3] >= "e":
     assert all((fw / n).is_file() for n in names), "run tools/m16/make_firmware.sh first"
     build_a1.AUDIO["CONFIG_EXTRA_FIRMWARE"] = '"%s"' % " ".join(names)
     build_a1.AUDIO["CONFIG_EXTRA_FIRMWARE_DIR"] = '"%s"' % fw
+if TAG[3] >= "h":
+    build_a1.AUDIO["CONFIG_I2C_ALGOBIT"] = "y"  # selected by I2C_GPIO
+    build_a1.AUDIO["CONFIG_I2C_GPIO"] = "y"  # m16h on: grip sensor (tc3xxk) on its bit-banged bus, as stock i2c@20
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
 build_a1.main()
 results = json.loads((ROOT / f"reference/m10-audio/{TAG}-build-results.json").read_text())
