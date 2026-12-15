@@ -23,7 +23,7 @@ SEED_CPIO = ROOT / 'src/m94/m9e2-out/usr/initramfs_data.cpio'
 AUDIO = {'CONFIG_SOUND': 'y', 'CONFIG_SND': 'y', 'CONFIG_SND_SOC': 'y', 'CONFIG_SND_SOC_SAMSUNG': 'y',
          'CONFIG_SND_SOC_SAMSUNG_ABOX': 'y'}
 DERIVED = ('CONFIG_SND_', 'CONFIG_SOUND_', 'CONFIG_AC97_BUS', 'CONFIG_REGMAP_MMIO', 'CONFIG_REGMAP_I2C', 'CONFIG_XARRAY_MULTI',
-           'CONFIG_MMC', 'CONFIG_SDIO', 'CONFIG_PWRSEQ_')
+           'CONFIG_MMC', 'CONFIG_SDIO', 'CONFIG_PWRSEQ_', 'CONFIG_IIO')
 
 
 def run(*args, **kwargs):

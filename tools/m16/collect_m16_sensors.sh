@@ -1,0 +1,35 @@
+#!/bin/sh
+# M16.2 sensor hub bring-up check: does the CHUB/nanohub + sensorhub driver probe and expose the HAL surface.
+export LC_ALL=C
+case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
+LOG=/var/log/m16; mkdir -p "$LOG" 2>/dev/null; OUT=$LOG/m16_sensors.txt; : > "$OUT" 2>/dev/null
+log() { echo "$*" | tee -a "$OUT"; }
+up() { cut -d. -f1 /proc/uptime; }
+wait_up() { while [ "$(up)" -lt "$1" ]; do sleep 1; done; }
+faults() { dmesg | grep -a -c -E 'Unable to handle|SError|Internal error|kernel BUG|Kernel panic|soft lockup|hard LOCKUP|Oops|SysMMU.*fault' || true; }
+log "M16_START uptime=$(up) kernel=$(uname -r)"
+wait_up 110
+log "M16_DMESG"
+dmesg | grep -a -iE "nanohub|contexthub|chub|sensorhub|ssp_|sensors_core|sensors:|tc3xxk|grip" | head -60 | sed 's/^/    /' | tee -a "$OUT"
+log "M16_DEV $(ls /dev/ssp_sensorhub /dev/shub_sensorhub /dev/context_hub /dev/batch_io /dev/ssp_data_injection 2>&1 | tr '\n' ' ')"
+log "M16_SYSFS_SENSORS $(ls /sys/class/sensors 2>/dev/null | tr '\n' ' ')"
+log "M16_SYSFS_EVENT $(ls /sys/class/sensor_event 2>/dev/null | tr '\n' ' ')"
+log "M16_SSP_SENSOR $(ls /sys/class/sensors/ssp_sensor 2>/dev/null | tr '\n' ' ')"
+for s in accelerometer_sensor gyro_sensor light_sensor proximity_sensor magnetic_sensor grip_sensor; do
+    if [ -e "/sys/class/sensors/$s/raw_data" ]; then
+        log "M16_RAW $s=$(cat /sys/class/sensors/$s/raw_data 2>/dev/null | head -1)"
+    fi
+done
+for f in mcu_name mcu_rev reset_info; do
+    [ -e "/sys/class/sensors/ssp_sensor/$f" ] && log "M16_MCU $f=$(cat /sys/class/sensors/ssp_sensor/$f 2>/dev/null)"
+done
+wait_up 160
+for s in accelerometer_sensor light_sensor proximity_sensor; do
+    if [ -e "/sys/class/sensors/$s/raw_data" ]; then
+        log "M16_RAW2 $s=$(cat /sys/class/sensors/$s/raw_data 2>/dev/null | head -1)"
+    fi
+done
+log "M16_DMESG_TAIL"
+dmesg | grep -a -iE "nanohub|contexthub|chub|sensorhub|ssp_|sensors" | tail -20 | sed 's/^/    /' | tee -a "$OUT"
+log "faults=$(faults)"
+log "M16_SENSORS_DONE uptime=$(up)"
