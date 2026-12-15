@@ -18,24 +18,27 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-15 13:06 — M15.3 card at SDR104, 44-46 MB/s = stock parity; stock restored)
-- **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything (project rule).
-- **M15.3 microSD kernel parity reached (m15v, `04d0cdfba`):** card enumerates as **UHS-I SDR104 at 1.80 V**, actual clock
-  **103.25 MHz** (bus_hz 206.5 MHz, ciu-div 1), raw 256 MiB reads **46 / 44 MB/s** vs stock's **43-67 MB/s** on the same
-  card. Evidence `reference/m15/m15v-sd.txt`, log `log/2026-12-15-m15.3-microsd-parity.md`.
-  - Clock chain: m15q 10.3 MHz/bus 10.3 (4.8 MB/s) -> m15s 25.8 MHz (12) -> m15t ciu-div 0 broke init -> m15u 34.4 MHz (16)
-    -> **m15v SDR104 103.25 MHz (46/44)**. The key m15v fix: `dw_mmc` defers the probe when `vmmc-supply`/`vqmmc-supply` are
-    in the DT but the S2MPU09 regulators register later (was `-ENODEV`, so the core never claimed vqmmc and could not
-    switch to 1.8 V), plus `sd-uhs-sdr50`/`sd-uhs-sdr104` in the DT.
-- **M15.3 still open:** UT-stack mount + **write** test (m15q proved an ext4 read-only mount only); removal/reinsertion
-  hotplug deferred by the owner.
-- **M15 status:** M15.1 stock audit done; M15.2 Wi-Fi parity done (PS is the latency variable); M15.4 headset + HFP
-  **deferred post-port**; M15.5 torch works, hall disposition (no magnet); M15.6 NFC disposition. Only M15.3's UT test
-  and M15.1 owner checks (one call+SMS, one A2DP tone, UI scroll) remain before M15 can be formally closed.
-- **Phone:** stock `4.14.194` restored **2026-12-15 13:04:38** (fsck clean, calibration matches), at 192.168.180.130
-  (office network this session), battery 54 %.
-- **Next:** UT mount/write test with the card (one boot with the 6.18 image m15v); then M13.6 deep suspend desk work,
-  M16 sensors/GNSS, M17 MFC/camera/Waydroid, M18 close-out.
+## RESUME HERE (2026-12-15 13:28 — M15 CLOSED (with limits/deferred); next: M16 or M13.6 desk work)
+- **M15.3 microSD done (with limits):** kernel parity on `m15v` (`04d0cdfba`) — UHS-I **SDR104 at 1.80 V**, 103.25 MHz,
+  raw 256 MiB reads **46 / 44 MB/s** (stock 43-67 MB/s on the same card); UT layer on `m15w` — udisks2 auto-mounted
+  `/dev/mmcblk0p1` (ext4, BOOT_A) rw at `/run/media/root/BOOT_A`, 16 MiB write **30 MB/s** (`conv=fsync`), file removed,
+  `udisksctl unmount` ok. Limits: removal/reinsertion hotplug deferred by the owner; the collector's write step had an
+  awk field bug (fixed in the live recheck); write baseline on stock was not taken (card protection).
+  Evidence `reference/m15/m15v-sd.txt`, `reference/m15/m15w-sd-ut.txt`, log `log/2026-12-15-m15.3-microsd-parity.md`.
+- **M15 closed:**
+  - M15.1 stock audit done; **owner checks pending**: one call + SMS, one A2DP tone, one UI scroll (also clears M14/M12.9).
+  - M15.2 Wi-Fi parity done (power save is the latency variable; 6.18 12.9 ms vs stock 14.8 ms with PS off; ship PS on;
+    `wlan0` names match, no migration needed).
+  - M15.4 headset + HFP **deferred post-port** (owner: no headset). M15.5 torch works (idle +50 mA -> on -431 mA -> off
+    +62 mA), hall dispositioned (no magnet). M15.6 NFC dispositioned (no hardware path/consumer).
+- **Kernel tree:** `src/m14/gpu-ondemand-kernel`, branch `a50-m15-microsd` @ `04d0cdfba` (microSD + torch + rails). Images:
+  `m144a` (M14 close-out), `m15v`/`m15w` (card parity). Only `src/m10/m144a-out` and the recent `m15*-out` remain; clean
+  the `m15c..m15v-out` dirs when convenient.
+- **Phone:** stock `4.14.194` restored **2026-12-15 13:25:34** (fsck clean, calibration matches), at 192.168.180.130,
+  battery 64 %.
+- **Next:** M13.6 deep suspend desk work (the long pole: stock `enter_sleep` port + PSCI `0x400` + ACPM RTC discriminator),
+  or M16 (sensors/GNSS) when the phone is free; then M17 (MFC/camera/Waydroid) and M18 (S1, full regression, soak,
+  publication).
 
 ## Previous RESUME HERE (2026-12-13 12:53 — m143d CPU DVFS fixed, GPU performance open)
 
