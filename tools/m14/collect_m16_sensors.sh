@@ -29,7 +29,8 @@ for s in accelerometer_sensor light_sensor proximity_sensor; do
         log "M16_RAW2 $s=$(cat /sys/class/sensors/$s/raw_data 2>/dev/null | head -1)"
     fi
 done
+log "M16_IRQ $(grep -i -E 'chub|shub|mailbox' /proc/interrupts | tr -s ' ' | tr '\n' ';')"
 log "M16_DMESG_TAIL"
-dmesg | grep -a -iE "nanohub|contexthub|chub|sensorhub|ssp_|sensors" | tail -20 | sed 's/^/    /' | tee -a "$OUT"
+dmesg | grep -a -iE "nanohub|contexthub|chub|sensorhub|ssp_|sensors|firmware" | tail -40 | sed 's/^/    /' | tee -a "$OUT"
 log "faults=$(faults)"
 log "M16_SENSORS_DONE uptime=$(up)"

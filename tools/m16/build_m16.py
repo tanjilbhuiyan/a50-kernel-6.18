@@ -36,6 +36,14 @@ build_a1.AUDIO = {
     "CONFIG_IIO_BUFFER": "y",
     "CONFIG_IIO_KFIFO_BUF": "y",
 }
+if TAG[3] >= "e":
+    # m16e on: build in the CHUB bootloader + A50 hub OS like stock 4.14 (firmware/Makefile fw-external); the dir is
+    # made by tools/m16/make_firmware.sh and also carries the M14.2 ACPM FVP plugin (one EXTRA_FIRMWARE_DIR).
+    fw = ROOT / "src/m16/firmware"
+    names = ["exynos9610_acpm_fvp.fw", "sensorhub/shub_bl.fw", "sensorhub/shub_exynos9610_a50.fw"]
+    assert all((fw / n).is_file() for n in names), "run tools/m16/make_firmware.sh first"
+    build_a1.AUDIO["CONFIG_EXTRA_FIRMWARE"] = '"%s"' % " ".join(names)
+    build_a1.AUDIO["CONFIG_EXTRA_FIRMWARE_DIR"] = '"%s"' % fw
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
 build_a1.main()
 results = json.loads((ROOT / f"reference/m10-audio/{TAG}-build-results.json").read_text())
