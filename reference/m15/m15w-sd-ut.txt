@@ -1,0 +1,50 @@
+kernel=6.18.33-a50-diag+ uptime=128
+block=present parts=5
+clock:		200000000 Hz
+actual clock:	103249984 Hz
+vdd:		21 (3.3 ~ 3.4 V)
+bus mode:	2 (push-pull)
+chip select:	0 (don't care)
+power mode:	2 (on)
+bus width:	2 (4 bits)
+timing spec:	6 (sd uhs SDR104)
+signal voltage:	1 (1.80 V)
+driver type:	0 (driver type B)
+--- lsblk ---
+NAME         SIZE FSTYPE   LABEL     MOUNTPOINT
+mmcblk0     57.8G                    
+|-mmcblk0p1   64M ext4     BOOT_A    
+|-mmcblk0p2  256M squashfs           
+|-mmcblk0p3   64M ext4     BOOT_B    
+|-mmcblk0p4  256M squashfs           
+`-mmcblk0p5  512M ext4     KURO_DATA 
+--- udisks (UT stack) ---
+Mounted /dev/mmcblk0p1 at /run/media/root/BOOT_A
+udisks_state=    MountPoints:        /run/media/root/BOOT_A 
+/dev/mmcblk0p1 on /run/media/root/BOOT_A type ext4 (rw,nosuid,nodev,relatime,errors=remount-ro,uhelper=udisks2)
+mount=already ext4
+--- write test 64 MiB ---
+dd: failed to open 'ext4/m15w-test.bin': No such file or directory
+--- read back 64 MiB ---
+dd: failed to open 'ext4/m15w-test.bin': No such file or directory
+write_test=cleaned
+umount: ext4: no mount point specified.
+unmount=failed
+--- raw read (256 MiB) ---
+268435456 bytes (268 MB, 256 MiB) copied, 5.89104 s, 46 MB/s
+[   10.882714] mmc_host mmc0: Bus speed (slot 0) = 206499969Hz (slot req 200000000Hz, actual 103249984HZ div = 1)
+[   10.883473] mmc0: new UHS-I speed SDR104 SDXC card at address 59b4
+[   10.884103] mmcblk0: mmc0:59b4 USDU1 57.8 GiB
+[   10.890031]  mmcblk0: p1 p2 p3 p4 p5
+[   40.435308] init: Could not open file '/d/mmc0/mmc0:0001/ext_csd': Failed to open file '/d/mmc0/mmc0:0001/ext_csd': No such file or directory
+[  128.274467] EXT4-fs (mmcblk0p1): mounted filesystem 5b469d63-986c-432f-b666-ab78563bfd71 r/w with ordered data mode. Quota mode: disabled.
+faults=0
+M15W_UT_DONE
+
+--- manual recheck on the same boot (writer fix: the collector's awk took $3 instead of $2) ---
+mnt=/run/media/root/BOOT_A
+/dev/mmcblk0p1   55M   19M   32M  37% /run/media/root/BOOT_A
+--- write 16 MiB ---
+16777216 bytes (17 MB, 16 MiB) copied, 0.563175 s, 30 MB/s
+--- udisks unmount ---
+Unmounted /dev/mmcblk0p1.
