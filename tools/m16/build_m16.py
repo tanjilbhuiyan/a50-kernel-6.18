@@ -44,7 +44,12 @@ if TAG[3] >= "e":
     assert all((fw / n).is_file() for n in names), "run tools/m16/make_firmware.sh first"
     build_a1.AUDIO["CONFIG_EXTRA_FIRMWARE"] = '"%s"' % " ".join(names)
     build_a1.AUDIO["CONFIG_EXTRA_FIRMWARE_DIR"] = '"%s"' % fw
-if TAG[3] >= "h":
+if TAG[3] >= "i":
+    # m16i on: the stock per-chip factory ops (raw_data, calibration); exynos9610-a50_core_defconfig values.
+    for chip in ("ACCELOMETER_ICM42605M", "GYROSCOPE_ICM42605M", "MAGNETIC_AK09918C", "PROXIMITY_STK3X3X",
+                 "LIGHT_TCS3701"):
+        build_a1.AUDIO["CONFIG_SENSORS_SSP_" + chip] = "y"
+if TAG[3] == "h" or TAG[3] >= "j":
     build_a1.AUDIO["CONFIG_I2C_ALGOBIT"] = "y"  # selected by I2C_GPIO
     build_a1.AUDIO["CONFIG_I2C_GPIO"] = "y"  # m16h on: grip sensor (tc3xxk) on its bit-banged bus, as stock i2c@20
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"

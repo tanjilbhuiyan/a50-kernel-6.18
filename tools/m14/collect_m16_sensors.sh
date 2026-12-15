@@ -17,7 +17,7 @@ log "M16_SYSFS_EVENT $(ls /sys/class/sensor_event 2>/dev/null | tr '\n' ' ')"
 log "M16_SSP_SENSOR $(ls /sys/class/sensors/ssp_sensor 2>/dev/null | tr '\n' ' ')"
 for s in accelerometer_sensor gyro_sensor light_sensor proximity_sensor magnetic_sensor grip_sensor; do
     if [ -e "/sys/class/sensors/$s/raw_data" ]; then
-        log "M16_RAW $s=$(cat /sys/class/sensors/$s/raw_data 2>/dev/null | head -1)"
+        log "M16_RAW $s=$(cat /sys/class/sensors/$s/raw_data 2>&1 | head -1)"
     fi
 done
 for f in mcu_name mcu_rev reset_info; do
@@ -26,9 +26,10 @@ done
 wait_up 160
 for s in accelerometer_sensor light_sensor proximity_sensor; do
     if [ -e "/sys/class/sensors/$s/raw_data" ]; then
-        log "M16_RAW2 $s=$(cat /sys/class/sensors/$s/raw_data 2>/dev/null | head -1)"
+        log "M16_RAW2 $s=$(cat /sys/class/sensors/$s/raw_data 2>&1 | head -1)"
     fi
 done
+log "M16_IRQ_A $(grep 11920000.mailbox /proc/interrupts | tr -s ' ')"; sleep 10; log "M16_IRQ_B $(grep 11920000.mailbox /proc/interrupts | tr -s ' ')"
 log "M16_IRQ $(grep -i -E 'chub|shub|mailbox' /proc/interrupts | tr -s ' ' | tr '\n' ';')"
 log "M16_GPIO_LDO $(grep -A1 -i 'gpm21:' /sys/kernel/debug/gpio 2>&1 | tr -s ' ' | tr '\n' ';')"
 log "M16_HAL $(pgrep -fa 'sensors@2.0-service.multihal' | head -1)"
