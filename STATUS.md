@@ -18,7 +18,30 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-15 16:31 — M16.2 sensor hub ported; driver probes, data blocked on poweron/firmware)
+## RESUME HERE (2026-12-15 19:40 — M16.2: CHUB runs, accelerometer data flows; magnetometer + proximity not seen by the hub)
+
+- **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
+- **Phone:** stock 4.14.194 at `192.168.180.130` (ssh `HostKeyAlias=192.168.0.171`), restored 19:33 after m16j;
+  pre-flight (DTB/DTBO/BOOT hashes), userdata fsck clean and calibration match passed (19:34:27,
+  `src/m13/chain-stock-20261215-193300/`).
+- **Branch `a50-m16-sensors` @ `f542675c0`** (kernel worktree `src/m14/gpu-ondemand-kernel`). Fixed this session:
+  firmware built in (`tools/m16/make_firmware.sh`, `CONFIG_EXTRA_FIRMWARE`), SRAM copy `memcpy_toio`, 9610 paths +
+  DLL_APM + `EXYNOS_SHUB` u64 (`7608d2480`), sensor LDO `gpm21-0` (`1946595b2`), stock chip options
+  (`35880f71b`, `9c74c5ba0`), grip node (`a4a436673`, inert while `I2C_GPIO` off), CMGP USI v2 modes (`f542675c0`).
+- **Works on 6.18 (m16i/m16j):** CHUB BL+OS download, hub alive (`mcu_rev` = stock), ssp init, multihal + sensorfwd
+  run, accelerometer enabled by userspace, `raw_data` `92,-226,4019` (stock `56,-241,4028`), light `0,...` (= stock),
+  17 IIO devices (stock 24), 0 faults.
+- **Open:** hub scan bitmap `0x7c824f0032`; `sensor_spec` on 6.18 lists ICM42605M + TCS3701 only, stock also lists
+  **AK09918C** (magnetometer) and **STK3031** (proximity) -> proximity/magnetic `raw_data` -EINVAL. Not the CMGP USI
+  mode (m16j set all five as stock, no change); not `sensor3p3-ldo-en` (absent on stock too). Next: find, offline,
+  what the hub firmware needs for those two chips (their bus/pins in the CMGP pinctrl, CMGP I2C clocks, interrupt
+  pins) from the stock DT/overlay and a stock read of the CMGP GPIO registers, before another boot.
+- **m16j side issue:** 6.18 wrote its 900 s timed dump (alive at 906 s) but never reached Download mode; owner
+  recovered by hand. Watch for it on the next run; if it repeats, look at the post-dump crash path.
+- Then: grip (m16k = USI + `I2C_GPIO`), owner checks (rotation, light, proximity in a call), screen-off power vs stock,
+  close-out (ticket, parity G9). M16.3 GNSS not started.
+
+## Previous RESUME HERE (2026-12-15 16:31 — M16.2 sensor hub ported; driver probes, data blocked on poweron/firmware)
 
 - **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
 - **M16.2 in progress** (branch `a50-m16-sensors` @ `e6fad68fe`, images m16a..m16d, log
