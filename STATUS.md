@@ -18,40 +18,25 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-17 14:01 — M16.2: SHUB bus clock fixed + reset path tested; mag/prox still missing)
+## RESUME HERE (2026-12-17 14:43 — M16.2: mag/prox still missing; 4 hypotheses tested/refuted today)
 
 - **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
-- **Phone:** stock 4.14.194 at `192.168.181.198` (office Wi-Fi; ssh `HostKeyAlias=192.168.0.171`), restored 2026-12-17
-  13:58:36 (pre-flight, fsck clean, calibration match).
-- **Branch `a50-m16-sensors` @ `4c1a7f7c5`**.
-- **m16k (fixed one real bug):** the hub firmware reads the SHUB bus clock from the boot args and derives its bus timing
-  from it; stock passes `UMUX_CLKCMU_SHUB_BUS` = DLL_APM (N_DCO 0xC65 -> 208011264 Hz) / 2 = 104005632 Hz, 6.18 passed the
-  APM AXI gate (199875000 Hz). Fixed via a `shub_bus_clk` fixed clock as `chub_bus` (APM gate kept as `chub_axi`).
-  Boot confirms `... with sensorhub/shub_exynos9610_a50.fw FW and 104005632 clk is done`; accel works, 0 faults.
-  **Mag/prox unchanged.**
-- **m16l (reset-path test, same m16k kernel):** wrote `1` to `/sys/devices/platform/11980000.contexthub/reset` ->
-  `contexthub_reset(force_load=1, dump=1)` -> full block_reset sequence (`tzpc setted`, pmucal assert/release_config,
-  BAAW re-config, BL+OS reload, `pmucal_shub_reset_release`, alive, `ssp_platform_start_refrsh_task`/ssp re-init, accel
-  data continues). **Connect bitmap still `0x7c824f0032`** (bits 2 mag + 8 prox clear; accel 1, gyro 4, light 5 set) and
-  mag/prox `raw_data` still -EINVAL. Rules out the reset/TZPC/BAAW/poweron path.
-- **Ruled out so far for AK09918C (mag) + STK3031 (prox):** chub bus clock rate (m16k), CMGP USI modes (m16j),
-  TZPC/BAAW/reset path (m16l), kernel config (identical to stock defconfig for SENSORS_SSP*), DT ssp-* properties,
-  sensor LDO GPIO (gpm21-0 out hi, = stock). CMGP I2C pins on the A50 are NC/unused for the hub (gpm0/1 NC, gpm6/7 NC,
-  gpm12/13 NC/MST; gpm2/3 amp, gpm8/9 NFC), so the chips sit behind the SHUB (gph0-0..3) or CMGP I2C through BAAW.
-  Hub firmware identical to stock; `/sys/kernel/debug/nanohub/fw` empty on both stock and 6.18.
-- **Next hypotheses (offline analysis ready):**
-  1. Vendor cal framework sets HWACG auto-clock-gating enable bits that the 6.18 clock driver does not model:
-     `ra_set_enable` for `MUX_CLKCMU_SHUB_BUS_USER` (CMU_APM PLL_CON2 0x108, ENABLE_AUTOMATIC_CLKGATING) when the chub
-     enables `chub_bus`, and for `DIV_CLK_CMGP_I2C` (CMU_CMGP 0x1800) when enabling `CMGP_I2C`; plus
-     `cal_clk_setrate(MUX_CLK_CMGP_I2C, 24576000)` and `cal_clk_setrate(MUX_CLK_CMGP_USI01, 24576000)` in the vendor
-     clk driver init (our DT/cmgp I2C rate not set to 24.576 MHz; only channel-00 ipclk gate enabled).
-  2. SHUB QCH registers (0x11003018 CM4, 0x301c GPIO, 0x3020 I2C_SHUB00, 0x3050 USI_SHUB00) init values vs stock.
-  3. Firmware disassembly: wrapped the fw into an ELF and disassembled (Cortex-M4 Thumb, vector SP=0x32008,
-     reset=0x28079); `i2cDrvMaster` strings/code around 0x11500; literals 0x11000000 @0xda4d, 0x10fa5000 @0x9632.
-- **Also to fix:** grip `tc3xxk_probe` fails with `Failed to get i2c pinctrl state -19` (needs the i2c-gpio pinctrl state
-  for the grip node).
-- Then: owner checks (rotation, light, proximity in a call — stock UT sensorfwd has no proximityadaptor either),
-  screen-off power vs stock, close-out (ticket, parity G9). M16.3 GNSS not started.
+- **Phone:** stock 4.14.194 at `192.168.181.198` (office Wi-Fi; ssh `HostKeyAlias=192.168.0.171`), restored 14:35:54
+  (pre-flight, fsck clean, calibration match), then a plain stock reboot at 14:39:35 (trying to read the stock [SSP]
+  log) — up and reachable, stock.
+- **Branch `a50-m16-sensors` @ `28aad5a0a`**.
+- **Tested and refuted for AK09918C (mag) + STK3031 (prox):** chub bus rate fixed to 104005632 Hz (m16k); full reset path
+  with TZPC/BAAW/reload (m16l); SHUB bus user mux 0x11000100 = CLKCMU_SHUB_BUS (m16m, `28aad5a0a`); regulator states are
+  at parity with stock (same rails disabled/enabled); CMGP USI modes (m16j); kernel SENSORS_SSP* config, DT ssp-*
+  properties (stock DTBO fragment@47 == our DT), sensor LDO GPIO (gpm21-0 out hi). In all tests accel/gyro/light work,
+  connect bitmap is `0x7c824f0032` (bits 1/4/5 set; 2 mag + 8 prox clear), 0 faults.
+- **Next ideas:** (1) disassemble the hub firmware further to find the I2C bus base/address/GPIO of the AK09918C and
+  STK3031 drivers (`i2cDrvMaster` code near 0x11500; descriptor names at 0x1f309 / 0x19c41; wrapped as ELF
+  /tmp/fw2.o -> /tmp/fw2.dis); (2) compare the SHUB QCH register initial values (0x11003018 CM4, 0x301c GPIO, 0x3020
+  I2C_SHUB00, 0x3050 USI_SHUB00) and the SHUB CMU dividers (0x11001000/0x11001800/0x1100201c/0x11002044) against the
+  vendor cal framework; (3) fix the grip `tc3xxk` i2c pinctrl (-19).
+- **Remaining M16.2 after mag/prox:** grip, owner checks (rotation, light, proximity in a call — stock UT sensorfwd has
+  no proximityadaptor either), screen-off power, close-out (ticket, parity G9). M16.3 GNSS not started.
 
 ## Previous RESUME HERE (2026-12-15 16:31 — M16.2 sensor hub ported; driver probes, data blocked on poweron/firmware)
 
