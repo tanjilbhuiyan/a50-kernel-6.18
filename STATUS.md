@@ -18,28 +18,35 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-15 19:40 — M16.2: CHUB runs, accelerometer data flows; magnetometer + proximity not seen by the hub)
+## RESUME HERE (2026-12-17 13:27 — M16.2: SHUB bus clock fixed to stock's 104005632 Hz; magnetometer + proximity still not seen by the hub)
 
 - **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
-- **Phone:** stock 4.14.194 at `192.168.180.130` (ssh `HostKeyAlias=192.168.0.171`), restored 19:33 after m16j;
-  pre-flight (DTB/DTBO/BOOT hashes), userdata fsck clean and calibration match passed (19:34:27,
-  `src/m13/chain-stock-20261215-193300/`).
-- **Branch `a50-m16-sensors` @ `f542675c0`** (kernel worktree `src/m14/gpu-ondemand-kernel`). Fixed this session:
-  firmware built in (`tools/m16/make_firmware.sh`, `CONFIG_EXTRA_FIRMWARE`), SRAM copy `memcpy_toio`, 9610 paths +
-  DLL_APM + `EXYNOS_SHUB` u64 (`7608d2480`), sensor LDO `gpm21-0` (`1946595b2`), stock chip options
-  (`35880f71b`, `9c74c5ba0`), grip node (`a4a436673`, inert while `I2C_GPIO` off), CMGP USI v2 modes (`f542675c0`).
-- **Works on 6.18 (m16i/m16j):** CHUB BL+OS download, hub alive (`mcu_rev` = stock), ssp init, multihal + sensorfwd
-  run, accelerometer enabled by userspace, `raw_data` `92,-226,4019` (stock `56,-241,4028`), light `0,...` (= stock),
-  17 IIO devices (stock 24), 0 faults.
-- **Open:** hub scan bitmap `0x7c824f0032`; `sensor_spec` on 6.18 lists ICM42605M + TCS3701 only, stock also lists
-  **AK09918C** (magnetometer) and **STK3031** (proximity) -> proximity/magnetic `raw_data` -EINVAL. Not the CMGP USI
-  mode (m16j set all five as stock, no change); not `sensor3p3-ldo-en` (absent on stock too). Next: find, offline,
-  what the hub firmware needs for those two chips (their bus/pins in the CMGP pinctrl, CMGP I2C clocks, interrupt
-  pins) from the stock DT/overlay and a stock read of the CMGP GPIO registers, before another boot.
-- **m16j side issue:** 6.18 wrote its 900 s timed dump (alive at 906 s) but never reached Download mode; owner
-  recovered by hand. Watch for it on the next run; if it repeats, look at the post-dump crash path.
-- Then: grip (m16k = USI + `I2C_GPIO`), owner checks (rotation, light, proximity in a call), screen-off power vs stock,
-  close-out (ticket, parity G9). M16.3 GNSS not started.
+- **Phone:** stock 4.14.194 at `192.168.181.198` (office Wi-Fi; ssh `HostKeyAlias=192.168.0.171`), restored 2026-12-17
+  13:21:32 (pre-flight, fsck clean, calibration match). Battery 100 %.
+- **Branch `a50-m16-sensors` @ `4c1a7f7c5`** (kernel worktree `src/m14/gpu-ondemand-kernel`).
+- **m16k (2026-12-17):** DT fix — the CHUB driver stores `clk_get_rate(chub_bus)` in the hub boot args and the firmware
+  derives its bus timing from it (`OS_InitHW`: "SHUB BUS CLOCK is %d Hz"). Stock passes `UMUX_CLKCMU_SHUB_BUS` =
+  DLL_APM (N_DCO 0xC65 -> 208011264 Hz) / 2 = **104005632 Hz**; 6.18 passed the APM AXI gate at 199875000 Hz.
+  `shub_bus_clk` fixed-clock (104005632 Hz) is now `chub_bus`, the APM gate stays as `chub_axi`.
+  Boot: `contexthub_ipc_probe ... 104005632 clk is done`, hub alive, accel `254,299,3956` -> `260,304,4006`, light
+  `0,...`, 0 faults. **No change for magnetometer/proximity**: `sensor_spec` still ICM42605M + TCS3701 only, their
+  `raw_data` -EINVAL, dmesg `[SSP] set_pdc_matrix - Skip ... magnetic sensor is not connected(0x7c824f0032)`
+  (connect bitmap bits 2 = mag and 8 = proximity are clear). Evidence `reference/m16/m16k-sensors.txt`.
+- **m16k also enabled the grip sensor** (i2c-gpio, `CONFIG_I2C_GPIO`): `tc3xxk_probe` fails with
+  `tc3xxk_pinctrl_init: Failed to get i2c pinctrl state` -> `Failed to init pinctrl: -19` (needs the grip's i2c-gpio
+  pinctrl state; separate item).
+- **What is known about the missing two chips:** the A50's CMGP I2C pins for the hub are NC (gpm0/1, gpm6/7, gpm12/13;
+  gpm2/3 = amp, gpm8/9 = NFC), so AK09918C (mag) and STK3031 (prox) sit on the SHUB's own USI/I2C (0x110C0000 /
+  0x110D0000, pins gph0-0..3, bootloader-configured). The SHUB CMU (0x11000000: mux 0x1000/0x1004, div 0x1800/0x1804,
+  gates 0x201c, 0x2020, 0x2040, 0x2044) is not modelled by the 6.18 clock driver at all (vendor: `exynos9610_shub_hwacg_vclks`);
+  the kernel does not touch it (same as stock). The hub's own log (`/sys/kernel/debug/nanohub/fw`) is empty on both stock
+  and 6.18; stock's dmesg has no `[SSP]` lines (log filtered), so the stock bitmap value could not be compared.
+- **Next (offline first):** reverse the hub firmware around the AK09918C / STK3031 drivers (the `.fw` binary: chip
+  names at 0x1f309 / 0x19c41, `i2cDrvMaster` code) to find their I2C bus base, 7-bit address and any enable/interrupt
+  GPIO, then compare with the 6.18 DT/pinctrl state; alternatively dump the SHUB CMU / pinctrl gph0 registers on 6.18
+  and compare against the bootloader defaults; also fix the grip node pinctrl (-19).
+- Then: owners checks (rotation, light, proximity in a call - note stock UT sensorfwd has no proximityadaptor either),
+  screen-off power vs stock, close-out (ticket, parity G9). M16.3 GNSS not started.
 
 ## Previous RESUME HERE (2026-12-15 16:31 — M16.2 sensor hub ported; driver probes, data blocked on poweron/firmware)
 
