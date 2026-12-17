@@ -18,7 +18,25 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-17 14:43 — M16.2: mag/prox still missing; 4 hypotheses tested/refuted today)
+## RESUME HERE (2026-12-17 16:15 — M16.2: all four hub sensors detected on 6.18 (m16o); m16p built)
+
+- **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
+- **Phone:** stock 4.14 at `192.168.181.198`, restored 16:04:28 after m16o; pre-flight, fsck clean, calibration match.
+- **Branch `a50-m16-sensors` @ `57f0eb9c8`.** Evidence channel: the CHUB firmware log (`flush_log` -> debugfs
+  `nanohub/fw`, collector `M16_HUBLOG`; stock reference `reference/m16/stock-chub-fw-log.txt`).
+- **Cause of the missing magnetometer/proximity** (two stock side effects): gpm8/gpm9 (hub's USI_CMGP02 I2C) muxed by
+  stock's AP NFC I2C node -> now the contexthub's own pinctrl (`fad1303c5`, m16n); CMGP I2C/USI01 muxes on the RCO
+  by stock `exynos9610_vclk_init` -> `assigned-clock-parents` with new `CLK_OSCCLK_RCO_CMGP` (`9f3046791`, m16o).
+- **m16o:** hub lists ICM42605M, AK09918C, TCS3701, STK3031 (= stock); prox 320/318 (stock 293); mag `-1,-1,-1`
+  (= stock); accel live; light 0s (= stock); hub log clean; 22 IIO devices (stock 24: + CMGP ADC, + pocket_mode_sensor);
+  TFA amp active; 0 faults.
+- **m16p built, untested** (`57f0eb9c8`): stock sensor type numbering (`SSP_SENSOR_TYPES_A11`, stock Mint kernel had
+  MINT_PLATFORM_VERSION <= 11) -> expect `pocket_mode_sensor`, 23 IIO. Boot `0f4dfeef…`, DT same as m16o.
+- **Remaining M16.2:** run m16p; grip (tc3xxk pinctrl -19, Codex note); owner checks (rotation, light, proximity in a
+  call; stock sensorfwd has no proximity adaptor either); screen-off power vs stock; close-out (ticket, parity G9).
+  Out of M16.2: CMGP ADC (`11c30000.adc`, `EXYNOS_ADC` off). M16.3 GNSS not started.
+
+## Previous RESUME HERE (2026-12-17 14:43 — M16.2: mag/prox still missing; 4 hypotheses tested/refuted today)
 
 - **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
 - **Phone:** stock 4.14.194 at `192.168.181.198` (office Wi-Fi; ssh `HostKeyAlias=192.168.0.171`), restored 14:35:54
