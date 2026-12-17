@@ -53,6 +53,7 @@ dmesg | grep -a -iE "nanohub|contexthub|chub|sensorhub|ssp_|sensors|firmware" | 
 log "faults=$(faults)"
 # CHUB firmware's own log (SRAM ring -> flush_log -> debugfs), as read on stock: reference/m16/stock-chub-fw-log.txt
 mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
+log "M16_GPM89 $(grep -E 'gpm(8|9)-0' /sys/kernel/debug/pinctrl/11c20000.pinctrl-samsung-pinctrl/pinmux-pins 2>&1 | tr -s ' ' | tr '\n' '|')"
 echo 1 > /sys/devices/platform/11980000.contexthub/flush_log 2>/dev/null; log "M16_HUBLOG_FLUSH rc=$?"
 timeout 4 cat /sys/kernel/debug/nanohub/fw 2>&1 | tr -c '[:print:]\n' '.' | sed 's/^/M16_HUBLOG /' | tee -a "$OUT"
 log "M16_HUBLOG_END"
