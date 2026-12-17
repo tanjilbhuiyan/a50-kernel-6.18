@@ -1,0 +1,71 @@
+M16L_START uptime=128 kernel=6.18.33-a50-diag+
+M16L_BEFORE_RAW accelerometer_sensor=452,476,3946 light_sensor=0,0,0,0,0,0 proximity_sensor=cat: /sys/class/sensors/proximity_sensor/raw_data: Invalid argument magnetic_sensor=cat: /sys/class/sensors/magnetic_sensor/raw_data: Invalid argument 
+M16L_BEFORE_SPEC ICM42605M ICM42605M Aff&? TCS3701 `jG ICM42605M Aff&? Aff&?"TCS3701 `jG @?# ?ff&?$ #>%TCS3701 `jG @?& Aff&? 
+M16L_BEFORE_SSP
+    [   30.514274] [SSP] Set accel cal data 0, 0, 0
+    [   30.514304] [SSP]: set_light_coef - -947 -425 -1777 1754 3588 1112 1370
+    [   30.514333] [SSP]        enable_sensor( 290): commnd error -19
+    [   30.514338] [SSP] set_pdc_matrix - Skip this function!!!, magnetic sensor is not connected(0x7c824f0032)
+    [   30.514346] [SSP]: mag_open_calibration - Can't open calibration file -2
+    [   30.514350] [SSP]: set_mag_cal - Skip this function!!!, mag sensor is not connected(0x7c824f0032)
+M16L_BEFORE_ALIVE chub alive
+M16L_RESET_NOW (write 1 > /sys/devices/platform/11980000.contexthub/reset)
+M16L_RESET_RC=0 uptime=130
+M16L_AFTER_RAW accelerometer_sensor=455,470,3966 light_sensor=0,0,0,0,0,0 proximity_sensor=cat: /sys/class/sensors/proximity_sensor/raw_data: Invalid argument magnetic_sensor=cat: /sys/class/sensors/magnetic_sensor/raw_data: Invalid argument 
+M16L_AFTER_SPEC ICM42605M ICM42605M Aff&? TCS3701 `jG ICM42605M Aff&? Aff&?"TCS3701 `jG @?# ?ff&?$ #>%TCS3701 `jG @?& Aff&? ICM42605M ICM42605M Aff&? TCS3701 `jG ICM42605M Aff&? Aff&?"TCS3701 `jG @?# ?ff&?$ #>%TCS3701 `jG @?& Aff&? 
+M16L_AFTER_SSP
+    [   30.514274] [SSP] Set accel cal data 0, 0, 0
+    [   30.514304] [SSP]: set_light_coef - -947 -425 -1777 1754 3588 1112 1370
+    [   30.514333] [SSP]        enable_sensor( 290): commnd error -19
+    [   30.514338] [SSP] set_pdc_matrix - Skip this function!!!, magnetic sensor is not connected(0x7c824f0032)
+    [   30.514346] [SSP]: mag_open_calibration - Can't open calibration file -2
+    [   30.514350] [SSP]: set_mag_cal - Skip this function!!!, mag sensor is not connected(0x7c824f0032)
+    [  130.960351] [SSP] Set accel cal data 0, 0, 0
+    [  130.960374] [SSP]: set_light_coef - -947 -425 -1777 1754 3588 1112 1370
+    [  130.960401] [SSP] set_pdc_matrix - Skip this function!!!, magnetic sensor is not connected(0x7c824f0032)
+    [  130.960408] [SSP]: mag_open_calibration - Can't open calibration file -2
+    [  130.960413] [SSP]: set_mag_cal - Skip this function!!!, mag sensor is not connected(0x7c824f0032)
+M16L_RESET_DMESG
+    [   29.991867] nanohub-ipc 11980000.contexthub: contexthub_download_image: bl:1, bin(size:1008) on ffff800082bc0000
+    [   29.992045] chub_dbg_init: 11980000.contexthub: 11980000.contexthub
+    [   29.992083] nanohub-ipc 11980000.contexthub: contexthub_download_image: enter for bl:0
+    [   29.994354] nanohub-ipc 11980000.contexthub: contexthub_hw_reset. status:0
+    [   30.262282] nanohub-ipc 11980000.contexthub: chub isn't alive, should be reset. status:1
+    [   30.474101] nanohub-ipc 11980000.contexthub: chub is alive
+    [   30.474117] nanohub-ipc 11980000.contexthub: contexthub_hw_reset done. contexthub status is 2
+    [   31.183208] systemd[1]: apt-daily.timer - Daily apt download activities was skipped because of an unmet condition check (ConditionPathIsReadWrite=/).
+    [   33.167524] pmucal: cp_init done
+    [   33.250967] wlbt: [MX_FILE]: mx140_file_download_fw: try 0 
+    [   33.250971] wlbt: [MX_FILE]: __mx140_file_download_fw: firmware_variant=mx140 ()
+    [   33.250975] wlbt: [MX_FILE]: __mx140_file_download_fw: Load WLBT fw mx140.bin in shared address 0000000097989cb1
+    [   33.288365] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_irq_reg_reset_request_handler: Registering mif reset_request int handler panicmon_isr+0x0/0x28 in 0000000013746049 0000000068c6da52
+    [   33.288402] scsc_wlbt 119c0000.wlbt: wlbt: [PLAT_MIF]: platform_mif_hold_reset: reset 0
+    [   33.919033] mif: ss310ap_on: change_mr_reset -> 0
+    [   33.919553] mif: cbd: start_shannon310_boot: BOOT START : reset ipcmap, set magic code
+    [   33.920021] mif: shmem_start_download: shmem: magic == 0x424F4F54
+    [   33.927833] pmucal: cp_disable_dump_pc_no_pg done
+    [   34.202721] init: starting service 'exec 16 (/system/bin/bootstat --record_boot_complete --record_boot_reason --record_time_since_factory_reset -l)'...
+    [   34.211076] init: createProcessGroup(1000, 357) failed for service 'exec 16 (/system/bin/bootstat --record_boot_complete --record_boot_reason --record_time_since_factory_reset -l)': Read-only file system
+    [   34.239607] init: Service 'exec 16 (/system/bin/bootstat --record_boot_complete --record_boot_reason --record_time_since_factory_reset -l)' (pid 357) exited with status 0 oneshot service took 0.028000 seconds in background
+    [   34.239669] init: Sending signal 9 to service 'exec 16 (/system/bin/bootstat --record_boot_complete --record_boot_reason --record_time_since_factory_reset -l)' (pid 357) process group...
+    [   54.947768] com.lomiri.applications.Downloader[3454]: Logging dir is "/var/log/lomiri-download-manager"
+    [   54.948334] com.lomiri.applications.Downloader[3454]: Logging dir is "/var/log/lomiri-download-manager"
+    [  130.420303] nanohub-ipc 11980000.contexthub: chub is alive
+    [  130.453958] nanohub-ipc 11980000.contexthub: contexthub_reset: force:1, status:2, in-reset:0, dump:1, user:0
+    [  130.454031] nanohub-ipc 11980000.contexthub: chub_dbg_dump_hw: reason:0
+    [  130.462579] nanohub-ipc 11980000.contexthub: chub_dbg_dump_status: err(0:none) 1 times
+    [  130.462649] nanohub-ipc 11980000.contexthub: contexthub_reset: start reset status:2
+    [  130.462654] nanohub-ipc 11980000.contexthub: contexthub_reset: enter shutdown
+    [  130.462890] nanohub-ipc 11980000.contexthub: contexthub_ipc_write_event: tzpc setted
+    [  130.462897] nanohub-ipc 11980000.contexthub: contexthub_reset: out shutdown
+    [  130.462902] nanohub-ipc 11980000.contexthub: contexthub_download_image: enter for bl:1
+    [  130.462953] nanohub-ipc 11980000.contexthub: contexthub_download_image: bl:1, bin(size:1008) on ffff800082bc0000
+    [  130.462962] nanohub-ipc 11980000.contexthub: contexthub_download_image: enter for bl:0
+    [  130.469566] nanohub-ipc 11980000.contexthub: contexthub_hw_reset. status:3
+    [  130.733814] nanohub-ipc 11980000.contexthub: chub isn't alive, should be reset. status:3
+    [  130.959512] nanohub-ipc 11980000.contexthub: chub is alive
+    [  130.959541] nanohub-ipc 11980000.contexthub: contexthub_hw_reset done. contexthub status is 2
+    [  130.959561] nanohub-ipc 11980000.contexthub: contexthub_reset: chub reseted! (cnt:0)
+M16L_AFTER2_RAW accelerometer_sensor=452,469,3952 light_sensor=0,0,0,0,0,0 proximity_sensor=cat: /sys/class/sensors/proximity_sensor/raw_data: Invalid argument magnetic_sensor=cat: /sys/class/sensors/magnetic_sensor/raw_data: Invalid argument 
+faults=0
+M16L_DONE uptime=156
