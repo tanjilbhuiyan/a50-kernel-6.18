@@ -51,4 +51,9 @@ log "M16_SPECFULL $(tr -c '[:print:]' ' ' < /sys/class/sensors/ssp_sensor/sensor
 log "M16_DMESG_TAIL"
 dmesg | grep -a -iE "nanohub|contexthub|chub|sensorhub|ssp_|sensors|firmware" | tail -40 | sed 's/^/    /' | tee -a "$OUT"
 log "faults=$(faults)"
+# CHUB firmware's own log (SRAM ring -> flush_log -> debugfs), as read on stock: reference/m16/stock-chub-fw-log.txt
+mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
+echo 1 > /sys/devices/platform/11980000.contexthub/flush_log 2>/dev/null; log "M16_HUBLOG_FLUSH rc=$?"
+timeout 4 cat /sys/kernel/debug/nanohub/fw 2>&1 | tr -c '[:print:]\n' '.' | sed 's/^/M16_HUBLOG /' | tee -a "$OUT"
+log "M16_HUBLOG_END"
 log "M16_SENSORS_DONE uptime=$(up)"

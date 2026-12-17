@@ -1,0 +1,29 @@
+# Stock 4.14 CHUB firmware log (SRAM ring -> flush_log -> /sys/kernel/debug/nanohub/fw)
+# read 2026-12-17 14:51:32 on stock 4.14.194, booted 14:39:35, uptime ~11 min; command: echo 1 > /sys/devices/platform/11980000.contexthub/flush_log; timeout 4 cat /sys/kernel/debug/nanohub/fw
+0
+[I]nanohub-ipc: contexthub map information(v181024)
+ bl(0 4096)
+ os(1000 164864)
+ ipc(29400 27648)
+ ram(30000 65536)
+ shared(3f000 4096)
+ dump(0 262144)
+[I]nanohub-ipc: ipc_map information
+ ipc(29400 27648)
+ data_c2a(29400 12432)
+ data_a2c(2c490 12432)
+ evt_c2a(2f520 380)
+ evt_a2c(2f69c 380)
+ log(2f838 1896)
+ persistbuf(2ffa0 96)
+[I]nanohub-ipc: ipc_map data_ch:size:769 on 16 channel. evt_ch:30
+[I]shmipc_init:CHUB_SHMIPC_RX_HEAD(0x3fff4) = 0x0
+[I]shmipc_init:CHUB_SHMIPC_RX_TAIL(0x3fff0) = 0x0
+[I]shmipc_init:CHUB_SHMIPC_TX_HEAD(0x3ffec) = 0x0
+[I]shmipc_init:CHUB_SHMIPC_TX_TAIL(0x3ffe8) = 0x0
+[I]shmipc_init:CHUB_SHMIPC_TX_IPC_MSG(0x3fff8) = 0x1
+[I]shmipc_init:CHUB_SHMIPC_RX_IPC_MSG(0x3fffc) = 0x1
+[I]rtcInit...
+System boot done !!!
+OS_InitHW: SHUB BUS CLOCK is 104005500 Hz
+== chub ver: 21030800 ==
