@@ -60,6 +60,8 @@ log "M16_GRIPDMESG $(dmesg | grep -aE 'tc3xxk|i2c-grip' | tail -8 | tr -s ' ' | 
 for f in name vendor grip_firm_version_panel grip_firm_version_phone grip_md_version_panel grip_raw grip_baseline grip_threshold grip_sar_enable; do
 	log "M16_GRIP $f=$(timeout 3 cat /sys/class/sensors/grip_sensor/$f 2>&1)"
 done
+log "M16_SPECSHA size=$(wc -c < /sys/class/sensors/ssp_sensor/sensor_spec) sha256=$(sha256sum /sys/class/sensors/ssp_sensor/sensor_spec | cut -d' ' -f1)"
+log "M16_HALLIST $(timeout 15 lxc-attach -n android -- /system/bin/logcat -d -b all 2>/dev/null | grep -a 'SensorsHub' | grep -aE 'SensorList|name ' | tr -s ' ' | cut -d' ' -f6- | tr '\n' '|')"
 echo 1 > /sys/devices/platform/11980000.contexthub/flush_log 2>/dev/null; log "M16_HUBLOG_FLUSH rc=$?"
 timeout 4 cat /sys/kernel/debug/nanohub/fw 2>&1 | tr -c '[:print:]\n' '.' | sed 's/^/M16_HUBLOG /' | tee -a "$OUT"
 log "M16_HUBLOG_END"
