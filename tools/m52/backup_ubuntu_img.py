@@ -7,8 +7,12 @@ Downloads http://192.168.2.15:5000/ubuntu.img (busybox httpd on the phone,
 serving a read-only mount), checks the size, compares sha256 with the phone's own sha256sum over
 telnet, and then asks the phone to panic (sysrq c) so the diagnostic dump and
 the usual rollback run without waiting for the timer.
+
+Review M5-R1: the download goes to a private OUT_FILE.partial-<pid> next to OUT_FILE. OUT_FILE (possibly an
+earlier good backup) is replaced only after the byte count and both hashes match; on any failure it is untouched.
 """
 import hashlib
+import os
 import select
 import socket
 import sys
@@ -16,6 +20,7 @@ import time
 import urllib.request
 
 out = sys.argv[1]
+part = f"{out}.partial-{os.getpid()}"
 wait = int(sys.argv[2]) if len(sys.argv) > 2 else 420
 HOST, EXPECT = "192.168.2.15", 6442450944
 
@@ -33,7 +38,7 @@ def connect(port, deadline):
 connect(5000, time.time() + wait).close()
 print(f"{time.strftime('%T')} downloading", flush=True)
 h, n, t0 = hashlib.sha256(), 0, time.time()
-with urllib.request.urlopen(f"http://{HOST}:5000/ubuntu.img", timeout=60) as r, open(out, "wb") as f:
+with urllib.request.urlopen(f"http://{HOST}:5000/ubuntu.img", timeout=60) as r, open(part, "xb") as f:
     print(f"Content-Length: {r.headers.get('Content-Length')}", flush=True)
     while True:
         b = r.read(1 << 20)
@@ -42,11 +47,13 @@ with urllib.request.urlopen(f"http://{HOST}:5000/ubuntu.img", timeout=60) as r, 
         f.write(b)
         h.update(b)
         n += len(b)
+    f.flush()
+    os.fsync(f.fileno())
 dt = time.time() - t0
 local = h.hexdigest()
 print(f"{time.strftime('%T')} received {n} B in {dt:.0f} s ({n / dt / 1e6:.1f} MB/s), sha256 {local}", flush=True)
 if n != EXPECT:
-    sys.exit(f"SIZE MISMATCH: {n} != {EXPECT}")
+    sys.exit(f"SIZE MISMATCH: {n} != {EXPECT}; {out} unchanged, partial download kept as {part}")
 
 t = connect(23, time.time() + 30)
 t.setblocking(False)
@@ -81,7 +88,11 @@ run("", "WARM", 3)
 reply = run("sha256sum /userdata/ubuntu.img", "SUMEND", 1200)
 phone = next((w for w in reply.split() if len(w) == 64 and all(c in "0123456789abcdef" for c in w)), None)
 print(f"phone sha256 {phone}", flush=True)
-ok = phone == local
-print("BACKUP VERIFIED" if ok else "BACKUP HASH MISMATCH", flush=True)
+ok = phone is not None and phone == local
+if ok:
+    os.replace(part, out)          # atomic: OUT_FILE is either the old backup or the verified new one
+    print(f"BACKUP VERIFIED -> {out}", flush=True)
+else:
+    print(f"BACKUP HASH MISMATCH (phone {phone}); {out} unchanged, unverified download kept as {part}", flush=True)
 run("sync; echo c > /proc/sysrq-trigger", "NEVER", 3)
 sys.exit(0 if ok else 1)
