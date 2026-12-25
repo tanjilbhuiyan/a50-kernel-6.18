@@ -13,6 +13,9 @@ Layout of a stock A50 image (verified on reference/stock-images/*.img):
     ... padded with zeros to the 8 MiB partition size.
 
 The tail is kept byte-for-byte; only the table is regenerated.
+Supported layout (review M2-R2): entries directly after the 32-byte header (dt_entries_offset == 32), blobs contiguous
+after the entries. Anything else is refused rather than rebuilt differently. Every blob must be a complete FDT
+(header, struct/strings/reserve-map offsets and totalsize inside the blob; zero padding after totalsize allowed).
 
   info IMG                       print header, entries, tail layout
   extract IMG OUTDIR             write entry blobs + tail + manifest.json
@@ -32,6 +35,24 @@ HDR = struct.Struct(">8I")    # magic total_size header_size entry_size count en
 ENT = struct.Struct(">8I")    # dt_size dt_offset id rev custom[4]
 
 
+FDT_MAGIC = b"\xd0\x0d\xfe\xed"
+
+
+def fdt_check(blob, what):
+    """Raise ValueError unless blob holds one complete FDT (trailing zero padding allowed)."""
+    if len(blob) < 40 or blob[:4] != FDT_MAGIC:
+        raise ValueError("%s is not an FDT" % what)
+    total, off_struct, off_strings, off_rsv, version, _, _, size_strings, size_struct = struct.unpack_from(">9I", blob, 4)
+    if not 40 <= total <= len(blob):
+        raise ValueError("%s: FDT totalsize %d outside the blob (%d B)" % (what, total, len(blob)))
+    if version < 16:
+        raise ValueError("%s: FDT version %d unsupported" % (what, version))
+    if not (off_rsv < total and off_struct + size_struct <= total and off_strings + size_strings <= total):
+        raise ValueError("%s: FDT block offsets outside totalsize" % what)
+    if blob[total:].strip(b"\0"):
+        raise ValueError("%s: non-zero bytes after the FDT" % what)
+
+
 class DtTable:
     def __init__(self, header, entries, tail, image_size):
         self.header = header          # dict of the 8 header fields
@@ -49,6 +70,10 @@ class DtTable:
             raise ValueError("bad magic %#x" % h["magic"])
         if h["header_size"] != HDR.size or h["dt_entry_size"] != ENT.size:
             raise ValueError("unexpected header/entry size")
+        if h["dt_entries_offset"] != HDR.size:
+            raise ValueError("unsupported layout: dt_entries_offset %d (only %d)" % (h["dt_entries_offset"], HDR.size))
+        if h["total_size"] > len(data):
+            raise ValueError("total_size %d beyond the image (%d B)" % (h["total_size"], len(data)))
         entries, expect = [], h["dt_entries_offset"] + h["dt_entry_count"] * ENT.size
         for i in range(h["dt_entry_count"]):
             f = ENT.unpack_from(data, h["dt_entries_offset"] + i * ENT.size)
@@ -56,9 +81,10 @@ class DtTable:
             if off != expect:
                 raise ValueError("entry %d not contiguous (off %d, expected %d)" % (i, off, expect))
             expect += size
+            if off + size > len(data):
+                raise ValueError("entry %d (off %d size %d) beyond the image" % (i, off, size))
             blob = data[off:off + size]
-            if blob[:4] != b"\xd0\x0d\xfe\xed":
-                raise ValueError("entry %d is not an FDT" % i)
+            fdt_check(blob, "entry %d" % i)
             entries.append({"id": f[2], "rev": f[3], "custom": list(f[4:8]), "blob": blob})
         if expect != h["total_size"]:
             raise ValueError("total_size %d != end of blobs %d" % (h["total_size"], expect))
@@ -129,11 +155,20 @@ def cmd_roundtrip(a):
 
 def cmd_build(a):
     t = DtTable.parse(open(a.img, "rb").read())
+    used = set()
     for spec in a.set:
         idx, path = spec.split("=", 1)
-        idx, blob = int(idx), open(path, "rb").read()
-        if blob[:4] != b"\xd0\x0d\xfe\xed":
-            sys.exit("%s is not an FDT" % path)
+        if not idx.isdigit() or int(idx) >= len(t.entries):
+            sys.exit("--set %s: slot must be 0..%d" % (spec, len(t.entries) - 1))
+        idx = int(idx)
+        if idx in used:
+            sys.exit("--set: slot %d given twice" % idx)
+        used.add(idx)
+        blob = open(path, "rb").read()
+        try:
+            fdt_check(blob, path)
+        except ValueError as e:
+            sys.exit(str(e))
         stock = len(t.entries[idx]["blob"])
         if not a.no_pad:
             if len(blob) > stock:
@@ -141,7 +176,11 @@ def cmd_build(a):
                          (path, len(blob), idx, stock))
             blob += b"\0" * (stock - len(blob))
         t.entries[idx]["blob"] = blob
-    open(a.out, "wb").write(t.build())
+    data = t.build()
+    tmp = a.out + ".tmp-%d" % os.getpid()
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, a.out)
     print("wrote %s (%d bytes)" % (a.out, t.image_size))
 
 
