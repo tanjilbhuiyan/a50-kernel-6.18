@@ -1,8 +1,19 @@
 # STATUS
 
-Updated: 2026-12-26 (rvd USB passed, stock uploads complete, verification pending)
+Updated: 2026-12-26 (rve reproduced the USB failure; stock flashed, NOT verified)
 
-## RESUME HERE (2026-12-26 — stock verification first)
+## RESUME HERE (2026-12-26 02:45 — verify stock, then read the rve log)
+
+- **Phone:** stock DTB/DTBO/BOOT flashed 01:42:06, heimdall exit 0. **Not verified** (live hashes, fsck, calibration):
+  no USB device and no login at 02:42. No 6.18 flash before that verification.
+- **rve** (rvd + USB controller check, BOOT `d24126fbced48746…`, DT `e08a83c422624d7d…`) flashed 01:26:20 from
+  Download mode entered by the owner: no USB in 260 s, back in Download mode 01:41:49 (900 s timer).
+- **First action after login:** read `/userdata/a50-usb/*/` (kernel log saved before and after a dwc3 re-bind). Existence
+  not confirmed yet. Do not reset userdata.
+- **Finding:** in the failed m16q boot no USB device controller was registered; usb-moded never started, so the
+  `USB_MODED_ARGS=-f` override in rvd cannot fix this failure. Cause open. [Log](log/2026-12-26-usb-udc-missing.md).
+
+## Previous RESUME HERE (2026-12-26 — rvd)
 
 - **Stock verified after rvd.** Booted 00:08:56 Dec 26 on 4.14.194.
   Owner reapplied PC mode, then USB SSH confirmed live BOOT, DTB and DTBO,

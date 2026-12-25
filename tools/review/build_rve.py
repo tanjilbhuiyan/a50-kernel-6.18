@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Build rve: image rvd plus the USB controller check (tools/review/usb_udc_check.sh) before usb-moded.service.
+
+  python3 -I tools/review/build_rve.py rve
+
+Same kernel branch, config and runtime as rvd; only the init script in the initramfs changes. Never flashes.
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+if sys.argv[1:] != ["rve"]:
+    raise SystemExit("usage: build_rve.py rve")
+base, stage = ROOT / "src/m12/rvd-runtime", ROOT / "src/m12/rve-runtime"
+
+check = (ROOT / "tools/review/usb_udc_check.sh").read_text()
+assert "A50USB_EOF" not in check
+anchor = "# M6.4: runtime-only Android mount and device policy.\n"
+hook = f"""# rve: save the kernel log and retry dwc3 when no USB device controller registered.
+mkdir -p "${{rootmnt}}/run/a50-usb" "${{rootmnt}}/run/systemd/system/usb-moded.service.d"
+cat > "${{rootmnt}}/run/a50-usb/check.sh" <<'A50USB_EOF'
+{check}A50USB_EOF
+cat > "${{rootmnt}}/run/systemd/system/a50-usb-udc-check.service" <<'A50USB_EOF'
+[Unit]
+Description=A50 6.18: check that a USB device controller registered
+DefaultDependencies=no
+After=local-fs.target systemd-udev-settle.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=20
+ExecStart=/bin/bash /run/a50-usb/check.sh
+A50USB_EOF
+cat > "${{rootmnt}}/run/systemd/system/usb-moded.service.d/93-a50-usb-udc-check.conf" <<'A50USB_EOF'
+[Unit]
+Wants=a50-usb-udc-check.service
+After=a50-usb-udc-check.service
+A50USB_EOF
+"""
+init = (base / "halium-init-runtime").read_text()
+assert init.count(anchor) == 1
+stage.mkdir(exist_ok=True)
+updated = stage / "halium-init-runtime"
+updated.write_text(init.replace(anchor, hook + anchor))
+subprocess.run(["sh", "-n", updated], check=True)
+listing = (base / "initramfs.list").read_text()
+assert listing.count(str(base / "halium-init-runtime")) == 1
+runtime = stage / "initramfs.list"
+runtime.write_text(listing.replace(str(base / "halium-init-runtime"), str(updated)))
+
+os.environ["A50_KERNEL"] = "src/m14/gpu-ondemand-kernel"
+os.environ["A50_BRANCH"] = "a50-review-fixes"
+os.environ["A50_RUNTIME_LIST"] = str(runtime.relative_to(ROOT))
+sys.path[:0] = [str(ROOT / "tools/m10"), str(ROOT / "tools/m16")]
+import build_a1  # noqa: E402  (reads the tag from argv)
+import build_m16  # noqa: E402
+
+build_m16.configure(build_a1, "q")
+build_a1.AUDIO["CONFIG_INITRAMFS_SOURCE"] = f'"{runtime}"'
+build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_CONFIG"] = "y"
+build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_PWE"] = "y"
+build_a1.OUT = ROOT / "src/m10/rve-out"
+build_a1.main()
+results = json.loads((ROOT / "reference/m10-audio/rve-build-results.json").read_text())
+(ROOT / "reference/m12-power/rve-build-results.json").write_text(json.dumps(results, indent=2) + "\n")
