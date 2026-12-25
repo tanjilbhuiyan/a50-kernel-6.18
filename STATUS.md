@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-15 02:38 (M15.3: card reads and read-only mount verified, stock restored)
+Updated: 2026-12-25 (M16.2: hub sensors + grip work on 6.18; owner checks open)
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.
@@ -18,7 +18,26 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-17 16:15 — M16.2: all four hub sensors detected on 6.18 (m16o); m16p built)
+## RESUME HERE (2026-12-25 — M16.2: all hub sensors + grip work on 6.18 (m16q); owner checks + power open)
+
+- **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
+- **Phone:** stock 4.14 at `192.168.181.198`, restored 2026-12-17 16:56:05 after m16q (pre-flight, fsck clean,
+  calibration match). No test running.
+- **Branch `a50-m16-sensors` @ `705a85c9d`** (worktree `src/m14/gpu-ondemand-kernel`). m16q = BOOT `0f4dfeef…`
+  (= m16p), DT `8cc1d04e…`. Log `log/2026-12-15-m16.2-sensor-hub-port.md`.
+- **Done in M16.2:** hub firmware runs; ICM42605M, AK09918C, TCS3701, STK3031 detected (= stock); 23 IIO devices
+  incl. `pocket_mode_sensor` (stock 24: + CMGP ADC, outside the hub); grip TC3XXK probes, fw 0x3123 (= stock);
+  0 hub errors, 0 faults. Fixes: gpm8/9 hub pinctrl (`fad1303c5`), CMGP I2C/USI01 on the RCO (`9f3046791`), stock
+  type numbering (`57f0eb9c8`), grip bus pin states (`705a85c9d`).
+- **HAL list:** stock `sensor_spec` 968 B (= `SensorList size 968 num 22`), printable text equal to 6.18's; exact hash
+  check (`M16_SPECSHA`, `M16_HALLIST`) added to the collector, runs on the next 6.18 boot.
+- **Remaining M16.2:** owner session `tools/m16/owner_checks.sh` on stock, then on 6.18 (rotation, light, proximity,
+  4 min screen-off hub IRQ/wakeups/current); exact HAL-list check; close-out (ticket, `tasks/README.md`, parity G9).
+  Parity item: `grip_firm_version_phone` 0x0000 (driver's built-in fw copy absent; no functional effect).
+- **Code review (Codex ledger `docs/13-code-review.md`):** re-checked 2026-12-25 — all 8 High findings still present
+  (M2-R1, M3-R1, M3-R4, M5-R1, M8-R1, M11-R1, M12-R1, M12-R2).
+
+## Previous RESUME HERE (2026-12-17 16:15 — M16.2: all four hub sensors detected on 6.18 (m16o); m16p built)
 
 - **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
 - **Phone:** stock 4.14 at `192.168.181.198`, restored 16:04:28 after m16o; pre-flight, fsck clean, calibration match.
