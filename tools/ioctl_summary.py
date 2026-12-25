@@ -12,6 +12,16 @@ Numbers: `_IOC(dir, type, nr, size)` is converted with the asm-generic layout
 (arm64: nr 8 bits, type 8 bits, size 14 bits, dir 2 bits at 30). Names are
 resolved by compiling a tiny C program against the tree's uapi headers; names
 the headers do not define stay "unresolved" (never guessed).
+
+Review M1-R2/M1-R3:
+- strace -f splits blocking calls into "<unfinished ...>" and "<... ioctl resumed>" lines; they are joined per thread
+  (the first version dropped ~10% of the calls this way). strace's own notices, which can land in the middle of a call
+  line, are removed first; "runs in 32 bit mode" marks the capture's process ABI as 32.
+- Arguments are matched with balanced parentheses, so nested parentheses no longer drop a call.
+- Every ioctl line that still cannot be parsed is counted and listed in OUT_DIR/skipped.tsv (never silently dropped).
+- Each row keeps the raw request token as captured and the process ABI. Named requests resolve against the 64-bit
+  headers; for 32-bit processes that value is marked as the 64-bit one (compat numbers differ when the size does).
+  Matches found only by (type, nr) in the vendor headers are labelled "candidate:", not presented as the name.
 """
 import collections
 import os
@@ -35,6 +45,85 @@ SUBSYS = [
     ('binder', r'/dev/(hw|vnd)?binder'),
     ('net', r'socket:'),
 ]
+
+
+NOTICE = re.compile(r'(?:/bin/)?strace: \[ Process PID=(\d+) runs in (32|64) bit mode\. \]\n?')
+OTHER_NOTICE = re.compile(r'(?:/bin/)?strace: [^\n]*?(?:\n|$)')
+PIDPFX = re.compile(r'^\[pid\s+(\d+)\]\s*|^(\d+)\s+')
+RESUMED = re.compile(r'<\.\.\. ioctl resumed>\s*')
+
+
+def split_call(text):
+    """'ioctl(ARGS) = RET...' -> (args, ret) with balanced parentheses, or None."""
+    i = text.find('ioctl(')
+    if i < 0:
+        return None
+    depth, j, quote = 0, i + 5, False
+    while j < len(text):
+        c = text[j]
+        if c == '"' and text[j - 1] != '\\':
+            quote = not quote
+        elif not quote and c == '(':
+            depth += 1
+        elif not quote and c == ')':
+            depth -= 1
+            if depth == 0:
+                break
+        j += 1
+    else:
+        return None
+    m = re.match(r'\s*=\s*(-?\d+|\?)', text[j + 1:])
+    return (text[i + 6:j], m.group(1)) if m else None
+
+
+def top_split(args, n):
+    """Split at top-level commas into at most n parts."""
+    parts, depth, cur = [], 0, ''
+    for c in args:
+        if c in '([{':
+            depth += 1
+        elif c in ')]}':
+            depth -= 1
+        if c == ',' and depth == 0 and len(parts) < n - 1:
+            parts.append(cur); cur = ''
+        else:
+            cur += c
+    return parts + [cur]
+
+
+def parse_capture(text):
+    """-> (abi, calls [(fd, node, req, arg, ret)], skipped [(reason, line)])"""
+    abi = '32' if any(m.group(2) == '32' for m in NOTICE.finditer(text)) else '64'
+    text = NOTICE.sub('', text)
+    calls, skipped, pending = [], [], {}
+    for line in text.splitlines():
+        if 'strace:' in line and 'ioctl' not in line:
+            continue
+        line = OTHER_NOTICE.sub('', line) if 'strace:' in line else line
+        pm = PIDPFX.match(line)
+        tid = (pm.group(1) or pm.group(2)) if pm else ''
+        body = line[pm.end():] if pm else line
+        if '<unfinished ...>' in body and 'ioctl(' in body:
+            pending[tid] = body.split('<unfinished ...>')[0]
+            continue
+        if RESUMED.search(body):
+            head = pending.pop(tid, None)
+            if head is None:
+                skipped.append(('resumed without start', line)); continue
+            body = head + RESUMED.split(body, 1)[1]
+        if 'ioctl(' not in body:
+            continue
+        sc = split_call(body)
+        if not sc:
+            skipped.append(('unparsed', line)); continue
+        args, ret = sc
+        fdpart, req, arg = (top_split(args, 3) + ['', ''])[:3]
+        fm = re.match(r'\s*(\d+)<([^>]*)>', fdpart)
+        if not fm:
+            skipped.append(('fd without path', line)); continue
+        calls.append((fm.group(1), fm.group(2), req.strip(), arg.strip() or None, ret))
+    skipped += [('unfinished, never resumed', pending[t]) for t in pending]
+    return abi, calls, skipped
 
 
 def subsys(node):
@@ -133,36 +222,42 @@ def main():
     raw, tree, outd = sys.argv[1:4]
     os.makedirs(outd, exist_ok=True)
     agg = collections.defaultdict(lambda: [0, collections.Counter(), ''])
+    skipped_all, ncalls = [], 0
     for fn in sorted(os.listdir(raw)):
         m = re.match(r'cap-(.+?)-(host|cont)-(\d+)-(.+)\.txt$', fn)
         if not m:
             continue
         scen, where, pid, comm = m.groups()
         comm = comm.rstrip('_')
-        for line in open(os.path.join(raw, fn), errors='replace'):
-            mm = LINE.search(line)
-            if not mm:
-                continue
-            fd, node, req, arg, ret = mm.groups()
-            key = (subsys(node), node, comm, where, scen, req)
+        abi, calls, skipped = parse_capture(open(os.path.join(raw, fn), errors='replace').read())
+        skipped_all += [(fn, r, l) for r, l in skipped]
+        ncalls += len(calls)
+        for fd, node, req, arg, ret in calls:
+            key = (subsys(node), node, comm, where, scen, req, abi)
             a = agg[key]
             a[0] += 1
             a[1][ret] += 1
             if not a[2]:
                 a[2] = (arg or '').strip()[:60]
-    names = {k[5] for k in agg if not k[5].startswith(('_IOC', '0x'))}
+    # strace prints "A or B" when two macros share a number: resolve each alternative.
+    names = {n for k in agg if not k[5].startswith(('_IOC', '0x')) for n in k[5].split(' or ')}
     vals, err = resolve_names(names, tree)
     vmap = vendor_map(tree)
     rows = []
-    for (ss, node, comm, where, scen, req), (cnt, rets, sample) in agg.items():
+    for (ss, node, comm, where, scen, req, abi), (cnt, rets, sample) in agg.items():
         if req.startswith('_IOC'):
             v = ioc_value(req)
             hexv, desc = (f'0x{v[0]:08x}', f'dir={v[1]} type=0x{v[2]:02x} nr={v[3]} size={v[4]}') if v else ('?', req)
             name = req
             if v and vmap.get((v[2], v[3])):
-                name = '/'.join(vmap[(v[2], v[3])])
+                name = 'candidate:' + '/'.join(vmap[(v[2], v[3])])
         elif req.startswith('0x'):
             hexv, desc, name = req, '', req
+        elif ' or ' in req:
+            alts = req.split(' or ')
+            name = 'ambiguous:' + '|'.join(alts)
+            hexv = '/'.join(f'0x{vals[a]:08x}' if a in vals else 'unresolved' for a in alts)
+            desc = 'strace could not tell these apart (same number)'
         else:
             v = vals.get(req)
             name = req
@@ -170,11 +265,17 @@ def main():
             desc = ''
             if v is not None:
                 desc = f'dir={v >> 30} type=0x{(v >> 8) & 0xff:02x} nr={v & 0xff} size={(v >> 16) & 0x3fff}'
+                if abi == '32':
+                    desc += ' (64-bit header value; compat differs if the size does)'
         rows.append((ss, node, comm, where, scen, name, hexv, desc, cnt,
-                     ','.join(f'{r}x{c}' for r, c in rets.most_common(3))))
+                     ','.join(f'{r}x{c}' for r, c in rets.most_common(3)), req, abi))
     rows.sort()
+    with open(os.path.join(outd, 'skipped.tsv'), 'w') as f:
+        f.write('capture\treason\tline\n')
+        for fn, r, l in skipped_all:
+            f.write(f'{fn}\t{r}\t{l.strip()[:200]}\n')
     with open(os.path.join(outd, 'summary.tsv'), 'w') as f:
-        f.write('subsystem\tnode\tprocess\twhere\tscenario\trequest\thex\tdecoded\tcount\tretvals\n')
+        f.write('subsystem\tnode\tprocess\twhere\tscenario\trequest\thex\tdecoded\tcount\tretvals\traw_request\tabi\n')
         for r in rows:
             f.write('\t'.join(map(str, r)) + '\n')
     by = collections.defaultdict(list)
@@ -186,18 +287,18 @@ def main():
                     'Only what the captured scenarios exercised; absence means "not observed", not "unused".\n\n'
                     'CAVEAT: hex values for NAMED requests come from the 64-bit 4.14 uapi headers. Processes that run in 32-bit mode '
                     '(e.g. the Android audio HAL, see strace "runs in 32 bit mode") send compat-sized numbers; the kernel must keep its compat_ioctl paths.\n\n'
-                    '| node | process | where | scenario | request | hex | decoded | calls | ret |\n|---|---|---|---|---|---|---|---|---|\n')
+                    '| node | process | abi | where | scenario | request | hex | decoded | calls | ret |\n|---|---|---|---|---|---|---|---|---|---|\n')
             for r in rs:
-                f.write('| {} | {} | {} | {} | {} | {} | {} | {} | {} |\n'.format(
-                    r[1], r[2], r[3], r[4], r[5].replace('|', '+'), r[6], r[7], r[8], r[9].replace('|', '+')))
+                f.write('| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n'.format(
+                    r[1], r[2], r[11], r[3], r[4], r[5].replace('|', '+'), r[6], r[7], r[8], r[9].replace('|', '+')))
     # always emit the subsystems the contract needs, even when nothing was observed
     for ss in ('mali', 'ion', 'display', 'audio', 'wifi_bt', 'modem'):
         if ss not in by:
             with open(os.path.join(outd, f'{ss}.md'), 'w') as f:
                 f.write(f'# Observed ioctls: {ss}\n\nNo ioctls were observed on this subsystem\'s device nodes in the captured scenarios '
                         '(this means "not observed", not "not needed"; see README.md).\n')
-    print('rows', len(rows), 'subsystems', sorted(by), '| names', len(names), 'resolved', len(vals),
-          'unresolved', sorted(names - set(vals)))
+    print('calls', ncalls, 'skipped', len(skipped_all), '| rows', len(rows), 'subsystems', sorted(by), '| names',
+          len(names), 'resolved', len(vals), 'unresolved', sorted(names - set(vals)))
     if err:
         print('gcc error tail:', err)
 

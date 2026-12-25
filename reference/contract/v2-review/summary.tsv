@@ -1,0 +1,172 @@
+subsystem	node	process	where	scenario	request	hex	decoded	count	retvals	raw_request	abi
+audio	/dev/snd/controlC0	audio.service	cont	audio	candidate:SNDRV_CTL_IOCTL_ELEM_READ	0xc2c85512	dir=3 type=0x55 nr=18 size=712	8	0x8	_IOC(_IOC_READ|_IOC_WRITE, 0x55, 0x12, 0x2c8)	32
+audio	/dev/snd/controlC0	audio.service	cont	audio	candidate:SNDRV_CTL_IOCTL_ELEM_WRITE	0xc2c85513	dir=3 type=0x55 nr=19 size=712	9	0x9	_IOC(_IOC_READ|_IOC_WRITE, 0x55, 0x13, 0x2c8)	32
+audio	/dev/snd/controlC0	audio.service	cont	call	candidate:SNDRV_CTL_IOCTL_ELEM_READ	0xc2c85512	dir=3 type=0x55 nr=18 size=712	22	0x22	_IOC(_IOC_READ|_IOC_WRITE, 0x55, 0x12, 0x2c8)	32
+audio	/dev/snd/controlC0	audio.service	cont	call	candidate:SNDRV_CTL_IOCTL_ELEM_WRITE	0xc2c85513	dir=3 type=0x55 nr=19 size=712	36	0x36	_IOC(_IOC_READ|_IOC_WRITE, 0x55, 0x13, 0x2c8)	32
+audio	/dev/snd/pcmC0D0p	audio.service	cont	call	SNDRV_PCM_IOCTL_HW_PARAMS	0xc2604111	dir=3 type=0x41 nr=17 size=608 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_HW_PARAMS	32
+audio	/dev/snd/pcmC0D0p	audio.service	cont	call	SNDRV_PCM_IOCTL_INFO	0x81204101	dir=2 type=0x41 nr=1 size=288 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_INFO	32
+audio	/dev/snd/pcmC0D0p	audio.service	cont	call	SNDRV_PCM_IOCTL_PREPARE	0x00004140	dir=0 type=0x41 nr=64 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_PREPARE	32
+audio	/dev/snd/pcmC0D0p	audio.service	cont	call	SNDRV_PCM_IOCTL_SW_PARAMS	0xc0884113	dir=3 type=0x41 nr=19 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SW_PARAMS	32
+audio	/dev/snd/pcmC0D0p	audio.service	cont	call	SNDRV_PCM_IOCTL_SYNC_PTR	0xc0884123	dir=3 type=0x41 nr=35 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SYNC_PTR	32
+audio	/dev/snd/pcmC0D0p	audio.service	cont	call	SNDRV_PCM_IOCTL_WRITEI_FRAMES	0x40184150	dir=1 type=0x41 nr=80 size=24 (64-bit header value; compat differs if the size does)	188	0x188	SNDRV_PCM_IOCTL_WRITEI_FRAMES	32
+audio	/dev/snd/pcmC0D0p	audio.service	cont	call	ambiguous:AGPIOC_SETUP|SNDRV_PCM_IOCTL_TTSTAMP	unresolved/0x40044103	strace could not tell these apart (same number)	1	0x1	AGPIOC_SETUP or SNDRV_PCM_IOCTL_TTSTAMP	32
+audio	/dev/snd/pcmC0D10c	audio.service	cont	call	SNDRV_PCM_IOCTL_DROP	0x00004143	dir=0 type=0x41 nr=67 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_DROP	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	audio	SNDRV_PCM_IOCTL_HW_PARAMS	0xc2604111	dir=3 type=0x41 nr=17 size=608 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_HW_PARAMS	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	audio	SNDRV_PCM_IOCTL_INFO	0x81204101	dir=2 type=0x41 nr=1 size=288 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_INFO	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	audio	SNDRV_PCM_IOCTL_PREPARE	0x00004140	dir=0 type=0x41 nr=64 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_PREPARE	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	audio	SNDRV_PCM_IOCTL_START	0x00004142	dir=0 type=0x41 nr=66 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_START	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	audio	SNDRV_PCM_IOCTL_SW_PARAMS	0xc0884113	dir=3 type=0x41 nr=19 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SW_PARAMS	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	audio	SNDRV_PCM_IOCTL_SYNC_PTR	0xc0884123	dir=3 type=0x41 nr=35 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SYNC_PTR	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	audio	ambiguous:AGPIOC_SETUP|SNDRV_PCM_IOCTL_TTSTAMP	unresolved/0x40044103	strace could not tell these apart (same number)	1	0x1	AGPIOC_SETUP or SNDRV_PCM_IOCTL_TTSTAMP	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	call	SNDRV_PCM_IOCTL_DROP	0x00004143	dir=0 type=0x41 nr=67 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_DROP	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	call	SNDRV_PCM_IOCTL_HW_PARAMS	0xc2604111	dir=3 type=0x41 nr=17 size=608 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_HW_PARAMS	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	call	SNDRV_PCM_IOCTL_INFO	0x81204101	dir=2 type=0x41 nr=1 size=288 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_INFO	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	call	SNDRV_PCM_IOCTL_PREPARE	0x00004140	dir=0 type=0x41 nr=64 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_PREPARE	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	call	SNDRV_PCM_IOCTL_START	0x00004142	dir=0 type=0x41 nr=66 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_START	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	call	SNDRV_PCM_IOCTL_SW_PARAMS	0xc0884113	dir=3 type=0x41 nr=19 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SW_PARAMS	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	call	SNDRV_PCM_IOCTL_SYNC_PTR	0xc0884123	dir=3 type=0x41 nr=35 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SYNC_PTR	32
+audio	/dev/snd/pcmC0D11c	audio.service	cont	call	ambiguous:AGPIOC_SETUP|SNDRV_PCM_IOCTL_TTSTAMP	unresolved/0x40044103	strace could not tell these apart (same number)	1	0x1	AGPIOC_SETUP or SNDRV_PCM_IOCTL_TTSTAMP	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	audio	SNDRV_PCM_IOCTL_HW_PARAMS	0xc2604111	dir=3 type=0x41 nr=17 size=608 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_HW_PARAMS	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	audio	SNDRV_PCM_IOCTL_INFO	0x81204101	dir=2 type=0x41 nr=1 size=288 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_INFO	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	audio	SNDRV_PCM_IOCTL_PREPARE	0x00004140	dir=0 type=0x41 nr=64 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_PREPARE	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	audio	SNDRV_PCM_IOCTL_START	0x00004142	dir=0 type=0x41 nr=66 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_START	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	audio	SNDRV_PCM_IOCTL_SW_PARAMS	0xc0884113	dir=3 type=0x41 nr=19 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SW_PARAMS	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	audio	SNDRV_PCM_IOCTL_SYNC_PTR	0xc0884123	dir=3 type=0x41 nr=35 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SYNC_PTR	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	audio	ambiguous:AGPIOC_SETUP|SNDRV_PCM_IOCTL_TTSTAMP	unresolved/0x40044103	strace could not tell these apart (same number)	1	0x1	AGPIOC_SETUP or SNDRV_PCM_IOCTL_TTSTAMP	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	call	SNDRV_PCM_IOCTL_HW_PARAMS	0xc2604111	dir=3 type=0x41 nr=17 size=608 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_HW_PARAMS	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	call	SNDRV_PCM_IOCTL_INFO	0x81204101	dir=2 type=0x41 nr=1 size=288 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_INFO	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	call	SNDRV_PCM_IOCTL_PREPARE	0x00004140	dir=0 type=0x41 nr=64 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_PREPARE	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	call	SNDRV_PCM_IOCTL_START	0x00004142	dir=0 type=0x41 nr=66 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_START	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	call	SNDRV_PCM_IOCTL_SW_PARAMS	0xc0884113	dir=3 type=0x41 nr=19 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SW_PARAMS	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	call	SNDRV_PCM_IOCTL_SYNC_PTR	0xc0884123	dir=3 type=0x41 nr=35 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SYNC_PTR	32
+audio	/dev/snd/pcmC0D12c	audio.service	cont	call	ambiguous:AGPIOC_SETUP|SNDRV_PCM_IOCTL_TTSTAMP	unresolved/0x40044103	strace could not tell these apart (same number)	1	0x1	AGPIOC_SETUP or SNDRV_PCM_IOCTL_TTSTAMP	32
+audio	/dev/snd/pcmC0D2p	audio.service	cont	audio	SNDRV_PCM_IOCTL_HW_PARAMS	0xc2604111	dir=3 type=0x41 nr=17 size=608 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_HW_PARAMS	32
+audio	/dev/snd/pcmC0D2p	audio.service	cont	audio	SNDRV_PCM_IOCTL_INFO	0x81204101	dir=2 type=0x41 nr=1 size=288 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_INFO	32
+audio	/dev/snd/pcmC0D2p	audio.service	cont	audio	SNDRV_PCM_IOCTL_PREPARE	0x00004140	dir=0 type=0x41 nr=64 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_PREPARE	32
+audio	/dev/snd/pcmC0D2p	audio.service	cont	audio	SNDRV_PCM_IOCTL_SW_PARAMS	0xc0884113	dir=3 type=0x41 nr=19 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SW_PARAMS	32
+audio	/dev/snd/pcmC0D2p	audio.service	cont	audio	SNDRV_PCM_IOCTL_SYNC_PTR	0xc0884123	dir=3 type=0x41 nr=35 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SYNC_PTR	32
+audio	/dev/snd/pcmC0D2p	audio.service	cont	audio	SNDRV_PCM_IOCTL_WRITEI_FRAMES	0x40184150	dir=1 type=0x41 nr=80 size=24 (64-bit header value; compat differs if the size does)	1816	0x1816	SNDRV_PCM_IOCTL_WRITEI_FRAMES	32
+audio	/dev/snd/pcmC0D2p	audio.service	cont	audio	ambiguous:AGPIOC_SETUP|SNDRV_PCM_IOCTL_TTSTAMP	unresolved/0x40044103	strace could not tell these apart (same number)	1	0x1	AGPIOC_SETUP or SNDRV_PCM_IOCTL_TTSTAMP	32
+audio	/dev/snd/pcmC0D4p	audio.service	cont	call	SNDRV_PCM_IOCTL_DROP	0x00004143	dir=0 type=0x41 nr=67 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_DROP	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	audio	SNDRV_PCM_IOCTL_HW_PARAMS	0xc2604111	dir=3 type=0x41 nr=17 size=608 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_HW_PARAMS	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	audio	SNDRV_PCM_IOCTL_INFO	0x81204101	dir=2 type=0x41 nr=1 size=288 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_INFO	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	audio	SNDRV_PCM_IOCTL_PREPARE	0x00004140	dir=0 type=0x41 nr=64 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_PREPARE	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	audio	SNDRV_PCM_IOCTL_START	0x00004142	dir=0 type=0x41 nr=66 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_START	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	audio	SNDRV_PCM_IOCTL_SW_PARAMS	0xc0884113	dir=3 type=0x41 nr=19 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SW_PARAMS	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	audio	SNDRV_PCM_IOCTL_SYNC_PTR	0xc0884123	dir=3 type=0x41 nr=35 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SYNC_PTR	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	audio	ambiguous:AGPIOC_SETUP|SNDRV_PCM_IOCTL_TTSTAMP	unresolved/0x40044103	strace could not tell these apart (same number)	1	0x1	AGPIOC_SETUP or SNDRV_PCM_IOCTL_TTSTAMP	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	call	SNDRV_PCM_IOCTL_HW_PARAMS	0xc2604111	dir=3 type=0x41 nr=17 size=608 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_HW_PARAMS	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	call	SNDRV_PCM_IOCTL_INFO	0x81204101	dir=2 type=0x41 nr=1 size=288 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_INFO	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	call	SNDRV_PCM_IOCTL_PREPARE	0x00004140	dir=0 type=0x41 nr=64 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_PREPARE	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	call	SNDRV_PCM_IOCTL_START	0x00004142	dir=0 type=0x41 nr=66 size=0 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_START	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	call	SNDRV_PCM_IOCTL_SW_PARAMS	0xc0884113	dir=3 type=0x41 nr=19 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SW_PARAMS	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	call	SNDRV_PCM_IOCTL_SYNC_PTR	0xc0884123	dir=3 type=0x41 nr=35 size=136 (64-bit header value; compat differs if the size does)	1	0x1	SNDRV_PCM_IOCTL_SYNC_PTR	32
+audio	/dev/snd/pcmC0D7p	audio.service	cont	call	ambiguous:AGPIOC_SETUP|SNDRV_PCM_IOCTL_TTSTAMP	unresolved/0x40044103	strace could not tell these apart (same number)	1	0x1	AGPIOC_SETUP or SNDRV_PCM_IOCTL_TTSTAMP	32
+binder	/dev/hwbinder	allocator@2.0-s	cont	ui2	BINDER_WRITE_READ	0xc0306201	dir=3 type=0x62 nr=1 size=48	36	0x36	BINDER_WRITE_READ	64
+binder	/dev/hwbinder	audio.service	cont	call	BINDER_WRITE_READ	0xc0306201	dir=3 type=0x62 nr=1 size=48 (64-bit header value; compat differs if the size does)	34	0x34	BINDER_WRITE_READ	32
+binder	/dev/hwbinder	bluetooth@1.0-s	cont	bt	BINDER_WRITE_READ	0xc0306201	dir=3 type=0x62 nr=1 size=48	4	0x4	BINDER_WRITE_READ	64
+binder	/dev/hwbinder	bluetooth@1.0-s	cont	bt2	BINDER_WRITE_READ	0xc0306201	dir=3 type=0x62 nr=1 size=48	3152	0x3152	BINDER_WRITE_READ	64
+binder	/dev/hwbinder	composer@2.1-se	cont	ui	BINDER_WRITE_READ	0xc0306201	dir=3 type=0x62 nr=1 size=48	3397	0x3397	BINDER_WRITE_READ	64
+binder	/dev/hwbinder	composer@2.1-se	cont	ui2	BINDER_WRITE_READ	0xc0306201	dir=3 type=0x62 nr=1 size=48	5078	0x5078	BINDER_WRITE_READ	64
+binder	/dev/hwbinder	lomiri-system-c	host	ui	BINDER_WRITE_READ	0xc0306201	dir=3 type=0x62 nr=1 size=48	2768	0x2768	BINDER_WRITE_READ	64
+binder	/dev/hwbinder	lomiri-system-c	host	ui2	BINDER_WRITE_READ	0xc0306201	dir=3 type=0x62 nr=1 size=48	3845	0x3845	BINDER_WRITE_READ	64
+binder	/dev/hwbinder	rild	cont	call	BINDER_WRITE_READ	0xc0306201	dir=3 type=0x62 nr=1 size=48	251	0x251	BINDER_WRITE_READ	64
+display	/dev/graphics/fb0	composer@2.1-se	cont	ui	FBIOBLANK	0x00004611	dir=0 type=0x46 nr=17 size=0	4	0x4	FBIOBLANK	64
+display	/dev/graphics/fb0	composer@2.1-se	cont	ui	candidate:S3CFB_POWER_MODE	0x400446df	dir=1 type=0x46 nr=223 size=4	4	0x4	_IOC(_IOC_WRITE, 0x46, 0xdf, 0x4)	64
+display	/dev/graphics/fb0	composer@2.1-se	cont	ui	candidate:S3CFB_SET_VSYNC_INT	0x400446ce	dir=1 type=0x46 nr=206 size=4	4	0x4	_IOC(_IOC_WRITE, 0x46, 0xce, 0x4)	64
+display	/dev/graphics/fb0	composer@2.1-se	cont	ui	candidate:S3CFB_WIN_CONFIG_OLD/S3CFB_WIN_CONFIG	0x441046d1	dir=1 type=0x46 nr=209 size=1040	217	0x217	_IOC(_IOC_WRITE, 0x46, 0xd1, 0x410)	64
+display	/dev/graphics/fb0	composer@2.1-se	cont	ui2	candidate:S3CFB_WIN_CONFIG_OLD/S3CFB_WIN_CONFIG	0x441046d1	dir=1 type=0x46 nr=209 size=1040	425	0x425	_IOC(_IOC_WRITE, 0x46, 0xd1, 0x410)	64
+ion	/dev/ion	allocator@2.0-s	cont	ui2	ION_IOC_ALLOC	0xc0184900	dir=3 type=0x49 nr=0 size=24	43	0x43	ION_IOC_ALLOC	64
+ion	/dev/ion	allocator@2.0-s	cont	ui2	ION_IOC_HEAP_QUERY	0xc0184908	dir=3 type=0x49 nr=8 size=24	86	0x86	ION_IOC_HEAP_QUERY	64
+ion	anon_inode:dmabuf_ion-164	lomiri	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-164	lomiri-system-c	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-166	lomiri	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-166	lomiri-system-c	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-168	lomiri	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-168	lomiri-system-c	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-170	lomiri	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-170	lomiri-system-c	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-27	composer@2.1-se	cont	ui	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	71	0x71	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-27	composer@2.1-se	cont	ui	candidate:DMA_BUF_IOCTL_UNTRACK	0x00006209	dir=0 type=0x62 nr=9 size=0	72	0x72	_IOC(_IOC_NONE, 0x62, 0x9, 0)	64
+ion	anon_inode:dmabuf_ion-27	composer@2.1-se	cont	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	142	0x142	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-27	composer@2.1-se	cont	ui2	candidate:DMA_BUF_IOCTL_UNTRACK	0x00006209	dir=0 type=0x62 nr=9 size=0	142	0x142	_IOC(_IOC_NONE, 0x62, 0x9, 0)	64
+ion	anon_inode:dmabuf_ion-29	composer@2.1-se	cont	ui	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	72	0x72	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-29	composer@2.1-se	cont	ui	candidate:DMA_BUF_IOCTL_UNTRACK	0x00006209	dir=0 type=0x62 nr=9 size=0	72	0x72	_IOC(_IOC_NONE, 0x62, 0x9, 0)	64
+ion	anon_inode:dmabuf_ion-29	composer@2.1-se	cont	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	142	0x142	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-29	composer@2.1-se	cont	ui2	candidate:DMA_BUF_IOCTL_UNTRACK	0x00006209	dir=0 type=0x62 nr=9 size=0	141	0x141	_IOC(_IOC_NONE, 0x62, 0x9, 0)	64
+ion	anon_inode:dmabuf_ion-31	composer@2.1-se	cont	ui	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	72	0x72	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-31	composer@2.1-se	cont	ui	candidate:DMA_BUF_IOCTL_UNTRACK	0x00006209	dir=0 type=0x62 nr=9 size=0	71	0x71	_IOC(_IOC_NONE, 0x62, 0x9, 0)	64
+ion	anon_inode:dmabuf_ion-31	composer@2.1-se	cont	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	141	0x141	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-31	composer@2.1-se	cont	ui2	candidate:DMA_BUF_IOCTL_UNTRACK	0x00006209	dir=0 type=0x62 nr=9 size=0	142	0x142	_IOC(_IOC_NONE, 0x62, 0x9, 0)	64
+ion	anon_inode:dmabuf_ion-323	lomiri	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-323	lomiri-system-c	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-325	lomiri	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-325	lomiri-system-c	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-327	lomiri	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-327	lomiri-system-c	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-329	lomiri	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:dmabuf_ion-329	lomiri-system-c	host	ui2	candidate:DMA_BUF_IOCTL_TRACK	0x00006208	dir=0 type=0x62 nr=8 size=0	1	0x1	_IOC(_IOC_NONE, 0x62, 0x8, 0)	64
+ion	anon_inode:sync_file	lomiri-system-c	host	ui	SYNC_IOC_MERGE	0xc0303e03	dir=3 type=0x3e nr=3 size=48	432	0x432	SYNC_IOC_MERGE	64
+ion	anon_inode:sync_file	lomiri-system-c	host	ui2	SYNC_IOC_MERGE	0xc0303e03	dir=3 type=0x3e nr=3 size=48	854	0x854	SYNC_IOC_MERGE	64
+mali	/dev/mali0	lomiri	host	ui	candidate:KBASE_IOCTL_JOB_SUBMIT	0x40108002	dir=1 type=0x80 nr=2 size=16	460	0x460	_IOC(_IOC_WRITE, 0x80, 0x2, 0x10)	64
+mali	/dev/mali0	lomiri	host	ui	candidate:KBASE_IOCTL_MEM_ALLOC	0xc0208005	dir=3 type=0x80 nr=5 size=32	123	0x123	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x5, 0x20)	64
+mali	/dev/mali0	lomiri	host	ui	candidate:KBASE_IOCTL_MEM_QUERY	0xc0108006	dir=3 type=0x80 nr=6 size=16	920	0x920	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x6, 0x10)	64
+mali	/dev/mali0	lomiri	host	ui	candidate:KBASE_IOCTL_MEM_SYNC	0x4020800f	dir=1 type=0x80 nr=15 size=32	1459	0x1459	_IOC(_IOC_WRITE, 0x80, 0xf, 0x20)	64
+mali	/dev/mali0	lomiri	host	ui2	candidate:KBASE_IOCTL_JOB_SUBMIT	0x40108002	dir=1 type=0x80 nr=2 size=16	858	0x858	_IOC(_IOC_WRITE, 0x80, 0x2, 0x10)	64
+mali	/dev/mali0	lomiri	host	ui2	candidate:KBASE_IOCTL_MEM_ALLOC	0xc0208005	dir=3 type=0x80 nr=5 size=32	99	0x99	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x5, 0x20)	64
+mali	/dev/mali0	lomiri	host	ui2	candidate:KBASE_IOCTL_MEM_IMPORT	0xc0188016	dir=3 type=0x80 nr=22 size=24	8	0x8	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x16, 0x18)	64
+mali	/dev/mali0	lomiri	host	ui2	candidate:KBASE_IOCTL_MEM_QUERY	0xc0108006	dir=3 type=0x80 nr=6 size=16	1732	0x1732	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x6, 0x10)	64
+mali	/dev/mali0	lomiri	host	ui2	candidate:KBASE_IOCTL_MEM_SYNC	0x4020800f	dir=1 type=0x80 nr=15 size=32	2752	0x2752	_IOC(_IOC_WRITE, 0x80, 0xf, 0x20)	64
+mali	/dev/mali0	lomiri-system-c	host	ui	candidate:KBASE_IOCTL_FENCE_VALIDATE	0x40048019	dir=1 type=0x80 nr=25 size=4	216	0x216	_IOC(_IOC_WRITE, 0x80, 0x19, 0x4)	64
+mali	/dev/mali0	lomiri-system-c	host	ui	candidate:KBASE_IOCTL_JOB_SUBMIT	0x40108002	dir=1 type=0x80 nr=2 size=16	648	0x648	_IOC(_IOC_WRITE, 0x80, 0x2, 0x10)	64
+mali	/dev/mali0	lomiri-system-c	host	ui	candidate:KBASE_IOCTL_MEM_ALLOC	0xc0208005	dir=3 type=0x80 nr=5 size=32	94	0x94	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x5, 0x20)	64
+mali	/dev/mali0	lomiri-system-c	host	ui	candidate:KBASE_IOCTL_MEM_FREE	0x40088007	dir=1 type=0x80 nr=7 size=8	4	0x4	_IOC(_IOC_WRITE, 0x80, 0x7, 0x8)	64
+mali	/dev/mali0	lomiri-system-c	host	ui	candidate:KBASE_IOCTL_MEM_QUERY	0xc0108006	dir=3 type=0x80 nr=6 size=16	856	0x856	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x6, 0x10)	64
+mali	/dev/mali0	lomiri-system-c	host	ui	candidate:KBASE_IOCTL_MEM_SYNC	0x4020800f	dir=1 type=0x80 nr=15 size=32	858	0x858	_IOC(_IOC_WRITE, 0x80, 0xf, 0x20)	64
+mali	/dev/mali0	lomiri-system-c	host	ui2	candidate:KBASE_IOCTL_FENCE_VALIDATE	0x40048019	dir=1 type=0x80 nr=25 size=4	427	0x427	_IOC(_IOC_WRITE, 0x80, 0x19, 0x4)	64
+mali	/dev/mali0	lomiri-system-c	host	ui2	candidate:KBASE_IOCTL_JOB_SUBMIT	0x40108002	dir=1 type=0x80 nr=2 size=16	1281	0x1281	_IOC(_IOC_WRITE, 0x80, 0x2, 0x10)	64
+mali	/dev/mali0	lomiri-system-c	host	ui2	candidate:KBASE_IOCTL_MEM_ALLOC	0xc0208005	dir=3 type=0x80 nr=5 size=32	84	0x84	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x5, 0x20)	64
+mali	/dev/mali0	lomiri-system-c	host	ui2	candidate:KBASE_IOCTL_MEM_QUERY	0xc0108006	dir=3 type=0x80 nr=6 size=16	1708	0x1708	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x6, 0x10)	64
+mali	/dev/mali0	lomiri-system-c	host	ui2	candidate:KBASE_IOCTL_MEM_SYNC	0x4020800f	dir=1 type=0x80 nr=15 size=32	1708	0x1708	_IOC(_IOC_WRITE, 0x80, 0xf, 0x20)	64
+mali	/dev/mali0	maliit-server	host	ui	candidate:KBASE_IOCTL_JOB_SUBMIT	0x40108002	dir=1 type=0x80 nr=2 size=16	230	0x230	_IOC(_IOC_WRITE, 0x80, 0x2, 0x10)	64
+mali	/dev/mali0	maliit-server	host	ui	candidate:KBASE_IOCTL_MEM_ALLOC	0xc0208005	dir=3 type=0x80 nr=5 size=32	65	0x65	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x5, 0x20)	64
+mali	/dev/mali0	maliit-server	host	ui	candidate:KBASE_IOCTL_MEM_QUERY	0xc0108006	dir=3 type=0x80 nr=6 size=16	464	0x464	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x6, 0x10)	64
+mali	/dev/mali0	maliit-server	host	ui	candidate:KBASE_IOCTL_MEM_SYNC	0x4020800f	dir=1 type=0x80 nr=15 size=32	590	0x590	_IOC(_IOC_WRITE, 0x80, 0xf, 0x20)	64
+mali	/dev/mali0	maliit-server	host	ui2	candidate:KBASE_IOCTL_JOB_SUBMIT	0x40108002	dir=1 type=0x80 nr=2 size=16	444	0x444	_IOC(_IOC_WRITE, 0x80, 0x2, 0x10)	64
+mali	/dev/mali0	maliit-server	host	ui2	candidate:KBASE_IOCTL_MEM_ALLOC	0xc0208005	dir=3 type=0x80 nr=5 size=32	98	0x98	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x5, 0x20)	64
+mali	/dev/mali0	maliit-server	host	ui2	candidate:KBASE_IOCTL_MEM_QUERY	0xc0108006	dir=3 type=0x80 nr=6 size=16	888	0x888	_IOC(_IOC_READ|_IOC_WRITE, 0x80, 0x6, 0x10)	64
+mali	/dev/mali0	maliit-server	host	ui2	candidate:KBASE_IOCTL_MEM_SYNC	0x4020800f	dir=1 type=0x80 nr=15 size=32	1135	0x1135	_IOC(_IOC_WRITE, 0x80, 0xf, 0x20)	64
+modem	/dev/umts_ipc0	rild	cont	call	candidate:IOCTL_MODEM_STATUS	0x00006f27	dir=0 type=0x6f nr=39 size=0	7	4x7	_IOC(_IOC_NONE, 0x6f, 0x27, 0)	64
+modem	/dev/umts_ipc1	rild	cont	call	candidate:IOCTL_MODEM_STATUS	0x00006f27	dir=0 type=0x6f nr=39 size=0	119	4x119	_IOC(_IOC_NONE, 0x6f, 0x27, 0)	64
+net	socket:[291755]	lomiri	host	ui2	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	41	0x41	FIONREAD	64
+net	socket:[304205]	lomiri	host	ui2	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	50	0x50	FIONREAD	64
+net	socket:[34281]	wpa_supplicant	host	wifi	TIOCOUTQ	0x00005411	dir=0 type=0x54 nr=17 size=0	10	0x10	TIOCOUTQ	64
+net	socket:[35238]	wpa_supplicant	host	wifi	TIOCOUTQ	0x00005411	dir=0 type=0x54 nr=17 size=0	36	0x36	TIOCOUTQ	64
+net	socket:[471806]	wpa_supplicant	host	wifi	SIOCGIFINDEX	0x00008933	dir=0 type=0x89 nr=51 size=0	1	0x1	SIOCGIFINDEX	64
+net	socket:[474249]	wpa_supplicant	host	wifi	SIOCGIFINDEX	0x00008933	dir=0 type=0x89 nr=51 size=0	1	0x1	SIOCGIFINDEX	64
+net	socket:[81851]	lomiri	host	ui	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	38	0x38	FIONREAD	64
+net	socket:[81851]	lomiri	host	ui2	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	43	0x43	FIONREAD	64
+net	socket:[86980]	lomiri-system-c	host	ui	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	268	0x268	FIONREAD	64
+net	socket:[86980]	lomiri-system-c	host	ui2	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	477	0x477	FIONREAD	64
+net	socket:[89936]	lomiri	host	ui	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	38	0x38	FIONREAD	64
+net	socket:[89936]	lomiri	host	ui2	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	43	0x43	FIONREAD	64
+net	socket:[89945]	lomiri	host	ui	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	38	0x38	FIONREAD	64
+net	socket:[89945]	lomiri	host	ui2	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	43	0x43	FIONREAD	64
+net	socket:[89952]	lomiri	host	ui	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	38	0x38	FIONREAD	64
+net	socket:[89952]	lomiri	host	ui2	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	43	0x43	FIONREAD	64
+net	socket:[89955]	lomiri	host	ui	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	201	0x201	FIONREAD	64
+net	socket:[89955]	lomiri	host	ui2	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	361	0x361	FIONREAD	64
+net	socket:[90953]	lomiri	host	ui	TCGETS2	0x802c542a	dir=2 type=0x54 nr=42 size=44	2	-1x2	TCGETS2	64
+net	socket:[90953]	lomiri	host	ui2	TCGETS2	0x802c542a	dir=2 type=0x54 nr=42 size=44	2	-1x2	TCGETS2	64
+net	socket:[91092]	lomiri	host	ui	FIONREAD	0x0000541b	dir=0 type=0x54 nr=27 size=0	9	0x9	FIONREAD	64
+other	/data/vendor/log/err/csdiag_callfail_count.dat	rild	cont	call	FS_IOC_GETFLAGS	0x80086601	dir=2 type=0x66 nr=1 size=8	1	0x1	FS_IOC_GETFLAGS	64
+other	/data/vendor/log/err/csdiag_callfail_count.dat	rild	cont	call	FS_IOC_SETFLAGS	0x40086602	dir=1 type=0x66 nr=2 size=8	1	-1x1	FS_IOC_SETFLAGS	64
+other	/data/vendor/log/err/csdiag_mute_Info.dat	rild	cont	call	FS_IOC_GETFLAGS	0x80086601	dir=2 type=0x66 nr=1 size=8	1	0x1	FS_IOC_GETFLAGS	64
+other	/data/vendor/log/err/csdiag_mute_Info.dat	rild	cont	call	FS_IOC_SETFLAGS	0x40086602	dir=1 type=0x66 nr=2 size=8	1	-1x1	FS_IOC_SETFLAGS	64
+other	/data/vendor/secradio/opname.db	rild	cont	call	candidate:F2FS_IOC_GET_FEATURES	0x8004f50c	dir=2 type=0xf5 nr=12 size=4	3	-1x3	_IOC(_IOC_READ, 0xf5, 0xc, 0x4)	64
+other	/data/vendor/secradio/sem_database_1.db	rild	cont	call	candidate:F2FS_IOC_GET_FEATURES	0x8004f50c	dir=2 type=0xf5 nr=12 size=4	1	-1x1	_IOC(_IOC_READ, 0xf5, 0xc, 0x4)	64
+other	/dev/null	lomiri	host	ui	TCGETS2	0x802c542a	dir=2 type=0x54 nr=42 size=44	3	-1x3	TCGETS2	64
+other	/dev/null	lomiri	host	ui2	TCGETS2	0x802c542a	dir=2 type=0x54 nr=42 size=44	3	-1x3	TCGETS2	64
+other	/dev/urandom	wpa_supplicant	host	wifi	TCGETS2	0x802c542a	dir=2 type=0x54 nr=42 size=44	2	-1x2	TCGETS2	64
+other	pipe:[224677]	lomiri	host	ui	TCGETS2	0x802c542a	dir=2 type=0x54 nr=42 size=44	2	-1x2	TCGETS2	64
+other	pipe:[286416]	lomiri	host	ui2	TCGETS2	0x802c542a	dir=2 type=0x54 nr=42 size=44	2	-1x2	TCGETS2	64
