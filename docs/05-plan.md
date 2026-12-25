@@ -31,6 +31,10 @@ the baseline audio failure is classified as kernel, firmware, HAL or config (don
 The owner assigned a read-only retrospective review from M1 onward on 2026-12-05. The review runs alongside
 implementation and records evidence, remaining limits, and proposed cleanup for the final integration pass.
 [Review ledger](13-code-review.md).
+Plan change (owner, 2026-12-25, "fix all 32 first"): the 33 ledger findings are fixed now, before M16.2 closes, instead
+of in the final integration pass. Why: several protect the flash/restore path, backups and charging that every
+later test depends on. Kernel fixes go on branch `a50-review-fixes` (on top of `a50-m16-sensors`); each finding's
+disposition is recorded in the ledger's "Fix pass" section with its commit and the check that verifies it.
 Tasks
 1. Reproduce the baseline kernel from `src/samsung-a50-4.14-aa17rf2` in a
    container; produce an `Image` byte-identical to the one inside

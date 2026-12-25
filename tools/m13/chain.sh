@@ -64,14 +64,20 @@ for name, v in d['files'].items():
     assert len(data) == v['size'] and hashlib.sha256(data).hexdigest() == v['sha256'], name
 print('pinned inputs match for', sys.argv[1])
 PY
+    # review M3-R1: the local rollback images are verified in every entry state, not only when starting from stock
+    tools/m24_preflight.sh > /dev/null 2>&1 || { log "local pre-flight (rollback images) FAILED, stop (nothing flashed)"; exit 1; }
     [ -s "$REDACT" ] || { log "no $REDACT yet (made from stock); start the chain from stock"; exit 1; }
     mkdir -p "$raw"; chmod 700 "$raw"; cp "$REDACT" "$raw/.redact"
     { log "chain test $tag boot $(sha256sum "$boot" | cut -c1-16) dt $(sha256sum "$dt" | cut -c1-16)"
       to_download "$ip"
       log "Download mode; flashing $tag DT + DTBO + BOOT with reboot"
-      heimdall flash --DTB "$dt" --DTBO "$TDTBO" --BOOT "$boot" 2>&1 | tr '\r' '\n' | grep -E "upload successful|ERROR|failed"
+      hd_rc=0; heimdall flash --DTB "$dt" --DTBO "$TDTBO" --BOOT "$boot" > "$raw/heimdall.txt" 2>&1 || hd_rc=$?
+      tr '\r' '\n' < "$raw/heimdall.txt" | grep -E "upload successful|ERROR|failed" || true
+      log "heimdall exit status $hd_rc"
     } 2>&1 | tee "$raw/run.txt"
-    grep -q 'BOOT upload successful' "$raw/run.txt" || { log "flash did not complete; run: chain.sh stock $ip"; exit 3; }
+    # review M3-R2: success needs heimdall's exit status 0 and the BOOT upload line, independent of other output
+    grep -q 'heimdall exit status 0$' "$raw/run.txt" && grep -q 'BOOT upload successful' "$raw/run.txt" \
+        || { log "flash did not complete; run: chain.sh stock $ip"; exit 3; }
     python3 -I tools/m54/watch_ssh.py "$raw/ssh.txt" 260 > "$raw/watch.txt" 2>&1 || { log "no 6.18 SSH within 260 s (HANG): owner recovery to Download mode, then chain.sh stock $ip" | tee -a "$raw/run.txt"; exit 2; }
     sum=$(sha256sum "$col" | cut -d' ' -f1)
     timeout 20 ssh "${SSHO[@]}" "$USB618" "case \"\$(uname -r)\" in 6.18*) ;; *) exit 1;; esac
@@ -97,9 +103,12 @@ stock)
     out=src/m13/chain-stock-$(date +%Y%m%d-%H%M%S); mkdir -p "$out"; chmod 700 "$out"
     { to_download "$ip"
       log "Download mode; restoring stock DTB + DTBO + baseline BOOT"
-      heimdall flash --DTB "$SDT" --DTBO "$SDTBO" --BOOT "$BASE" 2>&1 | tr '\r' '\n' | grep -E "upload successful|ERROR|failed"
+      hd_rc=0; heimdall flash --DTB "$SDT" --DTBO "$SDTBO" --BOOT "$BASE" > "$out/heimdall.txt" 2>&1 || hd_rc=$?
+      tr '\r' '\n' < "$out/heimdall.txt" | grep -E "upload successful|ERROR|failed" || true
+      log "heimdall exit status $hd_rc"
     } 2>&1 | tee "$out/run.txt"
-    grep -q 'BOOT upload successful' "$out/run.txt" || { log "STOCK RESTORE INCOMPLETE: re-enter Download mode and run heimdall flash --DTB $SDT --DTBO $SDTBO --BOOT $BASE"; exit 3; }
+    grep -q 'heimdall exit status 0$' "$out/run.txt" && grep -q 'BOOT upload successful' "$out/run.txt" \
+        || { log "STOCK RESTORE INCOMPLETE: re-enter Download mode and run heimdall flash --DTB $SDT --DTBO $SDTBO --BOOT $BASE"; exit 3; }
     for i in $(seq 1 60); do on_stock "$ip" && break; sleep 4; done
     tools/m32_read_618.sh "$ip" "$out/dump.txt" 2>&1 | tee -a "$out/run.txt" || true
     tools/m24_preflight.sh "$ip" 2>&1 | sed -n '/live phone/,$p' | tee -a "$out/run.txt"
@@ -108,7 +117,11 @@ stock)
     now=$(timeout 15 ssh "${SSHO[@]}" root@"$ip" "amixer -c 0 cget 'name=TFA Calibration'" | sed -n 's/^ *: values=//p')
     if [ -n "$exp" ] && [ "$now" = "$exp" ]; then log "stock calibration matches the private record (value not printed)"; else log "STOCK CALIBRATION DIFFERS or unreadable"; fi | tee -a "$out/run.txt"
     refresh_redact "$ip"
-    grep -q 'PRE-FLIGHT: ALL CHECKS PASSED' "$out/run.txt" && grep -q ': clean,' "$out/fsck.txt" && log "CHAIN_STOCK_OK" | tee -a "$out/run.txt"
+    if grep -q 'PRE-FLIGHT: ALL CHECKS PASSED' "$out/run.txt" && grep -q ': clean,' "$out/fsck.txt"; then
+        log "CHAIN_STOCK_OK" | tee -a "$out/run.txt"
+    else
+        log "CHAIN_STOCK_NOT_VERIFIED: post-flight or fsck did not pass (see $out)" | tee -a "$out/run.txt"; exit 4
+    fi
     ;;
 *) echo "usage: chain.sh test TAG WIFI_IP | chain.sh stock WIFI_IP"; exit 2 ;;
 esac

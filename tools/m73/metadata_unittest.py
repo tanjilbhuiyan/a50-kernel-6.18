@@ -39,7 +39,10 @@ static unsigned long copy_to_user(void *d, const void *s, size_t n) {
 static void mutex_lock(int *p) { (void)p; }
 static void mutex_unlock(int *p) { (void)p; }
 static int a50_win_config(struct a50_decon *d, void *p) { (void)d; (void)p; return -999; }
-static void a50_set_blank_locked(struct a50_decon *d, int p) { (void)d; (void)p; }
+/* M12.6 blanking: the dispatcher now returns whether the state changed and notifies the touch driver (M7-R2). */
+static bool a50_set_blank_locked(struct a50_decon *d, bool p) { (void)d; (void)p; return false; }
+static int a50_panel_blank_notifier, notified;
+static int blocking_notifier_call_chain(int *h, unsigned long v, void *p) { (void)h; (void)v; (void)p; notified++; return 0; }
 '''
 tail = r'''
 int main(void) {
