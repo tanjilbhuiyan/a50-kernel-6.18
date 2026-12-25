@@ -168,6 +168,64 @@ hashes differ. This audit verifies the build inputs and collector behavior. [m13
 | M13-R3 | Low | The `m13m` collector header still describes step 7 and four CPUs, and the unanchored `mct` dmesg count includes `systemctl` per the test log. Preserve the actual residency/IRQ measurements and use precise selectors and one shared collector in the later cleanup. [Collector](../tools/m12/collect_m13m.sh#L2) |
 | M13-R4 | Medium | The `m13n` collector's `irq_sums()` emits one total per nonzero interrupt row, and `irq_row()` collapses the matched timer's eight CPU counters to one total. A two-row fixture confirmed the output is two row totals. The `cN` idle counters retain their per-core detail, but the IRQ vectors are needed to tie A73 wake rates to particular timers. Preserve CPU labels and IRQ names with raw snapshots, and compare counter deltas for each core. [Collector](../tools/m12/collect_m13n.sh#L14) |
 
+## Fix pass (2026-12-25, Claude)
+
+Owner: "fix all ... first" (plan change in `docs/05-plan.md`). All 33 IDs and the M10 Makefile note are dispositioned
+below. Kernel fixes are on branch `a50-review-fixes` (`src/m14/gpu-ondemand-kernel`, on `a50-m16-sensors@705a85c9d`);
+tool fixes are on `main`. Every kernel object was compiled with `W=1` (no new warning; one pre-existing
+`-Wmissing-prototypes` in `sm5713_battery.c`), and checkpatch reports no style problem on the whole review diff
+(sign-off and Change-Id are export-time). Host checks: fault-injection harnesses, sandboxes with stubs, and byte
+comparison against the old tool where the output must not change. **No fix has run on the phone yet**; the integrated
+image is `rvb` (`tools/review/build_rv.py`; BOOT `d8aca4c9…`, DT `e08a83c4…`, `log/2026-12-25-review-fix-pass.md`).
+
+| ID | Disposition | Where | Check |
+|---|---|---|---|
+| M1-R1 | fixed | `2103e30` `reference/ack-build/make-gki.sh`, new `reference/baseline-build/rebuild.sh` | workspace-relative, private bc / nproc=4 shims, pin checks; syntax only, not rerun (as in the review) |
+| M1-R2 | fixed | `2103e30` `tools/ioctl_summary.py` | raw request + ABI columns, `candidate:` / `ambiguous:` labels; tables in `reference/contract/v2-review/` |
+| M1-R3 | fixed | `2103e30` `tools/cap_ioctl.sh`, `tools/review/ioctl_summary_unittest.py` | wakelock/tracer cleanup trap; parser joins unfinished/resumed (old version dropped 4,540 of 46,244 calls); fixture test |
+| M2-R1 | fixed | `0a74f22` `tools/m22_build.sh` | output guard + lock + staged init; guard tested in an extracted print-only copy |
+| M2-R2 | fixed | `e91d0a0` `tools/dt_table.py` | five real images round-trip identically; bad slots / truncated FDT refused; valid build = old output |
+| M2-R3 | fixed | `e91d0a0` `tools/m22_pack.sh` | pinned packer, donor hash, publish after size check; m16q repack = `0f4dfeef…` |
+| M2-R4 | fixed | `0a74f22` `tools/m24_preflight.sh` | private temp file, rescue verdicts kept; real pre-flight passes |
+| M3-R1 | fixed | `0a74f22` `tools/m32_run_test.sh`, `tools/verify_test_inputs.py` | pre-flight + pinned inputs in both entry modes; unpinned dry run refused |
+| M3-R2 | fixed | `0a74f22` `tools/m32_run_test.sh`, `tools/m13/chain.sh` | heimdall exit status recorded and required (87 recorded runs: no false error) |
+| M3-R3 | fixed | `0a74f22` `tools/m32_read_618.sh` | banner must match the test image (proves the build line, not the exact image); MACs masked |
+| M3-R4 | fixed | `0a74f22` `tools/m37/gen_embed_list.py` | parse first, staged, marker-guarded; byte-identical output on the m6 ramdisk |
+| M4-R1 | done for new work | kernel `2041268b9` | checkpatch + `W=1` on all review commits; `dtbs_check` not run (dt-schema not installed: unverified); historical commits not rewritten (as the finding says) |
+| M4-R2 | fixed | kernel `428e3c040` | upstream 6.18.60 devres pattern adopted |
+| M5-R1 | fixed | `ba54b50` `tools/m52/backup_ubuntu_img.py` | `.partial` + fsync + verified rename; failure injection |
+| M5-R2 | fixed | `abbbb40` `tools/m51/` | strict list parsing; versioned contract `halium-6.18-contract.tsv`; `check_halium_config.py` in `build_a1` (m16q: 259 met, 30 dispositioned, 0 unmet; 1 `open`: `NFT_FIB_INET`) |
+| M6-R1 | fixed | `ba54b50` `tools/m64/mount_android_safe.sh` | rollback trap; sandbox with failure injection |
+| M6-R2 | fixed | kernel `837cfdf14` | NULL link unwinds earlier links; same bug in linux 6.18.60 (upstream candidate) |
+| M7-R1 | fixed | kernel `bff535212` | begin/end pairing, iomem maps refused |
+| M7-R2 | fixed | `0a74f22` `tools/m73/metadata_unittest.py` | fixture follows the current dispatcher; passes with its 4 mutants |
+| M8-R1 | fixed | kernel `3ae904c2a` | flash path behind `TOUCHSCREEN_MELFAS_MIP4_FW_UPDATE` (default n): 0 `update_fw` strings in the object |
+| M8-R2 | fixed | kernel `3ae904c2a` | failed power-on keeps `blanked` |
+| M9-R1 | fixed | `ba54b50` `tools/m94/efs_addresses.sh` | checked umount, per-file states, values never logged |
+| M9-R2 | **regression found** | `tasks/M12.10`, `docs/11-parity.md` G1, `tools/review/build_rv.py` | SAE was enabled only in the M12 builder; every m14–m16 build (m16q too) had it off. Re-enabled in `rvb`; regression check added to M12.10 |
+| M10-R1 | tracked | `tasks/M13.7-resume-devices.md` | acceptance item: ABOX re-arm exercised, audio back without reboot |
+| M10 note | fixed | kernel `1e67851dd` | unused `CFLAGS_tfa_cal.o` removed |
+| M11-R1 | fixed | `ba54b50` `tools/m11/efs_modem_copy.sh` | mandatory files, incomplete copy discarded, checked umount |
+| M11-R2 | map below | this section | tested-versus-published source map |
+| M12-R1 | fixed | kernel `715801da9` (+ `2041268b9` wrap) | fail closed on any charger I/O error; `tools/review/sm5713_unittest.py` 7 cases |
+| M12-R2 | fixed | kernel `715801da9` | devres teardown cancels the work, then charger off |
+| M12-R3 | tracked | `tasks/M13.7-resume-devices.md` | acceptance item: PERI/CMGP state, charger watchdog, USB role after resume |
+| M13-R1 | fixed | kernel `1a3113bd5` | CMU_CPUCL1 from DT (`samsung,cpucl1-cmu`); checked setup with unwind |
+| M13-R2 | already fixed | `a50-m16-sensors` | `CPU_PM_ENTER_FAILED` handled with `CPU_PM_EXIT` before this pass |
+| M13-R3 | fixed | `cf31ac8` `tools/m12/collect_m13m.sh` | header as tested, anchored MCT selectors |
+| M13-R4 | fixed | `cf31ac8` `tools/m12/collect_m13n.sh` | per-CPU labelled IRQ counts + raw snapshots; fixture |
+
+**Tested versus published sources (M11-R2).** Published locks (`reproduce/*/sources.lock.json`) and their clean
+sources: m6 `bd3fe49b2d2c`; m8 `e7a5bee84655` (70 patches); m10-a1 `c371ef348fb2` (77); m10-audio `7e7c6cd6c1e8` (99);
+m11-modem `5f01dce95dee` (119); m13-idle `219427bb784e` (131), all on ACK base `d9a614fed`. Newest phone-tested
+source: m16q, `a50-m16-sensors@705a85c9d` (`reference/m10-audio/m16q-build-results.json`), 72 commits after the M11
+lock and **not published**. Built, not yet tested: `rvb`, `a50-review-fixes@2041268b9`. The next publication names
+its tested image's `source_commit` from the build-results file and is accepted only after a clean export reproduces
+that image's hashes.
+
+**Also found during the pass.** `collect_m13n.sh` printed literal `%s` in `M13N_PROBE` (fixed in `cf31ac8`). The
+public MAC scan of tracked files: 75 distinct values, all locally administered (gadget/RNDIS, DHCP), 0 vendor OUIs.
+
 ## Review handoff
 
 The first pass spans M1–M13 and prioritizes shared build, recovery, and publication paths plus selected driver paths.

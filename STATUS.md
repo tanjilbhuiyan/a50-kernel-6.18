@@ -18,7 +18,23 @@ branch in `src/ack-6.18/common`. One tool at a time on the kernel checkout and o
   flashlight/hall, NFC (6), **M16** sensors + GNSS (3), **M17** MFC, camera, Waydroid (4), **M18** published image,
   S1 cold boots, full parity soak, publication (3). Index: `tasks/README.md`.
 
-## RESUME HERE (2026-12-25 — M16.2: all hub sensors + grip work on 6.18 (m16q); owner checks + power open)
+## RESUME HERE (2026-12-25 late — review fix pass done; review image rvb built, not flashed)
+
+- **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
+- **Phone:** stock 4.14 at `192.168.181.198` (restored 2026-12-17 after m16q). Not touched this session.
+- **Code review:** all 33 ledger IDs + the M10 note dispositioned (`docs/13-code-review.md` "Fix pass"; log
+  `log/2026-12-25-review-fix-pass.md`). Kernel fixes on **`a50-review-fixes` @ `2041268b9`** (on `a50-m16-sensors`);
+  tool fixes on main. Tracked, not code: M10-R1 + M12-R3 → `tasks/M13.7`; M4-R1 `dtbs_check` unverified (no dt-schema).
+- **Regression found:** WPA3/SAE compiled out in every m14–m16 build (SAE was only in the M12 builder). Parity G1
+  corrected; check added to M12.10; re-enabled in rvb.
+- **rvb** (`tools/review/build_rv.py rvb`): m16q config + SAE on the review branch. BOOT `d8aca4c9e36bf6bb…`,
+  DT `e08a83c422624d7d…`, pinned. (`rva` was refused by the runtime guard: new `efs_addresses.sh` in the initramfs.)
+- **Next:** with the owner present, `tools/m16/run_m16.sh 192.168.181.198 WIFI_IP rvb` (one variable: the review
+  branch; also runs the M16.2 exact HAL-list check). Then the M16.2 owner session and close-out as below. Merge
+  `a50-review-fixes` into the M16 line only after rvb passes; until then `build_m16.py` builds stop at the runtime
+  guard (they now embed the fixed `efs_addresses.sh`: use the `A50_RUNTIME_LIST` opt-in as in `build_rv.py`).
+
+## Previous RESUME HERE (2026-12-25 — M16.2: all hub sensors + grip work on 6.18 (m16q); owner checks + power open)
 
 - **Skills loaded:** karpathy-guidelines, caveman-compress, linux-phone-porting, reverse-engineer-anything.
 - **Phone:** stock 4.14 at `192.168.181.198`, restored 2026-12-17 16:56:05 after m16q (pre-flight, fsck clean,

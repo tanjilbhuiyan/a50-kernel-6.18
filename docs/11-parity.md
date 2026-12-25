@@ -34,7 +34,7 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 
 | # | Feature | Stock 4.14 | 6.18 now | Ticket |
 |---|---|---|---|---|
-| G1 | Wi-Fi autoconnect and WPA3/SAE | ✅ | ⚠️ SAE restored in config and BSS matches. Association, DHCP and gateway check with the correct profile remain open. | [M12.10](../tasks/M12.10-wifi-regression.md) |
+| G1 | Wi-Fi autoconnect and WPA3/SAE | ✅ | ⚠️ SAE was restored only in the M12 build line (`m1210c`); every m14-m16 build, m16q included, has `CONFIG_SCSC_WLAN_SAE_CONFIG` off again (review M9-R2, 2026-12-25). Re-enabled in the review image `rvb`. Association, DHCP and gateway check with the correct profile remain open. | [M12.10](../tasks/M12.10-wifi-regression.md) |
 | G2 | System suspend (S9: 10 cycles) | 4.1 % failed in M12.2 | ❌ `m13s17` returned immediately from the firmware call. Deep `mem`, RTC alarm and wake validation remain open beyond the interim release. | [M13.6 comparison](../log/2026-12-07-m13.6-deep-suspend.md#m13s17-result), M13.2, M13.6, M13.7 |
 | G3 | Deep idle C2/C3, screen-off drain | ✅ | ⚠️ C2 works on all cores and A73 C3 powered down the cluster in diagnostics. Awake screen-off samples averaged ~90 mA with C3 vs ~72 mA on stock. The interim build integrates A73 C3. | [M13.5 C3 test and drain comparison](../log/2026-12-05-m13.5-c3a.md), M13.5, M13.8 |
 | G4 | Automatic suspend (`sleep.target`, autosuspend unmasked) | ✅ | ❌ masked | M13.8 |

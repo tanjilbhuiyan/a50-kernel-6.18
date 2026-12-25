@@ -7,7 +7,7 @@ ip=${1:?usage: run_m15t.sh STOCK_IP [TEST_WIFI_IP] [m15x|m16a-z]}
 wifi=${2:-}
 tag=${3:-m15q}
 case "$tag" in
-    m15[o-z]|m16[a-z]) ;;
+    m15[o-z]|m16[a-z]|rv[a-z]) ;;
     *) exit 1;;
 esac
 collector=collect_m16_sensors.sh

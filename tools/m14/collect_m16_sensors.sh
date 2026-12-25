@@ -65,4 +65,12 @@ log "M16_HALLIST $(timeout 15 lxc-attach -n android -- /system/bin/logcat -d -b 
 echo 1 > /sys/devices/platform/11980000.contexthub/flush_log 2>/dev/null; log "M16_HUBLOG_FLUSH rc=$?"
 timeout 4 cat /sys/kernel/debug/nanohub/fw 2>&1 | tr -c '[:print:]\n' '.' | sed 's/^/M16_HUBLOG /' | tee -a "$OUT"
 log "M16_HUBLOG_END"
+# Review-fix regression lines (docs/13-code-review.md "Fix pass"; read-only). Values are counts or states, no MACs/SSIDs.
+log "M16_RV_SAE iw=$(command -v iw >/dev/null && echo yes || echo no) phy_sae=$(iw phy 2>/dev/null | grep -a -c -i 'SAE') nm_sae=$(nmcli -t -f WIFI-PROPERTIES device show wlan0 2>/dev/null | grep -a -i -c sae) wifi_state=$(nmcli -t -f DEVICE,STATE dev 2>/dev/null | awk -F: '$1=="wlan0"{print $2}')"
+log "M16_RV_CHG errs=$(dmesg | grep -a -c -E 'not confirmed|charge limits not programmed|charge FET enable failed|charging off') status=$(cat /sys/class/power_supply/battery/status 2>/dev/null) online=$(cat /sys/class/power_supply/*/online 2>/dev/null | paste -sd/)"
+log "M16_RV_PMU warn=$(dmesg | grep -a -c -E 'cpupm|deep idle (disabled|off)|cpucl1-cmu') c2_usage=$(for c in 0 1 2 3 4 5 6 7; do cat /sys/devices/system/cpu/cpu$c/cpuidle/state1/usage 2>/dev/null || echo -; done | paste -sd/)"
+log "M16_RV_IOMMU link_err=$(dmesg | grep -a -c -E 'device link|sysmmu.*link') acpm_err=$(dmesg | grep -a -i acpm | grep -a -c -i -E 'fail|error')"
+log "M16_RV_MIP4 update_fw=$(ls /sys/bus/i2c/drivers/*mip4*/*/update_fw 2>/dev/null | wc -l) power_err=$(dmesg | grep -a -i mip4 | grep -a -c -i -E 'enable|power.*fail')"
+log "M16_RV_EFS $(dmesg | grep -a 'a50-efs-addresses:' | sed 's/^\[[^]]*\] //' | tr '\n' '|')"
+log "M16_RV_DECON err=$(dmesg | grep -a -i decon | grep -a -c -i -E 'begin_cpu_access|vmap|iomem|fail')"
 log "M16_SENSORS_DONE uptime=$(up)"
