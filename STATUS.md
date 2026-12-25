@@ -1,6 +1,23 @@
 # STATUS
 
-Updated: 2026-12-25 (M16.2: hub sensors + grip work on 6.18; owner checks open)
+Updated: 2026-12-26 (rvd USB passed, stock uploads complete, verification pending)
+
+## RESUME HERE (2026-12-26 — stock verification first)
+
+- **Stock verified after rvd.** Booted 00:08:56 Dec 26 on 4.14.194.
+  Owner reapplied PC mode, then USB SSH confirmed live BOOT, DTB and DTBO,
+  userdata clean (8,014 files), matching amplifier calibration and 100% battery.
+  The 900 s dump lacks the Linux version banner, so the image check exited 4.
+  Next verify repeatability of USB on an owner-approved boot. The service
+  override is temporary. [Recovery evidence](log/2026-12-25-usb-recovery.md).
+- rvb plus temporary USB_MODED_ARGS=-f, BOOT 417979ecd68c66ab… and
+  DT e08a83c422624d7d… on a50-review-fixes 2041268b9. Host verified USB
+  SSH at 23:53:48. UDC configured at all samples from 94 through 891 s.
+  Sensor collector passed. Wi-Fi SSH worked after phone-originated ping.
+  [USB log](log/2026-12-25-usb-recovery.md). Outer main a55dcf0 with local
+  tools, manifests and evidence, shared ACK a50-usb 4fbb731f5.
+  Loaded karpathy-guidelines, caveman-compress, linux-phone-porting and
+  reverse-engineer-anything.
 
 ## How to use this file (Claude Code and Codex)
 Both tools work on this project. Claude Code reads `CLAUDE.md`; Codex enters through `AGENTS.md`, which defers to `CLAUDE.md`.

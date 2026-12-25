@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the selected microSD diagnostic with the standard stock restore.
+# Run the sensor collector with the standard stock restore.
 set -uo pipefail
 umask 077
 cd "$(dirname "$0")/../.." || exit 1
@@ -78,7 +78,7 @@ if [ -n "$target" ]; then
         while (( SECONDS < end )); do
             if timeout 12 ssh "${test_opts[@]}" "$target" cat "/run/$tag-live.txt" > "$raw/live.tmp"; then
                 mv "$raw/live.tmp" "$raw/live.txt"
-                if grep -Fxq "$marker" "$raw/live.txt"; then collector_rc=0; break; fi
+                if grep -aEq "^${marker} uptime=[0-9]+$" "$raw/live.txt"; then collector_rc=0; break; fi
             fi
             sleep 3
         done
