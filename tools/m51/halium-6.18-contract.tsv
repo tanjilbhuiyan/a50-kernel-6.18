@@ -1,0 +1,37 @@
+# Halium config contract for the 6.18 kernel, version 1 (2026-12-25, review M5-R2).
+# tools/m51/check_halium_config.py compares a resolved .config with what the legacy Halium checker
+# (reference/halium-check-kernel-config.sh, via tools/m51/halium.flags) asks for. Any checker request the resolved
+# config does not meet must have a line here, or the check fails. Columns: SYMBOL<TAB>DISPOSITION<TAB>EVIDENCE.
+# DISPOSITION: removed (no Kconfig symbol in 6.18), not-arm64 (cannot be selected on arm64), superseded (the request
+# is met by another 6.18 mechanism), deliberate (project decision overrides the checker), open (unmet, not decided).
+# Runtime behaviour is proven by boot tests, not here (M5.3 init/udev, M5.4 USB SSH, M9.4 Bluetooth logs).
+DEVPTS_MULTIPLE_INSTANCES	removed	always on since 4.7; no Kconfig symbol in 6.18
+SECURITY_SELINUX_DISABLE	removed	runtime SELinux disable removed upstream (6.4); no Kconfig symbol
+SECURITY_APPARMOR_UNCONFINED_INIT	removed	no Kconfig symbol in 6.18
+SECURITY_YAMA_STACKED	removed	LSM stacking is built in; Yama is in CONFIG_LSM
+INET_XFRM_MODE_TRANSPORT	removed	no Kconfig symbol in 6.18; transport/tunnel/beet modes are built into XFRM since 5.2 (4.14 had it =y)
+INET_XFRM_MODE_TUNNEL	removed	no Kconfig symbol in 6.18; transport/tunnel/beet modes are built into XFRM since 5.2 (4.14 had it =y)
+INET_XFRM_MODE_BEET	removed	no Kconfig symbol in 6.18; transport/tunnel/beet modes are built into XFRM since 5.2 (4.14 had it =y)
+INET6_XFRM_MODE_TRANSPORT	removed	no Kconfig symbol in 6.18; transport/tunnel/beet modes are built into XFRM since 5.2 (4.14 had it =y)
+INET6_XFRM_MODE_TUNNEL	removed	no Kconfig symbol in 6.18; transport/tunnel/beet modes are built into XFRM since 5.2 (4.14 had it =y)
+INET6_XFRM_MODE_BEET	removed	no Kconfig symbol in 6.18; transport/tunnel/beet modes are built into XFRM since 5.2 (4.14 had it =y)
+IP6_NF_QUEUE	removed	no Kconfig symbol in 6.18 (and not set on stock 4.14); NFQUEUE is NETFILTER_XT_TARGET_NFQUEUE
+IP6_NF_TARGET_REJECT_SKERR	removed	Android-era downstream option; no Kconfig symbol in 6.18 (not set on stock 4.14)
+SUSPEND_TIME	removed	Android-era downstream option; no Kconfig symbol in 6.18 (not set on stock 4.14)
+DEFAULT_SECURITY	superseded	CONFIG_LSM orders AppArmor first among the major LSMs (gen_halium_flags.py --set-str LSM)
+SECURITY_APPARMOR_BOOTPARAM_VALUE	removed	no Kconfig symbol; AppArmor enabled through CONFIG_LSM
+SECURITY_SELINUX_BOOTPARAM_VALUE	removed	no Kconfig symbol; SELinux after AppArmor in CONFIG_LSM
+SECURITY_SELINUX_CHECKREQPROT_VALUE	removed	no Kconfig symbol in 6.18 (checkreqprot fixed to 0 upstream)
+DEFAULT_IOSCHED	removed	legacy block layer gone; blk-mq picks the elevator (MQ_IOSCHED_DEADLINE built in)
+EVM_HMAC_VERSION	removed	no Kconfig symbol in 6.18
+DEFAULT_MMAP_MIN_ADDR	superseded	4096 as on stock 4.14 (reference/baseline-build/config); security/min_addr.c uses max(DEFAULT, LSM_MMAP_MIN_ADDR=65536) > 32768
+RTC_DRV_CMOS	not-arm64	drivers/rtc/Kconfig: depends on X86 || ARM || PPC || MIPS || SPARC64 (PC CMOS clock)
+IP6_NF_FILTER	deliberate	legacy ip6tables tables need IP6_NF_IPTABLES_LEGACY; M5.1 chose nftables (d6290d5, NFT_COMPAT for iptables-nft)
+IP6_NF_MANGLE	deliberate	as IP6_NF_FILTER
+IP6_NF_RAW	deliberate	as IP6_NF_FILTER
+IP6_NF_SECURITY	deliberate	as IP6_NF_FILTER
+IP6_NF_TARGET_HL	deliberate	as IP6_NF_FILTER
+NETFILTER_XT_TARGET_NOTRACK	deliberate	depends on IP_NF_RAW || IP6_NF_RAW (legacy raw tables, see IP6_NF_FILTER); nft has notrack natively
+NETFILTER_XT_TARGET_TRACE	deliberate	depends on IP_NF_RAW || IP6_NF_RAW; nft has meta nftrace natively
+BT_HCIUART	deliberate	ADR-0008 native BlueZ: the SCSC hci_dev embeds struct hci_uart and needs BT_HCIUART_H4 (log/2026-11-20-M9.4-bluetooth.md)
+NFT_FIB_INET	open	requested via DEPS, but its dependencies NFT_FIB_IPV4/NFT_FIB_IPV6 are not enabled; no observed consumer on UT (unverified)
