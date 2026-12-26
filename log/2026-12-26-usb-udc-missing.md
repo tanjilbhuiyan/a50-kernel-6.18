@@ -120,3 +120,12 @@ BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
 - Image **rvm**: kernel `2c9bdcc5b`, BOOT `88c61de4aa3f3780…`, DT `39d70ddc7fc71a91…`. Built and pinned, **not flashed**. **Prediction:** "sm5713-typec …
   sink only" at start, CC_CNTL1 0x84 without the trial script, also after a power-off. **Falsifier:** 0x80, or a plug-in
   with CC_STATUS 0x02.
+
+### rvm on the phone (20:07:22, owner's go, stayed on 6.18)
+
+- `sm5713-typec 1-0033: sink only, CC status 0x31` at 0.18 s; CC_CNTL1 0x84 read back. The CC chip may have kept 0x84 from
+  the trial over the warm flash, so the **power-off test decides**. Sound card, rails, 21 buffers, Wi-Fi, modem up, 0 faults.
+- Seen on this start: rt5665, the SD clock and Mali devfreq start at 10.28 s instead of about 1 s, nothing in between: they
+  look deferred until the 10 s deferred-probe timeout. One of 10 saved logs with this line shows the same (m16k, 9.80 s), so
+  it is older than this driver. Cause open; check the next starts.
+- `reference/m12-usb-c/rvm-first-boot.txt`.

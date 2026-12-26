@@ -11,7 +11,7 @@ ROLE = {0: "none", 1: "phone=sink", 2: "phone=SOURCE", 3: "audio", 4: "audio+cha
 bus = next(os.path.basename(p) for p in glob.glob("/sys/bus/i2c/devices/i2c-*")
            if os.path.realpath(p + "/of_node").endswith("i2c@13830000"))
 fd = os.open("/dev/" + bus, os.O_RDWR)
-fcntl.ioctl(fd, 0x0703, 0x33)  # I2C_SLAVE; fails with EBUSY if a driver owns the chip
+fcntl.ioctl(fd, 0x0706, 0x33)  # I2C_SLAVE_FORCE: from rvm on sm5713-typec owns the chip; reads only
 
 
 class Smbus(ctypes.Structure):
