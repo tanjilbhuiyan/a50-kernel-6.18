@@ -1,0 +1,66 @@
+From dad5c69edb4f58304536a8b8c647814fed94bc3c Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 00:26:49 +0600
+Subject: [PATCH 2/3] media: s5p-mfc: add the Exynos9610 variant
+
+Its MFC v12.2 uses the register layout of the v12 in the Tesla FSD. The
+vendor driver gives the firmware larger context buffers for the codecs
+other than H.264, so use those sizes. The firmware name is the one in the
+vendor partition.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I1bdc291b29dba74c3f01c73db0552e90bdb31864
+---
+ .../media/platform/samsung/s5p-mfc/s5p_mfc.c  | 29 +++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index 4948d734e..a7aefe92e 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -1705,6 +1705,32 @@ static struct s5p_mfc_variant mfc_drvdata_v12 = {
+ 	.num_clocks	= 1,
+ };
+ 
++/* MFC v12.2 with the context buffer sizes of its vendor driver */
++static struct s5p_mfc_buf_size_v6 mfc_buf_size_v12_9610 = {
++	.dev_ctx        = MFC_CTX_BUF_SIZE_V12,
++	.h264_dec_ctx   = MFC_H264_DEC_CTX_BUF_SIZE_V12,
++	.other_dec_ctx  = 50 * SZ_1K,
++	.h264_enc_ctx   = MFC_H264_ENC_CTX_BUF_SIZE_V12,
++	.hevc_enc_ctx   = 50 * SZ_1K,
++	.other_enc_ctx  = 50 * SZ_1K,
++};
++
++static struct s5p_mfc_buf_size buf_size_v12_9610 = {
++	.fw     = MAX_FW_SIZE_V12,
++	.cpb    = MAX_CPB_SIZE_V12,
++	.priv   = &mfc_buf_size_v12_9610,
++};
++
++static struct s5p_mfc_variant mfc_drvdata_v12_9610 = {
++	.version        = MFC_VERSION_V12,
++	.version_bit    = MFC_V12_BIT,
++	.port_num       = MFC_NUM_PORTS_V12,
++	.buf_size       = &buf_size_v12_9610,
++	.fw_name[0]     = "mfc_fw.bin",
++	.clk_names	= {"mfc"},
++	.num_clocks	= 1,
++};
++
+ static const struct of_device_id exynos_mfc_match[] = {
+ 	{
+ 		.compatible = "samsung,mfc-v5",
+@@ -1730,6 +1756,9 @@ static const struct of_device_id exynos_mfc_match[] = {
+ 	}, {
+ 		.compatible = "tesla,fsd-mfc",
+ 		.data = &mfc_drvdata_v12,
++	}, {
++		.compatible = "samsung,exynos9610-mfc",
++		.data = &mfc_drvdata_v12_9610,
+ 	},
+ 	{},
+ };
+-- 
+2.98.0
+
