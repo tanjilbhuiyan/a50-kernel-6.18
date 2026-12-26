@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-27 (rwd on the phone, hardware video decoding works; phone stays on 6.18 by the owner's decision, stock restore pending)
+Updated: 2026-12-27 (rwd on the phone, hardware video decoding and encoding work, rwe built; phone stays on 6.18 by the owner's decision, stock restore pending)
 
 ## RESUME HERE (2026-12-26 15:15 — USB fixed; LDO40/audio fix rvg next)
 
@@ -24,7 +24,8 @@ Updated: 2026-12-27 (rwd on the phone, hardware video decoding works; phone stay
   kernel `a04c2595d`), on the phone since 00:16:33, starts and passes the general check; frozen once by a direct SysMMU read of my script (removed). clk_summary works: clock and SysMMU part done.
   **rwb** added the codec driver: the firmware starts. Decoding fails with error 55, because the firmware wants its buffers above its own address. **rwc** moved the firmware
   but not the buffers. **rwd** (BOOT `b1f2a107bc19dcfe…`, kernel `3aebbfd9b`), on the phone since 01:00:13, also reserves the addresses under the firmware: **decoding works**, H.264, HEVC, VP8, VP9
-  identical to software, MPEG-2/4 within rounding. Driver still drops the first packet for all but H.264 (fix next). Then encoding, then the apps (OMX/GStreamer, ADR-0006). Owner skipped the stock restore after the freezes. `log/2026-12-27-m17.1-mfc.md`
+  identical to software, MPEG-2/4 within rounding. **Encoding works** (H.264, HEVC).
+  **rwe** (BOOT `029257a91192abd0…`, kernel `12f3be5e8`) keeps the first frame for all formats and makes HEVC keep to the bit rate: built, waiting for the owner's go. Then the apps (OMX/GStreamer, ADR-0006). Owner skipped the stock restore after the freezes. `log/2026-12-27-m17.1-mfc.md`
 - **M13.6 clock (2026-12-26):** the PMIC clock works on 6.18: first on rvx, 23:45:23 (BOOT `c689e717c44559c6…`, kernel `84ad6982c`),
   clock started by hand, read and set correctly. **On the phone since 23:54:10: rvy** (BOOT `3d38130fd1e7b234…`,
   kernel `8f28f716c`): time right from 1 s after the start, passed. No alarm yet. Memory card link for File Manager

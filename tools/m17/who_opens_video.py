@@ -1,15 +1,40 @@
 #!/usr/bin/env python3
-"""M17.1: which programs open /dev/video* (fanotify, needs root). Watches until uptime SECONDS (argument), changes nothing."""
+"""M17.1: which programs open /dev/video* (fanotify, needs root). Watches until uptime SECONDS (argument), changes nothing.
+The Android container has its own device files; it waits for them and watches both."""
 import ctypes
 import glob
 import os
 import select
 import struct
 import sys
+import time
 
 libc = ctypes.CDLL(None, use_errno=True)
+
+
+def up():
+    return float(open("/proc/uptime").read().split()[0])
+
+
+def container():
+    """/dev/video* of the container, seen through one of its processes."""
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if open(f"/proc/{pid}/cmdline").read().startswith(("/vendor/bin/", "/system/bin/")):
+                found = glob.glob(f"/proc/{pid}/root/dev/video*")
+                if found:
+                    return found
+        except OSError:
+            pass
+    return []
+
+
+devices = container()
+while not devices and up() < float(sys.argv[1]):
+    time.sleep(0.1)
+    devices = container()
 groups = {}
-for dev in glob.glob("/dev/video*"):
+for dev in glob.glob("/dev/video*") + devices:
     # FAN_NONBLOCK | FAN_REPORT_FID: events carry no open file, so watching does not open the device itself
     fan = libc.fanotify_init(0x2 | 0x200, os.O_RDONLY)
     if fan < 0:
@@ -17,10 +42,6 @@ for dev in glob.glob("/dev/video*"):
     if libc.fanotify_mark(fan, 1, ctypes.c_uint64(0x20), -100, dev.encode()) < 0:  # FAN_MARK_ADD, FAN_OPEN
         raise SystemExit("fanotify_mark: " + os.strerror(ctypes.get_errno()))
     groups[fan] = dev
-
-
-def up():
-    return float(open("/proc/uptime").read().split()[0])
 
 
 def info(pid):
@@ -32,7 +53,7 @@ def info(pid):
         return "(gone)", "0"
 
 
-print("watching", " ".join(glob.glob("/dev/video*")), "from", up(), flush=True)
+print("watching", " ".join(groups.values()), "from", up(), flush=True)
 count = {}
 while up() < float(sys.argv[1]):
     for fan in select.select(list(groups), [], [], 0.5)[0]:

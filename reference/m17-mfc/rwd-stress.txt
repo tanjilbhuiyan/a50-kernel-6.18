@@ -1,0 +1,23 @@
+== h264_854
+header parsed: buffer 864x480, luma 414784 stride 864, chroma 221248 stride 864, min buffers 6
+frames 40 of 40, identical 40, first different [], error flags 0, 0.21 s of which checksums 0.19 s
+PASS decode
+== h264_178
+header parsed: buffer 192x144, luma 30784 stride 192, chroma 18496 stride 192, min buffers 6
+frames 40 of 40, identical 40, first different [], error flags 0, 0.06 s of which checksums 0.04 s
+PASS decode
+== h264_inter
+header parsed: buffer 1920x1088, luma 2089024 stride 1920, chroma 1044544 stride 1920, min buffers 6
+frames 40 of 40, identical 40, first different [], error flags 0, 0.74 s of which checksums 0.71 s
+PASS decode
+== four at once
+vp9_720 PASS decode
+h264_854 PASS decode
+hevc_1080 PASS decode
+h264_1080 PASS decode
+== 100 times open and close
+ok, 1.9 ms each
+== processor time for 60 frames 1080p H.264 (hardware)
+real	0m0.549s user	0m0.358s sys	0m0.104s 
+== kernel
+alive 9ba1dc85 faults 0 free 2201 MB clock users 0
