@@ -1,6 +1,10 @@
 # /etc/systemd/system/media-phablet.mount: show cards mounted by udisks2 in /media/phablet too.
 [Unit]
 Description=Show memory cards in /media/phablet for File Manager
+# Not part of local-fs.target: systemd-tmpfiles-setup runs after that one (ordering cycle).
+DefaultDependencies=no
+Conflicts=umount.target
+Before=umount.target
 After=systemd-tmpfiles-setup.service
 Requires=systemd-tmpfiles-setup.service
 Before=udisks2.service display-manager.service

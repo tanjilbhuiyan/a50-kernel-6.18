@@ -1,0 +1,26 @@
+uptime 39
+inactive
+active
+active
+tmpfs /media tmpfs rw,relatime 0 0
+/dev/mmcblk2p1 /run/media/phablet/MICROSD ext4 rw,nosuid,nodev,relatime,errors=remount-ro 0 0
+drwxr-xr-x root /media/phablet
+drwxr-x---+ root /run/media/phablet
+faults 0
+                      Exynos9610-Audio
+wlan0:connected
+sm5713 irq 0
+Sat Dec 26 23:36:38 +06 2026
+== after the fix
+177e8b774a8b9563
+Before=udisks2.service lightdm.service umount.target
+After=system.slice systemd-tmpfiles-setup.service media.mount -.mount systemd-journald.socket
+cycle check done
+active
+tmpfs /media tmpfs rw,relatime 0 0
+/dev/mmcblk2p1 /run/media/phablet/MICROSD ext4 rw,nosuid,nodev,relatime,errors=remount-ro 
+tmpfs /media/phablet tmpfs rw,nosuid,noexec,relatime,size=353636k,mode=755 0 0
+/dev/mmcblk2p1 /media/phablet/MICROSD ext4 rw,nosuid,nodev,relatime,errors=remount-ro 0 0
+phablet can save there
+ro,relatime
+backlight 10
