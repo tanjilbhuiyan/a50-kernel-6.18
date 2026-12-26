@@ -1,6 +1,26 @@
 # STATUS
 
-Updated: 2026-12-27 (rwe on the phone, hardware video decoding and encoding work; phone stays on 6.18 by the owner's decision, stock restore pending)
+Updated: 2026-12-27 (night work: images rwf to rwm built and tested in the emulator, none flashed; rwe on the phone, stock restore pending)
+
+## NEXT (2026-12-27 morning)
+
+- **Phone:** still on `rwe`, not touched during the night. Eight images wait, each one step more, **none flashed**:
+
+| Image | Adds | Kernel | BOOT | DT |
+|---|---|---|---|---|
+| rwf | camera library test | `21f4c06b7` | `2d4a5c822872c4b2…` | `69119797f6445519…` |
+| rwg | camera clocks, SysMMUs, PHYs, I2C, supplies | `4e4bc1e17` | `05c175af0c8c1baf…` | `04a748f6f628f9aa…` |
+| rwh | camera driver | `ff18a50df` | `806ff288a88f04f2…` | `2c022e4af37c0207…` |
+| rwi | camera flash LED, torch current fix | `3c1b530cc` | `b55685a6c937db5d…` | `075bdbe729ad8fcb…` |
+| rwj | Waydroid options | `3c1b530cc` | `8c967f3240af85e5…` | `075bdbe729ad8fcb…` |
+| rwk | compressed swap, compaction | `3c1b530cc` | `eaf5e8f077a34256…` | `075bdbe729ad8fcb…` |
+| rwl | everyday stock options | `3c1b530cc` | `74f3459a51f79509…` | `075bdbe729ad8fcb…` |
+| rwm | file transfer over USB | `c44447086` | `b0141ce499a9a1a5…` | `075bdbe729ad8fcb…` |
+
+- **Next action:** owner's go for `rwf`, then `tools/m17/camlib_test.sh all`. Order, results and limits: `log/2026-12-27-m17-m18-night.md`.
+- M17.2, M17.3 (flash), M17.4 (kernel part) and M12.13 (new) are done as far as the laptop allows. M18 has its scripts (`tools/m18/`), not run on the phone.
+- Decision for the owner: `PREEMPT` and the hardware watchdog (parity row G20).
+- Skills loaded and followed: all four.
 
 ## RESUME HERE (2026-12-26 15:15 — USB fixed; LDO40/audio fix rvg next)
 

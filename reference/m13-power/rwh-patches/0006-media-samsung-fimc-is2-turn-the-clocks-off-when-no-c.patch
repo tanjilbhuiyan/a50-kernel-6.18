@@ -1,0 +1,34 @@
+From fd7ed1cb2e32c55ebdd6b1042730bb5c00ecab07 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 03:01:35 +0600
+Subject: [PATCH 6/7] media: samsung: fimc-is2: turn the clocks off when no
+ camera was selected
+
+A video node that was only opened and closed left the camera clocks on.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ice04809121cf58a57c1938cbd4cfa60c78efd38d
+---
+ .../platform/samsung/fimc-is2/fimc-is-device-sensor_v2.c    | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-device-sensor_v2.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-device-sensor_v2.c
+index c246bf8ac..3e895f0d5 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-device-sensor_v2.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-device-sensor_v2.c
+@@ -3597,6 +3597,12 @@ int fimc_is_sensor_runtime_suspend(struct device *dev)
+ 	if (ret)
+ 		mwarn("v4l2_csi_call(s_power) is fail(%d)", device, ret);
+ 
++	/* opened and closed again without selecting a camera */
++	if (!device->subdev_module) {
++		ret = fimc_is_sensor_iclk_off(device);
++		goto p_err;
++	}
++
+ 	ret = fimc_is_sensor_g_module(device, &module);
+ 	if (ret) {
+ 		merr("fimc_is_sensor_g_module is fail(%d)", device, ret);
+-- 
+2.98.0
+

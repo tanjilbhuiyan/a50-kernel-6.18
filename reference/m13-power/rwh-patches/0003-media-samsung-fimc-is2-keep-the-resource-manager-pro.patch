@@ -1,0 +1,30 @@
+From 30fdb366f903fe7958546adac834527259c80234 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 02:55:08 +0600
+Subject: [PATCH 3/7] media: samsung: fimc-is2: keep the resource manager probe
+ after boot
+
+The core driver may now probe late, when init memory is gone.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ic0f7142c5409ab35dde1e24a06c0fefbeacc26b6
+---
+ drivers/media/platform/samsung/fimc-is2/fimc-is-resourcemgr.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-resourcemgr.h b/drivers/media/platform/samsung/fimc-is2/fimc-is-resourcemgr.h
+index f2fccd6ac..464155588 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-resourcemgr.h
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-resourcemgr.h
+@@ -155,7 +155,7 @@ struct fimc_is_resourcemgr {
+ 	int					shot_timeout_tick;
+ };
+ 
+-int __init fimc_is_resourcemgr_probe(struct fimc_is_resourcemgr *resourcemgr, void *private_data, struct platform_device *pdev);
++int fimc_is_resourcemgr_probe(struct fimc_is_resourcemgr *resourcemgr, void *private_data, struct platform_device *pdev);
+ int fimc_is_resource_open(struct fimc_is_resourcemgr *resourcemgr, u32 rsc_type, void **device);
+ int fimc_is_resource_get(struct fimc_is_resourcemgr *resourcemgr, u32 rsc_type);
+ int fimc_is_resource_put(struct fimc_is_resourcemgr *resourcemgr, u32 rsc_type);
+-- 
+2.98.0
+

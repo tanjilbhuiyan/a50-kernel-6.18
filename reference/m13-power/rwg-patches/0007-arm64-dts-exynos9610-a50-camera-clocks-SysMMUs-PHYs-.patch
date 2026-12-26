@@ -1,0 +1,338 @@
+From 4e4bc1e17a8812cc7f098fc4e1a1af041907c8f6 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 02:46:17 +0600
+Subject: [PATCH 7/7] arm64: dts: exynos9610-a50: camera clocks, SysMMUs, PHYs,
+ I2C buses and supplies
+
+Values from the stock device tree. No camera device yet.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I419c979d9a6ad39bf6d73a4c9672130a22c53f81
+---
+ .../dts/exynos/exynos9610-a50-camera.dtsi     | 303 ++++++++++++++++++
+ .../boot/dts/exynos/exynos9610-a50-sysmmu.dts |   2 +
+ 2 files changed, 305 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+new file mode 100644
+index 000000000..5f1dbff40
+--- /dev/null
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+@@ -0,0 +1,303 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Samsung Galaxy A50 cameras: clocks, SysMMUs, CSI PHYs, I2C buses and supplies.
++ * Values from the stock 4.14 device tree (exynos9610.dts, exynos9610-camera.dtsi, exynos9610-a50_camera.dtsi).
++ */
++
++&soc {
++	/* The bootloader leaves the CAM and ISP power domains on; they stay powered here, as MFC does. */
++	cmu_cam: clock-controller@14500000 {
++		compatible = "samsung,exynos9610-cmu-cam";
++		reg = <0x14500000 0x8000>;
++		#clock-cells = <1>;
++		clocks = <&oscclk>, <&cmu_top CLK_DOUT_CMU_CAM_BUS>;
++		clock-names = "oscclk", "dout_cmu_cam_bus";
++	};
++
++	cmu_isp: clock-controller@14700000 {
++		compatible = "samsung,exynos9610-cmu-isp";
++		reg = <0x14700000 0x8000>;
++		#clock-cells = <1>;
++		clocks = <&oscclk>,
++			 <&cmu_top CLK_DOUT_CMU_ISP_BUS>,
++			 <&cmu_top CLK_DOUT_CMU_ISP_GDC>,
++			 <&cmu_top CLK_DOUT_CMU_ISP_VRA>;
++		clock-names = "oscclk", "dout_cmu_isp_bus",
++			      "dout_cmu_isp_gdc", "dout_cmu_isp_vra";
++	};
++
++	sysmmu_cam: iommu@14550000 {
++		compatible = "samsung,exynos-sysmmu";
++		reg = <0x14550000 0x9000>;
++		interrupts = <GIC_SPI 341 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_SMMU_CAM>;
++		clock-names = "sysmmu";
++		#iommu-cells = <0>;
++	};
++
++	sysmmu_isp0: iommu@14740000 {
++		compatible = "samsung,exynos-sysmmu";
++		reg = <0x14740000 0x9000>;
++		interrupts = <GIC_SPI 351 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP0>;
++		clock-names = "sysmmu";
++		#iommu-cells = <0>;
++	};
++
++	sysmmu_isp1: iommu@14770000 {
++		compatible = "samsung,exynos-sysmmu";
++		reg = <0x14770000 0x9000>;
++		interrupts = <GIC_SPI 355 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP1>;
++		clock-names = "sysmmu";
++		#iommu-cells = <0>;
++	};
++
++	/* Only the CSI PHY reset register of the CAM system registers. */
++	sysreg_cam_csis: system-controller@14510800 {
++		compatible = "samsung,exynos9610-cam-sysreg", "syscon";
++		reg = <0x14510800 0x4>;
++		clocks = <&cmu_cam CLK_GOUT_CAM_SYSREG_PCLK>;
++	};
++
++	mipi_phy_csis: phy {
++		compatible = "samsung,exynos9610-mipi-video-phy";
++		samsung,pmu-syscon = <&pmu_system_controller>;
++		samsung,cam0-sysreg = <&sysreg_cam_csis>;
++		#phy-cells = <1>;
++	};
++
++	usi@10011020 {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x10011020 0x4>;
++		usi_v2_mode = "i2c";
++	};
++
++	usi@10011024 {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x10011024 0x4>;
++		usi_v2_mode = "i2c";
++	};
++
++	usi@10011028 {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x10011028 0x4>;
++		usi_v2_mode = "i2c";
++	};
++
++	usi@1001102c {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x1001102c 0x4>;
++		usi_v2_mode = "i2c";
++	};
++
++	usi@1001103c {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x1001103c 0x4>;
++		usi_v2_mode = "i2c";
++	};
++
++	usi@10011040 {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x10011040 0x4>;
++		usi_v2_mode = "i2c";
++	};
++
++	/* 2X5 front sensor */
++	hsi2c_12: i2c@138a0000 {
++		compatible = "samsung,exynos9610-hsi2c";
++		reg = <0x138a0000 0x1000>;
++		interrupts = <GIC_SPI 257 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_peri CLK_GOUT_PERI_CAMI2C_0_IPCLK>,
++			 <&cmu_peri CLK_GOUT_PERI_CAMI2C_0_PCLK>;
++		clock-names = "hsi2c", "hsi2c_pclk";
++		assigned-clocks = <&cmu_peri CLK_DOUT_CLK_PERI_I2C>;
++		assigned-clock-rates = <200000000>;
++		clock-frequency = <1000000>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&hsi2c12_pins>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* IMX576 main sensor */
++	hsi2c_13: i2c@138b0000 {
++		compatible = "samsung,exynos9610-hsi2c";
++		reg = <0x138b0000 0x1000>;
++		interrupts = <GIC_SPI 258 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_peri CLK_GOUT_PERI_CAMI2C_1_IPCLK>,
++			 <&cmu_peri CLK_GOUT_PERI_CAMI2C_1_PCLK>;
++		clock-names = "hsi2c", "hsi2c_pclk";
++		assigned-clocks = <&cmu_peri CLK_DOUT_CLK_PERI_I2C>;
++		assigned-clock-rates = <200000000>;
++		clock-frequency = <1000000>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&hsi2c13_pins>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* GC5035 depth sensor */
++	hsi2c_14: i2c@138c0000 {
++		compatible = "samsung,exynos9610-hsi2c";
++		reg = <0x138c0000 0x1000>;
++		interrupts = <GIC_SPI 259 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_peri CLK_GOUT_PERI_CAMI2C_2_IPCLK>,
++			 <&cmu_peri CLK_GOUT_PERI_CAMI2C_2_PCLK>;
++		clock-names = "hsi2c", "hsi2c_pclk";
++		assigned-clocks = <&cmu_peri CLK_DOUT_CLK_PERI_I2C>;
++		assigned-clock-rates = <200000000>;
++		clock-frequency = <400000>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&hsi2c14_pins>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* 4HA wide sensor */
++	hsi2c_15: i2c@138d0000 {
++		compatible = "samsung,exynos9610-hsi2c";
++		reg = <0x138d0000 0x1000>;
++		interrupts = <GIC_SPI 260 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_peri CLK_GOUT_PERI_CAMI2C_3_IPCLK>,
++			 <&cmu_peri CLK_GOUT_PERI_CAMI2C_3_PCLK>;
++		clock-names = "hsi2c", "hsi2c_pclk";
++		assigned-clocks = <&cmu_peri CLK_DOUT_CLK_PERI_I2C>;
++		assigned-clock-rates = <200000000>;
++		clock-frequency = <400000>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&hsi2c15_pins>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* wide camera EEPROM */
++	hsi2c_16: i2c@13920000 {
++		compatible = "samsung,exynos9610-hsi2c";
++		reg = <0x13920000 0x1000>;
++		interrupts = <GIC_SPI 267 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_peri CLK_GOUT_PERI_USI00_USI_IPCLK>,
++			 <&cmu_peri CLK_GOUT_PERI_USI00_USI_PCLK>;
++		clock-names = "hsi2c", "hsi2c_pclk";
++		assigned-clocks = <&cmu_peri CLK_DOUT_CLK_PERI_USI_USI>;
++		assigned-clock-rates = <200000000>;
++		clock-frequency = <400000>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&hsi2c16_pins>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* main and front EEPROM, focus motor */
++	hsi2c_17: i2c@13930000 {
++		compatible = "samsung,exynos9610-hsi2c";
++		reg = <0x13930000 0x1000>;
++		interrupts = <GIC_SPI 268 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_peri CLK_GOUT_PERI_USI00_I2C_IPCLK>,
++			 <&cmu_peri CLK_GOUT_PERI_USI00_I2C_PCLK>;
++		clock-names = "hsi2c", "hsi2c_pclk";
++		assigned-clocks = <&cmu_peri CLK_DOUT_CLK_PERI_USI_I2C>;
++		assigned-clock-rates = <200000000>;
++		clock-frequency = <400000>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&hsi2c17_pins>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++};
++
++&pinctrl_top {
++	hsi2c12_pins: hsi2c12-pins {
++		samsung,pins = "gpc0-0", "gpc0-1";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <0>;
++	};
++
++	hsi2c13_pins: hsi2c13-pins {
++		samsung,pins = "gpc0-2", "gpc0-3";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <0>;
++	};
++
++	hsi2c14_pins: hsi2c14-pins {
++		samsung,pins = "gpc0-4", "gpc0-5";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <0>;
++	};
++
++	hsi2c15_pins: hsi2c15-pins {
++		samsung,pins = "gpc0-6", "gpc0-7";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <0>;
++	};
++
++	hsi2c16_pins: hsi2c16-pins {
++		samsung,pins = "gpc1-0", "gpc1-1";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <0>;
++	};
++
++	hsi2c17_pins: hsi2c17-pins {
++		samsung,pins = "gpc1-2", "gpc1-3";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_3>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <0>;
++	};
++};
++
++&i2c_3 {
++	/* Stock s2mpb03@56, all seven rails only feed the cameras. */
++	pmic@56 {
++		compatible = "samsung,s2mpb03";
++		reg = <0x56>;
++
++		regulators {
++			ldo1 {
++				regulator-name = "RCAM1_DVDD_1P05";
++				regulator-min-microvolt = <1050000>;
++				regulator-max-microvolt = <1050000>;
++			};
++
++			ldo2 {
++				regulator-name = "FCAM_DVDD_1P05";
++				regulator-min-microvolt = <1050000>;
++				regulator-max-microvolt = <1050000>;
++			};
++
++			ldo3 {
++				regulator-name = "CAM_VDDIO_1P8";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++			};
++
++			ldo4 {
++				regulator-name = "RCAM3_DVDD_1P2";
++				regulator-min-microvolt = <1200000>;
++				regulator-max-microvolt = <1200000>;
++			};
++
++			ldo5 {
++				regulator-name = "RCAM2_AVDD_2P8";
++				regulator-min-microvolt = <2800000>;
++				regulator-max-microvolt = <2800000>;
++			};
++
++			ldo6 {
++				regulator-name = "RCAM1_AVDD_2P8";
++				regulator-min-microvolt = <2800000>;
++				regulator-max-microvolt = <2800000>;
++			};
++
++			ldo7 {
++				regulator-name = "FCAM_AVDD_2P8";
++				regulator-min-microvolt = <2800000>;
++				regulator-max-microvolt = <2800000>;
++			};
++		};
++	};
++};
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index 79de786de..aef1d7071 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -1121,3 +1121,5 @@ mfc_iova_low: mfc-iova-low {
+ 		iommu-addresses = <&mfc 0x0 0x7f800000>;
+ 	};
+ };
++
++#include "exynos9610-a50-camera.dtsi"
+-- 
+2.98.0
+

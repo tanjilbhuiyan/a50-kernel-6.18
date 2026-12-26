@@ -45,12 +45,16 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | G9 | Sensors (rotation, proximity in calls, light) via the sensor hub | ✅ `sensorfwd` active; no A50 automatic-brightness profile | ✅ rotation and automatic brightness passed by the owner on rvj (2026-12-26). ⚠️ Proximity screen-off in calls: sensorfwd rejects the sensor type, the same on stock (user space) | M16.2 |
 | G10 | GNSS / location | ✅ HAL + NMEA (fix not tested, UD3) | ⚠️ `gnss_if` ported (rvi): chip, gpsd, HAL and NMEA run, 1-2 satellites at a window, no position yet | M16.3 |
 | G11 | Hardware video codec (MFC) | ✅ `media.omx` | ⚠️ works in the kernel since rwd/rwe (2026-12-27): H.264, HEVC, VP8, VP9 decoding bit-exact, H.264/HEVC encoding; Ubuntu's GStreamer plays through it in a test. Apps have no access yet, and Samsung's OMX decoder fails on the mainline driver | M17.1 |
-| G12 | Camera (rear/front sensors, ISP, flash, actuator) | ✅ in Waydroid (UT app crashes, UD4) | ❌ fimc-is not ported | M17.2, M17.3 |
-| G13 | Waydroid | ✅ shipped by the port | ? untested | M17.4 |
+| G12 | Camera (rear/front sensors, ISP, flash, actuator) | ✅ in Waydroid (UT app crashes, UD4) | ⚠️ driver ported, runs in the emulator without camera chips (images rwg/rwh/rwi, 2026-12-27); nothing run on the phone | M17.2, M17.3 |
+| G13 | Waydroid | ✅ shipped by the port | ❌ up to rwi the kernel lacks its network, FUSE and overlayfs; added in rwj, network script and an LXC container pass in the emulator, not run on the phone | M17.4 |
 | G14 | microSD card (`dwmmc2`) | ✅ SDXC card in SDR104, raw read 43-67 MB/s | ⚠️ **2026-12-26: rvu reads 79-81 MB/s at 200 MHz (3 x 1000 MB, 0 errors; 600 ms read timeout, stock dividers); 500 MB written and compared, write speed not measured; rvv: removal, re-insertion and mount by Ubuntu Touch work (ext4). FAT32 works since rvw, exFAT built in but not tested.** Before: ✅ **m15v/m15w**: SDR104 at 1.80 V, 103 MHz, raw read **44-46 MB/s** (within stock's range); UT's udisks2 auto-mounts, 16 MiB write **30 MB/s**, unmount ok. Removal/reinsertion hotplug deferred (owner) | M15.3 |
 | G15 | Wired headset: jack detection, playback, mic, buttons | ✅ `h2w` switch + `sec/switch/adc` + "Audio Headset Jack" input + exynos9610 audio HALs (no headset plugged during the audit) | ⏸️ **owner decision 2026-12-15**: no wired headset available to verify with - **deferred**: revisit after the kernel port is complete and the rest is optimised (RT5665 JD1+JD2 jack path not ported) | M15.4 |
 | G16 | Flashlight / torch (`sm5713-fled`) | ✅ via the camera flash node `/sys/class/camera/flash/rear_flash` (`fimc-is-flash-gpio@0`); stock exposes **no LED class device** | ✅ torch works as a LED device (M15.5); camera flash comes with M17.3 | M15.1, M15.5 |
 | G17 | NFC (`sec-nfc`) | ✅ driver bound on stock (`8-0027`), but **no vendor HAL/firmware** on the A50 image and no Ubuntu Touch consumer | ⏸️ **owner disposition 2026-12-14**: no NFC hardware path/consumer - not ported (closed) | M15.6 |
+| G18 | Compressed swap (zram) | ✅ config on, Ubuntu Touch swaps to `/dev/zram0` | ❌ missing up to rwj; in rwk, swap test passes in the emulator, not run on the phone | M18.2 |
+| G19 | File transfer over USB (MTP) | ⚠️ function present, but with Samsung's ioctls, which `mtp-server` does not use (from the code, not tested) | ❌ missing up to rwl; new driver in rwm, 45 of 45 checks in the emulator, not run on the phone | M12.13 |
+| G20 | Preemptible kernel, hardware watchdog | ✅ `PREEMPT`, `S3C2410_WATCHDOG` on | ❌ both off; decision open | M18.2 |
+| G21 | Camera, ISP and codec power domains switched off when idle | ✅ | ❌ stay on from the boot loader | M13.5, M17.2 |
 
 ## C. Not yet proven on 6.18 (could still be a gap)
 

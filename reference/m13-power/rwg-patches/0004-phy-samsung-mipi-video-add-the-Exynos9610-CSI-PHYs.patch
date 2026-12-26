@@ -1,0 +1,145 @@
+From 30f6df0744414d589d91ae23c4ee05a542486a41 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 02:46:16 +0600
+Subject: [PATCH 4/7] phy: samsung: mipi-video: add the Exynos9610 CSI PHYs
+
+The enable bit is shared with the DSI PHY, so it is never cleared here.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I8d64f74b8c5bdb281cd99932440f6bd31625284a
+---
+ .../bindings/phy/samsung,mipi-video-phy.yaml  | 15 ++++++
+ drivers/phy/samsung/phy-exynos-mipi-video.c   | 47 +++++++++++++++++++
+ 2 files changed, 62 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/phy/samsung,mipi-video-phy.yaml b/Documentation/devicetree/bindings/phy/samsung,mipi-video-phy.yaml
+index 16967ef8e..2c498b85f 100644
+--- a/Documentation/devicetree/bindings/phy/samsung,mipi-video-phy.yaml
++++ b/Documentation/devicetree/bindings/phy/samsung,mipi-video-phy.yaml
+@@ -30,6 +30,7 @@ properties:
+       - samsung,exynos5420-mipi-video-phy
+       - samsung,exynos5433-mipi-video-phy
+       - samsung,exynos7870-mipi-video-phy
++      - samsung,exynos9610-mipi-video-phy
+ 
+   "#phy-cells":
+     const: 1
+@@ -113,6 +114,20 @@ allOf:
+         - samsung,disp-sysreg
+         - samsung,cam0-sysreg
+ 
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: samsung,exynos9610-mipi-video-phy
++    then:
++      properties:
++        syscon: false
++        samsung,disp-sysreg: false
++        samsung,cam1-sysreg: false
++      required:
++        - samsung,pmu-syscon
++        - samsung,cam0-sysreg
++
+ additionalProperties: false
+ 
+ examples:
+diff --git a/drivers/phy/samsung/phy-exynos-mipi-video.c b/drivers/phy/samsung/phy-exynos-mipi-video.c
+index be925508e..ff30d799e 100644
+--- a/drivers/phy/samsung/phy-exynos-mipi-video.c
++++ b/drivers/phy/samsung/phy-exynos-mipi-video.c
+@@ -40,6 +40,7 @@ struct mipi_phy_device_desc {
+ 	int num_phys;
+ 	int num_regmaps;
+ 	const char *regmap_names[EXYNOS_MIPI_REGMAPS_NUM];
++	bool reset_pulse;
+ 	struct exynos_mipi_phy_desc {
+ 		enum exynos_mipi_phy_id	coupled_phy_id;
+ 		u32 enable_val;
+@@ -262,9 +263,42 @@ static const struct mipi_phy_device_desc exynos7870_mipi_phy = {
+ 	},
+ };
+ 
++#define EXYNOS9610_CSIS_PHY(_enable_reg, _resetn_bit) {		\
++	.coupled_phy_id = EXYNOS_MIPI_PHY_ID_NONE,		\
++	.enable_val = EXYNOS4_PHY_ENABLE,			\
++	.enable_reg = (_enable_reg),				\
++	.enable_map = EXYNOS_MIPI_REGMAP_PMU,			\
++	.resetn_val = BIT(_resetn_bit),				\
++	.resetn_reg = 0,					\
++	.resetn_map = EXYNOS_MIPI_REGMAP_CAM0,			\
++}
++
++/*
++ * Camera PHYs only. The M4S4S4 PHY shares its enable bit with the DSI PHY, whose
++ * power is not managed here, so an unused PHY is only put into reset and its
++ * enable bit stays set (no coupled PHY).
++ */
++static const struct mipi_phy_device_desc exynos9610_mipi_phy = {
++	.num_regmaps = 3,
++	.regmap_names = {
++		[EXYNOS_MIPI_REGMAP_PMU] = "samsung,pmu-syscon",
++		[EXYNOS_MIPI_REGMAP_CAM0] = "samsung,cam0-sysreg",
++	},
++	.reset_pulse = true,
++	.num_phys = 5,
++	.phys = {
++		EXYNOS9610_CSIS_PHY(EXYNOS7870_MIPI_PHY_CONTROL0, 4),	/* M4S4S4, 0 */
++		EXYNOS9610_CSIS_PHY(EXYNOS7870_MIPI_PHY_CONTROL0, 8),	/* M4S4S4, 1 */
++		EXYNOS9610_CSIS_PHY(EXYNOS4_MIPI_PHY_CONTROL(0), 12),	/* M2S4S4S2, 0 */
++		EXYNOS9610_CSIS_PHY(EXYNOS4_MIPI_PHY_CONTROL(0), 16),	/* M2S4S4S2, 1 */
++		EXYNOS9610_CSIS_PHY(EXYNOS4_MIPI_PHY_CONTROL(0), 0),	/* M2S4S4S2, 2 */
++	},
++};
++
+ struct exynos_mipi_video_phy {
+ 	struct regmap *regmaps[EXYNOS_MIPI_REGMAPS_NUM];
+ 	int num_phys;
++	bool reset_pulse;
+ 	struct video_phy_desc {
+ 		struct phy *phy;
+ 		unsigned int index;
+@@ -286,6 +320,13 @@ static int __set_phy_state(const struct exynos_mipi_phy_desc *data,
+ 	    state->phys[data->coupled_phy_id].phy->power_count == 0)
+ 		regmap_update_bits(enable_map, data->enable_reg,
+ 				   data->enable_val, 0);
++	/* Exynos9610: enable first, then a full reset pulse */
++	if (on && state->reset_pulse) {
++		regmap_update_bits(enable_map, data->enable_reg,
++				   data->enable_val, data->enable_val);
++		regmap_update_bits(resetn_map, data->resetn_reg,
++				   data->resetn_val, 0);
++	}
+ 	/* PHY reset */
+ 	if (on)
+ 		regmap_update_bits(resetn_map, data->resetn_reg,
+@@ -360,12 +401,15 @@ static int exynos_mipi_video_phy_probe(struct platform_device *pdev)
+ 	if (!IS_ERR(state->regmaps[i]))
+ 		i++;
+ 	for (; i < phy_dev->num_regmaps; i++) {
++		if (!phy_dev->regmap_names[i])
++			continue;
+ 		state->regmaps[i] = syscon_regmap_lookup_by_phandle(np,
+ 						phy_dev->regmap_names[i]);
+ 		if (IS_ERR(state->regmaps[i]))
+ 			return PTR_ERR(state->regmaps[i]);
+ 	}
+ 	state->num_phys = phy_dev->num_phys;
++	state->reset_pulse = phy_dev->reset_pulse;
+ 	spin_lock_init(&state->slock);
+ 
+ 	dev_set_drvdata(dev, state);
+@@ -403,6 +447,9 @@ static const struct of_device_id exynos_mipi_video_phy_of_match[] = {
+ 	}, {
+ 		.compatible = "samsung,exynos7870-mipi-video-phy",
+ 		.data = &exynos7870_mipi_phy,
++	}, {
++		.compatible = "samsung,exynos9610-mipi-video-phy",
++		.data = &exynos9610_mipi_phy,
+ 	},
+ 	{ /* sentinel */ },
+ };
+-- 
+2.98.0
+

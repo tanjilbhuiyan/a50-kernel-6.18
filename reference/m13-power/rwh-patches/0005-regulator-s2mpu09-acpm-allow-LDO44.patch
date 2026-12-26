@@ -1,0 +1,40 @@
+From 934c711065305a8930fb2992cb152b5ddb4d8446 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 03:01:35 +0600
+Subject: [PATCH 5/7] regulator: s2mpu09-acpm: allow LDO44
+
+Core supply of the Galaxy A50 depth camera.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ie87dad427335514b6d89c9fe4df598be2123b8c9
+---
+ drivers/regulator/s2mpu09-acpm.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index 21f07e346..27dfc3bc4 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -70,8 +70,8 @@ static int s2mpu09_acpm_update(struct s2mpu09_acpm *pmic, u8 reg, u8 mask, u8 va
+ 
+ /*
+  * Only the microSD rails, LDO35 (vmmc) and LDO2 (vqmmc), and the rt5665
+- * supplies LDO40 (MICVDD) and LDO42 (AVDD) and the camera focus motor supply
+- * LDO37 may be written. After a PMIC reset
++ * supplies LDO40 (MICVDD) and LDO42 (AVDD), and the camera supplies LDO37
++ * (focus motor) and LDO44 (depth sensor core) may be written. After a PMIC reset
+  * (seen after a forced restart) LDO40 is at 2.8 V and LDO42 is off. The DT
+  * marks many other rails always-on with voltage ranges, so a generic
+  * enable/set_voltage would be called for them at registration time - and a
+@@ -82,7 +82,7 @@ static bool s2mpu09_acpm_writable(const struct regulator_desc *desc)
+ {
+ 	return !strcmp(desc->name, "LDO35") || !strcmp(desc->name, "LDO2") ||
+ 	       !strcmp(desc->name, "LDO37") || !strcmp(desc->name, "LDO40") ||
+-	       !strcmp(desc->name, "LDO42");
++	       !strcmp(desc->name, "LDO42") || !strcmp(desc->name, "LDO44");
+ }
+ 
+ static int s2mpu09_acpm_enable(struct regulator_dev *rdev)
+-- 
+2.98.0
+

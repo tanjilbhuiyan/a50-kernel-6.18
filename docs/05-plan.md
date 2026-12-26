@@ -298,6 +298,9 @@ SYSTEM_RESET/SYSTEM_OFF, no PMU handler). Stock can, so M12 does not close witho
 Plan change (2026-12-26): **M12.5** reopened for the SM5713 CC port (dead USB when the phone becomes the source).
 Plan change (2026-12-26): **M12.12** added, an 8 s stall at every start from the MMC PLL, found during the USB-C work.
 
+**Plan change 2026-12-27:** M12.13 added (file transfer over USB). The comparison with the stock config for M17.4/M18.2 showed that the
+function in the kernel contract was never ported; S11 needs a ticket for every gap.
+
 ## M13 — Exynos power management: PMUCAL/CMU-CAL, cpupm, exynos-pm/ACPM (suspend + deep idle)
 Why: S9 requires **10 suspend/resume cycles** and screen-off drain comparable to stock. The Exynos CPU power
 modes (C2/C3) and the stock PSCI v0.1 system-sleep sequence are needed. Early 6.18 offered only s2idle under

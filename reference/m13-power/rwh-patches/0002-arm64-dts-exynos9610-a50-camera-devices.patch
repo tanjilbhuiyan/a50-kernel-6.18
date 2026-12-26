@@ -1,0 +1,1075 @@
+From e8639a1fdd37164468df74a9ee4ede2c83af0c93 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 02:51:13 +0600
+Subject: [PATCH 2/7] arm64: dts: exynos9610-a50: camera devices
+
+Core, four sensor interfaces, PAF statistics, four sensor modules, EEPROMs and the focus motor, from the stock device tree. The flash LED is not included yet.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I92060297ff1b1d1213174ef0bf144ed3ee2dce1f
+---
+ .../dts/exynos/exynos9610-a50-camera.dtsi     | 1042 ++++++++++++++++-
+ 1 file changed, 1041 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+index 5f1dbff40..4617f8f13 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+@@ -1,9 +1,12 @@
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+- * Samsung Galaxy A50 cameras: clocks, SysMMUs, CSI PHYs, I2C buses and supplies.
++ * Samsung Galaxy A50 cameras: clocks, SysMMUs, CSI PHYs, I2C buses, supplies and the
++ * nodes of the camera driver.
+  * Values from the stock 4.14 device tree (exynos9610.dts, exynos9610-camera.dtsi, exynos9610-a50_camera.dtsi).
+  */
+ 
++#include <dt-bindings/camera/fimc_is.h>
++
+ &soc {
+ 	/* The bootloader leaves the CAM and ISP power domains on; they stay powered here, as MFC does. */
+ 	cmu_cam: clock-controller@14500000 {
+@@ -301,3 +304,1040 @@ ldo7 {
+ 		};
+ 	};
+ };
++
++/*
++ * Cameras. Node layout and property names are those of the vendor driver.
++ */
++&soc {
++	fimc_is: fimc_is@14490000 {
++		compatible = "samsung,exynos5-fimc-is";
++		reg = <0x14490000 0x100>,
++		      <0x144b0000 0x10000>,
++		      <0x144b0000 0x10000>,
++		      <0x14600000 0x10000>,
++		      <0x14640000 0x10000>,
++		      <0x14610000 0x10000>,
++		      <0x14620000 0x10000>,
++		      <0x14440000 0x10000>,
++		      <0x144a0000 0x10000>;
++		interrupts = <GIC_SPI 335 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 336 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 337 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 338 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 344 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 345 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 348 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 346 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 329 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 330 IRQ_TYPE_LEVEL_HIGH>;
++		pinctrl-names = "default", "release";
++		pinctrl-0 = <>;
++		pinctrl-1 = <>;
++		clocks = <&cmu_cam CLK_MOUT_PLL_CAM_BUS_USER>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS0>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS1>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS2>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS3>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_3AA>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_PAFSTAT_CORE>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_DMA>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_RDMA>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_SMMU_CAM>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK3>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK3>,
++			 <&cmu_isp CLK_MOUT_PLL_ISP_BUS_USER>,
++			 <&cmu_isp CLK_MOUT_PLL_ISP_GDC_USER>,
++			 <&cmu_isp CLK_MOUT_PLL_ISP_VRA_USER>,
++			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_ISP>,
++			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_MCSC>,
++			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_VRA>,
++			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_GDC>,
++			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP0>,
++			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP1>,
++			 <&acpm_ipc 5>,
++			 <&acpm_ipc 6>;
++		clock-names = "UMUX_CLKCMU_CAM_BUS",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS0",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS1",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS2",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS3",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_3AA",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_PDP_CORE",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_PDP_DMA",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_RDMA",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_SMMU",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS0",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS1",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS2",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS3",
++			      "CIS_CLK0",
++			      "CIS_CLK1",
++			      "CIS_CLK2",
++			      "CIS_CLK3",
++			      "UMUX_CLKCMU_ISP_BUS",
++			      "UMUX_CLKCMU_ISP_GDC",
++			      "UMUX_CLKCMU_ISP_VRA",
++			      "GATE_IS6P10P0_ISP_QCH_S_ISP_ISP",
++			      "GATE_IS6P10P0_ISP_QCH_S_ISP_MCSC",
++			      "GATE_IS6P10P0_ISP_QCH_S_ISP_VRA",
++			      "GATE_IS6P10P0_ISP_QCH_S_ISP_GDC",
++			      "GATE_IS6P10P0_ISP_QCH_S_ISP_SMMU_ISP0",
++			      "GATE_IS6P10P0_ISP_QCH_S_ISP_SMMU_ISP1",
++			      "dvfs_intcam",
++			      "dvfs_cam";
++		iommus = <&sysmmu_isp0>, <&sysmmu_isp1>, <&sysmmu_cam>;
++
++		vender {
++			rear_sensor_id = <115>;
++			front_sensor_id = <60>;
++			rear2_sensor_id = <210>;
++			rear3_sensor_id = <39>;
++			need_i2c_config;
++			use_module_check;
++			check_sensor_vendor;
++			max_supported_camera = <6>;
++			supported_cameraId = <0 1 20 23 50 52>;
++
++			max_camera_num = <4>;
++			camera_info0 {
++				isp = <0>;
++				cal_memory = <2>;
++				read_version = <0>;
++				core_voltage = <0>;
++				upgrade = <0>;
++				companion = <0>;
++				ois = <0>;
++				valid = <1>;
++				dual_open = <0>;
++				position = <0>;
++			};
++			camera_info1 {
++				isp = <0>;
++				cal_memory = <2>;
++				read_version = <0>;
++				core_voltage = <0>;
++				upgrade = <0>;
++				companion = <0>;
++				ois = <0>;
++				valid = <1>;
++				dual_open = <0>;
++				position = <1>;
++			};
++			camera_info2 {
++				isp = <0>;
++				cal_memory = <2>;
++				read_version = <0>;
++				core_voltage = <0>;
++				upgrade = <0>;
++				companion = <0>;
++				ois = <0>;
++				valid = <1>;
++				dual_open = <1>;
++				position = <2>;
++			};
++			camera_info3 {
++				isp = <0>;
++				cal_memory = <2>;
++				read_version = <0>;
++				core_voltage = <0>;
++				upgrade = <0>;
++				companion = <0>;
++				ois = <0>;
++				valid = <1>;
++				dual_open = <0>;
++				position = <4>;
++			};
++		};
++
++		fimc_is_dvfs {
++			table0 {
++				desc = "dvfs table v0.0 for 16M/8M";
++
++				default_int_cam = <690000>;
++				default_cam = <690000>;
++				default_mif = <2093000>;
++				default_int = <100000>;
++				default_hpg = <1>;
++
++				front_preview_int_cam = <660000>;
++				front_preview_cam = <680000>;
++				front_preview_mif = <1352000>;
++				front_preview_int = <100000>;
++				front_preview_hpg = <1>;
++
++				front_preview_full_int_cam = <680000>;
++				front_preview_full_cam = <680000>;
++				front_preview_full_mif = <1794000>;
++				front_preview_full_int = <100000>;
++				front_preview_full_hpg = <1>;
++
++				front_preview_remosaic_int_cam = <680000>;
++				front_preview_remosaic_cam = <680000>;
++				front_preview_remosaic_mif = <2093000>;
++				front_preview_remosaic_int = <100000>;
++				front_preview_remosaic_hpg = <1>;
++
++				front_capture_int_cam = <680000>;
++				front_capture_cam = <680000>;
++				front_capture_mif = <1794000>;
++				front_capture_int = <100000>;
++				front_capture_hpg = <1>;
++
++				front_capture_remosaic_int_cam = <680000>;
++				front_capture_remosaic_cam = <680000>;
++				front_capture_remosaic_mif = <2093000>;
++				front_capture_remosaic_int = <100000>;
++				front_capture_remosaic_hpg = <1>;
++
++				front_video_int_cam = <660000>;
++				front_video_cam = <680000>;
++				front_video_mif = <1352000>;
++				front_video_int = <100000>;
++				front_video_hpg = <1>;
++
++				front_video_capture_int_cam = <670000>;
++				front_video_capture_cam = <680000>;
++				front_video_capture_mif = <1794000>;
++				front_video_capture_int = <100000>;
++				front_video_capture_hpg = <1>;
++
++				front_vt1_int_cam = <660000>;
++				front_vt1_cam = <680000>;
++				front_vt1_mif = <1014000>;
++				front_vt1_int = <100000>;
++				front_vt1_hpg = <1>;
++
++				front_vt2_int_cam = <660000>;
++				front_vt2_cam = <680000>;
++				front_vt2_mif = <1014000>;
++				front_vt2_int = <100000>;
++				front_vt2_hpg = <1>;
++
++				front_vt4_int_cam = <660000>;
++				front_vt4_cam = <680000>;
++				front_vt4_mif = <1014000>;
++				front_vt4_int = <100000>;
++				front_vt4_hpg = <1>;
++
++				rear2_preview_fhd_int_cam = <660000>;
++				rear2_preview_fhd_cam = <650000>;
++				rear2_preview_fhd_mif = <1352000>;
++				rear2_preview_fhd_int = <100000>;
++				rear2_preview_fhd_hpg = <1>;
++
++				rear2_capture_int_cam = <660000>;
++				rear2_capture_cam = <660000>;
++				rear2_capture_mif = <1539000>;
++				rear2_capture_int = <100000>;
++				rear2_capture_hpg = <1>;
++
++				rear3_preview_int_cam = <660000>;
++				rear3_preview_cam = <660000>;
++				rear3_preview_mif = <1352000>;
++				rear3_preview_int = <100000>;
++				rear3_preview_hpg = <1>;
++
++				rear3_capture_int_cam = <660000>;
++				rear3_capture_cam = <660000>;
++				rear3_capture_mif = <1539000>;
++				rear3_capture_int = <100000>;
++				rear3_capture_hpg = <1>;
++
++				rear3_video_int_cam = <660000>;
++				rear3_video_cam = <660000>;
++				rear3_video_mif = <1352000>;
++				rear3_video_int = <100000>;
++				rear3_video_hpg = <1>;
++
++				rear3_video_capture_int_cam = <660000>;
++				rear3_video_capture_cam = <660000>;
++				rear3_video_capture_mif = <1539000>;
++				rear3_video_capture_int = <100000>;
++				rear3_video_capture_hpg = <1>;
++
++				rear_preview_fhd_int_cam = <660000>;
++				rear_preview_fhd_cam = <680000>;
++				rear_preview_fhd_mif = <1352000>;
++				rear_preview_fhd_int = <100000>;
++				rear_preview_fhd_hpg = <1>;
++
++				rear_preview_hd_int_cam = <660000>;
++				rear_preview_hd_cam = <680000>;
++				rear_preview_hd_mif = <1352000>;
++				rear_preview_hd_int = <100000>;
++				rear_preview_hd_hpg = <1>;
++
++				rear_preview_uhd_int_cam = <670000>;
++				rear_preview_uhd_cam = <680000>;
++				rear_preview_uhd_mif = <1539000>;
++				rear_preview_uhd_int = <100000>;
++				rear_preview_uhd_hpg = <1>;
++
++				rear_preview_full_int_cam = <680000>;
++				rear_preview_full_cam = <680000>;
++				rear_preview_full_mif = <1794000>;
++				rear_preview_full_int = <100000>;
++				rear_preview_full_hpg = <1>;
++
++				rear_preview_remosaic_int_cam = <680000>;
++				rear_preview_remosaic_cam = <680000>;
++				rear_preview_remosaic_mif = <2093000>;
++				rear_preview_remosaic_int = <100000>;
++				rear_preview_remosaic_hpg = <1>;
++
++				rear_capture_int_cam = <680000>;
++				rear_capture_cam = <680000>;
++				rear_capture_mif = <1794000>;
++				rear_capture_int = <100000>;
++				rear_capture_hpg = <1>;
++
++				rear_capture_remosaic_int_cam = <680000>;
++				rear_capture_remosaic_cam = <680000>;
++				rear_capture_remosaic_mif = <2093000>;
++				rear_capture_remosaic_int = <100000>;
++				rear_capture_remosaic_hpg = <1>;
++
++				rear_video_fhd_int_cam = <660000>;
++				rear_video_fhd_cam = <680000>;
++				rear_video_fhd_mif = <1352000>;
++				rear_video_fhd_int = <100000>;
++				rear_video_fhd_hpg = <1>;
++
++				rear_video_hd_int_cam = <660000>;
++				rear_video_hd_cam = <680000>;
++				rear_video_hd_mif = <1352000>;
++				rear_video_hd_int = <100000>;
++				rear_video_hd_hpg = <1>;
++
++				rear_video_uhd_int_cam = <670000>;
++				rear_video_uhd_cam = <680000>;
++				rear_video_uhd_mif = <1539000>;
++				rear_video_uhd_int = <100000>;
++				rear_video_uhd_hpg = <1>;
++
++				rear_video_fhd_capture_int_cam = <670000>;
++				rear_video_fhd_capture_cam = <680000>;
++				rear_video_fhd_capture_mif = <1539000>;
++				rear_video_fhd_capture_int = <100000>;
++				rear_video_fhd_capture_hpg = <1>;
++
++				rear_video_hd_capture_int_cam = <670000>;
++				rear_video_hd_capture_cam = <680000>;
++				rear_video_hd_capture_mif = <1539000>;
++				rear_video_hd_capture_int = <100000>;
++				rear_video_hd_capture_hpg = <1>;
++
++				rear_video_uhd_capture_int_cam = <680000>;
++				rear_video_uhd_capture_cam = <680000>;
++				rear_video_uhd_capture_mif = <1794000>;
++				rear_video_uhd_capture_int = <100000>;
++				rear_video_uhd_capture_hpg = <1>;
++
++				dual_preview_int_cam = <660000>;
++				dual_preview_cam = <680000>;
++				dual_preview_mif = <1352000>;
++				dual_preview_int = <100000>;
++				dual_preview_hpg = <1>;
++
++				dual_capture_int_cam = <680000>;
++				dual_capture_cam = <680000>;
++				dual_capture_mif = <1794000>;
++				dual_capture_int = <100000>;
++				dual_capture_hpg = <1>;
++
++				dual_video_fhd_int_cam = <660000>;
++				dual_video_fhd_cam = <680000>;
++				dual_video_fhd_mif = <1352000>;
++				dual_video_fhd_int = <100000>;
++				dual_video_fhd_hpg = <1>;
++
++				dual_video_fhd_capture_int_cam = <670000>;
++				dual_video_fhd_capture_cam = <680000>;
++				dual_video_fhd_capture_mif = <1539000>;
++				dual_video_fhd_capture_int = <100000>;
++				dual_video_fhd_capture_hpg = <1>;
++
++				dual_video_uhd_int_cam = <670000>;
++				dual_video_uhd_cam = <680000>;
++				dual_video_uhd_mif = <1539000>;
++				dual_video_uhd_int = <100000>;
++				dual_video_uhd_hpg = <1>;
++
++				dual_video_uhd_capture_int_cam = <680000>;
++				dual_video_uhd_capture_cam = <680000>;
++				dual_video_uhd_capture_mif = <1794000>;
++				dual_video_uhd_capture_int = <100000>;
++				dual_video_uhd_capture_hpg = <1>;
++
++				dual_sync_preview_int_cam = <670000>;
++				dual_sync_preview_cam = <680000>;
++				dual_sync_preview_mif = <1539000>;
++				dual_sync_preview_int = <100000>;
++				dual_sync_preview_hpg = <1>;
++
++				dual_sync_capture_int_cam = <680000>;
++				dual_sync_capture_cam = <680000>;
++				dual_sync_capture_mif = <2002000>;
++				dual_sync_capture_int = <100000>;
++				dual_sync_capture_hpg = <1>;
++
++				dual_sync_preview_whd_int_cam = <680000>;
++				dual_sync_preview_whd_cam = <680000>;
++				dual_sync_preview_whd_mif = <1539000>;
++				dual_sync_preview_whd_int = <100000>;
++				dual_sync_preview_whd_hpg = <1>;
++
++				dual_sync_whd_capture_int_cam = <680000>;
++				dual_sync_whd_capture_cam = <680000>;
++				dual_sync_whd_capture_mif = <2002000>;
++				dual_sync_whd_capture_int = <100000>;
++				dual_sync_whd_capture_hpg = <1>;
++
++				dual_sync_video_fhd_int_cam = <670000>;
++				dual_sync_video_fhd_cam = <680000>;
++				dual_sync_video_fhd_mif = <1539000>;
++				dual_sync_video_fhd_int = <100000>;
++				dual_sync_video_fhd_hpg = <1>;
++
++				dual_sync_video_fhd_capture_int_cam = <670000>;
++				dual_sync_video_fhd_capture_cam = <680000>;
++				dual_sync_video_fhd_capture_mif = <2002000>;
++				dual_sync_video_fhd_capture_int = <100000>;
++				dual_sync_video_fhd_capture_hpg = <1>;
++
++				dual_sync_video_uhd_int_cam = <680000>;
++				dual_sync_video_uhd_cam = <680000>;
++				dual_sync_video_uhd_mif = <2002000>;
++				dual_sync_video_uhd_int = <100000>;
++				dual_sync_video_uhd_hpg = <1>;
++
++				dual_sync_video_uhd_capture_int_cam = <680000>;
++				dual_sync_video_uhd_capture_cam = <680000>;
++				dual_sync_video_uhd_capture_mif = <2002000>;
++				dual_sync_video_uhd_capture_int = <100000>;
++				dual_sync_video_uhd_capture_hpg = <1>;
++
++				preview_high_speed_fps_int_cam = <680000>;
++				preview_high_speed_fps_cam = <680000>;
++				preview_high_speed_fps_mif = <2093000>;
++				preview_high_speed_fps_int = <100000>;
++				preview_high_speed_fps_hpg = <1>;
++
++				video_high_speed_60fps_int_cam = <680000>;
++				video_high_speed_60fps_cam = <680000>;
++				video_high_speed_60fps_mif = <2093000>;
++				video_high_speed_60fps_int = <100000>;
++				video_high_speed_60fps_hpg = <1>;
++
++				video_high_speed_120fps_int_cam = <680000>;
++				video_high_speed_120fps_cam = <680000>;
++				video_high_speed_120fps_mif = <2093000>;
++				video_high_speed_120fps_int = <100000>;
++				video_high_speed_120fps_hpg = <1>;
++
++				video_high_speed_240fps_int_cam = <680000>;
++				video_high_speed_240fps_cam = <680000>;
++				video_high_speed_240fps_mif = <2093000>;
++				video_high_speed_240fps_int = <100000>;
++				video_high_speed_240fps_hpg = <8>;
++
++				video_high_speed_480fps_int_cam = <690000>;
++				video_high_speed_480fps_cam = <690000>;
++				video_high_speed_480fps_mif = <2093000>;
++				video_high_speed_480fps_int = <667000>;
++				video_high_speed_480fps_hpg = <1>;
++
++				video_high_speed_60fps_capture_int_cam = <690000>;
++				video_high_speed_60fps_capture_cam = <690000>;
++				video_high_speed_60fps_capture_mif = <2093000>;
++				video_high_speed_60fps_capture_int = <100000>;
++				video_high_speed_60fps_capture_hpg = <1>;
++
++				ext_front_int_cam = <690000>;
++				ext_front_cam = <690000>;
++				ext_front_mif = <2093000>;
++				ext_front_int = <100000>;
++				ext_front_hpg = <1>;
++
++				ext_secure_int_cam = <690000>;
++				ext_secure_cam = <690000>;
++				ext_secure_mif = <2093000>;
++				ext_secure_int = <100000>;
++				ext_secure_hpg = <1>;
++
++				max_int_cam = <690000>;
++				max_cam = <690000>;
++				max_mif = <2093000>;
++				max_int = <667000>;
++				max_hpg = <1>;
++			};
++		};
++	};
++
++	fimc_is_sensor0: fimc_is_sensor@14400000 {
++		compatible = "samsung,exynos5-fimc-is-sensor";
++		reg = <0x14400000 0x700>,
++		      <0x14400700 0x100>;
++		reg-names = "csi", "phy";
++		interrupts = <GIC_SPI 325 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 331 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 331 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 331 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 331 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 331 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 331 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 333 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 331 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-names = "csi",
++				  "mode0_VC0",
++				  "mode0_VC1",
++				  "mode0_VC2",
++				  "mode0_VC3",
++				  "mode1_VC0",
++				  "mode1_VC1",
++				  "mode1_VC2",
++				  "mode1_VC3";
++		phys = <&mipi_phy_csis 0>;
++		phy-names = "csis_dphy";
++		clocks = <&cmu_top CLK_DOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK3>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK3>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS0>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS1>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS2>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS3>;
++		clock-names = "CIS_CLK0",
++			      "CIS_CLK1",
++			      "CIS_CLK2",
++			      "CIS_CLK3",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS0",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS1",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS2",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS3",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS0",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS1",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS2",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS3";
++		samsung,sysmmu = <&sysmmu_cam>;
++		#address-cells = <1>;
++		#size-cells = <1>;
++
++		scenario = <SENSOR_SCENARIO_NORMAL>;
++		id = <0>;
++		csi_ch = <0>;
++		dma_ch = <0 0 0 0 0 0 2 0>;
++		vc_ch = <0 1 2 3 0 1 0 3>;
++		flite_ch = <FLITE_ID_NOTHING>;
++		is_bns = <0>;
++		csi_mux = <2>;
++		multi_ch = <2>;
++		camif_mux_val = <0x00182077>;
++		use_ssvc2_internal;
++		use_ssvc3_internal;
++
++		sensor0-ch-mode0 {
++			reg = <0x14450000 0x100>,
++			      <0x14450400 0x100>,
++			      <0x14450100 0x100>,
++			      <0x14450400 0x100>,
++			      <0x14450200 0x100>,
++			      <0x14450400 0x100>,
++			      <0x14450300 0x100>,
++			      <0x14450400 0x100>;
++		};
++
++		sensor0-ch-mode1 {
++			reg = <0x14450000 0x100>,
++			      <0x14450400 0x100>,
++			      <0x14450100 0x100>,
++			      <0x14450400 0x100>,
++			      <0x14470000 0x100>,
++			      <0x14470400 0x100>,
++			      <0x14450300 0x100>,
++			      <0x14450400 0x100>;
++		};
++	};
++
++	fimc_is_sensor1: fimc_is_sensor@14410000 {
++		compatible = "samsung,exynos5-fimc-is-sensor";
++		reg = <0x14410000 0x700>,
++		      <0x14410700 0x100>;
++		reg-names = "csi", "phy";
++		interrupts = <GIC_SPI 326 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-names = "csi",
++				  "mode0_VC0",
++				  "mode0_VC1",
++				  "mode0_VC2",
++				  "mode0_VC3",
++				  "mode1_VC0",
++				  "mode1_VC1",
++				  "mode1_VC2",
++				  "mode1_VC3";
++		phys = <&mipi_phy_csis 3>;
++		phy-names = "csis_dphy";
++		clocks = <&cmu_top CLK_DOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK3>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK3>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS0>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS1>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS2>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS3>;
++		clock-names = "CIS_CLK0",
++			      "CIS_CLK1",
++			      "CIS_CLK2",
++			      "CIS_CLK3",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS0",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS1",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS2",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS3",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS0",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS1",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS2",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS3";
++		samsung,sysmmu = <&sysmmu_cam>;
++		#address-cells = <1>;
++		#size-cells = <1>;
++
++		scenario = <SENSOR_SCENARIO_NORMAL>;
++		id = <2>;
++		csi_ch = <1>;
++		dma_ch = <1 1 1 1 2 2 2 2>;
++		vc_ch = <0 1 2 3 1 2 1 3>;
++		flite_ch = <FLITE_ID_NOTHING>;
++		is_bns = <0>;
++		csi_mux = <2>;
++		multi_ch = <2>;
++		camif_mux_val = <0x00182077>;
++
++		sensor1-ch-mode0 {
++			reg = <0x14460000 0x100>,
++			      <0x14460400 0x100>,
++			      <0x14460100 0x100>,
++			      <0x14460400 0x100>,
++			      <0x14460200 0x100>,
++			      <0x14460400 0x100>,
++			      <0x14460300 0x100>,
++			      <0x14460400 0x100>;
++		};
++
++		sensor1-ch-mode1 {
++			reg = <0x14460000 0x100>,
++			      <0x14460400 0x100>,
++			      <0x14460100 0x100>,
++			      <0x14460400 0x100>,
++			      <0x14460200 0x100>,
++			      <0x14460400 0x100>,
++			      <0x14460300 0x100>,
++			      <0x14460400 0x100>;
++		};
++	};
++
++	fimc_is_sensor2: fimc_is_sensor@14420000 {
++		compatible = "samsung,exynos5-fimc-is-sensor";
++		reg = <0x14420000 0x700>,
++		      <0x14420700 0x100>;
++		reg-names = "csi", "phy";
++		interrupts = <GIC_SPI 327 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 333 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 333 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 333 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 333 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-names = "csi",
++				  "mode0_VC0",
++				  "mode0_VC1",
++				  "mode0_VC2",
++				  "mode0_VC3";
++		phys = <&mipi_phy_csis 1>;
++		phy-names = "csis_dphy";
++		clocks = <&cmu_top CLK_DOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK3>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK3>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS0>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS1>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS2>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS3>;
++		clock-names = "CIS_CLK0",
++			      "CIS_CLK1",
++			      "CIS_CLK2",
++			      "CIS_CLK3",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS0",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS1",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS2",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS3",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS0",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS1",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS2",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS3";
++		samsung,sysmmu = <&sysmmu_cam>;
++		#address-cells = <1>;
++		#size-cells = <1>;
++
++		scenario = <SENSOR_SCENARIO_NORMAL>;
++		id = <1>;
++		csi_ch = <2>;
++		dma_ch = <2 2 2 2>;
++		vc_ch = <0 1 2 3>;
++		flite_ch = <FLITE_ID_NOTHING>;
++		is_bns = <0>;
++		csi_mux = <2>;
++		multi_ch = <0>;
++		camif_mux_val = <0x00002077>;
++		use_ssvc3_internal;
++
++		sensor2-ch-mode0 {
++			reg = <0x14470000 0x100>,
++			      <0x14470400 0x100>,
++			      <0x14470100 0x100>,
++			      <0x14470400 0x100>,
++			      <0x14470200 0x100>,
++			      <0x14470400 0x100>,
++			      <0x14470300 0x100>,
++			      <0x14470400 0x100>;
++		};
++	};
++
++	fimc_is_sensor3: fimc_is_sensor@14410700 {
++		compatible = "samsung,exynos5-fimc-is-sensor";
++		reg = <0x14410700 0x100>,
++		      <0x14410000 0x700>;
++		reg-names = "phy", "csi";
++		interrupts = <GIC_SPI 326 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-names = "csi",
++				  "mode0_VC0",
++				  "mode0_VC1",
++				  "mode0_VC2",
++				  "mode0_VC3";
++		phys = <&mipi_phy_csis 2>;
++		phy-names = "csis_dphy";
++		clocks = <&cmu_top CLK_DOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_DOUT_CMU_CIS_CLK3>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK0>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK1>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK2>,
++			 <&cmu_top CLK_GOUT_CMU_CIS_CLK3>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS0>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS1>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS2>,
++			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_CSIS3>;
++		clock-names = "CIS_CLK0",
++			      "CIS_CLK1",
++			      "CIS_CLK2",
++			      "CIS_CLK3",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS0",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS1",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS2",
++			      "GATE_DFTMUX_TOP_QCH_CLK_CSIS3",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS0",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS1",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS2",
++			      "GATE_IS6P10P0_CAM_QCH_S_CAM_CSIS3";
++		samsung,sysmmu = <&sysmmu_cam>;
++		#address-cells = <1>;
++		#size-cells = <1>;
++
++		scenario = <SENSOR_SCENARIO_NORMAL>;
++		id = <3>;
++		csi_ch = <1>;
++		dma_ch = <1 1 1 1>;
++		vc_ch = <0 1 2 3>;
++		flite_ch = <FLITE_ID_NOTHING>;
++		is_bns = <0>;
++		csi_mux = <0>;
++		multi_ch = <2>;
++		camif_mux_val = <0x00182077>;
++
++		sensor3-ch-mode0 {
++			reg = <0x14460000 0x100>,
++			      <0x14460400 0x100>,
++			      <0x14460100 0x100>,
++			      <0x14460400 0x100>,
++			      <0x14460200 0x100>,
++			      <0x14460400 0x100>,
++			      <0x14460300 0x100>,
++			      <0x14460400 0x100>;
++		};
++	};
++
++	pafstat0: sensor-paf-pafstat@14440000 {
++		compatible = "samsung,sensor-paf-pafstat";
++		reg = <0x14440000 0x1000>,
++		      <0x14448000 0x1000>;
++		interrupts = <GIC_SPI 329 IRQ_TYPE_LEVEL_HIGH>;
++	};
++
++	pafstat1: sensor-paf-pafstat@14444000 {
++		compatible = "samsung,sensor-paf-pafstat";
++		reg = <0x14444000 0x1000>,
++		      <0x1444c000 0x1000>;
++		interrupts = <GIC_SPI 330 IRQ_TYPE_LEVEL_HIGH>;
++	};
++};
++
++/ {
++	aliases {
++		pafstat0 = &pafstat0;
++		pafstat1 = &pafstat1;
++	};
++
++	camera-module-imx576 {
++		compatible = "samsung,sensor-module-imx576";
++
++		pinctrl-names = "pin0", "pin1", "pin2", "release";
++		pinctrl-0 = <>;
++		pinctrl-1 = <&fimc_is_mclk0_out>;
++		pinctrl-2 = <&fimc_is_mclk0_fn>;
++		pinctrl-3 = <>;
++
++		use_pdaf;
++
++		position = <0>;
++		id = <0>;
++		mclk_ch = <0>;
++		sensor_i2c_ch = <2>;
++
++		gpio_mclk = <&gpc2 0 GPIO_ACTIVE_LOW>;
++		gpio_reset = <&gpg1 1 GPIO_ACTIVE_LOW>;
++
++		af {
++			product_name = <19>;
++			i2c_addr = <0x18>;
++			i2c_ch = <0>;
++		};
++
++		internal_vc {
++			vc_list = <2 VC_MIPISTAT 1 3 VC_PRIVATE 1>;
++		};
++	};
++
++	camera-module-gc5035 {
++		compatible = "samsung,sensor-module-gc5035";
++
++		pinctrl-names = "pin0", "pin1", "pin2", "release";
++		pinctrl-0 = <>;
++		pinctrl-1 = <&fimc_is_mclk0_out>;
++		pinctrl-2 = <&fimc_is_mclk0_fn>;
++		pinctrl-3 = <>;
++
++		position = <2>;
++		id = <2>;
++		mclk_ch = <0>;
++
++		shared_mclk;
++
++		gpio_mclk = <&gpc2 0 GPIO_ACTIVE_LOW>;
++		gpio_reset = <&gpg0 7 GPIO_ACTIVE_LOW>;
++	};
++
++	camera-module-4ha {
++		compatible = "samsung,sensor-module-4ha";
++
++		pinctrl-names = "pin0", "pin1", "pin2", "release";
++		pinctrl-0 = <>;
++		pinctrl-1 = <&fimc_is_mclk2_out>;
++		pinctrl-2 = <&fimc_is_mclk2_fn>;
++		pinctrl-3 = <>;
++
++		position = <4>;
++		id = <3>;
++		mclk_ch = <2>;
++
++		gpio_mclk = <&gpc2 2 GPIO_ACTIVE_LOW>;
++		gpio_reset = <&gpg1 4 GPIO_ACTIVE_LOW>;
++		gpio_cam_2p8_en = <&gpm22 0 GPIO_ACTIVE_LOW>;
++	};
++
++	camera-module-2x5 {
++		compatible = "samsung,sensor-module-2x5";
++
++		pinctrl-names = "pin0", "pin1", "pin2", "release";
++		pinctrl-0 = <>;
++		pinctrl-1 = <&fimc_is_mclk1_out>;
++		pinctrl-2 = <&fimc_is_mclk1_fn>;
++		pinctrl-3 = <>;
++
++		position = <1>;
++		id = <1>;
++		mclk_ch = <1>;
++		sensor_i2c_ch = <1>;
++
++		gpio_mclk = <&gpc2 1 GPIO_ACTIVE_LOW>;
++		gpio_reset = <&gpg1 7 GPIO_ACTIVE_LOW>;
++
++		internal_vc {
++			vc_list = <3 VC_EMBEDDED 0>;
++		};
++	};
++};
++
++&pinctrl_top {
++	fimc_is_mclk0_out: fimc-is-mclk0-out-pins {
++		samsung,pins = "gpc2-0";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
++		samsung,pin-drv = <2>;
++	};
++
++	fimc_is_mclk0_fn: fimc-is-mclk0-fn-pins {
++		samsung,pins = "gpc2-0";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <2>;
++	};
++
++	fimc_is_mclk1_out: fimc-is-mclk1-out-pins {
++		samsung,pins = "gpc2-1";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
++		samsung,pin-drv = <2>;
++	};
++
++	fimc_is_mclk1_fn: fimc-is-mclk1-fn-pins {
++		samsung,pins = "gpc2-1";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <2>;
++	};
++
++	fimc_is_mclk2_out: fimc-is-mclk2-out-pins {
++		samsung,pins = "gpc2-2";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
++		samsung,pin-drv = <2>;
++	};
++
++	fimc_is_mclk2_fn: fimc-is-mclk2-fn-pins {
++		samsung,pins = "gpc2-2";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <2>;
++	};
++};
++
++&hsi2c_12 {
++	pinctrl-names = "default", "on_i2c", "off_i2c";
++	pinctrl-1 = <&hsi2c12_pins>;
++	pinctrl-2 = <&hsi2c12_pins>;
++
++	fimc-is-2x5@10 {
++		compatible = "samsung,exynos5-fimc-is-cis-2x5";
++		reg = <0x10>;
++		id = <1>;
++		sensor_f_number = <200>;
++		setfile = "setA";
++		use_initial_ae;
++	};
++};
++
++&hsi2c_13 {
++	pinctrl-names = "default", "on_i2c", "off_i2c";
++	pinctrl-1 = <&hsi2c13_pins>;
++	pinctrl-2 = <&hsi2c13_pins>;
++
++	fimc-is-imx576@1a {
++		compatible = "samsung,exynos5-fimc-is-cis-imx576";
++		reg = <0x1a>;
++		id = <0>;
++		sensor_f_number = <170>;
++		setfile = "setA";
++	};
++};
++
++&hsi2c_14 {
++	pinctrl-names = "default", "on_i2c", "off_i2c";
++	pinctrl-1 = <&hsi2c14_pins>;
++	pinctrl-2 = <&hsi2c14_pins>;
++
++	fimc-is-gc5035@37 {
++		compatible = "samsung,exynos5-fimc-is-cis-gc5035";
++		reg = <0x37>;
++		id = <2>;
++		sensor_f_number = <220>;
++		setfile = "setB";
++		use_initial_ae;
++	};
++};
++
++&hsi2c_15 {
++	pinctrl-names = "default", "on_i2c", "off_i2c";
++	pinctrl-1 = <&hsi2c15_pins>;
++	pinctrl-2 = <&hsi2c15_pins>;
++
++	fimc-is-4ha@2d {
++		compatible = "samsung,exynos5-fimc-is-cis-4ha";
++		reg = <0x2d>;
++		id = <3>;
++		sensor_f_number = <220>;
++		setfile = "setB";
++	};
++};
++
++&hsi2c_16 {
++	pinctrl-names = "default", "on_i2c", "off_i2c";
++	pinctrl-1 = <&hsi2c16_pins>;
++	pinctrl-2 = <&hsi2c16_pins>;
++
++	rear3_eeprom@54 {
++		compatible = "samsung,rear3-eeprom-i2c";
++		reg = <0x54>;
++	};
++};
++
++&hsi2c_17 {
++	pinctrl-names = "default", "on_i2c", "off_i2c";
++	pinctrl-1 = <&hsi2c17_pins>;
++	pinctrl-2 = <&hsi2c17_pins>;
++
++	rear_eeprom@58 {
++		compatible = "samsung,rear-eeprom-i2c";
++		reg = <0x58>;
++
++		use_common_rom_position = <2>;
++	};
++
++	fimc-is-actuator@c {
++		compatible = "samsung,exynos5-fimc-is-actuator-dw9808";
++		reg = <0xc>;
++		id = <0>;
++		place = <0>;
++	};
++
++	front_eeprom@51 {
++		compatible = "samsung,front-eeprom-i2c";
++		reg = <0x51>;
++	};
++};
+-- 
+2.98.0
+

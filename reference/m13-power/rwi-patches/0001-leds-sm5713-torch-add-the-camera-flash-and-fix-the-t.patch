@@ -1,0 +1,383 @@
+From 816291eac960ecf48fedbd3eeba21776f82933f5 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 03:06:59 +0600
+Subject: [PATCH 1/2] leds: sm5713-torch: add the camera flash and fix the
+ torch current
+
+The torch current field is bits 6:4 of FLED1CNTL2. The driver wrote it to bits 3:0, which is the flash current, so the torch ran at the reset value.
+
+Own the flash-en GPIO too and export sm5713_fled_set() for the camera driver. Like stock, use the charger boost mode for the flash always and for the torch only without a cable, and wait 10 ms for the boost before the flash.
+
+Tested: compiled only.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I1a732b7977aa85a707b0a2c18dfe063a3993d93f
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts |   4 +-
+ drivers/leds/flash/leds-sm5713-torch.c        | 212 +++++++++++++-----
+ drivers/power/supply/sm5713_battery.c         |   9 +
+ include/linux/leds-sm5713.h                   |  16 ++
+ 4 files changed, 183 insertions(+), 58 deletions(-)
+ create mode 100644 include/linux/leds-sm5713.h
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 41bd2cf6c..fa3c8844e 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -345,12 +345,14 @@ sm5713: pmic@49 {
+ 
+ 		/*
+ 		 * M15.5 torch. Stock DT (exynos9610-a50_camera.dtsi, sm5713-fled@0): torch-enable on gpa1-3,
+-		 * flash-enable on gpg0-6, torch current step 0x4 (150 mA). Only the torch is exposed for now.
++		 * flash-enable on gpg0-6, torch current step 0x4 (150 mA), flash current step 0xf (1350 mA).
+ 		 */
+ 		torch {
+ 			compatible = "siliconmitus,sm5713-torch";
+ 			torch-en-gpios = <&gpa1 3 GPIO_ACTIVE_HIGH>;
++			flash-en-gpios = <&gpg0 6 GPIO_ACTIVE_HIGH>;
+ 			torch-current = <4>;
++			flash-current = <15>;
+ 		};
+ 	};
+ };
+diff --git a/drivers/leds/flash/leds-sm5713-torch.c b/drivers/leds/flash/leds-sm5713-torch.c
+index 2baa34057..59758adfe 100644
+--- a/drivers/leds/flash/leds-sm5713-torch.c
++++ b/drivers/leds/flash/leds-sm5713-torch.c
+@@ -1,123 +1,220 @@
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+- * leds-sm5713-torch.c - SM5713 flash/torch LED cell for the Galaxy A50 (M15.5).
++ * SM5713 flash and torch LED of the Galaxy A50.
+  *
+- * Stock reference: drivers/leds/leds-sm5713-fled.c in the 4.14 tree. Stock enables the torch by programming
+- * FLED1CNTL2 (torch current, 50 mA + 25 mA per step) and FLED1CNTL1 mode = "external" (0x3), then raising the
+- * torch-enable GPIO (gpa1-3 on the A50); the flash path uses the same mode register with the flash-enable GPIO
+- * (gpg0-6). This cell exposes only the torch as an LED class device, which is what the UT indicator path needs;
+- * the flash/strobe path belongs with the camera work (M17.3).
++ * Stock reference: drivers/leds/leds-sm5713-fled.c and sm5713_charger_oper.c in the 4.14 tree. The LED is set to
++ * "external" mode and then lit by a GPIO: torch-en (gpa1-3) or flash-en (gpg0-6). Without a cable the charger has
++ * to be in its flash boost mode to feed the LED, with a cable only the flash needs that.
+  *
+- * The charger block at i2c 0x49 is owned by sm5713_battery.c, so the register writes go through its exported
+- * helper instead of a second i2c client.
++ * The torch is an LED class device, the camera driver uses sm5713_fled_set().
++ *
++ * The charger block at i2c 0x49 is owned by sm5713_battery.c, so the register accesses go through its exported
++ * helpers instead of a second i2c client.
+  */
++#include <linux/delay.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/leds.h>
++#include <linux/leds-sm5713.h>
+ #include <linux/module.h>
++#include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ 
++#define SM5713_CHG_REG_STATUS1		0x0d	/* [0] VBUS present */
+ #define SM5713_CHG_REG_CNTL2		0x14	/* [3:0] charger operation mode */
+ #define SM5713_CHG_REG_FLED1CNTL1	0x41	/* [1:0] mode: 0 off, 1 torch, 2 flash, 3 external */
+-#define SM5713_CHG_REG_FLED1CNTL2	0x42	/* [3:0] torch current: 50 mA + 25 mA per step */
++#define SM5713_CHG_REG_FLED1CNTL2	0x42	/* [6:4] torch current, [3:0] flash current */
+ 
++#define SM5713_STATUS1_VBUS		0x01
+ #define SM5713_FLED_MODE_OFF		0x0
+ #define SM5713_FLED_MODE_EXTERNAL	0x3
+ #define SM5713_FLED_MODE_MASK		0x3
+-#define SM5713_FLED_CURRENT_MASK		0xf
++#define SM5713_TORCH_CURRENT_SHIFT	4	/* 50 mA + 25 mA per step */
++#define SM5713_TORCH_CURRENT_MASK	0x70
++#define SM5713_TORCH_STEP_MAX		7
++#define SM5713_FLASH_CURRENT_MASK	0x0f	/* 600 mA + 50 mA per step */
++#define SM5713_FLASH_STEP_MAX		15
+ 
+-/* Charger operation modes (stock sm5713_charger_oper.c): the boost has to be in flash-boost for the LED to light. */
+ #define SM5713_OP_MODE_CHG_ON_VBUS	0x5
+ #define SM5713_OP_MODE_FLASH_BOOST	0x8
+ #define SM5713_OP_MODE_MASK		0xf
+ 
++#define SM5713_BOOST_DELAY_MS		10	/* the switch to boost mode takes about 7 ms */
++
+ int sm5713_chg_update_bits(u8 reg, u8 mask, u8 val);
++int sm5713_chg_read(u8 reg);
+ 
+-struct sm5713_torch {
++struct sm5713_fled {
+ 	struct led_classdev	cdev;
+ 	struct gpio_desc	*torch_en;
+-	u8			step;
++	struct gpio_desc	*flash_en;
++	struct mutex		lock;
++	u32			torch_step;
++	u32			flash_step;
+ };
+ 
+-static int sm5713_torch_hw(struct sm5713_torch *torch, bool on)
++static struct sm5713_fled *sm5713_fled;
++static DEFINE_MUTEX(sm5713_fled_lock);
++
++static int sm5713_fled_off(struct sm5713_fled *fled)
+ {
++	int ret, err;
++
++	gpiod_set_value_cansleep(fled->flash_en, 0);
++	gpiod_set_value_cansleep(fled->torch_en, 0);
++
++	ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL1, SM5713_FLED_MODE_MASK,
++				     SM5713_FLED_MODE_OFF);
++	err = sm5713_chg_update_bits(SM5713_CHG_REG_CNTL2, SM5713_OP_MODE_MASK,
++				     SM5713_OP_MODE_CHG_ON_VBUS);
++
++	return ret ?: err;
++}
++
++static int sm5713_fled_on(struct sm5713_fled *fled, bool flash, u8 step)
++{
++	bool boost = true;
+ 	int ret;
+ 
+-	if (on) {
+-		/* Stock order (sm5713_charger_oper_push_event(TORCH) then sm5713_fled_torch_on): charger into flash
+-		 * boost, then the FLED current/mode, then the torch-enable GPIO. */
+-		ret = sm5713_chg_update_bits(SM5713_CHG_REG_CNTL2, SM5713_OP_MODE_MASK,
+-					     SM5713_OP_MODE_FLASH_BOOST);
+-		if (ret)
+-			return ret;
+-		ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL2, SM5713_FLED_CURRENT_MASK,
+-					     torch->step);
+-		if (ret)
+-			return ret;
+-		ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL1, SM5713_FLED_MODE_MASK,
+-					     SM5713_FLED_MODE_EXTERNAL);
+-		if (ret)
++	if (!flash) {
++		ret = sm5713_chg_read(SM5713_CHG_REG_STATUS1);
++		if (ret < 0)
+ 			return ret;
+-		gpiod_set_value_cansleep(torch->torch_en, 1);
+-		return 0;
++		boost = !(ret & SM5713_STATUS1_VBUS);
+ 	}
+ 
+-	gpiod_set_value_cansleep(torch->torch_en, 0);
++	/* never both GPIOs at once */
++	gpiod_set_value_cansleep(flash ? fled->torch_en : fled->flash_en, 0);
++
++	if (flash)
++		ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL2, SM5713_FLASH_CURRENT_MASK, step);
++	else
++		ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL2, SM5713_TORCH_CURRENT_MASK,
++					     step << SM5713_TORCH_CURRENT_SHIFT);
++	if (ret)
++		return ret;
++
++	ret = sm5713_chg_update_bits(SM5713_CHG_REG_CNTL2, SM5713_OP_MODE_MASK,
++				     boost ? SM5713_OP_MODE_FLASH_BOOST : SM5713_OP_MODE_CHG_ON_VBUS);
++	if (ret)
++		return ret;
++	if (flash)
++		msleep(SM5713_BOOST_DELAY_MS);
++
+ 	ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL1, SM5713_FLED_MODE_MASK,
+-				     SM5713_FLED_MODE_OFF);
++				     SM5713_FLED_MODE_EXTERNAL);
+ 	if (ret)
+ 		return ret;
+ 
+-	return sm5713_chg_update_bits(SM5713_CHG_REG_CNTL2, SM5713_OP_MODE_MASK,
+-				      SM5713_OP_MODE_CHG_ON_VBUS);
++	gpiod_set_value_cansleep(flash ? fled->flash_en : fled->torch_en, 1);
++
++	return 0;
+ }
+ 
++static int sm5713_fled_apply(struct sm5713_fled *fled, enum sm5713_fled_state state, int step)
++{
++	bool flash = state == SM5713_FLED_FLASH;
++	int ret;
++
++	guard(mutex)(&fled->lock);
++
++	if (state == SM5713_FLED_OFF)
++		return sm5713_fled_off(fled);
++
++	if (flash && !fled->flash_en)
++		return -EOPNOTSUPP;
++
++	if (step < 0)
++		step = flash ? fled->flash_step : fled->torch_step;
++	step = min(step, flash ? SM5713_FLASH_STEP_MAX : SM5713_TORCH_STEP_MAX);
++
++	ret = sm5713_fled_on(fled, flash, step);
++	if (ret)
++		sm5713_fled_off(fled);
++
++	return ret;
++}
++
++int sm5713_fled_set(enum sm5713_fled_state state, int step)
++{
++	guard(mutex)(&sm5713_fled_lock);
++
++	if (!sm5713_fled)
++		return -ENODEV;
++
++	return sm5713_fled_apply(sm5713_fled, state, step);
++}
++EXPORT_SYMBOL_GPL(sm5713_fled_set);
++
+ static int sm5713_torch_brightness_set(struct led_classdev *cdev, enum led_brightness value)
+ {
+-	struct sm5713_torch *torch = container_of(cdev, struct sm5713_torch, cdev);
++	struct sm5713_fled *fled = container_of(cdev, struct sm5713_fled, cdev);
+ 
+-	/* Stock runs the torch at one current step (torch-brightness = 0x4); brightness is on/off. */
+-	return sm5713_torch_hw(torch, value != LED_OFF);
++	/* Stock runs the torch at one current step, brightness is on/off. */
++	return sm5713_fled_apply(fled, value ? SM5713_FLED_TORCH : SM5713_FLED_OFF, SM5713_FLED_DEFAULT);
+ }
+ 
+ static int sm5713_torch_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+-	struct sm5713_torch *torch;
+-	u32 step = 4;	/* stock A50 torch-brightness */
++	struct sm5713_fled *fled;
+ 	int ret;
+ 
+-	torch = devm_kzalloc(dev, sizeof(*torch), GFP_KERNEL);
+-	if (!torch)
++	fled = devm_kzalloc(dev, sizeof(*fled), GFP_KERNEL);
++	if (!fled)
+ 		return -ENOMEM;
+ 
+-	torch->torch_en = devm_gpiod_get(dev, "torch-en", GPIOD_OUT_LOW);
+-	if (IS_ERR(torch->torch_en))
+-		return dev_err_probe(dev, PTR_ERR(torch->torch_en), "no torch-en GPIO\n");
++	ret = devm_mutex_init(dev, &fled->lock);
++	if (ret)
++		return ret;
++
++	fled->torch_en = devm_gpiod_get(dev, "torch-en", GPIOD_OUT_LOW);
++	if (IS_ERR(fled->torch_en))
++		return dev_err_probe(dev, PTR_ERR(fled->torch_en), "no torch-en GPIO\n");
++
++	fled->flash_en = devm_gpiod_get_optional(dev, "flash-en", GPIOD_OUT_LOW);
++	if (IS_ERR(fled->flash_en))
++		return dev_err_probe(dev, PTR_ERR(fled->flash_en), "flash-en GPIO\n");
+ 
+-	of_property_read_u32(dev->of_node, "torch-current", &step);
+-	torch->step = min(step, (u32)SM5713_FLED_CURRENT_MASK);
++	fled->torch_step = 4;
++	of_property_read_u32(dev->of_node, "torch-current", &fled->torch_step);
++	fled->torch_step = min(fled->torch_step, SM5713_TORCH_STEP_MAX);
++	of_property_read_u32(dev->of_node, "flash-current", &fled->flash_step);
++	fled->flash_step = min(fled->flash_step, SM5713_FLASH_STEP_MAX);
+ 
+-	platform_set_drvdata(pdev, torch);
++	platform_set_drvdata(pdev, fled);
+ 
+-	torch->cdev.name = "torch";
+-	torch->cdev.max_brightness = 1;
+-	torch->cdev.brightness_set_blocking = sm5713_torch_brightness_set;
+-	torch->cdev.flags = LED_CORE_SUSPENDRESUME;
++	/* Leave the LED off with a known register state. */
++	sm5713_fled_apply(fled, SM5713_FLED_OFF, 0);
+ 
+-	ret = devm_led_classdev_register(dev, &torch->cdev);
++	fled->cdev.name = "torch";
++	fled->cdev.max_brightness = 1;
++	fled->cdev.brightness_set_blocking = sm5713_torch_brightness_set;
++	fled->cdev.flags = LED_CORE_SUSPENDRESUME;
++
++	ret = devm_led_classdev_register(dev, &fled->cdev);
+ 	if (ret)
+ 		return ret;
+ 
+-	/* Leave the torch off with a known register state. */
+-	sm5713_torch_hw(torch, false);
++	scoped_guard(mutex, &sm5713_fled_lock)
++		sm5713_fled = fled;
+ 
+-	dev_info(dev, "SM5713 torch cell: current step %u (%u mA), /sys/class/leds/torch\n",
+-		 torch->step, 50 + 25 * torch->step);
++	dev_info(dev, "torch %u mA, flash %u mA\n", 50 + 25 * fled->torch_step,
++		 fled->flash_en ? 600 + 50 * fled->flash_step : 0);
+ 
+ 	return 0;
+ }
+ 
++static void sm5713_torch_remove(struct platform_device *pdev)
++{
++	struct sm5713_fled *fled = platform_get_drvdata(pdev);
++
++	scoped_guard(mutex, &sm5713_fled_lock)
++		sm5713_fled = NULL;
++
++	sm5713_fled_apply(fled, SM5713_FLED_OFF, 0);
++}
++
+ static const struct of_device_id sm5713_torch_of_match[] = {
+ 	{ .compatible = "siliconmitus,sm5713-torch" },
+ 	{ }
+@@ -126,6 +223,7 @@ MODULE_DEVICE_TABLE(of, sm5713_torch_of_match);
+ 
+ static struct platform_driver sm5713_torch_driver = {
+ 	.probe = sm5713_torch_probe,
++	.remove = sm5713_torch_remove,
+ 	.driver = {
+ 		.name = "sm5713-torch",
+ 		.of_match_table = sm5713_torch_of_match,
+@@ -133,5 +231,5 @@ static struct platform_driver sm5713_torch_driver = {
+ };
+ module_platform_driver(sm5713_torch_driver);
+ 
+-MODULE_DESCRIPTION("SM5713 flash/torch LED cell for the Galaxy A50");
++MODULE_DESCRIPTION("SM5713 flash and torch LED of the Galaxy A50");
+ MODULE_LICENSE("GPL");
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index 8ef6c6b88..4c286c86b 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -242,6 +242,15 @@ int sm5713_chg_update_bits(u8 reg, u8 mask, u8 val)
+ }
+ EXPORT_SYMBOL_GPL(sm5713_chg_update_bits);
+ 
++int sm5713_chg_read(u8 reg)
++{
++	if (!sm5713_chg_shared)
++		return -ENODEV;
++
++	return sm5713_chg_byte(sm5713_chg_shared, reg);
++}
++EXPORT_SYMBOL_GPL(sm5713_chg_read);
++
+ /* Same encoding as the stock chg_set_batreg(). */
+ static u8 sm5713_batreg_offset(u32 mv)
+ {
+diff --git a/include/linux/leds-sm5713.h b/include/linux/leds-sm5713.h
+new file mode 100644
+index 000000000..9adbd7bf9
+--- /dev/null
++++ b/include/linux/leds-sm5713.h
+@@ -0,0 +1,16 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef _LINUX_LEDS_SM5713_H
++#define _LINUX_LEDS_SM5713_H
++
++enum sm5713_fled_state {
++	SM5713_FLED_OFF,
++	SM5713_FLED_TORCH,
++	SM5713_FLED_FLASH,
++};
++
++#define SM5713_FLED_DEFAULT	(-1)	/* current step from the device tree */
++
++/* May sleep. The torch step is 0 to 7, the flash step 0 to 15. */
++int sm5713_fled_set(enum sm5713_fled_state state, int step);
++
++#endif
+-- 
+2.98.0
+

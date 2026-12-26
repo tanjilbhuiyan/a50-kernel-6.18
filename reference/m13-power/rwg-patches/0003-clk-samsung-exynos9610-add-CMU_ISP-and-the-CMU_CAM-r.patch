@@ -1,0 +1,389 @@
+From 6c2442d8cdad4f2aa4971d8d562e4f4ee0d6a076 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 02:46:16 +0600
+Subject: [PATCH 3/7] clk: samsung: exynos9610: add CMU_ISP and the CMU_CAM
+ register clock
+
+CMU_ISP from the vendor cmucal tables. Both blocks name the clock that keeps their registers reachable.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I3b02b562692ada81916ea3784e79e4baff22cae5
+---
+ .../clock/samsung,exynos9610-cmu.yaml         |  23 ++
+ drivers/clk/samsung/clk-exynos9610.c          | 235 +++++++++++++++++-
+ .../clock/samsung,exynos9610-cmu.h            |  44 ++++
+ 3 files changed, 301 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/clock/samsung,exynos9610-cmu.yaml b/Documentation/devicetree/bindings/clock/samsung,exynos9610-cmu.yaml
+index 30bfd5aa5..8b10fe2af 100644
+--- a/Documentation/devicetree/bindings/clock/samsung,exynos9610-cmu.yaml
++++ b/Documentation/devicetree/bindings/clock/samsung,exynos9610-cmu.yaml
+@@ -40,6 +40,7 @@ properties:
+       - samsung,exynos9610-cmu-fsys
+       - samsung,exynos9610-cmu-g2d
+       - samsung,exynos9610-cmu-g3d
++      - samsung,exynos9610-cmu-isp
+       - samsung,exynos9610-cmu-mfc
+       - samsung,exynos9610-cmu-peri
+       - samsung,exynos9610-cmu-usb
+@@ -266,6 +267,28 @@ allOf:
+             - const: dout_cmu_g3d_switch
+             - const: dout_cmu_hpm
+ 
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: samsung,exynos9610-cmu-isp
++
++    then:
++      properties:
++        clocks:
++          items:
++            - description: External reference clock (26MHz)
++            - description: CMU_ISP bus clock (from CMU_TOP)
++            - description: CMU_ISP GDC clock (from CMU_TOP)
++            - description: CMU_ISP VRA clock (from CMU_TOP)
++
++        clock-names:
++          items:
++            - const: oscclk
++            - const: dout_cmu_isp_bus
++            - const: dout_cmu_isp_gdc
++            - const: dout_cmu_isp_vra
++
+   - if:
+       properties:
+         compatible:
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index d7fa01cf2..4ce728a11 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -26,6 +26,7 @@
+ #define CLKS_NR_FSYS	(CLK_GOUT_FSYS_XIU_D_ACLK + 1)
+ #define CLKS_NR_G2D	(CLK_GOUT_G2D_XIU_D_MSCL_ACLK + 1)
+ #define CLKS_NR_G3D	(CLK_GOUT_G3D_SYSREG_PCLK + 1)
++#define CLKS_NR_ISP	(CLK_GOUT_ISP_SYSREG_ISP_PCLK + 1)
+ #define CLKS_NR_MFC	(CLK_GOUT_MFC_XIU_D_MFC_ACLK + 1)
+ #define CLKS_NR_PERI	(CLK_GOUT_PERI_WDT_CLUSTER1_PCLK + 1)
+ #define CLKS_NR_USB	(CLK_GOUT_USB_US_D_ACLK + 1)
+@@ -785,7 +786,7 @@ static const struct samsung_gate_clock top_gate_clks[] __initconst = {
+ 	GATE(CLK_GOUT_CMU_PERI_BUS, "gout_cmu_peri_bus", "mout_cmu_peri_bus",
+ 	     CLK_CON_GAT_GATE_CLKCMU_PERI_BUS, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_PERI_IP, "gout_cmu_peri_ip", "mout_cmu_peri_ip",
+-	     CLK_CON_GAT_GATE_CLKCMU_PERI_IP, 21, 0, 0),
++	     CLK_CON_GAT_GATE_CLKCMU_PERI_IP, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_PERI_UART, "gout_cmu_peri_uart", "mout_cmu_peri_uart",
+ 	     CLK_CON_GAT_GATE_CLKCMU_PERI_UART, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_USB_BUS, "gout_cmu_usb_bus", "mout_cmu_usb_bus",
+@@ -1812,6 +1813,8 @@ static const struct samsung_cmu_info cam_cmu_info __initconst = {
+ 	.clk_regs		= cam_clk_regs,
+ 	.nr_clk_regs		= ARRAY_SIZE(cam_clk_regs),
+ 	.nr_clk_ids		= CLKS_NR_CAM,
++	/* source of the register clock: without it any access hangs the bus */
++	.clk_name		= "dout_cmu_cam_bus",
+ 	.sysreg_clk_regs	= drcg_alt_memclk_sysreg,
+ 	.nr_sysreg_clk_regs	= ARRAY_SIZE(drcg_alt_memclk_sysreg),
+ 	.auto_clock_gate	= true,
+@@ -3548,6 +3551,232 @@ static const struct samsung_cmu_info g3d_cmu_info __initconst = {
+ 	.option_offset		= CMU_CMU_G3D_CONTROLLER_OPTION,
+ };
+ 
++/* CMU_ISP */
++#define PLL_CON0_MUX_CLKCMU_ISP_BUS_USER		0x0100
++#define PLL_CON2_MUX_CLKCMU_ISP_BUS_USER		0x0108
++#define PLL_CON0_MUX_CLKCMU_ISP_GDC_USER		0x0120
++#define PLL_CON2_MUX_CLKCMU_ISP_GDC_USER		0x0128
++#define PLL_CON0_MUX_CLKCMU_ISP_VRA_USER		0x0140
++#define PLL_CON2_MUX_CLKCMU_ISP_VRA_USER		0x0148
++#define CMU_CMU_ISP_CONTROLLER_OPTION			0x0800
++#define CLK_CON_DIV_DIV_CLK_ISP_BUSP			0x1800
++#define CLK_CON_GAT_CLK_ISP_CMU_PCLK			0x2000
++#define CLK_CON_GAT_CLK_ISP_RSTNSYNC_OSCCLK_CLK		0x2004
++#define CLK_CON_GAT_GOUT_ISP_CLK_BUSD			0x2008
++#define CLK_CON_GAT_GOUT_ISP_CLK_GDC			0x200c
++#define CLK_CON_GAT_GOUT_ISP_CLK_VRA			0x2010
++#define CLK_CON_GAT_GOUT_ISP_BTM_ISP0_ACLK		0x2014
++#define CLK_CON_GAT_GOUT_ISP_BTM_ISP0_PCLK		0x2018
++#define CLK_CON_GAT_GOUT_ISP_BTM_ISP1_ACLK		0x201c
++#define CLK_CON_GAT_GOUT_ISP_BTM_ISP1_PCLK		0x2020
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_GDC		0x2024
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_ISP		0x2028
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_MCSC		0x202c
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP0	0x2030
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP1	0x2034
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP0	0x2038
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP1	0x203c
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_VRA		0x2040
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_GDC	0x2044
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_VRA	0x2048
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_GDC	0x204c
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_VRA	0x2050
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_D_ISP	0x2054
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP0	0x2058
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP1	0x205c
++#define CLK_CON_GAT_GOUT_ISP_IS6P10P0_PCLK_PGEN_LITE_ISP	0x2060
++#define CLK_CON_GAT_GOUT_ISP_LHM_ATB_CAMISP_CLK		0x2064
++#define CLK_CON_GAT_GOUT_ISP_LHM_AXI_P_ISP_CLK		0x2068
++#define CLK_CON_GAT_GOUT_ISP_LHS_ACEL_D0_ISP_CLK	0x206c
++#define CLK_CON_GAT_GOUT_ISP_LHS_ACEL_D1_ISP_CLK	0x2070
++#define CLK_CON_GAT_GOUT_ISP_RSTNSYNC_BUSD_CLK		0x2074
++#define CLK_CON_GAT_GOUT_ISP_RSTNSYNC_BUSP_CLK		0x2078
++#define CLK_CON_GAT_GOUT_ISP_RSTNSYNC_GDC_CLK		0x207c
++#define CLK_CON_GAT_GOUT_ISP_RSTNSYNC_VRA_CLK		0x2080
++#define CLK_CON_GAT_GOUT_ISP_SYSREG_ISP_PCLK		0x2084
++
++static const unsigned long isp_clk_regs[] __initconst = {
++	PLL_CON0_MUX_CLKCMU_ISP_BUS_USER,
++	PLL_CON2_MUX_CLKCMU_ISP_BUS_USER,
++	PLL_CON0_MUX_CLKCMU_ISP_GDC_USER,
++	PLL_CON2_MUX_CLKCMU_ISP_GDC_USER,
++	PLL_CON0_MUX_CLKCMU_ISP_VRA_USER,
++	PLL_CON2_MUX_CLKCMU_ISP_VRA_USER,
++	CMU_CMU_ISP_CONTROLLER_OPTION,
++	CLK_CON_DIV_DIV_CLK_ISP_BUSP,
++	CLK_CON_GAT_CLK_ISP_CMU_PCLK,
++	CLK_CON_GAT_CLK_ISP_RSTNSYNC_OSCCLK_CLK,
++	CLK_CON_GAT_GOUT_ISP_CLK_BUSD,
++	CLK_CON_GAT_GOUT_ISP_CLK_GDC,
++	CLK_CON_GAT_GOUT_ISP_CLK_VRA,
++	CLK_CON_GAT_GOUT_ISP_BTM_ISP0_ACLK,
++	CLK_CON_GAT_GOUT_ISP_BTM_ISP0_PCLK,
++	CLK_CON_GAT_GOUT_ISP_BTM_ISP1_ACLK,
++	CLK_CON_GAT_GOUT_ISP_BTM_ISP1_PCLK,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_GDC,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_ISP,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_MCSC,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP0,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP1,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP0,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP1,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_VRA,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_GDC,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_VRA,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_GDC,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_VRA,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_D_ISP,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP0,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP1,
++	CLK_CON_GAT_GOUT_ISP_IS6P10P0_PCLK_PGEN_LITE_ISP,
++	CLK_CON_GAT_GOUT_ISP_LHM_ATB_CAMISP_CLK,
++	CLK_CON_GAT_GOUT_ISP_LHM_AXI_P_ISP_CLK,
++	CLK_CON_GAT_GOUT_ISP_LHS_ACEL_D0_ISP_CLK,
++	CLK_CON_GAT_GOUT_ISP_LHS_ACEL_D1_ISP_CLK,
++	CLK_CON_GAT_GOUT_ISP_RSTNSYNC_BUSD_CLK,
++	CLK_CON_GAT_GOUT_ISP_RSTNSYNC_BUSP_CLK,
++	CLK_CON_GAT_GOUT_ISP_RSTNSYNC_GDC_CLK,
++	CLK_CON_GAT_GOUT_ISP_RSTNSYNC_VRA_CLK,
++	CLK_CON_GAT_GOUT_ISP_SYSREG_ISP_PCLK,
++};
++
++PNAME(mout_pll_isp_bus_user_p) = { "oscclk", "dout_cmu_isp_bus" };
++PNAME(mout_pll_isp_gdc_user_p) = { "oscclk", "dout_cmu_isp_gdc" };
++PNAME(mout_pll_isp_vra_user_p) = { "oscclk", "dout_cmu_isp_vra" };
++
++static const struct samsung_mux_clock isp_mux_clks[] __initconst = {
++	MUX(CLK_MOUT_PLL_ISP_BUS_USER, "mout_pll_isp_bus_user", mout_pll_isp_bus_user_p,
++	    PLL_CON0_MUX_CLKCMU_ISP_BUS_USER, 4, 1),
++	MUX(CLK_MOUT_PLL_ISP_GDC_USER, "mout_pll_isp_gdc_user", mout_pll_isp_gdc_user_p,
++	    PLL_CON0_MUX_CLKCMU_ISP_GDC_USER, 4, 1),
++	MUX(CLK_MOUT_PLL_ISP_VRA_USER, "mout_pll_isp_vra_user", mout_pll_isp_vra_user_p,
++	    PLL_CON0_MUX_CLKCMU_ISP_VRA_USER, 4, 1),
++};
++
++static const struct samsung_div_clock isp_div_clks[] __initconst = {
++	DIV(CLK_DOUT_CLK_ISP_BUSP, "dout_clk_isp_busp", "mout_pll_isp_bus_user",
++	    CLK_CON_DIV_DIV_CLK_ISP_BUSP, 0, 2),
++};
++
++static const struct samsung_gate_clock isp_gate_clks[] __initconst = {
++	GATE(CLK_GOUT_CLK_ISP_CMU_PCLK, "gout_clk_isp_cmu_pclk",
++	     "dout_clk_isp_busp",
++	     CLK_CON_GAT_CLK_ISP_CMU_PCLK, 21, 0, 0),
++	GATE(CLK_GOUT_CLK_ISP_RSTNSYNC_OSCCLK_CLK, "gout_clk_isp_rstnsync_oscclk_clk",
++	     "oscclk",
++	     CLK_CON_GAT_CLK_ISP_RSTNSYNC_OSCCLK_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_CLK_BUSD, "gout_isp_clk_busd",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_CLK_BUSD, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_CLK_GDC, "gout_isp_clk_gdc",
++	     "mout_pll_isp_gdc_user",
++	     CLK_CON_GAT_GOUT_ISP_CLK_GDC, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_CLK_VRA, "gout_isp_clk_vra",
++	     "mout_pll_isp_vra_user",
++	     CLK_CON_GAT_GOUT_ISP_CLK_VRA, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_BTM_ISP0_ACLK, "gout_isp_btm_isp0_aclk",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_BTM_ISP0_ACLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_BTM_ISP0_PCLK, "gout_isp_btm_isp0_pclk",
++	     "dout_clk_isp_busp",
++	     CLK_CON_GAT_GOUT_ISP_BTM_ISP0_PCLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_BTM_ISP1_ACLK, "gout_isp_btm_isp1_aclk",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_BTM_ISP1_ACLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_BTM_ISP1_PCLK, "gout_isp_btm_isp1_pclk",
++	     "dout_clk_isp_busp",
++	     CLK_CON_GAT_GOUT_ISP_BTM_ISP1_PCLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_GDC, "gout_isp_is6p10p0_aclk_gdc",
++	     "mout_pll_isp_gdc_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_GDC, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_ISP, "gout_isp_is6p10p0_aclk_isp",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_ISP, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_MCSC, "gout_isp_is6p10p0_aclk_mcsc",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_MCSC, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP0, "gout_isp_is6p10p0_aclk_ppmu_isp0",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP0, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP1, "gout_isp_is6p10p0_aclk_ppmu_isp1",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP1, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP0, "gout_isp_is6p10p0_aclk_smmu_isp0",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP0, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP1, "gout_isp_is6p10p0_aclk_smmu_isp1",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP1, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_VRA, "gout_isp_is6p10p0_aclk_vra",
++	     "mout_pll_isp_vra_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_VRA, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_GDC, "gout_isp_is6p10p0_aclk_xiu_asyncm_gdc",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_GDC, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_VRA, "gout_isp_is6p10p0_aclk_xiu_asyncm_vra",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_VRA, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_GDC, "gout_isp_is6p10p0_aclk_xiu_asyncs_gdc",
++	     "mout_pll_isp_gdc_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_GDC, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_VRA, "gout_isp_is6p10p0_aclk_xiu_asyncs_vra",
++	     "mout_pll_isp_vra_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_VRA, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_D_ISP, "gout_isp_is6p10p0_aclk_xiu_d_isp",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_ACLK_XIU_D_ISP, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP0, "gout_isp_is6p10p0_pclk_ppmu_isp0",
++	     "dout_clk_isp_busp",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP0, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP1, "gout_isp_is6p10p0_pclk_ppmu_isp1",
++	     "dout_clk_isp_busp",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP1, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_IS6P10P0_PCLK_PGEN_LITE_ISP, "gout_isp_is6p10p0_pclk_pgen_lite_isp",
++	     "dout_clk_isp_busp",
++	     CLK_CON_GAT_GOUT_ISP_IS6P10P0_PCLK_PGEN_LITE_ISP, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_LHM_ATB_CAMISP_CLK, "gout_isp_lhm_atb_camisp_clk",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_LHM_ATB_CAMISP_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_LHM_AXI_P_ISP_CLK, "gout_isp_lhm_axi_p_isp_clk",
++	     "dout_clk_isp_busp",
++	     CLK_CON_GAT_GOUT_ISP_LHM_AXI_P_ISP_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_LHS_ACEL_D0_ISP_CLK, "gout_isp_lhs_acel_d0_isp_clk",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_LHS_ACEL_D0_ISP_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_LHS_ACEL_D1_ISP_CLK, "gout_isp_lhs_acel_d1_isp_clk",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_LHS_ACEL_D1_ISP_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_RSTNSYNC_BUSD_CLK, "gout_isp_rstnsync_busd_clk",
++	     "mout_pll_isp_bus_user",
++	     CLK_CON_GAT_GOUT_ISP_RSTNSYNC_BUSD_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_RSTNSYNC_BUSP_CLK, "gout_isp_rstnsync_busp_clk",
++	     "dout_clk_isp_busp",
++	     CLK_CON_GAT_GOUT_ISP_RSTNSYNC_BUSP_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_RSTNSYNC_GDC_CLK, "gout_isp_rstnsync_gdc_clk",
++	     "mout_pll_isp_gdc_user",
++	     CLK_CON_GAT_GOUT_ISP_RSTNSYNC_GDC_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_RSTNSYNC_VRA_CLK, "gout_isp_rstnsync_vra_clk",
++	     "mout_pll_isp_vra_user",
++	     CLK_CON_GAT_GOUT_ISP_RSTNSYNC_VRA_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_ISP_SYSREG_ISP_PCLK, "gout_isp_sysreg_isp_pclk",
++	     "dout_clk_isp_busp",
++	     CLK_CON_GAT_GOUT_ISP_SYSREG_ISP_PCLK, 21, 0, 0),
++};
++
++static const struct samsung_cmu_info isp_cmu_info __initconst = {
++	.mux_clks		= isp_mux_clks,
++	.nr_mux_clks		= ARRAY_SIZE(isp_mux_clks),
++	.div_clks		= isp_div_clks,
++	.nr_div_clks		= ARRAY_SIZE(isp_div_clks),
++	.gate_clks		= isp_gate_clks,
++	.nr_gate_clks		= ARRAY_SIZE(isp_gate_clks),
++	.clk_regs		= isp_clk_regs,
++	.nr_clk_regs		= ARRAY_SIZE(isp_clk_regs),
++	.nr_clk_ids		= CLKS_NR_ISP,
++	/* source of the register clock: without it any access hangs the bus */
++	.clk_name		= "dout_cmu_isp_bus",
++};
++
+ /* CMU_MFC */
+ #define PLL_CON0_MUX_CLKCMU_MFC_MFC_USER		0x0100
+ #define PLL_CON2_MUX_CLKCMU_MFC_MFC_USER		0x0108
+@@ -3933,6 +4162,10 @@ static const struct of_device_id exynos9610_cmu_of_match[] = {
+ 		.compatible = "samsung,exynos9610-cmu-g3d",
+ 		.data = &g3d_cmu_info,
+ 	},
++	{
++		.compatible = "samsung,exynos9610-cmu-isp",
++		.data = &isp_cmu_info,
++	},
+ 	{
+ 		.compatible = "samsung,exynos9610-cmu-mfc",
+ 		.data = &mfc_cmu_info,
+diff --git a/include/dt-bindings/clock/samsung,exynos9610-cmu.h b/include/dt-bindings/clock/samsung,exynos9610-cmu.h
+index ff2ede71e..04f4452a2 100644
+--- a/include/dt-bindings/clock/samsung,exynos9610-cmu.h
++++ b/include/dt-bindings/clock/samsung,exynos9610-cmu.h
+@@ -630,6 +630,50 @@
+ #define CLK_GOUT_G3D_BUSP_CLK			20
+ #define CLK_GOUT_G3D_SYSREG_PCLK		21
+ 
++/* CMU_ISP muxes */
++#define CLK_MOUT_PLL_ISP_BUS_USER		1
++#define CLK_MOUT_PLL_ISP_GDC_USER		2
++#define CLK_MOUT_PLL_ISP_VRA_USER		3
++
++/* CMU_ISP dividers */
++#define CLK_DOUT_CLK_ISP_BUSP			4
++
++/* CMU_ISP gates */
++#define CLK_GOUT_CLK_ISP_CMU_PCLK		5
++#define CLK_GOUT_CLK_ISP_RSTNSYNC_OSCCLK_CLK	6
++#define CLK_GOUT_ISP_CLK_BUSD			7
++#define CLK_GOUT_ISP_CLK_GDC			8
++#define CLK_GOUT_ISP_CLK_VRA			9
++#define CLK_GOUT_ISP_BTM_ISP0_ACLK		10
++#define CLK_GOUT_ISP_BTM_ISP0_PCLK		11
++#define CLK_GOUT_ISP_BTM_ISP1_ACLK		12
++#define CLK_GOUT_ISP_BTM_ISP1_PCLK		13
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_GDC		14
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_ISP		15
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_MCSC		16
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP0	17
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_PPMU_ISP1	18
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP0	19
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP1	20
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_VRA		21
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_GDC	22
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCM_VRA	23
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_GDC	24
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_ASYNCS_VRA	25
++#define CLK_GOUT_ISP_IS6P10P0_ACLK_XIU_D_ISP	26
++#define CLK_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP0	27
++#define CLK_GOUT_ISP_IS6P10P0_PCLK_PPMU_ISP1	28
++#define CLK_GOUT_ISP_IS6P10P0_PCLK_PGEN_LITE_ISP	29
++#define CLK_GOUT_ISP_LHM_ATB_CAMISP_CLK		30
++#define CLK_GOUT_ISP_LHM_AXI_P_ISP_CLK		31
++#define CLK_GOUT_ISP_LHS_ACEL_D0_ISP_CLK	32
++#define CLK_GOUT_ISP_LHS_ACEL_D1_ISP_CLK	33
++#define CLK_GOUT_ISP_RSTNSYNC_BUSD_CLK		34
++#define CLK_GOUT_ISP_RSTNSYNC_BUSP_CLK		35
++#define CLK_GOUT_ISP_RSTNSYNC_GDC_CLK		36
++#define CLK_GOUT_ISP_RSTNSYNC_VRA_CLK		37
++#define CLK_GOUT_ISP_SYSREG_ISP_PCLK		38
++
+ /* CMU_MFC muxes */
+ #define CLK_MOUT_PLL_MFC_MFC_USER	1
+ #define CLK_MOUT_PLL_MFC_WFD_USER	2
+-- 
+2.98.0
+
