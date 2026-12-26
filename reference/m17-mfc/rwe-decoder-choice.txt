@@ -1,0 +1,63 @@
+== video decoders by rank, hybris plugin loaded
+266 vp9alphadecodebin
+266 vp8alphadecodebin
+258 amcviddec-omxexynosvp9dec
+258 amcviddec-omxexynosvp8dec
+258 amcviddec-omxexynosmpeg4dec
+258 amcviddec-omxexynoshevcdec
+258 amcviddec-omxexynosh263dec
+258 amcviddec-omxexynosavcdec
+257 v4l2vp9dec
+257 v4l2vp8dec
+257 v4l2vc1dec
+257 v4l2mpeg4dec
+257 v4l2mpeg2dec
+257 v4l2h265dec
+257 v4l2h264dec
+257 v4l2h263dec
+256 vp9dec
+256 vp8dec
+128 libde265dec
+64 openh264dec
+== decodebin, MP4
+elements: aacparse capsfilter decodebin faad fakesink filesrc h264parse multiqueue qtdemux queue typefind v4l2h264dec
+caps: video/x-raw(memory:DMABuf), format=(string)DMA_DRM, width=(int)1920, height=(int)1080, interlace-mode=(string)progressive, pixel-aspect-ratio=(fraction)1/1, colorimetry=(string)bt709, framerate=(fract
+processor time 4.10 s, clock time 4.61 s
+PASS end of stream
+== android log
+12-26 19:18:36.865     0  7538 E MediaCodecLayer: Failed to get input buffers size
+12-26 19:18:36.865   272   490 W OMXNodeInstance: fillBuffer(0xf50414a0:Exynos.avc.dec, 0x6 [3133440@0xedb20000 fc=-1]) (0x80001005)
+12-26 19:18:36.866     0  7538 V MediaCodecLayer: int media_codec_flush(MediaCodecDelegate) 
+12-26 19:18:36.866     0  7577 E ACodec  : signalError(omxError 0x80001001, internalError -2147483646)
+12-26 19:18:36.866     0  7542 E MediaCodec: Codec reported err 0x80000002, actionCode 0, while in state 0
+12-26 19:18:36.866     0  7538 V MediaCodecLayer: void media_codec_delegate_unref(MediaCodecDelegate) 
+12-26 19:18:36.866     0  7538 V MediaCodecLayer: void media_codec_delegate_destroy(MediaCodecDelegate) 
+12-26 19:18:36.866     0  7538 I MediaCodecLayer: Releasing media_codec
+12-26 19:18:36.866   272  2556 I EXYNOS_BASE_COMP: [0xf4f02a80][Exynos_OMX_ComponentStateSet] current:(OMX_StateExecuting) dest:(OMX_StateIdle)
+12-26 19:18:36.867   272  2556 I EXYNOS_BASE_COMP: [0xf4f02a80][Exynos_OMX_ComponentStateSet] OMX_EventCmdComplete(OMX_StateIdle)
+12-26 19:18:36.867     0  7577 E ACodec  : Wrong ownership in FBD: OUR(0) buffer #6
+12-26 19:18:36.867     0  7577 I ACodec  : [OMX.Exynos.avc.dec] output port has 4 buffers:
+12-26 19:18:36.867     0  7577 I ACodec  :   slot  0: #       6 (nil)/(nil) OUR(0) dequeued:0
+12-26 19:18:36.867     0  7577 I ACodec  :   slot  1: #       7 (nil)/(nil) OUR(0) dequeued:0
+12-26 19:18:36.867     0  7577 I ACodec  :   slot  2: #       8 (nil)/(nil) OUR(0) dequeued:0
+12-26 19:18:36.867     0  7577 I ACodec  :   slot  3: #       9 (nil)/(nil) OUR(0) dequeued:0
+12-26 19:18:36.867     0  7577 E ACodec  : signalError(omxError 0x80001001, internalError -2147483646)
+12-26 19:18:36.867     0  7542 E MediaCodec: Codec reported err 0x80000002, actionCode 0, while in state 10
+12-26 19:18:36.868   272  2556 I EXYNOS_BASE_COMP: [0xf4f02a80][Exynos_OMX_ComponentStateSet] current:(OMX_StateIdle) dest:(OMX_StateLoaded)
+12-26 19:18:36.872   272  2556 I EXYNOS_BASE_COMP: [0xf4f02a80][Exynos_OMX_EventHandler] OMX_EventCmdComplete(OMX_StateLoaded)
+12-26 19:18:36.877     0  7538 I MediaCodecLayer: Stopping looper
+12-26 19:18:36.877     0  7538 I MediaCodecLayer: Setting refcount = 0
+12-26 19:18:36.877     0  7538 I MediaCodecLayer: Deleting the MediaCodecDelegate instance
+12-26 19:18:36.877     0  7538 V MediaCodecLayer: virtual _MediaCodecDelegate::~_MediaCodecDelegate() 
+12-26 19:18:36.877     0  7538 D MediaCodec: flushMediametrics
+== kernel
+[  419.403187] init: Control message: Processed ctl.interface_start for 'android.hardware.keymaster@4.0::IKeymasterDevice/default' from pid:
+[  420.404657] init: Control message: Processed ctl.interface_start for 'android.hardware.keymaster@4.0::IKeymasterDevice/default' from pid:
+[  421.406065] init: Control message: Processed ctl.interface_start for 'android.hardware.keymaster@4.0::IKeymasterDevice/default' from pid:
+[  422.407613] init: Control message: Processed ctl.interface_start for 'android.hardware.keymaster@4.0::IKeymasterDevice/default' from pid:
+[  423.409596] init: Control message: Processed ctl.interface_start for 'android.hardware.keymaster@4.0::IKeymasterDevice/default' from pid:
+[  424.410959] init: Control message: Processed ctl.interface_start for 'android.hardware.keymaster@4.0::IKeymasterDevice/default' from pid:
+[  425.412976] init: Control message: Processed ctl.interface_start for 'android.hardware.keymaster@4.0::IKeymasterDevice/default' from pid:
+[  426.417663] init: Control message: Processed ctl.interface_start for 'android.hardware.keymaster@4.0::IKeymasterDevice/default' from pid:
+[  427.418619] init: Control message: Processed ctl.interface_start for 'android.hardware.keymaster@4.0::IKeymasterDevice/default' from pid:
+faults 0 boot f7c548f0
