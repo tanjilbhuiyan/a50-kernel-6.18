@@ -1,0 +1,15 @@
+# /etc/systemd/system/media-phablet.mount: show cards mounted by udisks2 in /media/phablet too.
+[Unit]
+Description=Show memory cards in /media/phablet for File Manager
+After=systemd-tmpfiles-setup.service
+Requires=systemd-tmpfiles-setup.service
+Before=udisks2.service display-manager.service
+
+[Mount]
+What=/run/media/phablet
+Where=/media/phablet
+Type=none
+Options=rbind
+
+[Install]
+WantedBy=multi-user.target
