@@ -1,10 +1,11 @@
 # STATUS
 
-Updated: 2026-12-27 (night work: images rwf to rwm built and tested in the emulator, none flashed; rwe on the phone, stock restore pending)
+Updated: 2026-12-27 (rwf on the phone, camera library check passed; rwg to rwm built, not flashed; stock restore pending)
 
 ## NEXT (2026-12-27 morning)
 
-- **Phone:** still on `rwe`, not touched during the night. Eight images wait, each one step more, **none flashed**:
+- **Phone:** on `rwf` since 05:03:49. **Samsung's camera library starts and stops on the phone, 8 of 8 steps, 0 kernel faults.**
+  General check passed. rwg to rwm wait, each one step more, **not flashed**:
 
 | Image | Adds | Kernel | BOOT | DT |
 |---|---|---|---|---|
@@ -17,7 +18,7 @@ Updated: 2026-12-27 (night work: images rwf to rwm built and tested in the emula
 | rwl | everyday stock options | `3c1b530cc` | `74f3459a51f79509…` | `075bdbe729ad8fcb…` |
 | rwm | file transfer over USB | `c44447086` | `b0141ce499a9a1a5…` | `075bdbe729ad8fcb…` |
 
-- **Next action:** owner's go for `rwf`, then `tools/m17/camlib_test.sh all`. Order, results and limits: `log/2026-12-27-m17-m18-night.md`.
+- **Next action:** owner's go for `rwg`, general check, then `rwh` with `tools/m17/camera_test.sh all`. Order, results and limits: `log/2026-12-27-m17-m18-night.md`.
 - M17.2, M17.3 (flash), M17.4 (kernel part) and M12.13 (new) are done as far as the laptop allows. M18 has its scripts (`tools/m18/`), not run on the phone.
 - Decision for the owner: `PREEMPT` and the hardware watchdog (parity row G20).
 - Skills loaded and followed: all four.
