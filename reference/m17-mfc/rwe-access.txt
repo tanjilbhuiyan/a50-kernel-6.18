@@ -1,0 +1,53 @@
+driver: s5p-mfc
+== media-hub profile
+10:  #include <abstractions/video>
+13:  #include "/usr/share/apparmor/hardware/video.d"
+15:  deny /dev/cpuctl/apps/tasks w,
+16:  deny /dev/cpuctl/apps/bg_non_interactive/tasks w,
+33:  /dev/Vcodec rw,
+36:  /dev/devmap r,
+39:  /dev/video*                           r,
+40:  /sys/devices/**/video4linux/video**   r,
+41:  /sys/devices/**/video4linux/**/uevent r,
+44:  /dev/ashmem rw,
+47:  /dev/{,binderfs/}binder rw,
+49:  /dev/{,binderfs/}hwbinder rw,
+54:  /dev/fb0 rw,
+61:  /dev/__properties__/{,*} r,
+84:  deny /dev/socket/logdw w,
+85:  deny /dev/log_main w,
+86:  deny /dev/log_radio w,
+87:  deny /dev/log_events w,
+88:  deny /dev/log_system w,
+91:  deny /dev/pmsg0 w,
+116:  owner @{HOME}/.gstreamer*/registry.*.bin*       rw,
+117:  owner @{HOME}/.gstreamer*/                      rw,
+118:  owner @{HOME}/.cache/gstreamer*/                rw,
+119:  owner @{HOME}/.cache/gstreamer*/registry.*.bin* rw,
+120:  /usr/lib/@{multiarch}/gstreamer*/gstreamer*/gst-plugin-scanner ix,
+122:  # The user-tmp abstraction allows writes to these files, but gstreamer sometimes
+158:  # Permissions for desktop video decoding
+166:  # Unisoc video decoding
+167:  /dev/dri/**                     rw,
+  abi <abi/5.0>,
+  # System devices
+  @{sys}/class/video4linux/ r,
+  @{sys}/class/video4linux/** r,
+  owner /dev/shm/libv4l-* rw,
+        /dev/video[0-9]* rw,
+  @{sys}/devices/@{pci_bus}/**/usb[0-9]/**/video4linux/video[0-9]*/dev r,
+  @{sys}/devices/@{pci_bus}/**/usb[0-9]/**/{modalias,speed} r,
+  @{sys}/devices/virtual/dmi/id/sys_vendor r,
+  @{sys}/devices/virtual/dmi/id/product_{name,version} r,
+  @{sys}/devices/virtual/dmi/id/board_{vendor,name,version} r,
+  # Include additions to the abstraction
+  include if exists <abstractions/video.d>
+   /usr/bin/media-hub-server
+   /usr/bin/media-hub-server (2914) 
+== where rules can go
+ext4 rw,relatime,nodioread_nolock,discard,nodelalloc,data=journal
+total 0
+/etc/udev/rules.d                       auto                    persistent  transition  none
+== who would run the clip
+lomiri-mediaplayer-app
+camera.ubports camerascanner.jonnius gallery.ubports ipcalc.naumi openstore.openstore-team weather.ubports == denials so far: 0

@@ -1,0 +1,5 @@
+# A50 on 6.18: let the user session use the hardware video codec (GStreamer v4l2 plugin).
+# 99-a50-fimc-scan-block.rules closes all video nodes because of the stock camera driver. This opens only the codec of
+# the 6.18 kernel, device 12c30000.codec. On the stock kernel the same block is 12c30000.mfc0 (its driver is also called
+# s5p-mfc, so the driver name cannot tell them apart), and nothing changes there.
+SUBSYSTEM=="video4linux", KERNELS=="12c30000.codec", MODE="0660", GROUP="video"

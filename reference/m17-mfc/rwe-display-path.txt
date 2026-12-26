@@ -1,0 +1,70 @@
+hybrissink video/x-raw, format=(string){ RGBA, BGRA, ARGB, ABGR, RGBx, BGRx, xRGB, xBGR, AYUV, Y444, I420, YV12, NV12, NV21, Y42B, Y41B, RGB, BGR, RGB16 }, width=(int)[ 1, 2147483647 ], height=(int)[ 1, 2147483647 ], framerate=(fraction)[ 0/1, 2147483647/1 ]
+qtvideosink - not there
+glsinkbin - not there
+autovideosink ANY
+waylandsink video/x-raw(memory:DMABuf), format=(string)DMA_DRM, width=(int)[ 1, 2147483647 ], height=(int)[ 1, 2147483647 ], framerate=(fraction)[ 0/1, 2147483647/1 ]; video/x-raw, format=(string){ BGR10A2_LE, RGB10A2_LE, AYUV, RGBA, ARGB, BGRA, ABGR, BGR10x2_LE, RGB10x2_LE, P010_10LE, NV12_10LE40, Y444, v308, 
+== media-hub
+*ZN9gstreamer7PlaybinC4EjEUlRKNS_3Bus7MessageEE_
+Bad buffer-export-data message: mirsink version mismatch?
+CORE_MEDIA_SERVICE_AUDIO_SINK_NAME
+CORE_MEDIA_SERVICE_VIDEO_SINK_NAME
+Could not create pipeline for playbin.
+Couldn't set audio stream role - couldn't get audio_sink from pipeline
+CreateVideoSink
+Error trying to create audio sink %s
+Error trying to create video sink %s
+Found hybris backend
+Got a playbin info message (no action taken): %s
+MEDIA_HUB_MOCKED_DBUS
+MEDIA_HUB_WAKELOCK_TIMEOUT
+Missing video sink or video sink does not support query of width and height.
+N6lomiri15MediaHubService25HybrisClientDeathObserverE
+N9gstreamer7PlaybinE
+No video sink configured for the current pipeline
+PulseAudio event for sink with index 
+PulseAudio sink details for 
+Query for default sink failed.
+Resetting playbin pipeline after unrecoverable error: %s
+Setting next track on playbin (on_go_to_track signal): %s
+State changed on playbin: %s
+audio-sink
+fakesink
+gstreamer::Playbin
+hybrissink
+libgsthybris.so
+libgstmirsink.so
+lomiri::MediaHubService::HybrisClientDeathObserver
+== rule file owner
+-rw-rw-r-- 1 root root 1184 Jan  1  1970 /usr/lib/udev/rules.d/99-a50-fimc-scan-block.rules
+dpkg-query: no path found matching pattern /usr/lib/udev/rules.d/99-a50-fimc-scan-block.rules
+# fimc-is2 V4L2 nodes: host userspace must not open these.
+#
+# GStreamer's plugin scanner (spawned at every session start by
+# clean-gstreamer-cache.service + media-hub) probes every /dev/video* node.
+# On this device the fimc-is2 driver's group-close path can wedge the
+# scanner in an unkillable D-state (kthread_stop / wait_for_completion),
+# which blocks the PM freezer outright and is followed by kernel memory
+# corruption. See docs/experiments/018-suspend-freezer-wifi-instability.md.
+#
+# Nothing on the host needs these nodes: the camera architecture goes
+# through the Android container's HAL, which sees the nodes with its own
+# cameraserver:camera permissions inside the container. This rule only
+# changes the host-side view.
+# TAG-="uaccess" is the load-bearing part: 70-uaccess.rules would otherwise
+# tag seat video devices and logind would hand phablet an ACL that overrides
+# any mode/owner set here or by the per-node rules. Without the tag, phablet
+# has no path in; the container's camera HAL is unaffected (it applies its
+# own permissions inside the container).
+KERNEL=="video*", SUBSYSTEM=="video4linux", MODE="0600", OWNER="root", GROUP="root", TAG-="uaccess"
+apparmor module is loaded.
+223 profiles are loaded.
+147 profiles are in enforce mode.
+/usr/share/apparmor/hardware/video.d/apparmor-easyprof-ubuntu_mako
+/usr/share/apparmor/hardware/video.d/apparmor-easyprof-ubuntu_manta
+/usr/share/apparmor/easyprof/policygroups/ubuntu/1.0/camera
+/usr/share/apparmor/easyprof/policygroups/ubuntu/1.0/video
+/etc/apparmor.d/usr.bin.lomiri-messaging-app
+/etc/apparmor.d/usr.lib.mediascanner-2.0.mediascanner-extractor
+/etc/apparmor.d/usr.bin.media-hub-server
+/etc/apparmor.d/abstractions/video
+/etc/apparmor.d/abstractions/ubuntu-browsers.d/multimedia

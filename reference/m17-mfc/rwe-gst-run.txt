@@ -1,0 +1,24 @@
+crw-rw---- 1 root video 81, 0 Dec 27 01:11 /dev/video0
+== explicit decoder
+elements: fakesink filesrc h264parse v4l2h264dec
+caps: video/x-raw(memory:DMABuf), format=(string)DMA_DRM, width=(int)1920, height=(int)1080, interlace-mode=(string)progressive, pixel-aspect-ratio=(fraction)1/1, colorimetry=(string)bt709, framerate=(fract
+processor time 1.63 s, clock time 1.59 s
+PASS end of stream
+== checksum, first 3 frames
+elements: capsfilter filesink filesrc h264parse v4l2h264dec
+caps: video/x-raw, format=(string)NV12, width=(int)1920, height=(int)1080, interlace-mode=(string)progressive, pixel-aspect-ratio=(fraction)1/1, colorimetry=(string)bt709, framerate=(fraction)30/1
+processor time 0.83 s, clock time 0.81 s
+PASS end of stream
+188006400 60.4444 frames
+477f40c800b371b760ea270000a8ef8a
+1ceb56ec5a95c078b6a6b00739cb9a6e
+7459c7d21b3d55e7483bbafa672b8d98
+477f40c800b371b760ea270000a8ef8a
+4aa9d80dcb536a4df6f2b2662cab7ab4
+1837fd536bd100d0a46cf9150f6d8f02
+== decodebin on a 10 s film, own choice
+elements: aacparse capsfilter decodebin faad fakesink filesrc h264parse multiqueue qtdemux queue typefind v4l2h264dec videoconvert
+caps: video/x-raw(memory:DMABuf), format=(string)DMA_DRM, width=(int)1920, height=(int)1080, interlace-mode=(string)progressive, pixel-aspect-ratio=(fraction)1/1, colorimetry=(string)bt709, framerate=(fract
+processor time 3.71 s, clock time 3.24 s
+PASS end of stream
+== faults 0
