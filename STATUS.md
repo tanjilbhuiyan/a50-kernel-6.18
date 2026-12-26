@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-26 (rvx: clock works; phone stays on 6.18 by the owner's decision, stock restore pending at session end)
+Updated: 2026-12-26 (rvy: clock works from the start; phone stays on 6.18 by the owner's decision, stock restore pending at session end)
 
 ## RESUME HERE (2026-12-26 15:15 — USB fixed; LDO40/audio fix rvg next)
 
@@ -19,8 +19,9 @@ Updated: 2026-12-26 (rvx: clock works; phone stays on 6.18 by the owner's decisi
   `dfdae5825247c760…`). The GNSS chip boots, gpsd and the vendor HAL connect, 0 faults. With Location on, GNSS
   messages flow and **1-2 satellites were received (best SNR 35 dB)** in 38 min at a
   window, no position. Open: 10 min under open sky, or stock at the same window for comparison. USB-C: one plug-in gave no VBUS, cause open. `log/2026-12-26-m16.3-gnss.md`.
-- **M13.6 clock (2026-12-26):** the PMIC clock works on 6.18: **on the phone since 23:45:23: rvx** (BOOT `c689e717c44559c6…`, kernel `84ad6982c`),
-  clock started by hand, read and set correctly. **rvy** (starts it at boot, kernel `8f28f716c`) is next. No alarm yet. Memory card link for File Manager
+- **M13.6 clock (2026-12-26):** the PMIC clock works on 6.18: first on rvx, 23:45:23 (BOOT `c689e717c44559c6…`, kernel `84ad6982c`),
+  clock started by hand, read and set correctly. **On the phone since 23:54:10: rvy** (BOOT `3d38130fd1e7b234…`,
+  kernel `8f28f716c`): time right from 1 s after the start, passed. No alarm yet. Memory card link for File Manager
   starts by itself. Card reads slow in phases (4-29 MB/s, also on rvu), cause open. `log/2026-12-26-m13.6-rtc.md`
 - **M12.11 (new, 2026-12-26):** 6.18 cannot restart or power off: `systemctl reboot` hung until the owner used the
   buttons. Fix through `syscon-reboot`/`syscon-poweroff` in image **rvk**, on the phone since 19:31:12: **`systemctl reboot` works**,
