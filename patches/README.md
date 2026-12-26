@@ -2,11 +2,9 @@
 
 The Galaxy A50 changes as one ordered series on top of the Android Common Kernel.
 
-For a **new-clone build of this current M8 stack**, use
-[reproduce/m8/](../reproduce/m8/README.md):
-`python3 -I tools/reproduce_m8.py --jobs 16`. It verifies the 70-patch tree,
-uses a locked full config and reconstructs the current runtime from public
-inputs. No existing local kernel checkout or private image is needed.
+To build the current kernel, use [reproduce/m17-video/](../reproduce/m17-video/README.md):
+`python3 -I tools/reproduce_m17_video.py --jobs 16`. It applies all 227 patches, checks the resulting tree and uses the
+complete tested configuration.
 
 For the **historical phone-tested M6 diagnostic build**, use
 [reproduce/m6/](../reproduce/m6/README.md). It includes the complete test source,
@@ -15,7 +13,7 @@ continues to hold the separate clean driver series.
 
 - **Base:** https://android.googlesource.com/kernel/common, branch `android17-6.18`,
   commit `d9a614feddce2e8e68767df1d3421305d26a965b` (2026-10-31, Linux 6.18.33).
-- **Series:** `0001` to `0070`. It is the project's clean driver stack:
+- **Series:** `0001` to `0227`, the branch of the image `rwe` that runs on the phone. `0001`-`0070` are the clean stack up to M9:
   - `0001`-`0035` (M2-M5): device tree and defconfig, Exynos 9610 clocks, pinctrl, UFS with the `A50_UFS_SAFE` write
     guard, USB PHY, ACPM, S2MPU09 regulators (read-only), thermal (read-only), and the userdata write allow-list;
   - `0036`-`0040` (M6): tracepoint and Rust build fixes, and the Exynos ION system-heap ABI on native DMA-BUF heaps;
@@ -44,7 +42,12 @@ continues to hold the separate clean driver series.
     speaker and played audio over A2DP.
   - `0070` (M9): the Wi-Fi driver always creates `/sys/wifi/mac_addr`, so the runtime can pass the factory MAC
     (ADR-0009; the 4.14 driver tied it to Samsung's One UI version macro).
-- **Not included:** diagnostic patches and one-off test patches. They stay with their test evidence under `reference/`.
+  - `0071`-`0099` (M10): sound (ABOX, RT5665, TFA9872). `0100`-`0114` (M11): modem.
+  - `0115`-`0124` (M11-M13): audio fault containment, PERI/CMGP clocks, charger and battery, idle states.
+  - `0125`-`0152` (M14): processor and GPU speed through ACPM, thermal limits.
+  - `0153`-`0170` (M15): memory card, flashlight. `0171`-`0191` (M16.2): sensor hub. `0192`-`0201`: review fixes, power rails.
+  - `0202`-`0218`: GNSS, restart and power-off, USB-C port, MMC PLL, card timing, clock. `0219`-`0227` (M17.1): video codec.
+- **Test patches:** those marked `TEST ONLY` belong to the tested build and stay until the clean-up in M18.
   The Halium/Ubuntu Touch config flags are in `tools/m51/halium.flags`.
 
 ## Apply and build
@@ -59,7 +62,8 @@ make ARCH=arm64 LLVM=1 O=out -j"$(nproc)" Image
 ```
 
 The small defconfig is for driver bring-up, not the full Ubuntu Touch
-configuration. The current full M8 config is
+configuration. The full config of the current kernel is
+[reproduce/m17-video/config](../reproduce/m17-video/config); the M8 one is
 [reproduce/m8/config](../reproduce/m8/config), with a relocatable initramfs
 path populated by the public build command above. GPIO LEDs and the transient trigger are enabled for the vibrator;
 the SCSC core and Wi-Fi driver (with cfg80211 and rfkill) are built and the firmware search path includes
@@ -71,8 +75,7 @@ The historical full config of the M7 stack is
 `0046`-`0054` also set `CONFIG_I2C=y`, `CONFIG_I2C_CHARDEV=y`, `CONFIG_I2C_S3C2410=y`, `CONFIG_INPUT_EVDEV=y`,
 `CONFIG_INPUT_TOUCHSCREEN=y` and `CONFIG_TOUCHSCREEN_MELFAS_MIP4=y`, as the defconfig does; for `0055`-`0056`, add
 `CONFIG_INPUT_KEYBOARD=y`, `CONFIG_KEYBOARD_GPIO=y` and `# CONFIG_KEYBOARD_ATKBD is not set`);
-`tools/m75/build_clean.py` pins that older 45-patch source tree. Use the M8
-entry point for the current series.
+`tools/m75/build_clean.py` pins that older 45-patch source tree.
 
 The project builds with ACK's clang prebuilt (`clang-r584948c`) through `tools/m22_build.sh`, which also embeds the
 initramfs and applies the Halium flags. Packing for S-Boot is `tools/m22_pack.sh`. Read `docs/06-workflow.md` before
