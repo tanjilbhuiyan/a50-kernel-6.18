@@ -293,6 +293,8 @@ M12.9 regression boot (m129r) although WLBT came up; S4 is a regression until fi
 Plan change (2026-12-05, owner: "do M12.10, then start M13 and complete it, we will look M12.9 later"): M13 starts once
 M12.10 is done, before M12.9's owner steps (S7 call/SMS with the phones apart, S8 A2DP, app open/close memory review).
 Those steps run later, at the latest together with M13.7; M12 stays open until then.
+Plan change (2026-12-26, parity rule S11): **M12.11** added — 6.18 cannot restart or power off the phone (no PSCI
+SYSTEM_RESET/SYSTEM_OFF, no PMU handler). Stock can, so M12 does not close without it.
 
 ## M13 — Exynos power management: PMUCAL/CMU-CAL, cpupm, exynos-pm/ACPM (suspend + deep idle)
 Why: S9 requires **10 suspend/resume cycles** and screen-off drain comparable to stock. The Exynos CPU power

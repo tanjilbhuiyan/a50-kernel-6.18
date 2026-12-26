@@ -19,12 +19,16 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   `dfdae5825247c760…`). The GNSS chip boots, gpsd and the vendor HAL connect, 0 faults. With Location on, GNSS
   messages flow and **1-2 satellites were received (best SNR 35 dB)** in 38 min at a
   window, no position. Open: 10 min under open sky, or stock at the same window for comparison. USB-C: one plug-in gave no VBUS, cause open. `log/2026-12-26-m16.3-gnss.md`.
+- **M12.11 (new, 2026-12-26):** 6.18 cannot restart or power off: `systemctl reboot` hung until the owner used the
+  buttons. Fix through `syscon-reboot`/`syscon-poweroff` in image **rvk**, not flashed. Until then restart 6.18 only with
+  Volume Down + Power. **No sound since that restart:** the PMIC was reset, LDO42 (rt5665) is off and not switchable;
+  fix in image **rvl** (rvk + LDO42), not flashed. Order: rvk, then rvl. `log/2026-12-26-m12.11-restart-poweroff.md`.
 - **M16.2 rotation cause found (2026-12-26):** all sensor IIO buffers stay off on 6.18, so no sensor event reaches user
   space. Fix in `ssp_iio.c` (`e437c61f7`), image **rvj** on the phone since 18:56:31: 21 of 23
   buffers on, sensorfwd delivers correct motion, light and orientation, 0 faults. **Rotation passed
   by the owner, both sides and back.** Automatic brightness: A50 profile from the stock tables
-  (`tools/m16/repowerd/`) on trial since 19:03:38, undone by a reboot. **Passed by the owner** (covered:
-  darker, uncovered: brighter). Next: permanent install with `tools/m16/repowerd/install.sh`, then a reboot. See `log/2026-12-15-m16.2-sensor-hub-port.md`.
+  (`tools/m16/repowerd/`), **passed by the owner** (covered: darker, uncovered: brighter) and
+  installed permanently at 19:11. Open: proximity (rejected by sensorfwd, also on stock). See `log/2026-12-15-m16.2-sensor-hub-port.md`.
 - **M16.2 owner session (rvh):** raw values of all three sensors change and the HAL list hash equals
   stock, but the owner saw no rotation, no automatic brightness, no screen-off. Session is faulty, repeat it slowly. See the M16.2 log.
 - **Kernel branch** `a50-review-fixes` @ `a61568c2d` is local only (its remote is AOSP). Patches on `705a85c9d`:

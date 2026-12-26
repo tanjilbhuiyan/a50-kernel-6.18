@@ -64,6 +64,7 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | P6 | Vulkan (`vulkan.universal9610`) | Stock and the 6.18 candidate match for Mali-G72, Vulkan 1.1.131, 57 device extensions and all 4,096 offscreen pixels. On-screen presentation is present on both: the cube attaches and commits `android_wlegl` buffers and the compositor answers its `wl_surface.frame` callbacks (13 `done` events on 4.14 and on 6.18) and scans every commit (`win_configs == scanned`). A live visual/screenshot confirmation remains owner-side because 6.18 `/dev/fb0` is a static handover snapshot. | [M14.4](../tasks/M14.4-performance-parity.md) · [close-out](../log/2026-12-14-m14-closeout.md) |
 | P7 | S1: 10/10 cold boots | never logged as a series | M18.1 |
 | P8 | The published clean image on the phone | never flashed (only hash-equal parts) | M18.1 |
+| P10 | Restart and power off from the system | works | ❌ on rvj: restart hangs with USB attached, power-off has no handler; fix in rvk | M12.11 |
 | P9 | Audio after a contained storm | dead until reboot (re-arm not exercised) | M13.7 (resume path re-arms) |
 
 ## D. Out of parity scope
