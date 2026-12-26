@@ -1,0 +1,11 @@
+opened /dev/video0: firmware loaded and started in 2 ms
+clip: 60 units, 60 frames expected
+H.264 instance open, 4 input buffers
+header parsed: buffer 0x0, luma 0 stride 0, chroma 0 stride 0, min buffers 0
+Traceback (most recent call last):
+  File "/run/mfc/tools/m17/mfc_decode_test.py", line 134, in <module>
+    assert ystride >= W and cstride >= W and ysize >= ystride * H and csize >= cstride * H // 2, "FAIL geometry"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: FAIL geometry
+== kernel
+[   81.356165] s5p_mfc_handle_error:480: Interrupt Error: 00000037

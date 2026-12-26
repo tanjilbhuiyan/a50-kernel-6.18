@@ -4,7 +4,7 @@
   mfc_decode_test.py open                       only open and close the decoder: loads and starts the firmware
   mfc_decode_test.py CLIP.h264 CLIP.md5 W H     CLIP has access unit delimiters (x264 aud=1), CLIP.md5 is
                                                 ffmpeg -i CLIP.h264 -pix_fmt nv12 -f framemd5 CLIP.md5
-Never waits longer than 5 s without progress. Prints PASS or FAIL.
+INPUT_KB sets the size of an input buffer (default 1024). Never waits longer than 5 s without progress. Prints PASS or FAIL.
 """
 from ctypes import addressof, c_char as ctypes_char
 import fcntl
@@ -104,7 +104,7 @@ aud = b"\0\0\0\1\x09"
 units = [aud + u for u in clip.split(aud)[1:]]
 print(f"clip: {len(units)} units, {len(want)} frames expected", flush=True)
 
-set_fmt(fd, OUT, "H264", 1 << 20)
+set_fmt(fd, OUT, "H264", int(os.environ.get("INPUT_KB", 1024)) << 10)
 set_fmt(fd, CAP, "NM12")
 src = Queue(fd, OUT, 4, 1)
 print(f"H.264 instance open, {src.count} input buffers", flush=True)
