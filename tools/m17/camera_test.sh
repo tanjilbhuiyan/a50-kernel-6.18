@@ -3,7 +3,7 @@
 #   camera_test.sh nodes | "sensor 0" | "sensor 1" | "sensor 2" | "sensor 4" | chain
 #   camera_test.sh all     every step in this order; stops at the first kernel fault
 # Sensors: 0 rear main, 1 front, 2 rear depth, 4 rear wide.
-# Needs the static program camtest next to this script (source: tools/m17/camtest.c).
+# Needs the static program camtest next to this script (source: tools/m17/camtest.c). Not in /run: no programs there.
 # The log is written to disk before every step: a freeze shows the step.
 D=$(dirname "$0"); L=/home/phablet/camera-test.log
 [ -e /dev/video101 ] || { echo "FAIL: no camera devices, not image rwh?"; exit 1; }
