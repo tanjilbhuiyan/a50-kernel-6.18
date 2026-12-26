@@ -13,11 +13,11 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   range on this boot, so the **LDO40 correction is not exercised yet**. Fault seen in 3 of 30 readable 6.18 logs.
 - **Owner decision 2026-12-26:** "we will continue onward by being on 6.18" (stock Wi-Fi is unreliable). Stock restore
   with verification stays mandatory after a hang or failure and at the end of a session.
-- **Phone:** on 6.18 `rvh` since 16:02:55 (rvg without the timed dump, BOOT `182efd3b126c1400…`); stock restore pending
+- **Phone:** on 6.18 `rvi` since 17:42:40 (rvh plus GNSS); stock restore pending
   at session end. A freeze needs the buttons: there is no timer.
-- **M16.3 started (owner 2026-12-26: "pick one and work on it"):** GNSS driver written on `a50-m16-gnss` @ `7cf1ef430`,
-  image **rvi** built and pinned, host tests pass, **not flashed**. Next: `CHAIN_STAY=1 tools/m13/chain.sh test rvi`
-  with the owner's go, then `tools/m12/collect_rvi.sh`. See `log/2026-12-26-m16.3-gnss.md`.
+- **M16.3:** GNSS driver (`a50-m16-gnss` @ `7cf1ef430`), image **rvi** on the phone since 17:42:40 (BOOT
+  `dfdae5825247c760…`). The GNSS chip boots, gpsd and the vendor HAL connect, 0 faults. No satellite data yet: Location is
+  switched off on the phone. Next: owner turns it on, then `tools/m16/gnss_session.sh`. `log/2026-12-26-m16.3-gnss.md`.
 - **M16.2 owner session (rvh):** raw values of all three sensors change and the HAL list hash equals
   stock, but the owner saw no rotation, no automatic brightness, no screen-off. Session is faulty, repeat it slowly. See the M16.2 log.
 - **Kernel branch** `a50-review-fixes` @ `a61568c2d` is local only (its remote is AOSP). Patches on `705a85c9d`:

@@ -1,0 +1,30 @@
+M16RVI_START uptime=41
+crw-rw---- 1 system system 10, 257 Apr 30  2026 /dev/gnss_ipc
+SAMPLE uptime=41 11a00000.mailbox=3 gnss-active=0 gnss-watchdog=0 gnss-req-init=1 udc=configured faults=0
+SAMPLE uptime=46 11a00000.mailbox=3 gnss-active=0 gnss-watchdog=0 gnss-req-init=1 udc=configured faults=0
+SAMPLE uptime=51 11a00000.mailbox=3 gnss-active=0 gnss-watchdog=0 gnss-req-init=1 udc=configured faults=0
+SAMPLE uptime=56 11a00000.mailbox=3 gnss-active=0 gnss-watchdog=0 gnss-req-init=1 udc=configured faults=0
+KERNEL
+[    0.000000] OF: reserved mem: 0x00000000fb000000..0x00000000fb7fffff (8192 KiB) nomap non-reusable gnss_if@fb000000
+[    0.169895] mcu_ipc 11a00000.mailbox: mcu_ipc_probe: mcu_ipc probe start.
+[    0.169978] mcu_ipc 11a00000.mailbox: mcu_ipc_probe: mcu_ipc probe done.
+[   23.821732] init: Parsing file /vendor/etc/init/vendor.samsung.hardware.gnss@2.0-service.rc...
+[   30.756484] systemd[1]: Starting a50-gnss-unblock.service - A50: unblock Samsung gpsd (waits for a boot animation that never runs)...
+[   31.904839] exynos9610-gnss 13ed0000.gnss: power on, CTRL_NS 003844a0 CTRL_S 00000000 RESET_SEQ 00000000
+[   31.904955] exynos9610-gnss 13ed0000.gnss: offline -> online
+[   31.909178] exynos9610-gnss 13ed0000.gnss: firmware: 914864 bytes at 0x0
+[   31.910015] exynos9610-gnss 13ed0000.gnss: firmware: 736 bytes at 0x4
+[   31.912184] init: starting service 'sec_gnss_service'...
+[   31.915481] init: createProcessGroup(1000, 236) failed for service 'sec_gnss_service': Read-only file system
+[   31.921176] init: Control message: Processed ctl.restart for 'sec_gnss_service' from pid: 232 (/system/bin/setprop ctl.restart sec_gnss_service)
+[   31.966815] systemd[1]: Finished a50-gnss-unblock.service - A50: unblock Samsung gpsd (waits for a boot animation that never runs).
+PROCESSES
+   1597 1021          30 /vendor/bin/hw/gpsd -c /vendor/etc/gnss/gps.cfg
+   1731 system        30 /vendor/bin/hw/vendor.samsung.hardware.gnss@2.0-service
+DAEMON
+12-26 11:41:56.021   187   187 E gpsd    : Critical Error: Wakelock: write /sys/power/wake_unlock fd:4 ret:-1 errno 22
+12-26 11:41:56.398   187   207 E gpsd    : Critical Error: lal_state_handle_transition: curST:1 pendingST:2
+12-26 11:41:56.404   187   207 E gpsd    : Critical Error: lal_state_handle_transition: curST:2 pendingST:3
+MODEM "registered"
+DEFERRED
+M16RVI_DONE uptime=62
