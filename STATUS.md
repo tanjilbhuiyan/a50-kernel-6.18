@@ -13,7 +13,10 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   range on this boot, so the **LDO40 correction is not exercised yet**. Fault seen in 3 of 30 readable 6.18 logs.
 - **Owner decision 2026-12-26:** "we will continue onward by being on 6.18" (stock Wi-Fi is unreliable). Stock restore
   with verification stays mandatory after a hang or failure and at the end of a session.
-- **Phone:** stock flashed 15:52:53 after rvg, CHAIN_STOCK_OK 15:57 (live images, fsck, calibration).
+- **Phone:** on 6.18 `rvh` since 16:02:55 (rvg without the timed dump, BOOT `182efd3b126c1400…`); stock restore pending
+  at session end. A freeze needs the buttons: there is no timer.
+- **M16.2 owner session (rvh):** raw values of all three sensors change and the HAL list hash equals
+  stock, but the owner saw no rotation, no automatic brightness, no screen-off. Session is faulty, repeat it slowly. See the M16.2 log.
 - **Kernel branch** `a50-review-fixes` @ `a61568c2d` is local only (its remote is AOSP). Patches on `705a85c9d`:
   `reference/review-fixes/`. [Log](log/2026-12-26-usb-udc-missing.md).
 - **Stock Wi-Fi:** the WLBT firmware panicked (0x2582) in the 01:42 boot; trigger unknown.

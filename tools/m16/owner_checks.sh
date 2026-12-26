@@ -14,7 +14,7 @@ set -u
 T=${1:?ssh target}; OUT=${2:?output file}
 SSHO=(-o BatchMode=yes -o ConnectTimeout=8 -o HostKeyAlias=192.168.0.171)
 S=/sys/class/sensors
-r() { timeout 30 ssh "${SSHO[@]}" "$T" "$1" 2>&1; }
+r() { timeout "${LIMIT:-30}" ssh "${SSHO[@]}" "$T" "$1" 2>&1; }
 log() { echo "[$(date +%T)] $*" | tee -a "$OUT"; }
 hub() { r "echo irq=\$(grep -iE 'mailbox|chub|shub|nanohub' /proc/interrupts | tr -s ' ' | tr '\n' ';'); echo wake=\$(grep -iE 'chub|ssp|nanohub|sensor' /sys/kernel/debug/wakeup_sources 2>/dev/null | tr -s ' \t' ' ' | tr '\n' ';'); echo bat=\$(cat /sys/class/power_supply/battery/current_now /sys/class/power_supply/battery/status 2>/dev/null | tr '\n' ' '); echo bl=\$(cat /sys/class/backlight/*/brightness 2>/dev/null | head -1)" | tee -a "$OUT"; }
 
@@ -23,7 +23,7 @@ log "START target=$T kernel=$(r 'uname -r') enable=$(r "cat $S/ssp_sensor/enable
 r "echo 51 > $S/ssp_sensor/enable; echo 81 > $S/ssp_sensor/enable" >/dev/null
 log "GO (t=0): rotation 0-25 s, light 25-50 s, proximity 50-75 s, power key at 75 s"
 # 75 s of 1 Hz samples in one remote loop, each line tagged with the seconds since go
-r "i=0; while [ \$i -lt 75 ]; do echo \"s=\$i acc=\$(cat $S/accelerometer_sensor/raw_data) light=\$(cat $S/light_sensor/raw_data) prox=\$(cat $S/proximity_sensor/raw_data 2>&1)\"; i=\$((i+1)); sleep 1; done" | tee -a "$OUT"
+LIMIT=110 r "i=0; while [ \$i -lt 75 ]; do echo \"s=\$i acc=\$(cat $S/accelerometer_sensor/raw_data) light=\$(cat $S/light_sensor/raw_data) prox=\$(cat $S/proximity_sensor/raw_data 2>&1)\"; i=\$((i+1)); sleep 1; done" | tee -a "$OUT"
 r "echo 50 > $S/ssp_sensor/enable; echo 80 > $S/ssp_sensor/enable" >/dev/null
 log "sensors restored, enable=$(r "cat $S/ssp_sensor/enable"); SCREEN OFF window starts"
 sleep 10
