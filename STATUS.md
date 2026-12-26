@@ -26,8 +26,11 @@ Updated: 2026-12-27 (rwe on the phone, hardware video decoding and encoding work
   but not the buffers. **rwd** (BOOT `b1f2a107bc19dcfe…`, kernel `3aebbfd9b`), on the phone since 01:00:13, also reserves the addresses under the firmware: **decoding works**, H.264, HEVC, VP8, VP9
   identical to software, MPEG-2/4 within rounding. **Encoding works** (H.264, HEVC).
   **rwe** (BOOT `029257a91192abd0…`, kernel `12f3be5e8`) keeps the first frame for all formats and makes HEVC keep to the bit rate: on the phone since
-  01:11:18, all formats pass. GStreamer's own V4L2 plugin uses the codec, tested as phablet with temporary access. **Public recipe:** `reproduce/m17-video/`, checked from a fresh clone. Next: restart media-hub (owner's go), film on the screen (owner watches), then the udev rule
-  `tools/ut/video-codec/` (permanent, needs the owner's go), then ADR-0006. Owner skipped the stock restore after the freezes. `log/2026-12-27-m17.1-mfc.md`
+  01:11:18, all formats pass. GStreamer's own V4L2 plugin uses the codec, tested as phablet with temporary access. **Public recipe:** `reproduce/m17-video/`, checked from a fresh clone. User-space rest: see the owner decision below. Owner skipped the stock restore after the freezes. `log/2026-12-27-m17.1-mfc.md`
+- **Owner decision 2026-12-27: "we wont do any change other than kernel here".** M17.1 kernel part done; user-space parts moved to `docs/10-after-kernel-plan.md`. The Media Player decodes in software (Qt's choice),
+  FFmpeg on the codec works with a fraction of the processor time.
+- **M17.2 camera started (2026-12-27):** contract in `reference/m17-camera/contract.md`. Samsung's camera library has fixed kernel addresses; the range is unused on 6.18 by calculation. **Next:** a test image that maps
+  the range and loads the library, nothing else.
 - **M13.6 clock (2026-12-26):** the PMIC clock works on 6.18: first on rvx, 23:45:23 (BOOT `c689e717c44559c6…`, kernel `84ad6982c`),
   clock started by hand, read and set correctly. **On the phone since 23:54:10: rvy** (BOOT `3d38130fd1e7b234…`,
   kernel `8f28f716c`): time right from 1 s after the start, passed. No alarm yet. Memory card link for File Manager

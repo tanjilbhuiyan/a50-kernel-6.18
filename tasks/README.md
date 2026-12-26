@@ -111,7 +111,7 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M16.2 | Sensor hub (CHUB/nanohub) | yes | M16.1 | in progress (rotation and automatic brightness passed by the owner 2026-12-26; proximity in calls and screen-off power open; log/2026-12-15-m16.2-sensor-hub-port.md) |
 | M16.3 | GNSS (`gnss_if`) | yes (outdoor) | M16.1 | in progress (satellites received on rvi, position fix and stock comparison pending; log/2026-12-26-m16.3-gnss.md) |
 | M17.1 | Hardware video codec (MFC) | yes | M16 | kernel part done 2026-12-27 (Samsung's OMX, VP8 rate, H.263 encoding open; user space → docs/10; log/2026-12-27-m17.1-mfc.md) |
-| M17.2 | Camera core (fimc-is2) and the rear main sensor | yes | M17.1 | todo |
+| M17.2 | Camera core (fimc-is2) and the rear main sensor | yes | M17.1 | in progress (contract started 2026-12-27) |
 | M17.3 | Remaining cameras, actuator, EEPROM and camera flash | yes | M17.2, M15.5 | todo |
 | M17.4 | Waydroid on 6.18 | yes | M17.1 | todo |
 | M18.1 | Published clean image on the phone and S1 cold boots | yes | M17 | todo |
