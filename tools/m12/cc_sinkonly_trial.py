@@ -41,7 +41,7 @@ while rd(0x28) & 7 and time.monotonic() < end:
     time.sleep(0.1)
 if time.monotonic() < end:
     time.sleep(0.5)
-    say("unplugged; before:", sample(4))
+    say(f"unplugged; CC_CNTL1={rd(0x29):02x}:", sample(4))
     wr(0x29, 0x84)
     say(f"wrote CC_CNTL1={rd(0x29):02x}")
     time.sleep(0.3)

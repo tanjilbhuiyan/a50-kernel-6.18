@@ -103,3 +103,20 @@ BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
   dual-role parity needs a typec driver with OTG boost.
 - Trial armed 19:59:45 (`tools/m12/cc_sinkonly_trial.py`, one register, not permanent): one unplug compares the CC
   state machine before and after the write. **Prediction:** the state alternates at 0x80 and stands still at 0x84.
+
+### Sink-only trial on rvl (20:00-20:03)
+
+- First unplug, 4 s at CC_CNTL1 0x80: the state machine alternates between 2 and 9 (109 changes): the chip offers itself as sink and
+  source in turn. The cable came back during the write, so there is no unplugged sample at 0x84 yet; trial 2 is armed.
+- At 0x84: 5 of 5 plug-ins attached as sink with USB up, one of them with the plug turned over (CC_STATUS 0x31).
+  With 1 failure in 7 before, 5 successes alone prove little; the state-machine sample decides.
+- The owner saw "not charging yet" after a replug although USB was up: `sm5713_battery` has no interrupt and looks for VBUS every
+  30 s (`SM5713_CHG_KICK_MS`), so charging and the icon may start up to 30 s late. Next step: use the CC interrupt (gpa2-3 in the stock DT).
+- Fix: `drivers/usb/typec/sm5713.c` (66 lines), node `typec@33` on i2c_0, `CONFIG_TYPEC(_SM5713)=y`, kernel `2c9bdcc5b`, image **rvm**.
+  `reference/m12-usb-c/rvl-sinkonly-trial-1.txt`.
+- **Trial 2 (20:04:22), decisive:** unplugged at 0x84, the state machine stays at 2 in all 1443 samples over 8 s (at 0x80: 2 and 9
+  alternating, 109 changes in 4 s). The chip no longer offers itself as a source. Prediction met; the 6th sink-only
+  plug-in worked too. `reference/m12-usb-c/rvl-sinkonly-trial-2.txt`.
+- Image **rvm**: kernel `2c9bdcc5b`, BOOT `88c61de4aa3f3780…`, DT `39d70ddc7fc71a91…`. Built and pinned, **not flashed**. **Prediction:** "sm5713-typec …
+  sink only" at start, CC_CNTL1 0x84 without the trial script, also after a power-off. **Falsifier:** 0x80, or a plug-in
+  with CC_STATUS 0x02.

@@ -1,0 +1,16 @@
+#!/bin/sh
+# rvm (M12.5): rvl plus the USB-C sink-only driver. Read-only.
+case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
+echo "M12RVM_START uptime=$(cut -d. -f1 /proc/uptime) boot=$(cut -c1-8 /proc/sys/kernel/random/boot_id)"
+for d in syscon-reboot syscon-poweroff; do echo "$d: $(ls /sys/bus/platform/drivers/$d 2>&1 | grep syscon | tr '\n' ' ')"; done
+dmesg | grep -a -iE 'syscon-(reboot|poweroff)' | head -4
+echo "BUFFERS on: $(cat /sys/bus/iio/devices/iio:device*/buffer/enable | grep -c 1)"
+echo "AUTOBRIGHT $(dbus-send --system --print-reply --dest=com.lomiri.Repowerd /com/lomiri/Repowerd com.lomiri.Repowerd.getBrightnessParams | grep -o 'boolean.*')"
+echo "UDC $(cat /sys/class/udc/*/state) WIFI $(nmcli -t -f DEVICE,STATE dev | grep ^wlan0) SOUND $(grep -c '^ *[0-9]' /proc/asound/cards) GNSS $(ls /dev/gnss_ipc)"
+dmesg | grep -a -E 'regulator_3v3|regulator_1v8|rt5665 5-001b' | head -6
+for r in /sys/class/regulator/regulator.*; do case "$(cat $r/name)" in regulator_3v3|regulator_1v8) echo "RAIL $(cat $r/name) $(cat $r/state) $(cat $r/microvolts) users=$(cat $r/num_users)";; esac; done
+echo "TYPEC driver: $(ls /sys/bus/i2c/drivers/sm5713-typec 2>&1 | grep 0033) / $(dmesg | grep -a 'sm5713-typec' | tail -1 | cut -c1-90)"
+echo "CHARGE battery=$(cat /sys/class/power_supply/battery/status) usb=$(cat /sys/class/power_supply/usb/online)"
+echo "MODEM $(dbus-send --system --print-reply --dest=org.ofono /ril_1 org.ofono.NetworkRegistration.GetProperties 2>/dev/null | grep -A1 '"Status"' | tail -1 | grep -o '"[a-z]*"')"
+echo "FAULTS $(dmesg | grep -a -c -E 'Unable to handle|SError|Internal error|kernel BUG|Oops|blocked for more')"
+echo "M12RVM_DONE"

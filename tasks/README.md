@@ -81,7 +81,7 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M12.2 | Power source, firmware and consumer contract (incl. stock baseline) | yes (read-only) | M11 | done (reference/m12-power/contract.md; UD7 laptop signature, 4.1 % suspend baseline) |
 | M12.3 | CMU_PERI and CMU_CMGP as real clocks (replace ADR-0007/0010) | build no / test yes | M12.2 | done (log/2026-12-01-m12.3-cmu-peri.md; B7, C2, D1, ADR-0014) |
 | M12.4 | Battery, charger and fuel gauge (SM5713, S9 battery part) | build no / test yes | M12.2 | done (log/2026-12-03-m12.4-charger-control.md; charge progress 78→87 % on 6.18 control, 2026-12-05) |
-| M12.5 | USB-C role/VBUS detection and USB modes (S5) | yes | M12.2, M12.4 | done (log/2026-12-03-m12.5-usb-modes.md; laptop plug/unplug, S5 without the override, UD7, re-enumeration 0/14.5 min dispositioned) |
+| M12.5 | USB-C role/VBUS detection and USB modes (S5) | yes | M12.2, M12.4 | reopened 2026-12-26: dual-role CC port, sink-only driver in rvm (log/2026-12-26-usb-udc-missing.md); before: done (log/2026-12-03-m12.5-usb-modes.md; laptop plug/unplug, S5 without the override, UD7, re-enumeration 0/14.5 min dispositioned) |
 | M12.6 | Screen blanking power: repowerd, touch power-down, hall transitions | yes | M12.2 (M12.3) | done with limits (log/2026-12-03-m12.6-blanking.md; brightness fixed; hall → M15.5) |
 | M12.7 | System suspend/resume and automatic suspend (S9 suspend part) | yes | M12.1, M12.3, M12.4, M12.6 | parked → M13 (log/2026-12-03-m12.7-suspend-scoping.md) |
 | M12.8 | CPU DVFS (ACPM) and devfreq | build no / test yes | M12.2 (M12.7) | moved → M14.1–M14.3 (2026-12-05) |

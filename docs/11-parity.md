@@ -65,6 +65,7 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | P7 | S1: 10/10 cold boots | never logged as a series | M18.1 |
 | P8 | The published clean image on the phone | never flashed (only hash-equal parts) | M18.1 |
 | P10 | Restart and power off from the system | works | restart and power-off ✅ on rvl (restart hung on rvj) | M12.11 |
+| P11 | USB host/OTG (phone supplies power) | driver supports both roles; not tested on Ubuntu Touch | ❌ port set to sink only from rvm; needs role support and VBUS boost | M12.5 |
 | P9 | Audio after a contained storm | dead until reboot (re-arm not exercised) | M13.7 (resume path re-arms) |
 
 ## D. Out of parity scope
