@@ -4,7 +4,10 @@
   mfc_decode_test.py open                       only open and close the decoder: loads and starts the firmware
   mfc_decode_test.py CLIP.h264 CLIP.md5 W H     CLIP has access unit delimiters (x264 aud=1), CLIP.md5 is
                                                 ffmpeg -i CLIP.h264 -pix_fmt nv12 -f framemd5 CLIP.md5
-INPUT_KB sets the size of an input buffer (default 1024). Never waits longer than 5 s without progress. Prints PASS or FAIL.
+CLIP.pkt instead of CLIP.h264: packets with a 32-bit length before each one, format in PIX (H264 HEVC VP80 VP90 MPG2 MPG4).
+TWICE=1 sends the first packet twice (mainline drops it after the header, except for H.264).
+DUMP=FILE also writes the frames there as NV12.
+NOSUM=1 skips the checksums and measures the speed. INPUT_KB sets the size of an input buffer (default 1024). Never waits longer than 5 s without progress. Prints PASS or FAIL.
 """
 from ctypes import addressof, c_char as ctypes_char
 import fcntl
@@ -102,12 +105,21 @@ clip, want = open(sys.argv[1], "rb").read(), [l.split(",")[-1].strip() for l in 
 W, H = int(sys.argv[3]), int(sys.argv[4])
 aud = b"\0\0\0\1\x09"
 units = [aud + u for u in clip.split(aud)[1:]]
+if sys.argv[1].endswith(".pkt"):
+    units, pos = [], 0
+    while pos < len(clip):
+        n = struct.unpack_from("<I", clip, pos)[0]
+        units.append(clip[pos + 4:pos + 4 + n])
+        pos += 4 + n
+if "TWICE" in os.environ:
+    units.insert(0, units[0])
+nosum = "NOSUM" in os.environ
 print(f"clip: {len(units)} units, {len(want)} frames expected", flush=True)
 
-set_fmt(fd, OUT, "H264", int(os.environ.get("INPUT_KB", 1024)) << 10)
+set_fmt(fd, OUT, os.environ.get("PIX", "H264"), int(os.environ.get("INPUT_KB", 1024)) << 10)
 set_fmt(fd, CAP, "NM12")
 src = Queue(fd, OUT, 4, 1)
-print(f"H.264 instance open, {src.count} input buffers", flush=True)
+print(f"instance open, {src.count} input buffers", flush=True)
 sent = 0
 
 
@@ -161,10 +173,18 @@ while len(got) < len(want) and time.monotonic() - last < 5:
             print("end of stream buffer", flush=True)
             break
         h0 = time.monotonic()
+        if nosum:
+            got.append(want[len(got)])
+            errors += bool(flags & 0x40)
+            dst.call(QBUF, i, [0, 0])
+            continue
         y, uv = dst.maps[i][0][:ystride * H], dst.maps[i][1][:cstride * H // 2]
         m = hashlib.md5()
         for data, stride, rows in ((y, ystride, H), (uv, cstride, H // 2)):
-            m.update(data if stride == W else b"".join(data[k * stride:k * stride + W] for k in range(rows)))
+            data = data if stride == W else b"".join(data[k * stride:k * stride + W] for k in range(rows))
+            m.update(data)
+            if "DUMP" in os.environ:
+                open(os.environ["DUMP"], "ab").write(data)
         got.append(m.hexdigest())
         errors += bool(flags & 0x40)
         hashing += time.monotonic() - h0
@@ -172,10 +192,14 @@ while len(got) < len(want) and time.monotonic() - last < 5:
     if busy:
         last = time.monotonic()
     else:
-        time.sleep(0.0005)
+        time.sleep(0.0002)
 total = time.monotonic() - start
 same = sum(a == b for a, b in zip(got, want))
 bad = [k for k, (a, b) in enumerate(zip(got, want)) if a != b]
+if nosum:
+    print(f"speed: {len(got)} frames in {total:.3f} s, {len(got) / total:.0f} per second, not compared, error flags {errors}")
+    os.close(fd)
+    raise SystemExit
 print(f"frames {len(got)} of {len(want)}, identical {same}, first different {bad[:5]}, error flags {errors}, "
       f"{total:.2f} s of which checksums {hashing:.2f} s")
 for q in (src, dst):

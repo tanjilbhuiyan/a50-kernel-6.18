@@ -1,0 +1,28 @@
+== h264_1080
+header parsed: buffer 1920x1088, luma 2089024 stride 1920, chroma 1044544 stride 1920, min buffers 6
+frames 60 of 60, identical 60, first different [], error flags 0, 1.50 s of which checksums 1.47 s
+PASS decode
+speed: 60 frames in 0.197 s, 305 per second, not compared, error flags 0
+== hevc_1080
+header parsed: buffer 1920x1088, luma 2089024 stride 1920, chroma 1044544 stride 1920, min buffers 6
+frames 59 of 60, identical 0, first different [0, 1, 2, 3, 4], error flags 118, 2.31 s of which checksums 2.27 s
+FAIL decode
+speed: 59 frames in 0.152 s, 389 per second, not compared, error flags 118
+== vp8_720
+header parsed: buffer 1280x720, luma 942144 stride 1280, chroma 491584 stride 1280, min buffers 5
+OSError: [Errno 5] Input/output error
+== vp9_720
+header parsed: buffer 1280x720, luma 942144 stride 1280, chroma 491584 stride 1280, min buffers 10
+OSError: [Errno 5] Input/output error
+== mpeg4_720
+header parsed: buffer 1280x720, luma 942144 stride 1280, chroma 491584 stride 1280, min buffers 4
+frames 59 of 60, identical 0, first different [0, 1, 2, 3, 4], error flags 22, 1.03 s of which checksums 1.00 s
+FAIL decode
+speed: 59 frames in 0.117 s, 505 per second, not compared, error flags 22
+== mpeg2_720
+header parsed: buffer 1280x720, luma 942144 stride 1280, chroma 491584 stride 1280, min buffers 4
+frames 59 of 60, identical 0, first different [0, 1, 2, 3, 4], error flags 22, 0.45 s of which checksums 0.43 s
+FAIL decode
+speed: 59 frames in 0.124 s, 475 per second, not compared, error flags 22
+== kernel
+[  110.754060] s5p_mfc_handle_error:480: Interrupt Error: 00000022

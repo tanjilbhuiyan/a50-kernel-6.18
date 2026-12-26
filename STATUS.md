@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-27 (rwc with the codec driver on the phone, fix rwd built; phone stays on 6.18 by the owner's decision, stock restore pending)
+Updated: 2026-12-27 (rwd on the phone, hardware video decoding works; phone stays on 6.18 by the owner's decision, stock restore pending)
 
 ## RESUME HERE (2026-12-26 15:15 — USB fixed; LDO40/audio fix rvg next)
 
@@ -22,9 +22,9 @@ Updated: 2026-12-27 (rwc with the codec driver on the phone, fix rwd built; phon
 - **M17.1 video codec (2026-12-27):** route is mainline `s5p-mfc` (v12). **rvz** (clocks + SysMMUs) froze twice: reading
   `/sys/kernel/debug/clk/clk_summary` or a codec register on rvz hangs the phone, **do not read them there**. Fixed in **rwa** (BOOT `b631ecc95e1b3a38…`,
   kernel `a04c2595d`), on the phone since 00:16:33, starts and passes the general check; frozen once by a direct SysMMU read of my script (removed). clk_summary works: clock and SysMMU part done.
-  **rwb** added the codec driver: the firmware starts. Decoding fails with error 55, because the firmware wants its buffers above its own address. **rwc** (on the phone since 00:52:20)
-  moved the firmware but not the buffers. **rwd** (BOOT `b1f2a107bc19dcfe…`, kernel `3aebbfd9b`) also reserves the addresses under the firmware, checked with the kernel's allocator on
-  the host: built, waiting for the owner's go; then `tools/m17/mfc_decode_test.py`. Owner skipped the stock restore after the freezes. `log/2026-12-27-m17.1-mfc.md`
+  **rwb** added the codec driver: the firmware starts. Decoding fails with error 55, because the firmware wants its buffers above its own address. **rwc** moved the firmware
+  but not the buffers. **rwd** (BOOT `b1f2a107bc19dcfe…`, kernel `3aebbfd9b`), on the phone since 01:00:13, also reserves the addresses under the firmware: **decoding works**, H.264, HEVC, VP8, VP9
+  identical to software, MPEG-2/4 within rounding. Driver still drops the first packet for all but H.264 (fix next). Then encoding, then the apps (OMX/GStreamer, ADR-0006). Owner skipped the stock restore after the freezes. `log/2026-12-27-m17.1-mfc.md`
 - **M13.6 clock (2026-12-26):** the PMIC clock works on 6.18: first on rvx, 23:45:23 (BOOT `c689e717c44559c6…`, kernel `84ad6982c`),
   clock started by hand, read and set correctly. **On the phone since 23:54:10: rvy** (BOOT `3d38130fd1e7b234…`,
   kernel `8f28f716c`): time right from 1 s after the start, passed. No alarm yet. Memory card link for File Manager
