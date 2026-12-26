@@ -147,3 +147,18 @@ BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
 - **Prediction:** `battery/status` changes within 2 s of a plug or unplug; the sm5713 interrupt count grows by a few per plug. **Falsifier:** the count
   runs up by itself (a source is still pending) or stays 0.
 - Image **rvs**: kernel `bbcee2a2f`, BOOT `797dc622c53ad6af…`, DT `40844a315151cf49…`, config and cpio as rvr. Built and pinned, **not flashed**.
+
+## Result of rvs (21:14:30, owner's go, stayed on 6.18): the interrupt ran up by itself
+
+- Boot `b7e98ca4`: 0 faults, sound, Wi-Fi, buffers and USB as on rvr. **Falsifier met:** the sm5713 interrupt fired 700-1200 times a second from the start with no plug event (about 10 % of one core).
+- Registers read by hand while it ran: INT_SOURCE 0, charger INT1-6 0, MUIC INT 0, masks as written (0xfc, 0xff ...; MUIC 0xff 0xff; FG 0x1f), FG INT 0.
+  **After these reads the rate was 0.** The handler and the setup never read FG INT (0x71 reg 0x02) and INT_SOURCE (0x49 reg 0x00); one of the two must
+  hold the line. Likely FG INT: the setup masks it but does not clear what was pending. Stock reads both.
+- Next: a replug on this image. If the interrupts run up again after it, INT_SOURCE is the one to read in the handler; if they stay low, FG INT alone.
+- **Replug on rvs (owner):** unplug seen at 158.70 s, reported to user space at 158.75 s; plug at 217.22 s, reported at 217.30 s, charging at
+  217.42 s. **One interrupt per event** (50862 -> 50863 -> 50864) and quiet afterwards. The prediction (within 2 s) is met.
+- INT_SOURCE was not read by the handler and no storm followed, so FG INT was the held source. Fix: the handler reads FG INT too, as stock does. Image **rvt**.
+- The logger stopped at the plug-in (uevent buffer full, a fault of `plug_log.py`, fixed), so the second report 1 s later was only seen for the unplug.
+- `reference/m12-usb-c/rvs-replug.txt`.
+- Image **rvt**: kernel `0bde09885`, BOOT `ec5f5ec950b2756e…`, DT, config and cpio as rvs. Built and pinned, **not flashed**. **Prediction:** the interrupt count stays
+  at a few after the start and grows by one per plug event. **Falsifier:** hundreds a second.

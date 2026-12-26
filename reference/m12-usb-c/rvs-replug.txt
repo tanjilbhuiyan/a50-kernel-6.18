@@ -1,0 +1,28 @@
+    28.90 chip   Full ac=0 usb=1 irq=27606
+   158.70 chip   Discharging ac=0 usb=0 irq=50863
+   158.75 uevent ac  online=0 irq=50863
+   158.75 uevent usb Discharging online=0 irq=50863
+   158.76 uevent battery Discharging online=- irq=50863
+   159.78 uevent ac  online=0 irq=50863
+   159.79 uevent usb Discharging online=0 irq=50863
+   159.79 uevent battery Discharging online=- irq=50863
+   217.22 chip   Not charging ac=0 usb=1 irq=50864
+   217.30 uevent ac  online=0 irq=50864
+   217.32 uevent usb Not charging online=1 irq=50864
+   217.32 uevent battery Not charging online=- irq=50864
+   217.42 chip   Charging ac=0 usb=1 irq=50864
+Traceback (most recent call last):
+  File "/run/plug_log.py", line 21, in <module>
+    f = dict(x.split("=", 1) for x in s.recv(65536).decode(errors="replace").split("\0") if "=" in x)
+                                      ~~~~~~^^^^^^^
+OSError: [Errno 105] No buffer space available
+==
+uptime 259
+50864
+50864
+[  158.854725] usb_moded[1554]: switch to charging mode failed
+[  158.855111] usb_moded[1554]: failed to activate charging, all bets are off
+[  159.815588] sm5713-battery 2-0049: charging disabled: no VBUS
+[  191.482972] sm5713-battery 2-0049: charging disabled: no VBUS
+[  201.479718] A50STATUS: CMD /bin/sh -c for u in /sys/class/udc/*; do echo "UDC ${u##*/}"; cat "$u/state"; done; for g in /sys/ke
+[  201.553358] A50STATUS: UDC 13200000.usb
