@@ -129,3 +129,12 @@ BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
   look deferred until the 10 s deferred-probe timeout. One of 10 saved logs with this line shows the same (m16k, 9.80 s), so
   it is older than this driver. Cause open; check the next starts.
 - `reference/m12-usb-c/rvm-first-boot.txt`.
+
+### rvm after a power-off: passed
+
+- 20:16:10 cable out, power off, start with the button; a real PMIC reset (LDO40 "Bringing 2800000uV"). Boot `e0242fee`:
+  driver at 0.15 s with CC status 0x00 (no cable), CC_CNTL1 0x84. Cable plugged in at about 64 s of uptime: attached as sink, USB up
+  at 20:19:31 with no second plug-in on the host. Sound, Wi-Fi, modem, sensors up, 0 faults. The same sequence failed on rvl.
+- Sink-only so far: 7 of 7 plug-ins, and the state machine no longer alternates. Prediction met.
+- The rt5665 probe was early (0.61 s) this time, but "Could not lock PLL fout_mmc_pll" came at 9.97 s again.
+- `reference/m12-usb-c/rvm-poweroff.txt`, `rvm-after-poweroff.txt`.
