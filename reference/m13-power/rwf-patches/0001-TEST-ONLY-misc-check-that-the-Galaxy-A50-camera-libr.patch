@@ -1,0 +1,536 @@
+From 21f4c06b7a9dae6aa7de2dd186a0cc429ea23b1c Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 02:25:10 +0600
+Subject: [PATCH] TEST ONLY: misc: check that the Galaxy A50 camera library can
+ run
+
+The camera driver of the vendor kernel calls two arm64 binaries from the
+vendor partition. They have no relocations and need the addresses of a
+39-bit kernel. Map them there, compare them and call their start and
+shutdown functions, on request through debugfs. The camera hardware is not
+touched. In QEMU (Cortex-A53 and Cortex-A72) all steps pass.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I36ffb616d3b5718841eaac9e8ca39788ee69d355
+---
+ drivers/misc/Kconfig           |   9 +
+ drivers/misc/Makefile          |   1 +
+ drivers/misc/a50-camlib-test.c | 475 +++++++++++++++++++++++++++++++++
+ 3 files changed, 485 insertions(+)
+ create mode 100644 drivers/misc/a50-camlib-test.c
+
+diff --git a/drivers/misc/Kconfig b/drivers/misc/Kconfig
+index 098fdef71..e8c35433b 100644
+--- a/drivers/misc/Kconfig
++++ b/drivers/misc/Kconfig
+@@ -689,6 +689,15 @@ source "drivers/misc/keba/Kconfig"
+ source "drivers/misc/amd-sbi/Kconfig"
+ source "drivers/misc/rp1/Kconfig"
+ source "drivers/misc/mcu_ipc/Kconfig"
++config A50_CAMLIB_TEST
++	bool "Galaxy A50 camera library test (TEST ONLY)"
++	depends on ARM64_4K_PAGES && KERNEL_MODE_NEON && DEBUG_FS && FW_LOADER
++	depends on !MODULES && !SHADOW_CALL_STACK && !CFI
++	help
++	  Maps the camera library of the vendor partition at the fixed
++	  addresses it needs and calls its start functions, on request through
++	  debugfs. Runs code from the vendor partition in the kernel. Say N.
++
+ source "drivers/misc/gnss_if/Kconfig"
+ source "drivers/misc/modem_v1/Kconfig"
+ endmenu
+diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
+index f834849b0..2b3a67b62 100644
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -80,5 +80,6 @@ obj-$(CONFIG_PKVM_SMC_FILTER)	+= pkvm-smc/
+ obj-$(CONFIG_PKVM_IOMMU_TEMPLATE)  += pkvm-iommu-temp/
+ obj-$(CONFIG_SCSC_CORE)		+= samsung/
+ obj-y				+= mcu_ipc/
++obj-$(CONFIG_A50_CAMLIB_TEST)	+= a50-camlib-test.o
+ obj-$(CONFIG_EXYNOS9610_GNSS)	+= gnss_if/
+ obj-$(CONFIG_SEC_SIPC_MODEM_IF)	+= modem_v1/
+diff --git a/drivers/misc/a50-camlib-test.c b/drivers/misc/a50-camlib-test.c
+new file mode 100644
+index 000000000..80e8772f9
+--- /dev/null
++++ b/drivers/misc/a50-camlib-test.c
+@@ -0,0 +1,475 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * TEST ONLY: can the Galaxy A50 camera library run on this kernel?
++ *
++ * The camera driver of the vendor kernel calls two arm64 binaries from the
++ * vendor partition, fimc_is_lib.bin and fimc_is_rta.bin. They have no
++ * relocations and must be mapped at the addresses of the 4.14 kernel (39-bit
++ * VA). With 48-bit or 52-bit VA these lie in the unused end of the vmemmap
++ * region, outside vmalloc.
++ *
++ * Nothing happens at boot. Commands for /sys/kernel/debug/a50-camlib/cmd:
++ *   check                   is the address range unused?
++ *   load                    map both files and the two heaps, compare
++ *   start_ddk, start_rta    call the entry functions
++ *   stop_ddk, stop_rta      call the shutdown functions
++ *
++ * No clock, power domain or register of the camera is touched.
++ */
++#define pr_fmt(fmt) "a50-camlib: " fmt
++
++#include <linux/debugfs.h>
++#include <linux/device.h>
++#include <linux/firmware.h>
++#include <linux/init.h>
++#include <linux/mm.h>
++#include <linux/mutex.h>
++#include <linux/random.h>
++#include <linux/slab.h>
++#include <linux/spinlock.h>
++#include <linux/uaccess.h>
++#include <linux/vmalloc.h>
++#include <asm/cacheflush.h>
++#include <asm/simd.h>
++
++/* Layout of include/fimc-is-binary.h with VMALLOC_START of the 4.14 kernel */
++#define CDH_BASE	0xffffff80f9fe0000UL	/* start of fimc_is_lib.bin */
++#define VRA_BASE	0xffffff80fa000000UL
++#define DDK_BASE	0xffffff80fa0c0000UL
++#define RTA_BASE	0xffffff80fa500000UL
++#define LIB_END		0xffffff80fa900000UL
++#define HEAP_BASE	0xffffff80fb000000UL
++#define HEAP_SIZE	0x02800000UL
++#define HEAP_RTA_BASE	0xffffff80ff000000UL
++#define HEAP_RTA_SIZE	0x00100000UL
++#define SHUT_DOWN	0x100
++
++#define LIB_PAGES	((LIB_END - CDH_BASE) >> PAGE_SHIFT)
++#define NR_FUNCS	100
++
++static const struct {
++	unsigned long addr, size;
++} code[] = {
++	{ CDH_BASE, 0x4000 },
++	{ VRA_BASE, 0x80000 },
++	{ DDK_BASE, 0x340000 },
++	{ RTA_BASE, 0x200000 },
++};
++
++typedef u32 (*ddk_start_t)(void **funcs);
++typedef u32 (*rta_start_t)(void *bootargs, void **funcs);
++typedef int (*stop_t)(void *data);
++
++static DEFINE_MUTEX(lock);
++static DEFINE_SPINLOCK(svc_lock);
++static struct device *dev;
++static bool loaded, ddk_on, rta_on;
++static unsigned int unexpected;
++
++/* ---- functions for the library ---- */
++
++static int lib_log(const char *str, ...)
++{
++	struct va_format vaf;
++	va_list args;
++
++	va_start(args, str);
++	vaf.fmt = str;
++	vaf.va = &args;
++	pr_info("LIB %pV", &vaf);
++	va_end(args);
++	return 0;
++}
++
++static int lib_log_console(char *str)
++{
++	pr_info("LIB %s", str);
++	return 0;
++}
++
++static void lib_assert(void)
++{
++	unexpected++;
++	pr_err("ASSERT from %px\n", __builtin_return_address(0));
++}
++
++static u32 lib_random(void)
++{
++	return get_random_u32();
++}
++
++static long lib_unexpected(void)
++{
++	unexpected++;
++	pr_err("call without a function from %px\n", __builtin_return_address(0));
++	return 0;
++}
++
++static int lib_spin_init(void **slock)
++{
++	if (!*slock)
++		*slock = kzalloc(sizeof(spinlock_t), GFP_KERNEL);
++	if (!*slock)
++		return -ENOMEM;
++	spin_lock_init((spinlock_t *)*slock);
++	return 0;
++}
++
++static int lib_spin_finish(void *slock)
++{
++	kfree(slock);
++	return 0;
++}
++
++static int lib_spin_lock(void *slock)
++{
++	spin_lock(slock);
++	return 0;
++}
++
++static int lib_spin_unlock(void *slock)
++{
++	spin_unlock(slock);
++	return 0;
++}
++
++static int lib_spin_lock_irq(void *slock)
++{
++	spin_lock_irq(slock);
++	return 0;
++}
++
++static int lib_spin_unlock_irq(void *slock)
++{
++	spin_unlock_irq(slock);
++	return 0;
++}
++
++static ulong lib_spin_lock_irqsave(void *slock)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave((spinlock_t *)slock, flags);
++	return flags;
++}
++
++static int lib_spin_unlock_irqrestore(void *slock, ulong flags)
++{
++	spin_unlock_irqrestore((spinlock_t *)slock, flags);
++	return 0;
++}
++
++static ulong lib_svc_lock(void)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&svc_lock, flags);
++	return flags;
++}
++
++static void lib_svc_unlock(ulong flags)
++{
++	spin_unlock_irqrestore(&svc_lock, flags);
++}
++
++/* ---- commands ---- */
++
++static int range_free(unsigned long start, unsigned long size)
++{
++	unsigned long a, used = 0;
++
++	for (a = start; a < start + size; a += PAGE_SIZE)
++		used += !!vmalloc_to_page((void *)a);
++	pr_info("range %lx-%lx: %lu of %lu pages in use\n", start, start + size,
++		used, size >> PAGE_SHIFT);
++	return used ? -EBUSY : 0;
++}
++
++static int cmd_check(void)
++{
++	int a = range_free(CDH_BASE, LIB_END - CDH_BASE);
++	int b = range_free(HEAP_BASE, HEAP_SIZE);
++	int c = range_free(HEAP_RTA_BASE, HEAP_RTA_SIZE);
++
++	pr_info("vmalloc %lx-%lx, vmemmap %lx-%lx\n", VMALLOC_START, VMALLOC_END,
++		(unsigned long)VMEMMAP_START, (unsigned long)VMEMMAP_END);
++	return a ?: b ?: c;
++}
++
++static struct page **get_pages(unsigned long n)
++{
++	struct page **pages = kvcalloc(n, sizeof(*pages), GFP_KERNEL);
++	unsigned long i;
++
++	for (i = 0; pages && i < n; i++) {
++		pages[i] = alloc_page(GFP_KERNEL | __GFP_ZERO);
++		if (!pages[i]) {
++			while (i--)
++				__free_page(pages[i]);
++			kvfree(pages);
++			return NULL;
++		}
++	}
++	return pages;
++}
++
++static void put_pages(struct page **pages, unsigned long n)
++{
++	while (pages && n--)
++		__free_page(pages[n]);
++	kvfree(pages);
++}
++
++static bool is_code(unsigned long addr)
++{
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(code); i++)
++		if (addr >= code[i].addr && addr < code[i].addr + code[i].size)
++			return true;
++	return false;
++}
++
++static int map_library(struct page **pages)
++{
++	unsigned long i;
++	int ret;
++
++	for (i = 0; i < LIB_PAGES; i++) {
++		unsigned long a = CDH_BASE + i * PAGE_SIZE;
++
++		ret = vmap_pages_range(a, a + PAGE_SIZE,
++				       is_code(a) ? PAGE_KERNEL_ROX : PAGE_KERNEL,
++				       &pages[i], PAGE_SHIFT);
++		if (ret)
++			return ret;
++	}
++	for (i = 0; i < ARRAY_SIZE(code); i++)
++		flush_icache_range(code[i].addr, code[i].addr + code[i].size);
++	return 0;
++}
++
++static int cmd_load(void)
++{
++	struct page **lib = NULL, **heap = NULL, **heap_rta = NULL;
++	const struct firmware *ddk = NULL, *rta = NULL;
++	void *alias = NULL;
++	int ret;
++
++	if (loaded)
++		return -EALREADY;
++	ret = cmd_check();
++	if (ret)
++		return ret;
++
++	ret = request_firmware(&ddk, "fimc_is_lib.bin", dev);
++	if (!ret)
++		ret = request_firmware(&rta, "fimc_is_rta.bin", dev);
++	if (ret)
++		goto out;
++	ret = -EFBIG;
++	if (ddk->size > RTA_BASE - CDH_BASE || rta->size > LIB_END - RTA_BASE)
++		goto out;
++
++	ret = -ENOMEM;
++	lib = get_pages(LIB_PAGES);
++	heap = get_pages(HEAP_SIZE >> PAGE_SHIFT);
++	heap_rta = get_pages(HEAP_RTA_SIZE >> PAGE_SHIFT);
++	if (lib)
++		alias = vmap(lib, LIB_PAGES, VM_MAP, PAGE_KERNEL);
++	if (!alias || !heap || !heap_rta)
++		goto out;
++
++	/* fill through a second mapping, the code is never writable at its place */
++	memcpy(alias, ddk->data, ddk->size);
++	memcpy(alias + (RTA_BASE - CDH_BASE), rta->data, rta->size);
++	vunmap(alias);
++	alias = NULL;
++
++	ret = map_library(lib);
++	if (!ret)
++		ret = vmap_pages_range(HEAP_BASE, HEAP_BASE + HEAP_SIZE, PAGE_KERNEL,
++				       heap, PAGE_SHIFT);
++	if (!ret)
++		ret = vmap_pages_range(HEAP_RTA_BASE, HEAP_RTA_BASE + HEAP_RTA_SIZE,
++				       PAGE_KERNEL, heap_rta, PAGE_SHIFT);
++	if (!ret && (memcmp((void *)CDH_BASE, ddk->data, ddk->size) ||
++		     memcmp((void *)RTA_BASE, rta->data, rta->size)))
++		ret = -EIO;
++	if (ret) {
++		vunmap_range(CDH_BASE, LIB_END);
++		vunmap_range(HEAP_BASE, HEAP_BASE + HEAP_SIZE);
++		vunmap_range(HEAP_RTA_BASE, HEAP_RTA_BASE + HEAP_RTA_SIZE);
++		goto out;
++	}
++
++	loaded = true;
++	pr_info("loaded, %zu and %zu bytes identical\n", ddk->size, rta->size);
++	kvfree(lib);		/* the pages stay mapped until the restart */
++	kvfree(heap);
++	kvfree(heap_rta);
++	lib = NULL;
++	heap = NULL;
++	heap_rta = NULL;
++out:
++	if (alias)
++		vunmap(alias);
++	put_pages(lib, LIB_PAGES);
++	put_pages(heap, HEAP_SIZE >> PAGE_SHIFT);
++	put_pages(heap_rta, HEAP_RTA_SIZE >> PAGE_SHIFT);
++	release_firmware(rta);
++	release_firmware(ddk);
++	return ret;
++}
++
++/*
++ * The library keeps pointers to its locks after a shutdown. The vendor driver
++ * reads the data part of the file again before every start; do the same.
++ */
++static int reload_data(bool is_rta)
++{
++	const struct firmware *fw;
++	unsigned long a, base = is_rta ? RTA_BASE : CDH_BASE;
++	int ret = request_firmware(&fw, is_rta ? "fimc_is_rta.bin" : "fimc_is_lib.bin", dev);
++
++	if (ret)
++		return ret;
++	for (a = 0; a < fw->size; a += PAGE_SIZE)
++		if (!is_code(base + a))
++			memcpy((void *)(base + a), fw->data + a,
++			       min_t(size_t, PAGE_SIZE, fw->size - a));
++	release_firmware(fw);
++	return 0;
++}
++
++static void **new_funcs(void)
++{
++	void **funcs = kmalloc_array(NR_FUNCS, sizeof(*funcs), GFP_KERNEL);
++	int i;
++
++	for (i = 0; funcs && i < NR_FUNCS; i++)
++		funcs[i] = lib_unexpected;
++	return funcs;
++}
++
++/* The library uses the FP registers, even for its messages. */
++static int cmd_start(bool is_rta)
++{
++	bool *on = is_rta ? &rta_on : &ddk_on;
++	unsigned int before = unexpected;
++	void **funcs;
++	int ret;
++
++	if (!loaded || *on)
++		return -EINVAL;
++	ret = reload_data(is_rta);
++	if (ret)
++		return ret;
++	funcs = new_funcs();
++	if (!funcs)
++		return -ENOMEM;
++
++	if (is_rta) {			/* set_os_system_funcs_for_rta() */
++		funcs[0] = lib_log;
++		funcs[1] = lib_log_console;
++		funcs[2] = lib_assert;
++		funcs[80] = lib_svc_lock;
++		funcs[81] = lib_svc_unlock;
++	} else {			/* set_os_system_funcs() */
++		funcs[0] = lib_log_console;
++		funcs[3] = lib_assert;
++		funcs[24] = lib_svc_lock;
++		funcs[25] = lib_svc_unlock;
++		funcs[26] = lib_random;
++		funcs[29] = lib_log;
++		funcs[36] = lib_spin_init;
++		funcs[37] = lib_spin_finish;
++		funcs[38] = lib_spin_lock;
++		funcs[39] = lib_spin_unlock;
++		funcs[40] = lib_spin_lock_irq;
++		funcs[41] = lib_spin_unlock_irq;
++		funcs[42] = lib_spin_lock_irqsave;
++		funcs[43] = lib_spin_unlock_irqrestore;
++		funcs[99] = lib_log;
++	}
++
++	pr_info("calling the %s start function\n", is_rta ? "RTA" : "DDK");
++	scoped_ksimd() {
++		if (is_rta)
++			ret = ((rta_start_t)RTA_BASE)(NULL, funcs);
++		else
++			ret = ((ddk_start_t)DDK_BASE)(funcs);
++	}
++	kfree(funcs);			/* the library copied the table */
++	*on = true;
++	pr_info("start function returned %d, %u unexpected calls\n", ret,
++		unexpected - before);
++	return ret || unexpected != before ? -EIO : 0;
++}
++
++static int cmd_stop(bool is_rta)
++{
++	bool *on = is_rta ? &rta_on : &ddk_on;
++	unsigned int before = unexpected;
++	int ret;
++
++	if (!*on)
++		return -EINVAL;
++	pr_info("calling the %s shutdown function\n", is_rta ? "RTA" : "DDK");
++	scoped_ksimd()
++		ret = ((stop_t)((is_rta ? RTA_BASE : DDK_BASE) + SHUT_DOWN))(NULL);
++	*on = false;
++	pr_info("shutdown function returned %d, %u unexpected calls\n", ret,
++		unexpected - before);
++	return ret || unexpected != before ? -EIO : 0;
++}
++
++static ssize_t cmd_write(struct file *file, const char __user *ubuf, size_t len,
++			 loff_t *ppos)
++{
++	char cmd[16];
++	int ret;
++
++	if (len >= sizeof(cmd))
++		return -EINVAL;
++	if (copy_from_user(cmd, ubuf, len))
++		return -EFAULT;
++	cmd[len] = 0;
++
++	mutex_lock(&lock);
++	if (sysfs_streq(cmd, "check"))
++		ret = cmd_check();
++	else if (sysfs_streq(cmd, "load"))
++		ret = cmd_load();
++	else if (sysfs_streq(cmd, "start_ddk"))
++		ret = cmd_start(false);
++	else if (sysfs_streq(cmd, "start_rta"))
++		ret = cmd_start(true);
++	else if (sysfs_streq(cmd, "stop_ddk"))
++		ret = cmd_stop(false);
++	else if (sysfs_streq(cmd, "stop_rta"))
++		ret = cmd_stop(true);
++	else
++		ret = -EINVAL;
++	mutex_unlock(&lock);
++	strim(cmd);
++	pr_info("%s: %s (%d)\n", cmd, ret ? "FAIL" : "PASS", ret);
++	return ret ?: len;
++}
++
++static const struct file_operations cmd_fops = {
++	.owner = THIS_MODULE,
++	.open = simple_open,
++	.write = cmd_write,
++};
++
++static int __init a50_camlib_init(void)
++{
++	dev = root_device_register("a50-camlib");
++	if (IS_ERR(dev))
++		return PTR_ERR(dev);
++	debugfs_create_file("cmd", 0200, debugfs_create_dir("a50-camlib", NULL),
++			    NULL, &cmd_fops);
++	return 0;
++}
++late_initcall(a50_camlib_init);
+-- 
+2.98.0
+

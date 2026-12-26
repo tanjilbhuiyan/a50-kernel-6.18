@@ -27,6 +27,8 @@ Updated: 2026-12-27 (rwe on the phone, hardware video decoding and encoding work
   identical to software, MPEG-2/4 within rounding. **Encoding works** (H.264, HEVC).
   **rwe** (BOOT `029257a91192abd0…`, kernel `12f3be5e8`) keeps the first frame for all formats and makes HEVC keep to the bit rate: on the phone since
   01:11:18, all formats pass. GStreamer's own V4L2 plugin uses the codec, tested as phablet with temporary access. **Public recipe:** `reproduce/m17-video/`, checked from a fresh clone. User-space rest: see the owner decision below. Owner skipped the stock restore after the freezes. `log/2026-12-27-m17.1-mfc.md`
+- **M17.2 camera (2026-12-27 night, laptop only, phone not touched):** Samsung's camera library runs on our 6.18 kernel in an emulator. Image **rwf** (BOOT `2d4a5c822872c4b2…`) repeats that check on the phone,
+  **built, not flashed**. The vendor camera driver compiles on 6.18 (`src/m17/camera-kernel`, branch `a50-m17-camera`), never run. Next: clocks, power domains, SysMMUs, device tree. `log/2026-12-27-m17.2-camera.md`
 - **Owner decision 2026-12-27: "we wont do any change other than kernel here".** M17.1 kernel part done; user-space parts moved to `docs/10-after-kernel-plan.md`. The Media Player decodes in software (Qt's choice),
   FFmpeg on the codec works with a fraction of the processor time.
 - **M17.2 camera started (2026-12-27):** contract in `reference/m17-camera/contract.md`. Samsung's camera library has fixed kernel addresses; the range is unused on 6.18 by calculation. **Next:** a test image that maps

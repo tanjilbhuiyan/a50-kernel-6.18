@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build rve: image rvd plus the USB controller check (tools/review/usb_udc_check.sh) before usb-moded.service.
 
-  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe
+  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf
 
 Same kernel branch, config and runtime as rvd; only the init script in the initramfs changes. Never flashes.
 rvf: the same runtime with the s2mpu09-acpm fix on the kernel branch (one rail out of range no longer fails the probe).
@@ -30,6 +30,7 @@ rwb: rwa with the video codec driver (s5p-mfc, M17.1).
 rwc: rwb with the codec firmware below its buffers.
 rwd: rwc with the addresses under the codec firmware reserved.
 rwe: rwd that keeps the first frame of every video format; HEVC encoder keeps to the bit rate.
+rwf: rwe plus the camera library test (M17.2, TEST ONLY; does nothing until a command is written to debugfs).
 """
 import json
 import os
@@ -38,8 +39,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"]):
-    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe")
+if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"], ["rwf"]):
+    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf")
 TAG = sys.argv[1]
 base, stage = ROOT / "src/m12/rvd-runtime", ROOT / f"src/m12/{TAG}-runtime"
 
@@ -78,7 +79,7 @@ assert listing.count(str(base / "halium-init-runtime")) == 1
 runtime = stage / "initramfs.list"
 runtime.write_text(listing.replace(str(base / "halium-init-runtime"), str(updated)))
 
-GNSS = TAG in ("rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe")
+GNSS = TAG in ("rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf")
 os.environ["A50_KERNEL"] = "src/m16/gnss-kernel" if GNSS else "src/m14/gpu-ondemand-kernel"
 os.environ["A50_BRANCH"] = "a50-m16-gnss" if GNSS else "a50-review-fixes"
 os.environ["A50_RUNTIME_LIST"] = str(runtime.relative_to(ROOT))
@@ -92,30 +93,32 @@ build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_CONFIG"] = "y"
 build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_PWE"] = "y"
 if GNSS:
     build_a1.AUDIO["CONFIG_EXYNOS9610_GNSS"] = "y"
-if TAG in ("rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe"):
+if TAG in ("rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf"):
     build_a1.AUDIO["CONFIG_TYPEC"] = "y"
     build_a1.AUDIO["CONFIG_TYPEC_SM5713"] = "y"
-if TAG in ("rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe"):
+if TAG in ("rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf"):
     build_a1.AUDIO["CONFIG_POWER_RESET_SYSCON"] = "y"
     build_a1.AUDIO["CONFIG_POWER_RESET_SYSCON_POWEROFF"] = "y"
-if TAG in ("rvh", "rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe"):
+if TAG in ("rvh", "rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf"):
     build_a1.AUDIO["CONFIG_A50_DIAG_DUMP_AFTER"] = "-1"
-if TAG in ("rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe"):
+if TAG in ("rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf"):
     for name in ("VFAT_FS", "EXFAT_FS", "NLS_CODEPAGE_437", "NLS_ISO8859_1", "NLS_UTF8"):
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
     build_a1.AUDIO.update({  # follow from VFAT_FS and EXFAT_FS, Kconfig defaults
         "CONFIG_FAT_FS": "y", "CONFIG_LEGACY_DIRECT_IO": "y", "CONFIG_FAT_DEFAULT_CODEPAGE": "437",
         "CONFIG_FAT_DEFAULT_IOCHARSET": '"iso8859-1"', "CONFIG_EXFAT_DEFAULT_IOCHARSET": '"utf8"'})
-if TAG in ("rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe"):
+if TAG in ("rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf"):
     build_a1.AUDIO["CONFIG_RTC_DRV_S5M"] = "y"
     build_a1.AUDIO["CONFIG_REGMAP_IRQ"] = "y"  # selected by RTC_DRV_S5M
-if TAG in ("rwb", "rwc", "rwd", "rwe"):
+if TAG in ("rwb", "rwc", "rwd", "rwe", "rwf"):
     for name in ("MEDIA_SUPPORT", "MEDIA_SUPPORT_FILTER", "MEDIA_PLATFORM_SUPPORT", "V4L_MEM2MEM_DRIVERS", "VIDEO_SAMSUNG_S5P_MFC",
                  # follow from the five above
                  "MEDIA_CONTROLLER", "MEDIA_PLATFORM_DRIVERS", "VIDEO_DEV", "VIDEO_V4L2_I2C", "VIDEOBUF2_CORE", "VIDEOBUF2_V4L2",
                  "VIDEOBUF2_MEMOPS", "VIDEOBUF2_DMA_CONTIG"):
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
     build_a1.AUDIO["CONFIG_MEDIA_SUBDRV_AUTOSELECT"] = "n"
+if TAG == "rwf":
+    build_a1.AUDIO["CONFIG_A50_CAMLIB_TEST"] = "y"
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
 build_a1.main()
 results = json.loads((ROOT / f"reference/m10-audio/{TAG}-build-results.json").read_text())

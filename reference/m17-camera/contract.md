@@ -15,7 +15,7 @@ Stock source: `src/samsung-a50-4.14-aa17rf2/drivers/media/platform/exynos/fimc-i
 - **Fixed addresses:** 11,543 64-bit values of the library and 274 of the RTA file point to 0xffffff80f9…/fa…, there is no relocation table. They must be mapped where 4.14 has them:
   helper 0xffffff80f9fe0000, library 0xffffff80fa000000, RTA behind it, heaps from 0xffffff80fb000000 to 0xffffff80ff100000.
 - **On 6.18 (52/48-bit addresses) this range lies in the vmemmap region** (0xffffc1ffc0000000-0xffffffffc0000000), not in vmalloc. The part used for this phone's memory is about 0xfffffdffc0000000-0xfffffdffe4000000.
-  Ours is far above it. **Calculated, not tested on the phone.** So: map it by hand before the camera starts, no change of the address size needed.
+  Ours is far above it. **Passed in an emulator (QEMU, Cortex-A53 and A72), not run on the phone yet:** range unused, both files identical after loading, all six start/stop calls return 0, 0 kernel faults. So: map it by hand before the camera starts, no change of the address size needed.
 - The library calls the kernel only through a table of functions the driver passes. No SVC, SMC or HVC instruction found; 33 + 7 system register accesses (count over the raw file, may include data) must be looked at.
 - Kernel hardening: CFI and shadow call stack are off in our config, so calls in both directions are possible.
 
