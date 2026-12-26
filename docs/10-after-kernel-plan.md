@@ -50,6 +50,11 @@ and passes the M0.2 checklist items that passed on 2026-11-02.
 DoD: our build produces one flashable 6.18 image; it boots to Lomiri; the
 kernel project's S1–S10 checklist results are reproduced on it.
 
+User-space changes the kernel project found necessary but does not make (owner, 2026-12-27: kernel changes only):
+- **Video codec:** install `tools/ut/video-codec/99-z-a50-video-codec.rules`; patch libqt6multimedia6 to prefer FFmpeg's `*_v4l2m2m` decoders, the Media Player decodes in software today; drop Samsung's
+  OMX decoders behind `v4l2*` in gst-hybris. Evidence: `log/2026-12-27-m17.1-mfc.md`.
+- **Already on the phone, still missing in the image:** `tools/m16/repowerd/config-a50.xml`, `tools/ut/media-link/`.
+
 ## P2 — Drop the 4.14 workarounds (one per test)
 
 Each item is removed alone, tested, logged:
