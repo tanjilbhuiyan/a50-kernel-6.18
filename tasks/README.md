@@ -88,6 +88,7 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M12.9 | Power integration, memory review and M12 DoD (S5, S9) | yes | M12.1–M12.8 | in-progress (m129r non-interactive part done; S7/S8/memory with the owner open) |
 | M12.10 | Wi-Fi regression: `wlan0` stays down on the M12 images (S4) | yes | M12.9 R | todo |
 | M12.11 | Restart and power-off through the PMU | yes (owner) | M12.9 | in progress (restart and power-off work on rvl; stock restore check open; log/2026-12-26-m12.11-restart-poweroff.md) |
+| M12.12 | 14 s lost at every start (MMC PLL wait, first-light heartbeat) | yes (owner) | M12.3, M15.3 | in progress (rvp; log/2026-12-26-m12.12-mmc-pll.md) |
 | M13.1 | Power-management contract and stock idle/suspend baseline | yes (read-only) | M12 | stock measurements recorded, ticket checks open |
 | M13.2 | Suspend-to-idle (s2idle) cycles, RTC wake and PMU binding | yes | M13.1 | s2idle dropped after lockup, PMU binding verified, RTC carried forward |
 | M13.3 | CPU power sequences in mainline `exynos-pmu` (gs101 model, inert) | build no / test yes | M13.1, M13.2 | inert boot passed, patch and DT validation open |
@@ -102,7 +103,7 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M14.4 | Performance parity, Vulkan and M14 DoD | yes | M14.2, M14.3 | done 2026-12-14 with limits (CPU/GPU beat stock, 906 s dump clean; owner UI check + S7/S8 sample outstanding) |
 | M15.1 | Stock parity audit (read-only on stock) | yes (read-only) | — (any time) | done (stock side; owner call/SMS + A2DP + UI checks pending) |
 | M15.2 | Wi-Fi performance, power save and profile migration | yes | M12.10, M15.1 | done (power save is the latency variable; 6.18 better than stock with PS off; ship PS on; wlan0 names match) |
-| M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | done with limits (SDR104 1.8 V, 44-46 MB/s reads = stock parity, UT mount + 30 MB/s write ok; hotplug deferred) |
+| M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | **reopened 2026-12-26**: reads over about 300 MB stall and the card is set up again (log/2026-12-26-m12.12-mmc-pll.md); before: done with limits (SDR104 1.8 V, 44-46 MB/s reads = stock parity, UT mount + 30 MB/s write ok; hotplug deferred) |
 | M15.4 | Wired headset (jack detect, audio, buttons) and Bluetooth HFP | yes | M15.1 | deferred post-port (owner: no headset) |
 | M15.5 | Flashlight (`sm5713-fled`) and hall transitions | yes | M15.1, M12.4 | done (torch cell works; hall disposition - no magnet) |
 | M15.6 | NFC (`sec-nfc`) | yes | M15.1 | disposition (no NFC hardware path/consumer) |

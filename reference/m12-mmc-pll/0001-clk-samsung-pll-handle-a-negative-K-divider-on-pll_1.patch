@@ -1,0 +1,60 @@
+From f622103ab74b3b5f27f2cbf03d50242c6ed489a9 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 20:21:31 +0600
+Subject: [PATCH] clk: samsung: pll: handle a negative K divider on pll_1061x
+
+The MMC PLL of the Exynos 9610 uses K = -15124. samsung_pll46xx_set_rate()
+wrote it unmasked, so the sign bits filled the MFR and MRR fields (CON3 =
+0xffffc4ec) and the PLL never reported a stable lock. The comparison with
+the register never matched either, so the PLL was reprogrammed on every
+boot, and the lock wait blocked the boot for about 8 s. The rate was read
+back as 826 MHz instead of 800 MHz.
+
+Mask K when writing and comparing it, and read it as signed.
+
+Fixes: 0810ee7fd ("clk: samsung: clk-pll: Add support for pll_1061x")
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ide138740774596194562615969450db1df3dde79
+---
+ drivers/clk/samsung/clk-pll.c | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/clk/samsung/clk-pll.c b/drivers/clk/samsung/clk-pll.c
+index 97d45a691..b8002b07a 100644
+--- a/drivers/clk/samsung/clk-pll.c
++++ b/drivers/clk/samsung/clk-pll.c
+@@ -800,7 +800,11 @@ static unsigned long samsung_pll46xx_recalc_rate(struct clk_hw *hw,
+ 	shift = ((pll->type == pll_4600) || (pll->type == pll_1460x)
+ 		 || (pll->type == pll_1061x)) ? 16 : 10;
+ 
+-	fvco *= (mdiv << shift) + kdiv;
++	/* The K divider of pll_1061x is signed. */
++	if (pll->type == pll_1061x)
++		fvco *= (mdiv << shift) + (s16)kdiv;
++	else
++		fvco *= (mdiv << shift) + kdiv;
+ 	do_div(fvco, (pdiv << sdiv));
+ 	fvco >>= shift;
+ 
+@@ -817,7 +821,7 @@ static bool samsung_pll46xx_mpk_change(u32 pll_con0, u32 pll_con1,
+ 	old_kdiv = (pll_con1 >> PLL46XX_KDIV_SHIFT) & PLL46XX_KDIV_MASK;
+ 
+ 	return (old_mdiv != rate->mdiv || old_pdiv != rate->pdiv
+-		|| old_kdiv != rate->kdiv);
++		|| old_kdiv != (rate->kdiv & PLL46XX_KDIV_MASK));
+ }
+ 
+ static int samsung_pll46xx_set_rate(struct clk_hw *hw, unsigned long drate,
+@@ -881,7 +885,8 @@ static int samsung_pll46xx_set_rate(struct clk_hw *hw, unsigned long drate,
+ 	con1 &= ~((PLL46XX_KDIV_MASK << PLL46XX_KDIV_SHIFT) |
+ 			(PLL46XX_MFR_MASK << PLL46XX_MFR_SHIFT) |
+ 			(PLL46XX_MRR_MASK << PLL46XX_MRR_SHIFT));
+-	con1 |= (rate->kdiv << PLL46XX_KDIV_SHIFT) |
++	/* A negative K must not spill into the MFR and MRR fields. */
++	con1 |= ((rate->kdiv & PLL46XX_KDIV_MASK) << PLL46XX_KDIV_SHIFT) |
+ 			(rate->mfr << PLL46XX_MFR_SHIFT) |
+ 			(rate->mrr << PLL46XX_MRR_SHIFT);
+ 
+-- 
+2.98.0
+

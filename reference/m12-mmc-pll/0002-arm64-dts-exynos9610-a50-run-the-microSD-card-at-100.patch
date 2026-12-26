@@ -1,0 +1,38 @@
+From b147191e4d759902d5f180a29a821d5e999be836 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 20:28:41 +0600
+Subject: [PATCH] arm64: dts: exynos9610-a50: run the microSD card at 100 MHz
+
+The MMC PLL used to be read back as 826 MHz, so the clock core picked /2
+for the 800 MHz request and the card ran at about 100 MHz. With the rate
+read correctly it got 200 MHz, and the card was set up again every four
+seconds under load. Ask for the proven clock until the 200 MHz timing is
+worked out.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I4504cee01b7365d306ef2d3c3bf8d5caad60d1eb
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index b9a379587..b5827b4b6 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -199,9 +199,10 @@ &mmc_2 {
+ 	/*
+ 	 * Card clock: the bootloader leaves the MMC PLL at 826 MHz and the CMU divider at /20 (41.3 MHz), which gave
+ 	 * a 10.3 MHz bus (4.8 MB/s, m15q). ciu-div 0 made the controller unusable at identification (m15t), so run
+-	 * the dedicated MMC PLL at stock's 800 MHz, the divider at /1, and ciu-div 1: bus_hz = 400 MHz gives a 50 MHz
+-	 * high-speed clock and room for the 200 MHz UHS clock.
++	 * the dedicated MMC PLL at stock's 800 MHz, the divider at /2, and ciu-div 1: bus_hz = 200 MHz.
++	 * The card runs at 100 MHz. At 200 MHz it resets every few seconds under load with these timings (rvn).
+ 	 */
++	max-frequency = <100000000>;
+ 	assigned-clocks = <&cmu_top CLK_FOUT_MMC_PLL>, <&cmu_top CLK_DOUT_CMU_FSYS_MMC_CARD>;
+-	assigned-clock-rates = <800000000>, <800000000>;
++	assigned-clock-rates = <800000000>, <400000000>;
+ };
+-- 
+2.98.0
+

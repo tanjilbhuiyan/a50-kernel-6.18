@@ -1,0 +1,46 @@
+From ef4519e802e7a9cd27f80611f34f143d741d5d1c Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 20:36:28 +0600
+Subject: [PATCH] arm64: a50_diag: drop the first-light heartbeat
+
+The diagnostics blinked a band for 15 s at late_initcall_sync and then
+tried PSCI SYSTEM_RESET, to show life before there was any other output.
+It held up every boot by 14 s. The panic dump stays.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I5260895ff6055884dd680579d7cead3dc96c378d
+---
+ arch/arm64/kernel/a50_diag.c | 10 ----------
+ 1 file changed, 10 deletions(-)
+
+diff --git a/arch/arm64/kernel/a50_diag.c b/arch/arm64/kernel/a50_diag.c
+index 10c14b663..edcc20913 100644
+--- a/arch/arm64/kernel/a50_diag.c
++++ b/arch/arm64/kernel/a50_diag.c
+@@ -270,9 +270,6 @@ arch_initcall(a50_diag_stage2);
+ 
+ static int __init a50_diag_stage3(void)
+ {
+-	struct arm_smccc_res res;
+-	int i;
+-
+ 	if (CONFIG_A50_DIAG_RESET_STAGE == 3)
+ 		a50_reset_now(ioremap(PMU_PHYS, 0x1000));
+ #ifdef CONFIG_A50_DIAG_DUMP_DSS
+@@ -281,13 +278,6 @@ static int __init a50_diag_stage3(void)
+ #endif
+ 	a50_band(180, ARGB_WHITE);
+ 	a50_mark(0x300, "A50DIAG3 late_initcall\n");
+-	for (i = 0; i < 15; i++) {			/* heartbeat, 15 s */
+-		a50_band(240, (i & 1) ? ARGB_BLACK : ARGB_WHITE);
+-		mdelay(1000);
+-	}
+-	a50_mark(0x400, "A50DIAG4 trying PSCI SYSTEM_RESET\n");
+-	arm_smccc_smc(0x84000009, 0, 0, 0, 0, 0, 0, 0, &res);	/* PSCI_0_2_FN_SYSTEM_RESET */
+-	a50_mark(0x500, "A50DIAG5 SYSTEM_RESET returned\n");
+ 	return 0;
+ }
+ late_initcall_sync(a50_diag_stage3);
+-- 
+2.98.0
+
