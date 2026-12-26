@@ -103,7 +103,7 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M14.4 | Performance parity, Vulkan and M14 DoD | yes | M14.2, M14.3 | done 2026-12-14 with limits (CPU/GPU beat stock, 906 s dump clean; owner UI check + S7/S8 sample outstanding) |
 | M15.1 | Stock parity audit (read-only on stock) | yes (read-only) | — (any time) | done (stock side; owner call/SMS + A2DP + UI checks pending) |
 | M15.2 | Wi-Fi performance, power save and profile migration | yes | M12.10, M15.1 | done (power save is the latency variable; 6.18 better than stock with PS off; ship PS on; wlan0 names match) |
-| M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | **reopened 2026-12-26**: long reads and speed fixed in rvu (about 80 MB/s), write test passed; card detect and mount through the UT stack open (log/2026-12-26-m12.12-mmc-pll.md); before: done with limits (SDR104 1.8 V, 44-46 MB/s reads = stock parity, UT mount + 30 MB/s write ok; hotplug deferred) |
+| M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | **reopened 2026-12-26**: long reads and speed fixed in rvu (about 80 MB/s), write test, card detect and mount passed (rvw); open: exFAT card, stock restore check (log/2026-12-26-m12.12-mmc-pll.md); before: done with limits (SDR104 1.8 V, 44-46 MB/s reads = stock parity, UT mount + 30 MB/s write ok; hotplug deferred) |
 | M15.4 | Wired headset (jack detect, audio, buttons) and Bluetooth HFP | yes | M15.1 | deferred post-port (owner: no headset) |
 | M15.5 | Flashlight (`sm5713-fled`) and hall transitions | yes | M15.1, M12.4 | done (torch cell works; hall disposition - no magnet) |
 | M15.6 | NFC (`sec-nfc`) | yes | M15.1 | disposition (no NFC hardware path/consumer) |

@@ -34,7 +34,8 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   over 100 ms now and then and the read was given up. rvq (200 ms, on the phone since 20:56:31) helps in part; **rvr** (600 ms, on the phone since 21:02:03): 3 x 1000 MB
   without a failed request, same sha256. Write test passed on rvu (500 MB). Removing and re-inserting the card works.
   Ubuntu Touch does not mount it because it is called mmcblk0; **On the phone since 22:33:20: rvv** (alias, mmcblk2): the card
-  is mounted by Ubuntu Touch. FAT32 and exFAT were missing in the config: **rvw** adds them; built, not flashed.
+  is mounted by Ubuntu Touch. FAT32 and exFAT were missing in the config: **On the phone since 22:43:13: rvw** adds them (FAT32 tested,
+  exFAT not). The card is now one ext4 partition, MICROSD, mounted at the start. Next: the PMIC clock (RTC, M13.6).
   **On the phone since 21:14:30: rvs** (charger plug interrupt: plug and unplug seen within 0.1 s; but the interrupt ran up from the start). **On the phone since 21:23:43: rvt** (fix for that;
   interrupt quiet in two starts, one of them after a power-off). **On the phone since 21:31:19: rvu** (microSD at 200 MHz with stock's
   dividers): 3 x 1000 MB at about 80 MB/s, 0 errors, same sha256. Then the 30 s charge detection. `log/2026-12-26-m12.12-mmc-pll.md`.
