@@ -92,3 +92,14 @@ BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
   **Prediction:** a failed plug-in shows CC_STATUS bits 2:0 = 2 (phone=SOURCE). **Falsifier:** 0 or 1 while VBUS is missing,
   or failures that follow the plug orientation (flip).
 - Test: recorder on the phone from 19:54:16 (40 min, /run/cc_log.txt), owner replugs 6 times the same way up.
+
+### Result (19:56-19:59): the hypothesis is confirmed
+
+- 7 plug-ins seen by the chip, all flip=0: 6 worked (CC_STATUS 0x11, phone=sink), **1 failed: 19:57:20-19:57:41 CC_STATUS
+  0x02 = phone is the source**, STATUS1 0x6e (VBUSPOK clear, VBUSUVLO set), nothing on the host. The prediction is met; plug
+  orientation is not the cause. `reference/m12-usb-c/rvl-replug-7x.txt`.
+- Candidate fix: CC_CNTL1 = 0x84. 4.14 calls it "SNK_Only" and sets it for charging while switched off (`lpcharge`).
+  Cost: no USB host/OTG through the phone's port; 6.18 has no VBUS supply for that today, so nothing is lost now. Full
+  dual-role parity needs a typec driver with OTG boost.
+- Trial armed 19:59:45 (`tools/m12/cc_sinkonly_trial.py`, one register, not permanent): one unplug compares the CC
+  state machine before and after the write. **Prediction:** the state alternates at 0x80 and stands still at 0x84.

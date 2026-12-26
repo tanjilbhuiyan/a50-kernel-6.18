@@ -24,7 +24,9 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   back in 74 s without buttons. **Power-off from the menu passed (owner)** on rvl. **No sound since that restart:** the PMIC was reset, LDO42 (rt5665) is off and not switchable;
   fix in image **rvl** (rvk + LDO42), on the phone since 19:36:26: **sound card back** on the same PMIC state.
   Sound heard by the owner. The card also
-  comes up after a real power-off (PMIC reset). Next: USB-C without VBUS after some plug-ins (3 cases). `log/2026-12-26-m12.11-restart-poweroff.md`.
+  comes up after a real power-off (PMIC reset). USB-C without VBUS after some plug-ins: **cause
+  proven**, the dual-role CC chip sometimes makes the phone the source. Sink-only trial armed.
+  `log/2026-12-26-usb-udc-missing.md`. `log/2026-12-26-m12.11-restart-poweroff.md`.
 - **M16.2 rotation cause found (2026-12-26):** all sensor IIO buffers stay off on 6.18, so no sensor event reaches user
   space. Fix in `ssp_iio.c` (`e437c61f7`), image **rvj** on the phone since 18:56:31: 21 of 23
   buffers on, sensorfwd delivers correct motion, light and orientation, 0 faults. **Rotation passed
