@@ -1,0 +1,201 @@
+From bbcee2a2f8e5f2fb266c9a8ed2c1120532a783c4 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 21:09:07 +0600
+Subject: [PATCH] power: supply: sm5713_battery: react to VBUS at once
+
+The driver looked for VBUS every 30 s, so charging and the charging icon
+started up to 30 s after the plug. Use the interrupt of the charger block
+(gpa2-2, level low as in the 4.14 driver) for the VBUS events and report
+the supplies as changed, once more a second later for the port type. All
+other sources on the shared line are masked. The 30 s kick stays.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I1e32eb2510ae8965d0be71af253bdbfccd42b3ea
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 15 +++-
+ drivers/power/supply/sm5713_battery.c         | 82 ++++++++++++++++++-
+ 2 files changed, 95 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index c89fe47b6..41bd2cf6c 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -323,12 +323,17 @@ &i2c_1 {
+ 
+ 	/*
+ 	 * M12.4: SM5713 charger/MFD at 0x49 with its fuel gauge at 0x71 on the same adapter (the stock DTBO has
+-	 * sm5713@49 here too). Read-only reporting first: the charger write path, the IRQ domain (gpa2) and the
++	 * sm5713@49 here too). Read-only reporting first: the charger write path and the
+ 	 * wakeup source are added with the MFD split and a later, owner-approved step.
+ 	 */
+ 	sm5713: pmic@49 {
+ 		compatible = "siliconmitus,sm5713mfd";
+ 		reg = <0x49>;
++		/* O: sm5713,irq-gpio = gpa2-2, requested level low by the stock driver. */
++		interrupt-parent = <&gpa2>;
++		interrupts = <2 IRQ_TYPE_LEVEL_LOW>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&if_pmic_irq_pins>;
+ 		/*
+ 		 * M12.4 charger control, stock DTBO values only (fragment@battery):
+ 		 * chg_float_voltage = <0x10FE> = 4350 mV, siop_charging_limit_current = <0x3E8> = 1000 mA,
+@@ -407,6 +412,14 @@ touch_irq_pins: touch-irq-pins {
+ 		samsung,pin-drv = <EXYNOS5420_PIN_DRV_LV1>;
+ 	};
+ 
++	/* O: if-pmic-irq (gpa2-2): external interrupt, no pull. */
++	if_pmic_irq_pins: if-pmic-irq-pins {
++		samsung,pins = "gpa2-2";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <EXYNOS5420_PIN_DRV_LV1>;
++	};
++
+ 	/* O: grip-int (gpa2-7): external interrupt, pull-up. */
+ 	grip_int_pins: grip-int-pins {
+ 		samsung,pins = "gpa2-7";
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index ac8151f5c..29619575a 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -10,6 +10,7 @@
+  * and the charger write path belong to M12.5/a later M12.4 step.
+  */
+ #include <linux/i2c.h>
++#include <linux/interrupt.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
+ #include <linux/of.h>
+@@ -18,6 +19,11 @@
+ #include <linux/slab.h>
+ 
+ /* charger/MFD block, 0x49 */
++#define SM5713_CHG_INT1			0x01	/* INT1..INT6, cleared by reading */
++#define SM5713_CHG_INTMSK1		0x07	/* INTMSK1..INTMSK6, 1 = masked */
++#define SM5713_CHG_NUM_INT		6
++#define SM5713_CHG_INT1_VBUSUVLO	BIT(1)
++#define SM5713_CHG_INT1_VBUSPOK		BIT(0)
+ #define SM5713_CHG_STATUS1		0x0D
+ #define SM5713_CHG_STATUS2		0x0E
+ #define SM5713_CHG_CNTL1		0x13	/* bit 3: charge (Q4) FET */
+@@ -38,6 +44,8 @@
+ 
+ /* fuel gauge block, 0x71 */
+ #define SM5713_FG_DEVICE_ID		0x00
++#define SM5713_FG_INTFG_MASK		0x03
++#define SM5713_FG_INTFG_ALL		0x1f
+ #define SM5713_FG_SOC			0x05
+ #define SM5713_FG_VBAT			0x07
+ #define SM5713_FG_CURRENT		0x08
+@@ -45,6 +53,9 @@
+ #define SM5713_FG_SOC_CYCLE		0x0A
+ 
+ #define SM5713_MUIC_ADDR		0x25
++#define SM5713_MUIC_INT1		0x01	/* INT1, INT2, cleared by reading */
++#define SM5713_MUIC_INTMASK1		0x03	/* INTMASK1, INTMASK2, 1 = masked */
++#define SM5713_MUIC_NUM_INT		2
+ #define SM5713_MUIC_DEVICETYPE1		0x07
+ #define SM5713_MUIC_DEVICETYPE2		0x08
+ #define SM5713_MUIC_VBUS_VOLTAGE1	0x0C
+@@ -63,6 +74,8 @@
+ #define SM5713_CHG_TEMP_MIN		50	/* 0.1 degC */
+ #define SM5713_CHG_TEMP_MAX		450
+ #define SM5713_CHG_KICK_MS		30000
++#define SM5713_CHG_PLUG_MS		100	/* VBUS settles after a plug event */
++#define SM5713_CHG_RECHECK_MS		1000	/* the port type and CHG_ON follow later */
+ 
+ struct sm5713_bat {
+ 	struct device *dev;
+@@ -80,6 +93,7 @@ struct sm5713_bat {
+ 	u32 charge_ma;
+ 	u32 input_ma;
+ 	struct delayed_work charger_work;
++	atomic_t plug_checks;		/* reports still due after a plug event */
+ };
+ 
+ static int sm5713_fg_word(struct sm5713_bat *bat, u8 reg)
+@@ -345,7 +359,68 @@ static void sm5713_charger_work(struct work_struct *work)
+ 		dev_err_ratelimited(bat->dev, "charge FET enable failed (%d)\n", ret);
+ 
+ rearm:
+-	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(SM5713_CHG_KICK_MS));
++	if (atomic_dec_if_positive(&bat->plug_checks) >= 0) {
++		power_supply_changed(bat->bat_psy);
++		power_supply_changed(bat->ac_psy);
++		power_supply_changed(bat->usb_psy);
++	}
++	schedule_delayed_work(&bat->charger_work,
++			      msecs_to_jiffies(atomic_read(&bat->plug_checks) ?
++					       SM5713_CHG_RECHECK_MS : SM5713_CHG_KICK_MS));
++}
++
++/* VBUS came or went: run the charger work now instead of at the next kick. */
++static irqreturn_t sm5713_irq_thread(int irq, void *data)
++{
++	struct sm5713_bat *bat = data;
++	int i, val, vbus = 0;
++
++	/* Read them all: a source left pending would hold the level interrupt. */
++	for (i = 0; i < SM5713_CHG_NUM_INT; i++) {
++		val = sm5713_chg_byte(bat, SM5713_CHG_INT1 + i);
++		if (val < 0)
++			return IRQ_NONE;
++		if (i == 0)
++			vbus = val & (SM5713_CHG_INT1_VBUSPOK | SM5713_CHG_INT1_VBUSUVLO);
++	}
++	if (vbus) {
++		atomic_set(&bat->plug_checks, 2);
++		mod_delayed_work(system_percpu_wq, &bat->charger_work,
++				 msecs_to_jiffies(SM5713_CHG_PLUG_MS));
++	}
++
++	return IRQ_HANDLED;
++}
++
++/*
++ * The charger, the MUIC and the fuel gauge share one level-low line. Leave only
++ * the two VBUS events unmasked and clear what is pending. Charging also works
++ * without the interrupt, only with up to 30 s delay, so an error is not fatal.
++ */
++static int sm5713_irq_setup(struct sm5713_bat *bat, int irq)
++{
++	int i, ret, fg;
++
++	mutex_lock(&bat->lock);
++	for (i = 0, ret = 0; i < SM5713_CHG_NUM_INT && !ret; i++)
++		ret = i2c_smbus_write_byte_data(bat->chg, SM5713_CHG_INTMSK1 + i, i ? 0xff :
++						0xff & ~(SM5713_CHG_INT1_VBUSPOK |
++							 SM5713_CHG_INT1_VBUSUVLO));
++	for (i = 0; i < SM5713_MUIC_NUM_INT && !ret; i++)
++		ret = i2c_smbus_write_byte_data(bat->muic, SM5713_MUIC_INTMASK1 + i, 0xff);
++	if (!ret) {
++		fg = i2c_smbus_read_word_data(bat->fg, SM5713_FG_INTFG_MASK);
++		ret = fg < 0 ? fg : i2c_smbus_write_word_data(bat->fg, SM5713_FG_INTFG_MASK,
++							      fg | SM5713_FG_INTFG_ALL);
++	}
++	for (i = 0; i < SM5713_MUIC_NUM_INT && !ret; i++)
++		ret = min(i2c_smbus_read_byte_data(bat->muic, SM5713_MUIC_INT1 + i), 0);
++	mutex_unlock(&bat->lock);
++	if (ret)
++		return ret;
++
++	return devm_request_threaded_irq(bat->dev, irq, NULL, sm5713_irq_thread,
++					 IRQF_ONESHOT, "sm5713", bat);
+ }
+ 
+ static enum power_supply_property sm5713_bat_props[] = {
+@@ -582,6 +657,11 @@ static int sm5713_bat_probe(struct i2c_client *client)
+ 		return ret;
+ 	sm5713_chg_shared = bat;
+ 	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(1000));
++	if (client->irq > 0) {
++		ret = sm5713_irq_setup(bat, client->irq);
++		if (ret)
++			dev_warn(bat->dev, "no plug interrupt (%d), VBUS is polled\n", ret);
++	}
+ 	/* The flash-LED cell is a non-i2c child node, so it needs an explicit populate. */
+ 	devm_of_platform_populate(bat->dev);
+ 
+-- 
+2.98.0
+

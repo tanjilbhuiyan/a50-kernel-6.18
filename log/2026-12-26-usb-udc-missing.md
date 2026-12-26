@@ -138,3 +138,12 @@ BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
 - Sink-only so far: 7 of 7 plug-ins, and the state machine no longer alternates. Prediction met.
 - The rt5665 probe was early (0.61 s) this time, but "Could not lock PLL fout_mmc_pll" came at 9.97 s again.
 - `reference/m12-usb-c/rvm-poweroff.txt`, `rvm-after-poweroff.txt`.
+
+## Charging noticed up to 30 s late: plug interrupt, image rvs
+
+- The charger block has its own line, gpa2-2 (stock `sm5713,irq-gpio`, level low), so the USB-C chip's gpa2-3 is not needed. INT1 bit 0 VBUSPOK, bit 1 VBUSUVLO.
+- The line is shared with the MUIC and the fuel gauge: all other sources are masked. On an event the charger work runs after 100 ms and reports
+  the supplies as changed, and again after 1 s (port type and CHG_ON follow later). The 30 s watchdog kick stays; without the interrupt the old polling remains.
+- **Prediction:** `battery/status` changes within 2 s of a plug or unplug; the sm5713 interrupt count grows by a few per plug. **Falsifier:** the count
+  runs up by itself (a source is still pending) or stays 0.
+- Image **rvs**: kernel `bbcee2a2f`, BOOT `797dc622c53ad6af…`, DT `40844a315151cf49…`, config and cpio as rvr. Built and pinned, **not flashed**.
