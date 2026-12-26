@@ -1,0 +1,35 @@
+From a04c2595d75c15eec13971385a0fa614d30cf5e9 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 00:10:35 +0600
+Subject: [PATCH] clk: samsung: exynos9610: keep the CMU_MFC register clock on
+
+The registers of CMU_MFC run from its bus clock, which comes from the MFC
+clock of CMU_TOP. When the SysMMU driver released its clock after probe,
+the framework gated the parents up to CMU_TOP, and the next register
+access, for example by clk_summary, hung the bus. Name the parent as the
+clock needed for register access, as for CMU_DISPAUD.
+
+Fixes: 67b3a5048 ("clk: samsung: exynos9610: add CMU_MFC and the codec SysMMUs")
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I3e8707038e5bc07c7a280925b4053c06120f0888
+---
+ drivers/clk/samsung/clk-exynos9610.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index f14207422..d7fa01cf2 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -3758,6 +3758,8 @@ static const struct samsung_cmu_info mfc_cmu_info __initconst = {
+ 	.clk_regs		= mfc_clk_regs,
+ 	.nr_clk_regs		= ARRAY_SIZE(mfc_clk_regs),
+ 	.nr_clk_ids		= CLKS_NR_MFC,
++	/* source of the register clock: without it any access hangs the bus */
++	.clk_name		= "dout_cmu_mfc_mfc",
+ 	.sysreg_clk_regs	= drcg_memclk_sysreg,
+ 	.nr_sysreg_clk_regs	= ARRAY_SIZE(drcg_memclk_sysreg),
+ 	.auto_clock_gate	= true,
+-- 
+2.98.0
+
