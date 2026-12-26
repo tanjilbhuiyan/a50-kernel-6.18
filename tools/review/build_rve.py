@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build rve: image rvd plus the USB controller check (tools/review/usb_udc_check.sh) before usb-moded.service.
 
-  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv
+  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw
 
 Same kernel branch, config and runtime as rvd; only the init script in the initramfs changes. Never flashes.
 rvf: the same runtime with the s2mpu09-acpm fix on the kernel branch (one rail out of range no longer fails the probe).
@@ -21,6 +21,7 @@ rvs: rvr plus the plug interrupt of the charger (M12.5).
 rvt: rvs, the interrupt handler also clears the fuel-gauge events.
 rvu: rvt with the microSD card at 200 MHz and the clock dividers of the vendor kernel (DT only).
 rvv: rvu with the alias mmc2, so the card is mmcblk2 (DT only).
+rvw: rvv with FAT32 and exFAT, the formats of ordinary cards (config only).
 """
 import json
 import os
@@ -29,8 +30,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"]):
-    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv")
+if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"]):
+    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw")
 TAG = sys.argv[1]
 base, stage = ROOT / "src/m12/rvd-runtime", ROOT / f"src/m12/{TAG}-runtime"
 
@@ -69,7 +70,7 @@ assert listing.count(str(base / "halium-init-runtime")) == 1
 runtime = stage / "initramfs.list"
 runtime.write_text(listing.replace(str(base / "halium-init-runtime"), str(updated)))
 
-GNSS = TAG in ("rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv")
+GNSS = TAG in ("rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw")
 os.environ["A50_KERNEL"] = "src/m16/gnss-kernel" if GNSS else "src/m14/gpu-ondemand-kernel"
 os.environ["A50_BRANCH"] = "a50-m16-gnss" if GNSS else "a50-review-fixes"
 os.environ["A50_RUNTIME_LIST"] = str(runtime.relative_to(ROOT))
@@ -83,14 +84,17 @@ build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_CONFIG"] = "y"
 build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_PWE"] = "y"
 if GNSS:
     build_a1.AUDIO["CONFIG_EXYNOS9610_GNSS"] = "y"
-if TAG in ("rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv"):
+if TAG in ("rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw"):
     build_a1.AUDIO["CONFIG_TYPEC"] = "y"
     build_a1.AUDIO["CONFIG_TYPEC_SM5713"] = "y"
-if TAG in ("rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv"):
+if TAG in ("rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw"):
     build_a1.AUDIO["CONFIG_POWER_RESET_SYSCON"] = "y"
     build_a1.AUDIO["CONFIG_POWER_RESET_SYSCON_POWEROFF"] = "y"
-if TAG in ("rvh", "rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv"):
+if TAG in ("rvh", "rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw"):
     build_a1.AUDIO["CONFIG_A50_DIAG_DUMP_AFTER"] = "-1"
+if TAG in ("rvw",):
+    for name in ("VFAT_FS", "EXFAT_FS", "NLS_CODEPAGE_437", "NLS_ISO8859_1", "NLS_UTF8"):
+        build_a1.AUDIO[f"CONFIG_{name}"] = "y"
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
 build_a1.main()
 results = json.loads((ROOT / f"reference/m10-audio/{TAG}-build-results.json").read_text())
