@@ -63,8 +63,19 @@ DT and cpio identical to rve. BOOT `f114502b3327996a…`. Download mode entered 
 - 15:02:02 flashed. LDO37 3.3 V (DT 2.8), LDO38 3.0 V (DT 3.3), LDO40 2.8 V (DT 3.3): all skipped.
 - `udc=13200000.usb present`, state configured, USB SSH by 15:02:56 (uptime 39 s). microSD SDR104 detected. 0 kernel faults.
 - rt5665 deferred on LDO40 (MICVDD): no sound card on such boots.
-- 15:03:50 stock flashed (exit 0). Verification pending: stock USB is mass storage only until the PC-mode command.
+- 15:03:50 stock flashed (exit 0). Verified 15:45 after a replug and the PC-mode command: live images,
+  fsck clean (8,019 files), calibration. Stock rails: LDO40 3.3 V enabled, LDO37 2.8 V and LDO38 3.3 V disabled.
 
-## rvg (kernel `a61568c2d`, not flashed)
+## rvg (kernel `a61568c2d`)
 
 LDO40 added to the writable rails. Register 0x61, 1.8 V + 25 mV steps, as in the 4.14 driver; 3.3 V as in the stock DT.
+BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
+
+- 15:46:44 flashed (Download mode entered by the owner). USB SSH by uptime 37 s.
+- 10 samples, uptime 37–309 s: UDC configured, one sound card, 0 kernel faults. PulseAudio lists sink.primary-out.
+  devices_deferred empty, microSD present. USB enumerated again after a cable replug.
+- LDO37 2.8 V, LDO38 3.3 V, LDO40 3.3 V from the start: **the rail fault did not occur**, the LDO40 write is not proven.
+  Owner-entered Download mode is therefore not sufficient to trigger it. Boot arguments (reset_reason, pwrsrc) equal rvf.
+- Readable 6.18 logs: fault in 3 (2026-12-07, rve, rvf), not in 27.
+- Playback was not checked by ear.
+- 15:52:53 stock flashed; CHAIN_STOCK_OK 15:57.

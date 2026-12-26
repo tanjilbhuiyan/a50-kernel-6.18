@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-26 (6.18 USB failure found and fixed in rvf; stock flashed 15:03, not yet verified)
+Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: continue on 6.18)
 
 ## RESUME HERE (2026-12-26 15:15 — USB fixed; LDO40/audio fix rvg next)
 
@@ -8,9 +8,12 @@ Updated: 2026-12-26 (6.18 USB failure found and fixed in rvf; stock flashed 15:0
   write it, and the probe failed for all rails. dwc3 then waited for LDO14: no controller. Same error on 2026-12-07.
 - **rvf** (BOOT `f114502b3327996a…`, kernel `69ccabcdc`): LDO37, LDO38 and LDO40 out of range and skipped, USB SSH at
   uptime 39 s, microSD detected. One boot of about 40 s.
-- **Open on those boots:** LDO40 (rt5665 MICVDD) at 2.8 V, so rt5665 defers and there is no sound card. Fix `a61568c2d` lets
-  the core set LDO40 to 3.3 V: image **rvg**, not flashed.
-- **Phone:** stock verified 14:58 after rve. Stock flashed again 15:03:50 after rvf (exit 0), **not verified yet**.
+- **rvg** (BOOT `25cb3956d919ece9…`, kernel `a61568c2d`, LDO40 writable): 5 min on 6.18, USB configured in 10 of 10
+  samples and after a cable replug, sound card present, microSD, no deferred device, 0 kernel faults. All rails were in
+  range on this boot, so the **LDO40 correction is not exercised yet**. Fault seen in 3 of 30 readable 6.18 logs.
+- **Owner decision 2026-12-26:** "we will continue onward by being on 6.18" (stock Wi-Fi is unreliable). Stock restore
+  with verification stays mandatory after a hang or failure and at the end of a session.
+- **Phone:** stock flashed 15:52:53 after rvg, CHAIN_STOCK_OK 15:57 (live images, fsck, calibration).
 - **Kernel branch** `a50-review-fixes` @ `a61568c2d` is local only (its remote is AOSP). Patches on `705a85c9d`:
   `reference/review-fixes/`. [Log](log/2026-12-26-usb-udc-missing.md).
 - **Stock Wi-Fi:** the WLBT firmware panicked (0x2582) in the 01:42 boot; trigger unknown.
