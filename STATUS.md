@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: continue on 6.18)
+Updated: 2026-12-26 (rvx: clock works; phone stays on 6.18 by the owner's decision, stock restore pending at session end)
 
 ## RESUME HERE (2026-12-26 15:15 — USB fixed; LDO40/audio fix rvg next)
 
@@ -19,6 +19,9 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   `dfdae5825247c760…`). The GNSS chip boots, gpsd and the vendor HAL connect, 0 faults. With Location on, GNSS
   messages flow and **1-2 satellites were received (best SNR 35 dB)** in 38 min at a
   window, no position. Open: 10 min under open sky, or stock at the same window for comparison. USB-C: one plug-in gave no VBUS, cause open. `log/2026-12-26-m16.3-gnss.md`.
+- **M13.6 clock (2026-12-26):** the PMIC clock works on 6.18: **on the phone since 23:45:23: rvx** (BOOT `c689e717c44559c6…`, kernel `84ad6982c`),
+  clock started by hand, read and set correctly. **rvy** (starts it at boot, kernel `8f28f716c`) is next. No alarm yet. Memory card link for File Manager
+  starts by itself. Card reads slow in phases (4-29 MB/s, also on rvu), cause open. `log/2026-12-26-m13.6-rtc.md`
 - **M12.11 (new, 2026-12-26):** 6.18 cannot restart or power off: `systemctl reboot` hung until the owner used the
   buttons. Fix through `syscon-reboot`/`syscon-poweroff` in image **rvk**, on the phone since 19:31:12: **`systemctl reboot` works**,
   back in 74 s without buttons. **Power-off from the menu passed (owner)** on rvl. **No sound since that restart:** the PMIC was reset, LDO42 (rt5665) is off and not switchable;
