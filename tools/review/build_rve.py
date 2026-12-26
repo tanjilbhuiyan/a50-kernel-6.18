@@ -95,6 +95,9 @@ if TAG in ("rvh", "rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq",
 if TAG in ("rvw",):
     for name in ("VFAT_FS", "EXFAT_FS", "NLS_CODEPAGE_437", "NLS_ISO8859_1", "NLS_UTF8"):
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
+    build_a1.AUDIO.update({  # follow from VFAT_FS and EXFAT_FS, Kconfig defaults
+        "CONFIG_FAT_FS": "y", "CONFIG_LEGACY_DIRECT_IO": "y", "CONFIG_FAT_DEFAULT_CODEPAGE": "437",
+        "CONFIG_FAT_DEFAULT_IOCHARSET": '"iso8859-1"', "CONFIG_EXFAT_DEFAULT_IOCHARSET": '"utf8"'})
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
 build_a1.main()
 results = json.loads((ROOT / f"reference/m10-audio/{TAG}-build-results.json").read_text())
