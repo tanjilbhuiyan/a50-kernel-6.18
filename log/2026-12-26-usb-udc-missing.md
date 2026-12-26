@@ -79,3 +79,16 @@ BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
 - Readable 6.18 logs: fault in 3 (2026-12-07, rve, rvf), not in 27.
 - Playback was not checked by ear.
 - 15:52:53 stock flashed; CHAIN_STOCK_OK 15:57.
+
+## USB-C without VBUS after some plug-ins (rvj, rvl; 3 cases on 2026-12-26)
+
+- Cases: 18:08 (rvj/rvi session), after the 19:14 restart, and 19:45 (rvl, cold start, cable plugged in later). Host sees nothing,
+  the phone logs "no VBUS" until a replug. The third case ended with the replug at 19:53:02.
+- The CC chip (SM5713, i2c_0 @0x33) has no driver on 6.18. Read-only dump with the cable working
+  (`tools/m12/cc_log.py`): CC_STATUS 0x11 (partner is source, phone is sink, flip 0), **CC_CNTL1 0x80 = dual role**
+  (4.14: 0x84 = sink only, 0x80 = "Release SNK Only"), CC_CNTL2 0x12 (4.14 default).
+- **Hypothesis:** phone and laptop are both dual-role, so the roles are settled by chance at each plug-in. When the phone
+  becomes the source, 4.14 switches on 5 V, 6.18 does nothing, so neither side supplies VBUS.
+  **Prediction:** a failed plug-in shows CC_STATUS bits 2:0 = 2 (phone=SOURCE). **Falsifier:** 0 or 1 while VBUS is missing,
+  or failures that follow the plug orientation (flip).
+- Test: recorder on the phone from 19:54:16 (40 min, /run/cc_log.txt), owner replugs 6 times the same way up.

@@ -87,7 +87,7 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M12.8 | CPU DVFS (ACPM) and devfreq | build no / test yes | M12.2 (M12.7) | moved → M14.1–M14.3 (2026-12-05) |
 | M12.9 | Power integration, memory review and M12 DoD (S5, S9) | yes | M12.1–M12.8 | in-progress (m129r non-interactive part done; S7/S8/memory with the owner open) |
 | M12.10 | Wi-Fi regression: `wlan0` stays down on the M12 images (S4) | yes | M12.9 R | todo |
-| M12.11 | Restart and power-off through the PMU | yes (owner) | M12.9 | in progress (restart works on rvk; power-off and menu open; log/2026-12-26-m12.11-restart-poweroff.md) |
+| M12.11 | Restart and power-off through the PMU | yes (owner) | M12.9 | in progress (restart and power-off work on rvl; stock restore check open; log/2026-12-26-m12.11-restart-poweroff.md) |
 | M13.1 | Power-management contract and stock idle/suspend baseline | yes (read-only) | M12 | stock measurements recorded, ticket checks open |
 | M13.2 | Suspend-to-idle (s2idle) cycles, RTC wake and PMU binding | yes | M13.1 | s2idle dropped after lockup, PMU binding verified, RTC carried forward |
 | M13.3 | CPU power sequences in mainline `exynos-pmu` (gs101 model, inert) | build no / test yes | M13.1, M13.2 | inert boot passed, patch and DT validation open |
