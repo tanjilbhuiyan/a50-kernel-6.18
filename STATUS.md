@@ -21,7 +21,7 @@ Updated: 2026-12-27 (rwa on the phone; phone stays on 6.18 by the owner's decisi
   window, no position. Open: 10 min under open sky, or stock at the same window for comparison. USB-C: one plug-in gave no VBUS, cause open. `log/2026-12-26-m16.3-gnss.md`.
 - **M17.1 video codec (2026-12-27):** route is mainline `s5p-mfc` (v12). **rvz** (clocks + SysMMUs) froze twice: reading
   `/sys/kernel/debug/clk/clk_summary` or a codec register on rvz hangs the phone, **do not read them there**. Fixed in **rwa** (BOOT `b631ecc95e1b3a38…`,
-  kernel `a04c2595d`), on the phone since 00:16:33, starts and passes the general check; frozen once by a direct SysMMU read of my script (removed). clk_summary still to check. Owner skipped the stock restore after the freezes. `log/2026-12-27-m17.1-mfc.md`
+  kernel `a04c2595d`), on the phone since 00:16:33, starts and passes the general check; frozen once by a direct SysMMU read of my script (removed). clk_summary works: clock and SysMMU part done, codec driver next. Owner skipped the stock restore after the freezes. `log/2026-12-27-m17.1-mfc.md`
 - **M13.6 clock (2026-12-26):** the PMIC clock works on 6.18: first on rvx, 23:45:23 (BOOT `c689e717c44559c6…`, kernel `84ad6982c`),
   clock started by hand, read and set correctly. **On the phone since 23:54:10: rvy** (BOOT `3d38130fd1e7b234…`,
   kernel `8f28f716c`): time right from 1 s after the start, passed. No alarm yet. Memory card link for File Manager
