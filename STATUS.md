@@ -22,8 +22,9 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
 - **M16.2 rotation cause found (2026-12-26):** all sensor IIO buffers stay off on 6.18, so no sensor event reaches user
   space. Fix in `ssp_iio.c` (`e437c61f7`), image **rvj** on the phone since 18:56:31: 21 of 23
   buffers on, sensorfwd delivers correct motion, light and orientation, 0 faults. **Rotation passed
-  by the owner, both sides and back.** Automatic brightness: A50 profile from the stock tables ready in
-  `tools/m16/repowerd/`, not on the phone yet; next is a trial that a reboot undoes. See `log/2026-12-15-m16.2-sensor-hub-port.md`.
+  by the owner, both sides and back.** Automatic brightness: A50 profile from the stock tables
+  (`tools/m16/repowerd/`) on trial since 19:03:38, undone by a reboot. The owner sees the switch and the brightness
+  change; next: cover the sensor, then install permanently. See `log/2026-12-15-m16.2-sensor-hub-port.md`.
 - **M16.2 owner session (rvh):** raw values of all three sensors change and the HAL list hash equals
   stock, but the owner saw no rotation, no automatic brightness, no screen-off. Session is faulty, repeat it slowly. See the M16.2 log.
 - **Kernel branch** `a50-review-fixes` @ `a61568c2d` is local only (its remote is AOSP). Patches on `705a85c9d`:
