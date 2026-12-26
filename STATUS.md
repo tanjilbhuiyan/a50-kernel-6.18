@@ -29,7 +29,8 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   phone since 20:07:22, **passed after a power-off**. **M12.12:** negative K written unmasked to the
   MMC PLL; fixed in **rvn** (on the phone since 20:24:53), then **rvo**
   (on the phone since 20:32:06) with the microSD at 100 MHz. **microSD: long reads stall at random (M15.3 reopened), do not rely on the
-  card.** The start also loses 14 s to our own first-light heartbeat; removed in image **rvp**, not flashed. `log/2026-12-26-m12.12-mmc-pll.md`.
+  card.** **rvp** (on the phone since 20:41:33) also drops
+  the first-light heartbeat: /init at **1.4 s instead of 16.4 s**. Next: M15.3 microSD (data timeouts on CMD18, sample phase suspected), then the 30 s charge detection. `log/2026-12-26-m12.12-mmc-pll.md`.
   `log/2026-12-26-usb-udc-missing.md`. `log/2026-12-26-m12.11-restart-poweroff.md`.
 - **M16.2 rotation cause found (2026-12-26):** all sensor IIO buffers stay off on 6.18, so no sensor event reaches user
   space. Fix in `ssp_iio.c` (`e437c61f7`), image **rvj** on the phone since 18:56:31: 21 of 23
