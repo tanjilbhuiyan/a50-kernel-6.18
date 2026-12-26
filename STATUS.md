@@ -1,13 +1,13 @@
 # STATUS
 
-Updated: 2026-12-27 (rwf on the phone, camera library check passed; rwg crashed, fixed in rwn, not flashed; stock restore pending)
+Updated: 2026-12-27 (rwn on the phone, camera library check passed; camera clocks and supplies work on rwn, driver image rwo not flashed; stock restore pending)
 
 ## NEXT (2026-12-27 morning)
 
-- **Phone:** on `rwf` since 05:23:05. **Samsung's camera library starts and stops on the phone, 8 of 8 steps, 0 kernel faults.**
+- **Phone:** on `rwn` since 05:36:43 (camera clocks, SysMMUs, supplies and I2C buses work, 0 kernel faults). On rwf: **Samsung's camera library starts and stops on the phone, 8 of 8 steps, 0 kernel faults.**
 - **rwg panicked 0.064 s after the start, cause proven and fixed:** Linux may not access the clock gates of the camera SysMMUs. **Never flash
-  rwg to rwm.** Replacements: `rwn` (for rwg, BOOT `929836ef16777d92…`, DT `07cde2a3e2efcffd…`) and `rwo` (for rwh, BOOT `5cfb119994774640…`,
-  DT `aa8b72ecd45db951…`) are built, not flashed; `rwp` to `rwt` (for rwi to rwm) follow after these pass. Old images, for reference:
+  rwg to rwm.** Replacements: `rwn` (for rwg, passed, BOOT `929836ef16777d92…`, DT `07cde2a3e2efcffd…`) and `rwo` (for rwh, BOOT `5cfb119994774640…`,
+  DT `aa8b72ecd45db951…`) (not flashed) are built; `rwp` to `rwt` (for rwi to rwm) follow after these pass. Old images, for reference:
 
 | Image | Adds | Kernel | BOOT | DT |
 |---|---|---|---|---|
@@ -20,7 +20,7 @@ Updated: 2026-12-27 (rwf on the phone, camera library check passed; rwg crashed,
 | rwl | everyday stock options | `3c1b530cc` | `74f3459a51f79509…` | `075bdbe729ad8fcb…` |
 | rwm | file transfer over USB | `c44447086` | `b0141ce499a9a1a5…` | `075bdbe729ad8fcb…` |
 
-- **Next action:** owner's go for `rwn`, general check, then `rwo` with `tools/m17/camera_test.sh all`. Order, results and limits: `log/2026-12-27-m17-m18-night.md`.
+- **Next action:** owner's go for `rwo` with `tools/m17/camera_test.sh all`. Order, results and limits: `log/2026-12-27-m17-m18-night.md`.
 - M17.2, M17.3 (flash), M17.4 (kernel part) and M12.13 (new) are done as far as the laptop allows. M18 has its scripts (`tools/m18/`), not run on the phone.
 - Decision for the owner: `PREEMPT` and the hardware watchdog (parity row G20).
 - Skills loaded and followed: all four.
