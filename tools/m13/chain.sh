@@ -5,6 +5,8 @@
 #   tools/m13/chain.sh test  TAG  WIFI_IP   flash TAG (src/m10/{boot,dt}-TAG.img, collector tools/m12/collect_TAG.sh),
 #                                           wait for the collector's *_DONE line, save the results, then send the phone
 #                                           straight back to Download mode (sync + sysrq crash -> diag dump -> Download).
+#                                           CHAIN_STAY=1: stop after the USB login and leave the phone on 6.18
+#                                           (owner decision 2026-12-26; stock restore still ends the session).
 #   tools/m13/chain.sh stock WIFI_IP        restore stock DTB/DTBO + baseline BOOT, read the 6.18 dumps, pre-flight,
 #                                           userdata fsck, stock amplifier calibration check.
 # The phone may start in Download mode, on stock (pre-flight first) or in a previous 6.18 test boot. Owner present; every
@@ -79,6 +81,7 @@ PY
     grep -q 'heimdall exit status 0$' "$raw/run.txt" && grep -q 'BOOT upload successful' "$raw/run.txt" \
         || { log "flash did not complete; run: chain.sh stock $ip"; exit 3; }
     python3 -I tools/m54/watch_ssh.py "$raw/ssh.txt" 260 > "$raw/watch.txt" 2>&1 || { log "no 6.18 SSH within 260 s (HANG): owner recovery to Download mode, then chain.sh stock $ip" | tee -a "$raw/run.txt"; exit 2; }
+    if [ "${CHAIN_STAY:-0}" = 1 ]; then log "CHAIN_STAY: $tag is up over USB; staying on 6.18 (no collector, no return)" | tee -a "$raw/run.txt"; exit 0; fi
     sum=$(sha256sum "$col" | cut -d' ' -f1)
     timeout 20 ssh "${SSHO[@]}" "$USB618" "case \"\$(uname -r)\" in 6.18*) ;; *) exit 1;; esac
         cat > /run/collect.tmp && echo '$sum  /run/collect.tmp' | sha256sum -c --quiet && mv /run/collect.tmp /run/collect_$tag.sh
