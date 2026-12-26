@@ -169,3 +169,11 @@ BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
 - This does not prove the fix: the FG event was cleared by hand on rvs and the chip keeps its state over the forced restart, so there was nothing to
   clear. Proof needs a start where the event is pending (first rvs start was the first with this driver after rvr; a start after a power-off may do it).
 - `reference/m12-usb-c/rvt-first-boot.txt`, `rvt-irq.txt`. Replug pending.
+
+## rvt after a menu power-off, started without the cable (boot `d544187a`)
+
+- "no VBUS" at 1.5 s and 31.7 s, cable in after that: **1 interrupt in all, charging, USB up**. Sound card, microSD and Wi-Fi came up; 0 faults.
+- The fuel-gauge event was not pending after the power-off either (it would have made a second interrupt), so the clearing itself is still not
+  exercised. Two starts without a runaway. If the count ever runs up again, this fix is wrong.
+- The logger's file of the replug before the power-off was lost (tmpfs). The unplug side was measured on rvs only; the code path is the same.
+- `reference/m12-usb-c/rvt-poweroff-start.txt`. The 74 "warnings" counted there are a search error ("DEBUG:" matches "BUG:").

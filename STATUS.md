@@ -34,7 +34,7 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   over 100 ms now and then and the read was given up. rvq (200 ms, on the phone since 20:56:31) helps in part; **rvr** (600 ms, on the phone since 21:02:03): 3 x 1000 MB
   without a failed request, same sha256. Open: speed (20-43 MB/s, stock 43-67) and the write test.
   **On the phone since 21:14:30: rvs** (charger plug interrupt: plug and unplug seen within 0.1 s; but the interrupt ran up from the start). **On the phone since 21:23:43: rvt** (fix for that;
-  interrupt quiet, replug and power-off start pending). **rvu** (microSD at 200 MHz with stock's dividers): built, not flashed. Then the 30 s charge detection. `log/2026-12-26-m12.12-mmc-pll.md`.
+  interrupt quiet in two starts, one of them after a power-off). **rvu** (microSD at 200 MHz with stock's dividers): built, not flashed. Then the 30 s charge detection. `log/2026-12-26-m12.12-mmc-pll.md`.
   `log/2026-12-26-usb-udc-missing.md`. `log/2026-12-26-m12.11-restart-poweroff.md`.
 - **M16.2 rotation cause found (2026-12-26):** all sensor IIO buffers stay off on 6.18, so no sensor event reaches user
   space. Fix in `ssp_iio.c` (`e437c61f7`), image **rvj** on the phone since 18:56:31: 21 of 23
