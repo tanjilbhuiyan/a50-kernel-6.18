@@ -1,0 +1,33 @@
+From 8f28f716ce94ed97c790519fd4959a9e41da287d Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 23:50:07 +0600
+Subject: [PATCH] regulator: s2mpu09: bind the RTC driver at boot
+
+The clock answered on the first try with the driver started by hand (rvx),
+so drop the test-only driver override.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I7c9025e9b0ff55fdcd00716967b46f18266c73e4
+---
+ drivers/regulator/s2mpu09-acpm.c | 5 +----
+ 1 file changed, 1 insertion(+), 4 deletions(-)
+
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index 2744bc534..a4351daa2 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -214,10 +214,7 @@ static int s2mpu09_rtc_register(struct device *dev, struct s2mpu09_acpm *pmic)
+ 	if (!rtc)
+ 		return -ENOMEM;
+ 	rtc->dev.parent = dev;
+-	/* TEST ONLY: bind by hand, on 2026-12-05 type-2 requests blocked the channel */
+-	ret = device_set_driver_override(&rtc->dev, "manual");
+-	if (!ret)
+-		ret = platform_device_add(rtc);
++	ret = platform_device_add(rtc);
+ 	if (ret) {
+ 		platform_device_put(rtc);
+ 		return ret;
+-- 
+2.98.0
+
