@@ -1,0 +1,408 @@
+From 67b3a504894d0577d2dd5d3576788f34d71721dc Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 23:59:55 +0600
+Subject: [PATCH] clk: samsung: exynos9610: add CMU_MFC and the codec SysMMUs
+
+Clock block of the video codec, register offsets, parents and field
+positions from the vendor cmucal tables, in the style of CMU_G2D. The A50
+device tree gets the block in manual gating mode, like the other CMUs,
+and the two SysMMUs of the codec. The power domain is on from the
+bootloader and is left alone.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ia7a513edb1144317c8c3f7385cc0cfbfbed9ceec
+---
+ .../clock/samsung,exynos9610-cmu.yaml         |  21 ++
+ .../boot/dts/exynos/exynos9610-a50-sysmmu.dts |  33 +++
+ drivers/clk/samsung/clk-exynos9610.c          | 224 ++++++++++++++++++
+ .../clock/samsung,exynos9610-cmu.h            |  42 ++++
+ 4 files changed, 320 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/clock/samsung,exynos9610-cmu.yaml b/Documentation/devicetree/bindings/clock/samsung,exynos9610-cmu.yaml
+index 62372a543..30bfd5aa5 100644
+--- a/Documentation/devicetree/bindings/clock/samsung,exynos9610-cmu.yaml
++++ b/Documentation/devicetree/bindings/clock/samsung,exynos9610-cmu.yaml
+@@ -40,6 +40,7 @@ properties:
+       - samsung,exynos9610-cmu-fsys
+       - samsung,exynos9610-cmu-g2d
+       - samsung,exynos9610-cmu-g3d
++      - samsung,exynos9610-cmu-mfc
+       - samsung,exynos9610-cmu-peri
+       - samsung,exynos9610-cmu-usb
+ 
+@@ -265,6 +266,26 @@ allOf:
+             - const: dout_cmu_g3d_switch
+             - const: dout_cmu_hpm
+ 
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: samsung,exynos9610-cmu-mfc
++
++    then:
++      properties:
++        clocks:
++          items:
++            - description: External reference clock (26MHz)
++            - description: CMU_MFC MFC clock (from CMU_TOP)
++            - description: CMU_MFC WFD clock (from CMU_TOP)
++
++        clock-names:
++          items:
++            - const: oscclk
++            - const: dout_cmu_mfc_mfc
++            - const: dout_cmu_mfc_wfd
++
+   - if:
+       properties:
+         compatible:
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index d791446e7..91c012fc3 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -36,6 +36,39 @@ sysmmu_abox: iommu@14920000 {
+ 		#iommu-cells = <0>;
+ 	};
+ 
++	/*
++	 * Video codec block. The bootloader leaves its power domain on
++	 * (PMU 0x118640a0 = 0xf); it stays powered here, as DISPAUD does.
++	 */
++	cmu_mfc: clock-controller@12c00000 {
++		compatible = "samsung,exynos9610-cmu-mfc";
++		reg = <0x12c00000 0x8000>;
++		#clock-cells = <1>;
++		clocks = <&oscclk>,
++			 <&cmu_top CLK_DOUT_CMU_MFD_MFC>,
++			 <&cmu_top CLK_DOUT_CMU_MFD_WFD>;
++		clock-names = "oscclk", "dout_cmu_mfc_mfc", "dout_cmu_mfc_wfd";
++	};
++
++	/* Stock MFC0 and MFC1 SysMMUs, first/nonsecure interrupts. */
++	sysmmu_mfc0: iommu@12c70000 {
++		compatible = "samsung,exynos-sysmmu";
++		reg = <0x12c70000 0x9000>;
++		interrupts = <GIC_SPI 181 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_mfc CLK_GOUT_MFC_SYSMMU_MFCD0_CLK>;
++		clock-names = "sysmmu";
++		#iommu-cells = <0>;
++	};
++
++	sysmmu_mfc1: iommu@12c90000 {
++		compatible = "samsung,exynos-sysmmu";
++		reg = <0x12c90000 0x9000>;
++		interrupts = <GIC_SPI 183 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_mfc CLK_GOUT_MFC_SYSMMU_MFCD1_CLK>;
++		clock-names = "sysmmu";
++		#iommu-cells = <0>;
++	};
++
+ 	/* ABOX private GIC (distributor + CPU interface for the ABOX CA7). */
+ 	abox_gic: abox-gic@14af0000 {
+ 		compatible = "samsung,abox_gic";
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 6a39ad04d..f14207422 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -26,6 +26,7 @@
+ #define CLKS_NR_FSYS	(CLK_GOUT_FSYS_XIU_D_ACLK + 1)
+ #define CLKS_NR_G2D	(CLK_GOUT_G2D_XIU_D_MSCL_ACLK + 1)
+ #define CLKS_NR_G3D	(CLK_GOUT_G3D_SYSREG_PCLK + 1)
++#define CLKS_NR_MFC	(CLK_GOUT_MFC_XIU_D_MFC_ACLK + 1)
+ #define CLKS_NR_PERI	(CLK_GOUT_PERI_WDT_CLUSTER1_PCLK + 1)
+ #define CLKS_NR_USB	(CLK_GOUT_USB_US_D_ACLK + 1)
+ 
+@@ -3547,6 +3548,225 @@ static const struct samsung_cmu_info g3d_cmu_info __initconst = {
+ 	.option_offset		= CMU_CMU_G3D_CONTROLLER_OPTION,
+ };
+ 
++/* CMU_MFC */
++#define PLL_CON0_MUX_CLKCMU_MFC_MFC_USER		0x0100
++#define PLL_CON2_MUX_CLKCMU_MFC_MFC_USER		0x0108
++#define PLL_CON0_MUX_CLKCMU_MFC_WFD_USER		0x0120
++#define PLL_CON2_MUX_CLKCMU_MFC_WFD_USER		0x0128
++#define CMU_CMU_MFC_CONTROLLER_OPTION			0x0800
++#define CLK_CON_DIV_DIV_CLK_MFC_BUSP			0x1800
++#define CLK_CON_GAT_CLK_MFC_CMU_PCLK			0x2000
++#define CLK_CON_GAT_CLK_MFC_OSCCLK_CLK			0x2004
++#define CLK_CON_GAT_GOUT_MFC_AS_AXI_WFD_ACLKM		0x2008
++#define CLK_CON_GAT_GOUT_MFC_AS_AXI_WFD_ACLKS		0x200c
++#define CLK_CON_GAT_GOUT_MFC_CLK_MFC_MFC		0x2010
++#define CLK_CON_GAT_GOUT_MFC_CLK_MFC_WFD		0x2014
++#define CLK_CON_GAT_GOUT_MFC_BTM_MFCD0_ACLK		0x2018
++#define CLK_CON_GAT_GOUT_MFC_BTM_MFCD0_PCLK		0x201c
++#define CLK_CON_GAT_GOUT_MFC_BTM_MFCD1_ACLK		0x2020
++#define CLK_CON_GAT_GOUT_MFC_BTM_MFCD1_PCLK		0x2024
++#define CLK_CON_GAT_GOUT_MFC_LHM_AXI_P_MFC_CLK		0x2028
++#define CLK_CON_GAT_GOUT_MFC_LHS_ACEL_D0_MFC_CLK	0x202c
++#define CLK_CON_GAT_GOUT_MFC_LHS_ACEL_D1_MFC_CLK	0x2030
++#define CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_CLK_MI		0x2034
++#define CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_CLK_SI		0x2038
++#define CLK_CON_GAT_GOUT_MFC_MFC_ACLK			0x203c
++#define CLK_CON_GAT_GOUT_MFC_PGEN100_LITE_MFC_CLK	0x2040
++#define CLK_CON_GAT_GOUT_MFC_PPMU_MFCD0_ACLK		0x2044
++#define CLK_CON_GAT_GOUT_MFC_PPMU_MFCD0_PCLK		0x2048
++#define CLK_CON_GAT_GOUT_MFC_PPMU_MFCD1_ACLK		0x204c
++#define CLK_CON_GAT_GOUT_MFC_PPMU_MFCD1_PCLK		0x2050
++#define CLK_CON_GAT_GOUT_MFC_BUSP_CLK			0x2054
++#define CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_MI_SW_RESET_CLK	0x2058
++#define CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_SI_SW_RESET_CLK	0x205c
++#define CLK_CON_GAT_GOUT_MFC_MFC_CLK			0x2060
++#define CLK_CON_GAT_GOUT_MFC_MFC_SW_RESET_CLK		0x2064
++#define CLK_CON_GAT_GOUT_MFC_WFD_CLK			0x2068
++#define CLK_CON_GAT_GOUT_MFC_WFD_SW_RESET_CLK		0x206c
++#define CLK_CON_GAT_GOUT_MFC_SYSMMU_MFCD0_CLK		0x2070
++#define CLK_CON_GAT_GOUT_MFC_SYSMMU_MFCD1_CLK		0x2074
++#define CLK_CON_GAT_GOUT_MFC_SYSREG_MFC_PCLK		0x2078
++#define CLK_CON_GAT_GOUT_MFC_WFD_ACLK			0x207c
++#define CLK_CON_GAT_GOUT_MFC_XIU_D_MFC_ACLK		0x2080
++
++static const unsigned long mfc_clk_regs[] __initconst = {
++	PLL_CON0_MUX_CLKCMU_MFC_MFC_USER,
++	PLL_CON2_MUX_CLKCMU_MFC_MFC_USER,
++	PLL_CON0_MUX_CLKCMU_MFC_WFD_USER,
++	PLL_CON2_MUX_CLKCMU_MFC_WFD_USER,
++	CMU_CMU_MFC_CONTROLLER_OPTION,
++	CLK_CON_DIV_DIV_CLK_MFC_BUSP,
++	CLK_CON_GAT_CLK_MFC_CMU_PCLK,
++	CLK_CON_GAT_CLK_MFC_OSCCLK_CLK,
++	CLK_CON_GAT_GOUT_MFC_AS_AXI_WFD_ACLKM,
++	CLK_CON_GAT_GOUT_MFC_AS_AXI_WFD_ACLKS,
++	CLK_CON_GAT_GOUT_MFC_CLK_MFC_MFC,
++	CLK_CON_GAT_GOUT_MFC_CLK_MFC_WFD,
++	CLK_CON_GAT_GOUT_MFC_BTM_MFCD0_ACLK,
++	CLK_CON_GAT_GOUT_MFC_BTM_MFCD0_PCLK,
++	CLK_CON_GAT_GOUT_MFC_BTM_MFCD1_ACLK,
++	CLK_CON_GAT_GOUT_MFC_BTM_MFCD1_PCLK,
++	CLK_CON_GAT_GOUT_MFC_LHM_AXI_P_MFC_CLK,
++	CLK_CON_GAT_GOUT_MFC_LHS_ACEL_D0_MFC_CLK,
++	CLK_CON_GAT_GOUT_MFC_LHS_ACEL_D1_MFC_CLK,
++	CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_CLK_MI,
++	CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_CLK_SI,
++	CLK_CON_GAT_GOUT_MFC_MFC_ACLK,
++	CLK_CON_GAT_GOUT_MFC_PGEN100_LITE_MFC_CLK,
++	CLK_CON_GAT_GOUT_MFC_PPMU_MFCD0_ACLK,
++	CLK_CON_GAT_GOUT_MFC_PPMU_MFCD0_PCLK,
++	CLK_CON_GAT_GOUT_MFC_PPMU_MFCD1_ACLK,
++	CLK_CON_GAT_GOUT_MFC_PPMU_MFCD1_PCLK,
++	CLK_CON_GAT_GOUT_MFC_BUSP_CLK,
++	CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_MI_SW_RESET_CLK,
++	CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_SI_SW_RESET_CLK,
++	CLK_CON_GAT_GOUT_MFC_MFC_CLK,
++	CLK_CON_GAT_GOUT_MFC_MFC_SW_RESET_CLK,
++	CLK_CON_GAT_GOUT_MFC_WFD_CLK,
++	CLK_CON_GAT_GOUT_MFC_WFD_SW_RESET_CLK,
++	CLK_CON_GAT_GOUT_MFC_SYSMMU_MFCD0_CLK,
++	CLK_CON_GAT_GOUT_MFC_SYSMMU_MFCD1_CLK,
++	CLK_CON_GAT_GOUT_MFC_SYSREG_MFC_PCLK,
++	CLK_CON_GAT_GOUT_MFC_WFD_ACLK,
++	CLK_CON_GAT_GOUT_MFC_XIU_D_MFC_ACLK,
++};
++
++PNAME(mout_pll_mfc_mfc_user_p) = { "oscclk", "dout_cmu_mfc_mfc" };
++PNAME(mout_pll_mfc_wfd_user_p) = { "oscclk", "dout_cmu_mfc_wfd" };
++
++static const struct samsung_mux_clock mfc_mux_clks[] __initconst = {
++	MUX(CLK_MOUT_PLL_MFC_MFC_USER, "mout_pll_mfc_mfc_user", mout_pll_mfc_mfc_user_p,
++	    PLL_CON0_MUX_CLKCMU_MFC_MFC_USER, 4, 1),
++	MUX(CLK_MOUT_PLL_MFC_WFD_USER, "mout_pll_mfc_wfd_user", mout_pll_mfc_wfd_user_p,
++	    PLL_CON0_MUX_CLKCMU_MFC_WFD_USER, 4, 1),
++};
++
++static const struct samsung_div_clock mfc_div_clks[] __initconst = {
++	DIV(CLK_DOUT_CLK_MFC_BUSP, "dout_clk_mfc_busp", "mout_pll_mfc_mfc_user",
++	    CLK_CON_DIV_DIV_CLK_MFC_BUSP, 0, 3),
++};
++
++static const struct samsung_gate_clock mfc_gate_clks[] __initconst = {
++	GATE(CLK_GOUT_CLK_MFC_CMU_PCLK, "gout_clk_mfc_cmu_pclk",
++	     "dout_clk_mfc_busp",
++	     CLK_CON_GAT_CLK_MFC_CMU_PCLK, 21, 0, 0),
++	GATE(CLK_GOUT_CLK_MFC_OSCCLK_CLK, "gout_clk_mfc_oscclk_clk",
++	     "oscclk",
++	     CLK_CON_GAT_CLK_MFC_OSCCLK_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_AS_AXI_WFD_ACLKM, "gout_mfc_as_axi_wfd_aclkm",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_AS_AXI_WFD_ACLKM, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_AS_AXI_WFD_ACLKS, "gout_mfc_as_axi_wfd_aclks",
++	     "mout_pll_mfc_wfd_user",
++	     CLK_CON_GAT_GOUT_MFC_AS_AXI_WFD_ACLKS, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_BTM_MFCD0_ACLK, "gout_mfc_btm_mfcd0_aclk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_BTM_MFCD0_ACLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_BTM_MFCD0_PCLK, "gout_mfc_btm_mfcd0_pclk",
++	     "dout_clk_mfc_busp",
++	     CLK_CON_GAT_GOUT_MFC_BTM_MFCD0_PCLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_BTM_MFCD1_ACLK, "gout_mfc_btm_mfcd1_aclk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_BTM_MFCD1_ACLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_BTM_MFCD1_PCLK, "gout_mfc_btm_mfcd1_pclk",
++	     "dout_clk_mfc_busp",
++	     CLK_CON_GAT_GOUT_MFC_BTM_MFCD1_PCLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_BUSP_CLK, "gout_mfc_busp_clk",
++	     "dout_clk_mfc_busp",
++	     CLK_CON_GAT_GOUT_MFC_BUSP_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_CLK_MFC_MFC, "gout_mfc_clk_mfc_mfc",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_CLK_MFC_MFC, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_CLK_MFC_WFD, "gout_mfc_clk_mfc_wfd",
++	     "mout_pll_mfc_wfd_user",
++	     CLK_CON_GAT_GOUT_MFC_CLK_MFC_WFD, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_LHM_AXI_P_MFC_CLK, "gout_mfc_lhm_axi_p_mfc_clk",
++	     "dout_clk_mfc_busp",
++	     CLK_CON_GAT_GOUT_MFC_LHM_AXI_P_MFC_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_LHS_ACEL_D0_MFC_CLK, "gout_mfc_lhs_acel_d0_mfc_clk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_LHS_ACEL_D0_MFC_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_LHS_ACEL_D1_MFC_CLK, "gout_mfc_lhs_acel_d1_mfc_clk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_LHS_ACEL_D1_MFC_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_LH_ATB_MFC_CLK_MI, "gout_mfc_lh_atb_mfc_clk_mi",
++	     "mout_pll_mfc_wfd_user",
++	     CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_CLK_MI, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_LH_ATB_MFC_CLK_SI, "gout_mfc_lh_atb_mfc_clk_si",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_CLK_SI, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_LH_ATB_MFC_MI_SW_RESET_CLK, "gout_mfc_lh_atb_mfc_mi_sw_reset_clk",
++	     "mout_pll_mfc_wfd_user",
++	     CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_MI_SW_RESET_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_LH_ATB_MFC_SI_SW_RESET_CLK, "gout_mfc_lh_atb_mfc_si_sw_reset_clk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_LH_ATB_MFC_SI_SW_RESET_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_MFC_ACLK, "gout_mfc_mfc_aclk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_MFC_ACLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_MFC_CLK, "gout_mfc_mfc_clk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_MFC_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_MFC_SW_RESET_CLK, "gout_mfc_mfc_sw_reset_clk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_MFC_SW_RESET_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_PGEN100_LITE_MFC_CLK, "gout_mfc_pgen100_lite_mfc_clk",
++	     "dout_clk_mfc_busp",
++	     CLK_CON_GAT_GOUT_MFC_PGEN100_LITE_MFC_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_PPMU_MFCD0_ACLK, "gout_mfc_ppmu_mfcd0_aclk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_PPMU_MFCD0_ACLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_PPMU_MFCD0_PCLK, "gout_mfc_ppmu_mfcd0_pclk",
++	     "dout_clk_mfc_busp",
++	     CLK_CON_GAT_GOUT_MFC_PPMU_MFCD0_PCLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_PPMU_MFCD1_ACLK, "gout_mfc_ppmu_mfcd1_aclk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_PPMU_MFCD1_ACLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_PPMU_MFCD1_PCLK, "gout_mfc_ppmu_mfcd1_pclk",
++	     "dout_clk_mfc_busp",
++	     CLK_CON_GAT_GOUT_MFC_PPMU_MFCD1_PCLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_SYSMMU_MFCD0_CLK, "gout_mfc_sysmmu_mfcd0_clk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_SYSMMU_MFCD0_CLK, 21, CLK_IGNORE_UNUSED, 0),
++	GATE(CLK_GOUT_MFC_SYSMMU_MFCD1_CLK, "gout_mfc_sysmmu_mfcd1_clk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_SYSMMU_MFCD1_CLK, 21, CLK_IGNORE_UNUSED, 0),
++	GATE(CLK_GOUT_MFC_SYSREG_MFC_PCLK, "gout_mfc_sysreg_mfc_pclk",
++	     "dout_clk_mfc_busp",
++	     CLK_CON_GAT_GOUT_MFC_SYSREG_MFC_PCLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_WFD_ACLK, "gout_mfc_wfd_aclk",
++	     "mout_pll_mfc_wfd_user",
++	     CLK_CON_GAT_GOUT_MFC_WFD_ACLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_WFD_CLK, "gout_mfc_wfd_clk",
++	     "mout_pll_mfc_wfd_user",
++	     CLK_CON_GAT_GOUT_MFC_WFD_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_WFD_SW_RESET_CLK, "gout_mfc_wfd_sw_reset_clk",
++	     "mout_pll_mfc_wfd_user",
++	     CLK_CON_GAT_GOUT_MFC_WFD_SW_RESET_CLK, 21, 0, 0),
++	GATE(CLK_GOUT_MFC_XIU_D_MFC_ACLK, "gout_mfc_xiu_d_mfc_aclk",
++	     "mout_pll_mfc_mfc_user",
++	     CLK_CON_GAT_GOUT_MFC_XIU_D_MFC_ACLK, 21, 0, 0),
++};
++
++static const struct samsung_cmu_info mfc_cmu_info __initconst = {
++	.mux_clks		= mfc_mux_clks,
++	.nr_mux_clks		= ARRAY_SIZE(mfc_mux_clks),
++	.div_clks		= mfc_div_clks,
++	.nr_div_clks		= ARRAY_SIZE(mfc_div_clks),
++	.gate_clks		= mfc_gate_clks,
++	.nr_gate_clks		= ARRAY_SIZE(mfc_gate_clks),
++	.clk_regs		= mfc_clk_regs,
++	.nr_clk_regs		= ARRAY_SIZE(mfc_clk_regs),
++	.nr_clk_ids		= CLKS_NR_MFC,
++	.sysreg_clk_regs	= drcg_memclk_sysreg,
++	.nr_sysreg_clk_regs	= ARRAY_SIZE(drcg_memclk_sysreg),
++	.auto_clock_gate	= true,
++	.gate_dbg_offset	= EXYNOS9610_GATE_DBG_OFFSET,
++	.drcg_offset		= EXYNOS9610_DRCG_EN_OFFSET,
++	.memclk_offset		= EXYNOS9610_MEMCLK_OFFSET,
++	.option_offset		= CMU_CMU_MFC_CONTROLLER_OPTION,
++};
++
+ /* CMU_USB */
+ #define PLL_CON0_MUX_CLKCMU_USB_BUS_USER		0x0100
+ #define PLL_CON2_MUX_CLKCMU_USB_BUS_USER		0x0108
+@@ -3711,6 +3931,10 @@ static const struct of_device_id exynos9610_cmu_of_match[] = {
+ 		.compatible = "samsung,exynos9610-cmu-g3d",
+ 		.data = &g3d_cmu_info,
+ 	},
++	{
++		.compatible = "samsung,exynos9610-cmu-mfc",
++		.data = &mfc_cmu_info,
++	},
+ 	{
+ 		.compatible = "samsung,exynos9610-cmu-usb",
+ 		.data = &usb_cmu_info,
+diff --git a/include/dt-bindings/clock/samsung,exynos9610-cmu.h b/include/dt-bindings/clock/samsung,exynos9610-cmu.h
+index ea21dac54..ff2ede71e 100644
+--- a/include/dt-bindings/clock/samsung,exynos9610-cmu.h
++++ b/include/dt-bindings/clock/samsung,exynos9610-cmu.h
+@@ -630,6 +630,48 @@
+ #define CLK_GOUT_G3D_BUSP_CLK			20
+ #define CLK_GOUT_G3D_SYSREG_PCLK		21
+ 
++/* CMU_MFC muxes */
++#define CLK_MOUT_PLL_MFC_MFC_USER	1
++#define CLK_MOUT_PLL_MFC_WFD_USER	2
++
++/* CMU_MFC dividers */
++#define CLK_DOUT_CLK_MFC_BUSP		3
++
++/* CMU_MFC gates */
++#define CLK_GOUT_CLK_MFC_CMU_PCLK			4
++#define CLK_GOUT_CLK_MFC_OSCCLK_CLK			5
++#define CLK_GOUT_MFC_AS_AXI_WFD_ACLKM			6
++#define CLK_GOUT_MFC_AS_AXI_WFD_ACLKS			7
++#define CLK_GOUT_MFC_BTM_MFCD0_ACLK			8
++#define CLK_GOUT_MFC_BTM_MFCD0_PCLK			9
++#define CLK_GOUT_MFC_BTM_MFCD1_ACLK			10
++#define CLK_GOUT_MFC_BTM_MFCD1_PCLK			11
++#define CLK_GOUT_MFC_BUSP_CLK				12
++#define CLK_GOUT_MFC_CLK_MFC_MFC			13
++#define CLK_GOUT_MFC_CLK_MFC_WFD			14
++#define CLK_GOUT_MFC_LHM_AXI_P_MFC_CLK			15
++#define CLK_GOUT_MFC_LHS_ACEL_D0_MFC_CLK		16
++#define CLK_GOUT_MFC_LHS_ACEL_D1_MFC_CLK		17
++#define CLK_GOUT_MFC_LH_ATB_MFC_CLK_MI			18
++#define CLK_GOUT_MFC_LH_ATB_MFC_CLK_SI			19
++#define CLK_GOUT_MFC_LH_ATB_MFC_MI_SW_RESET_CLK		20
++#define CLK_GOUT_MFC_LH_ATB_MFC_SI_SW_RESET_CLK		21
++#define CLK_GOUT_MFC_MFC_ACLK				22
++#define CLK_GOUT_MFC_MFC_CLK				23
++#define CLK_GOUT_MFC_MFC_SW_RESET_CLK			24
++#define CLK_GOUT_MFC_PGEN100_LITE_MFC_CLK		25
++#define CLK_GOUT_MFC_PPMU_MFCD0_ACLK			26
++#define CLK_GOUT_MFC_PPMU_MFCD0_PCLK			27
++#define CLK_GOUT_MFC_PPMU_MFCD1_ACLK			28
++#define CLK_GOUT_MFC_PPMU_MFCD1_PCLK			29
++#define CLK_GOUT_MFC_SYSMMU_MFCD0_CLK			30
++#define CLK_GOUT_MFC_SYSMMU_MFCD1_CLK			31
++#define CLK_GOUT_MFC_SYSREG_MFC_PCLK			32
++#define CLK_GOUT_MFC_WFD_ACLK				33
++#define CLK_GOUT_MFC_WFD_CLK				34
++#define CLK_GOUT_MFC_WFD_SW_RESET_CLK			35
++#define CLK_GOUT_MFC_XIU_D_MFC_ACLK			36
++
+ /* CMU_PERI muxes */
+ #define CLK_MOUT_PLL_PERI_BUS_USER		1
+ #define CLK_MOUT_PLL_PERI_IP_USER		2
+-- 
+2.98.0
+
