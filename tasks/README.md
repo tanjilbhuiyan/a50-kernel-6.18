@@ -107,7 +107,7 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M15.5 | Flashlight (`sm5713-fled`) and hall transitions | yes | M15.1, M12.4 | done (torch cell works; hall disposition - no magnet) |
 | M15.6 | NFC (`sec-nfc`) | yes | M15.1 | disposition (no NFC hardware path/consumer) |
 | M16.1 | Sensor hub and GNSS contract | yes (read-only) | M15 | done (contract + stock audit recorded; outdoor GNSS fix baseline pending) |
-| M16.2 | Sensor hub (CHUB/nanohub) | yes | M16.1 | in progress (m16q 2026-12-17: accel/gyro, mag, light, prox, grip detected = stock, 0 faults; owner checks, exact HAL-list check, screen-off power open; log/2026-12-15-m16.2-sensor-hub-port.md) |
+| M16.2 | Sensor hub (CHUB/nanohub) | yes | M16.1 | in progress (rotation and automatic brightness passed by the owner 2026-12-26; proximity in calls and screen-off power open; log/2026-12-15-m16.2-sensor-hub-port.md) |
 | M16.3 | GNSS (`gnss_if`) | yes (outdoor) | M16.1 | in progress (satellites received on rvi, position fix and stock comparison pending; log/2026-12-26-m16.3-gnss.md) |
 | M17.1 | Hardware video codec (MFC) | yes | M16 | todo |
 | M17.2 | Camera core (fimc-is2) and the rear main sensor | yes | M17.1 | todo |
