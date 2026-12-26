@@ -1,17 +1,19 @@
 # STATUS
 
-Updated: 2026-12-26 (rve reproduced the USB failure; stock flashed, NOT verified)
+Updated: 2026-12-26 (6.18 USB failure found and fixed in rvf; stock flashed 15:03, not yet verified)
 
-## RESUME HERE (2026-12-26 02:45 — verify stock, then read the rve log)
+## RESUME HERE (2026-12-26 15:15 — USB fixed; LDO40/audio fix rvg next)
 
-- **Phone:** stock DTB/DTBO/BOOT flashed 01:42:06, heimdall exit 0. **Not verified** (live hashes, fsck, calibration):
-  no USB device and no login at 02:42. No 6.18 flash before that verification.
-- **rve** (rvd + USB controller check, BOOT `d24126fbced48746…`, DT `e08a83c422624d7d…`) flashed 01:26:20 from
-  Download mode entered by the owner: no USB in 260 s, back in Download mode 01:41:49 (900 s timer).
-- **First action after login:** read `/userdata/a50-usb/*/` (kernel log saved before and after a dwc3 re-bind). Existence
-  not confirmed yet. Do not reset userdata.
-- **Finding:** in the failed m16q boot no USB device controller was registered; usb-moded never started, so the
-  `USB_MODED_ARGS=-f` override in rvd cannot fix this failure. Cause open. [Log](log/2026-12-26-usb-udc-missing.md).
+- **Cause of the missing USB:** on some boots PMIC rail LDO37 is at 3.3 V, the DT asks for 2.8 V, `s2mpu09-acpm` may not
+  write it, and the probe failed for all rails. dwc3 then waited for LDO14: no controller. Same error on 2026-12-07.
+- **rvf** (BOOT `f114502b3327996a…`, kernel `69ccabcdc`): LDO37, LDO38 and LDO40 out of range and skipped, USB SSH at
+  uptime 39 s, microSD detected. One boot of about 40 s.
+- **Open on those boots:** LDO40 (rt5665 MICVDD) at 2.8 V, so rt5665 defers and there is no sound card. Fix `a61568c2d` lets
+  the core set LDO40 to 3.3 V: image **rvg**, not flashed.
+- **Phone:** stock verified 14:58 after rve. Stock flashed again 15:03:50 after rvf (exit 0), **not verified yet**.
+- **Kernel branch** `a50-review-fixes` @ `a61568c2d` is local only (its remote is AOSP). Patches on `705a85c9d`:
+  `reference/review-fixes/`. [Log](log/2026-12-26-usb-udc-missing.md).
+- **Stock Wi-Fi:** the WLBT firmware panicked (0x2582) in the 01:42 boot; trigger unknown.
 
 ## Previous RESUME HERE (2026-12-26 — rvd)
 

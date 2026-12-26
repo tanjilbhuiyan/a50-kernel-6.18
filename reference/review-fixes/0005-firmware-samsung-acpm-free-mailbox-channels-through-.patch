@@ -1,0 +1,57 @@
+From 428e3c040e916f397848308a8b7d044ccfd34973 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Fri, 25 Dec 2026 15:19:50 +0600
+Subject: [PATCH 05/10] firmware: samsung: acpm: free mailbox channels through
+ devres, as upstream
+
+Review M4-R2: a command-buffer allocation failure after earlier channels were
+requested skipped the channel cleanup, and a failing
+devm_of_platform_populate() at the end of probe left all channels
+acquired. Take linux 6.18.60's fix: register acpm_free_mbox_chans() as a
+devm action before the loop, so every later probe failure frees them.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I7ee2b1267f8b740864d78658f731fcdd4f601a68
+---
+ drivers/firmware/samsung/exynos-acpm.c | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index 7b2ec64eb..ff0df8add 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -539,8 +539,9 @@ static int acpm_achan_alloc_cmds(struct acpm_chan *achan)
+  * acpm_free_mbox_chans() - free mailbox channels.
+  * @acpm:	pointer to driver data.
+  */
+-static void acpm_free_mbox_chans(struct acpm_info *acpm)
++static void acpm_free_mbox_chans(void *data)
+ {
++	struct acpm_info *acpm = data;
+ 	int i;
+ 
+ 	for (i = 0; i < acpm->num_chans; i++)
+@@ -568,6 +569,11 @@ static int acpm_channels_init(struct acpm_info *acpm)
+ 	if (!acpm->chans)
+ 		return -ENOMEM;
+ 
++	/* Review M4-R2, as linux 6.18.60: free acquired channels on every later probe failure. */
++	ret = devm_add_action_or_reset(dev, acpm_free_mbox_chans, acpm);
++	if (ret)
++		return dev_err_probe(dev, ret, "Failed to add mbox free action.\n");
++
+ 	chans_shmem = acpm->sram_base + readl(&shmem->chans);
+ 
+ 	for (i = 0; i < acpm->num_chans; i++) {
+@@ -589,10 +595,8 @@ static int acpm_channels_init(struct acpm_info *acpm)
+ 		cl->dev = dev;
+ 
+ 		achan->chan = mbox_request_channel(cl, 0);
+-		if (IS_ERR(achan->chan)) {
+-			acpm_free_mbox_chans(acpm);
++		if (IS_ERR(achan->chan))
+ 			return PTR_ERR(achan->chan);
+-		}
+ 	}
+ 
+ 	return 0;

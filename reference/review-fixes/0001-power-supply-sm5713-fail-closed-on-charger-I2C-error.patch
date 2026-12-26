@@ -1,0 +1,193 @@
+From 715801da96dd237aa2078b8872ded6015c6c77e8 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Fri, 25 Dec 2026 15:14:46 +0600
+Subject: [PATCH 01/10] power: supply: sm5713: fail closed on charger I2C
+ errors, cancel the work on teardown
+
+Review M12-R1: the probe wrote the stock float/charge/input limits and the
+worker armed the watchdog without checking any write, then enabled the charge
+FET anyway. A STATUS2 read error (-EIO) also tested as 'WDT expired'. Now
+the limits are tracked (retried by the worker), every status/temperature read
+and watchdog write must succeed before the FET is enabled, and the off helper
+reports an unconfirmed shutdown instead of logging success.
+
+Review M12-R2: the self-rearming delayed work had no cancel path. A devres
+action now clears the LED-cell pointer, cancels the work synchronously and
+switches charging off before the supplies are unregistered.
+
+Host test: tools/review/sm5713_unittest.py (simulated chip, injected
+read/write failures, 7 cases).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I1c3fa7877844127b8efa3502f5c2029a8d591ce9
+---
+ drivers/power/supply/sm5713_battery.c | 110 +++++++++++++++++++++-----
+ 1 file changed, 90 insertions(+), 20 deletions(-)
+
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index 7a0ccff87..1390035b2 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -73,6 +73,7 @@ struct sm5713_bat {
+ 	struct power_supply *bat_psy;
+ 	struct power_supply *ac_psy;
+ 	struct power_supply *usb_psy;
++	bool limits_ok;			/* stock float/charge/input limits written and acknowledged */
+ 
+ 	/* M12.4 charger control (stock DT values, read once at probe) */
+ 	u32 float_mv;
+@@ -240,11 +241,42 @@ static u8 sm5713_batreg_offset(u32 mv)
+ 	return 0x15;		/* 4.2 V, outside the stock range */
+ }
+ 
+-static void sm5713_charger_off(struct sm5713_bat *bat, const char *why)
++/* Program the stock limits. Charging is enabled only after this succeeded (fail closed on an I2C error). */
++static int sm5713_program_limits(struct sm5713_bat *bat)
+ {
+-	sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET, 0);
+-	sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE, 0);
++	int ret;
++
++	ret = sm5713_chg_update(bat, SM5713_CHG_CHGCNTL4, 0x3f, sm5713_batreg_offset(bat->float_mv));
++	if (!ret)
++		ret = sm5713_chg_update(bat, SM5713_CHG_CHGCNTL2, SM5713_CHG_CTRL_MASK,
++					bat->charge_ma < 100 ? 0 : (((bat->charge_ma - 100) / 50) & 0x7f));
++	if (!ret)
++		ret = sm5713_chg_update(bat, SM5713_CHG_VBUSCNTL, SM5713_CHG_CTRL_MASK,
++					bat->input_ma < 100 ? 0 : (((bat->input_ma - 100) / 25) & 0x7f));
++	bat->limits_ok = !ret;
++	if (ret)
++		dev_err_ratelimited(bat->dev, "charge limits not programmed (%d); charging stays off\n", ret);
++
++	return ret;
++}
++
++/*
++ * Switch the charge FET and the watchdog off. Both writes are attempted even if the first fails. When the FET write
++ * fails the charger state is unknown: say so instead of reporting success. The hardware watchdog (90 s) is the
++ * backstop when the FET write fails but the earlier kick stopped.
++ */
++static int sm5713_charger_off(struct sm5713_bat *bat, const char *why)
++{
++	int fet = sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET, 0);
++	int wdt = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE, 0);
++
++	if (fet || wdt) {
++		dev_err_ratelimited(bat->dev, "charging off (%s) not confirmed: fet %d wdt %d\n", why, fet, wdt);
++		return fet ? fet : wdt;
++	}
+ 	dev_info_ratelimited(bat->dev, "charging disabled: %s\n", why);
++
++	return 0;
+ }
+ 
+ /*
+@@ -256,25 +288,50 @@ static void sm5713_charger_work(struct work_struct *work)
+ {
+ 	struct sm5713_bat *bat = container_of(work, struct sm5713_bat, charger_work.work);
+ 	int ac = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
+-	int temp = 0;
++	int st2, ret, temp = 0;
+ 
+-	if (ac < 0 || !(ac & SM5713_CHG_STATUS1_VBUS_POK)) {
++	if (ac < 0) {
++		sm5713_charger_off(bat, "charger status unreadable");
++		goto rearm;
++	}
++	if (!(ac & SM5713_CHG_STATUS1_VBUS_POK)) {
+ 		sm5713_charger_off(bat, "no VBUS");
+ 		goto rearm;
+ 	}
+-	sm5713_get_temp(bat, &temp);
++	if (sm5713_get_temp(bat, &temp)) {
++		sm5713_charger_off(bat, "battery temperature unreadable");
++		goto rearm;
++	}
+ 	if (temp < SM5713_CHG_TEMP_MIN || temp > SM5713_CHG_TEMP_MAX) {
+ 		sm5713_charger_off(bat, "battery temperature out of the 5-45 C window");
+ 		goto rearm;
+ 	}
++	if (!bat->limits_ok && sm5713_program_limits(bat)) {
++		sm5713_charger_off(bat, "charge limits not programmed");
++		goto rearm;
++	}
+ 
+ 	/* Clear a latched WDT-expired status, re-arm the 90 s timer and kick it, then enable the charge FET. */
+-	if (sm5713_chg_byte(bat, SM5713_CHG_STATUS2) & SM5713_CHG_STATUS2_WDT_EXPIRED)
+-		sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_CLEAR, SM5713_CHG_WDT_CLEAR);
+-	sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT90S, SM5713_CHG_WDT90S);
+-	sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK,
+-			  SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK);
+-	sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET, SM5713_CHG_CNTL1_CHG_FET);
++	st2 = sm5713_chg_byte(bat, SM5713_CHG_STATUS2);
++	if (st2 < 0) {
++		sm5713_charger_off(bat, "charger status 2 unreadable");
++		goto rearm;
++	}
++	ret = 0;
++	if (st2 & SM5713_CHG_STATUS2_WDT_EXPIRED)
++		ret = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_CLEAR, SM5713_CHG_WDT_CLEAR);
++	if (!ret)
++		ret = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT90S, SM5713_CHG_WDT90S);
++	if (!ret)
++		ret = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK,
++					SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK);
++	if (ret) {
++		sm5713_charger_off(bat, "watchdog not armed");
++		goto rearm;
++	}
++	ret = sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET, SM5713_CHG_CNTL1_CHG_FET);
++	if (ret)
++		dev_err_ratelimited(bat->dev, "charge FET enable failed (%d)\n", ret);
+ 
+ rearm:
+ 	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(SM5713_CHG_KICK_MS));
+@@ -434,11 +491,24 @@ static const struct power_supply_desc sm5713_ac_desc = {
+ 	.get_property		= sm5713_ac_get_property,
+ };
+ 
++/*
++ * devres teardown (unbind or a later probe failure): runs before the power supplies are unregistered. Stop the
++ * self-rearming work first, then leave the charger off so nothing keeps the FET on without a watchdog kick.
++ */
++static void sm5713_charger_teardown(void *data)
++{
++	struct sm5713_bat *bat = data;
++
++	sm5713_chg_shared = NULL;
++	cancel_delayed_work_sync(&bat->charger_work);
++	sm5713_charger_off(bat, "driver detached");
++}
++
+ static int sm5713_bat_probe(struct i2c_client *client)
+ {
+ 	struct power_supply_config cfg = { };
+ 	struct sm5713_bat *bat;
+-	int id;
++	int id, ret;
+ 
+ 	bat = devm_kzalloc(&client->dev, sizeof(*bat), GFP_KERNEL);
+ 	if (!bat)
+@@ -487,15 +557,15 @@ static int sm5713_bat_probe(struct i2c_client *client)
+ 	of_property_read_u32(client->dev.of_node, "chg-input-current-ma", &bat->input_ma);
+ 
+ 	/* Program only the stock limits (same encodings as the stock charger driver), then let the work keep the charger
+-	 * alive. Charge is not enabled here: the work does that once VBUS and the temperature window are known good. */
+-	sm5713_chg_update(bat, SM5713_CHG_CHGCNTL4, 0x3f, sm5713_batreg_offset(bat->float_mv));
+-	sm5713_chg_update(bat, SM5713_CHG_CHGCNTL2, SM5713_CHG_CTRL_MASK,
+-			  bat->charge_ma < 100 ? 0 : (((bat->charge_ma - 100) / 50) & 0x7f));
+-	sm5713_chg_update(bat, SM5713_CHG_VBUSCNTL, SM5713_CHG_CTRL_MASK,
+-			  bat->input_ma < 100 ? 0 : (((bat->input_ma - 100) / 25) & 0x7f));
++	 * alive. Charge is not enabled here: the work does that once VBUS, the temperature window and the limits are known
++	 * good (a failed write here is retried by the work, which keeps charging off until it succeeds). */
++	sm5713_program_limits(bat);
+ 	INIT_DELAYED_WORK(&bat->charger_work, sm5713_charger_work);
+-	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(1000));
++	ret = devm_add_action_or_reset(bat->dev, sm5713_charger_teardown, bat);
++	if (ret)
++		return ret;
+ 	sm5713_chg_shared = bat;
++	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(1000));
+ 	/* The flash-LED cell is a non-i2c child node, so it needs an explicit populate. */
+ 	devm_of_platform_populate(bat->dev);
+ 

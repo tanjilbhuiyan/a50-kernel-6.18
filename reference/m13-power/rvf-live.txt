@@ -1,0 +1,35 @@
+M16RVF_START uptime=39
+[    0.935475] s2mpu09-acpm firmware:power-management:pmic: LDO37 not registered: -22
+[    0.935720] s2mpu09-acpm firmware:power-management:pmic: LDO38 not registered: -22
+[    0.936128] s2mpu09-acpm firmware:power-management:pmic: LDO40 not registered: -22
+[    0.938524] s2mpu09-acpm firmware:power-management:pmic: microSD rail LDO reg 0x3a set vsel 0x3c: readback 0xfc
+[    0.938733] s2mpu09-acpm firmware:power-management:pmic: microSD rail LDO reg 0x5c set vsel 0x3c: readback 0xfc
+[   30.066140] systemd[1]: Starting a50-usb-udc-check.service - A50 6.18: check that a USB device controller registered...
+[   30.104602] A50USB: udc=13200000.usb present, nothing to do
+[   30.105818] systemd[1]: Finished a50-usb-udc-check.service - A50 6.18: check that a USB device controller registered.
+UDC 13200000.usb configured
+SAVED /userdata/a50-usb/24a19416-88b2-436e-bf91-c73f7cad4346/
+Linux ubuntu-phablet 6.18.33-a50-diag+ #1 SMP Wed Nov  4 00:00:00 UTC 2026 aarch64 GNU/Linux
+33.22 202.46
+== deferred
+soc@0:usb@13200000	platform: wait for supplier /firmware/power-management/pmic/regulators/LDO14
+5-001b	i2c: wait for supplier /firmware/power-management/pmic/regulators/LDO40
+13550000.mmc	platform: wait for supplier /firmware/power-management/pmic/regulators/LDO2
+sound	exynos9610-a50-audio: /sound/uaif0: bad codec
+== dwc3
+total 0
+--w------- 1 root root 4096 Dec 26 01:25 bind
+--w------- 1 root root 4096 Dec 26 01:25 uevent
+--w------- 1 root root 4096 Dec 26 01:25 unbind
+== exynos-dwc3
+total 0
+--w------- 1 root root 4096 Dec 26 01:25 bind
+--w------- 1 root root 4096 Dec 26 01:25 uevent
+--w------- 1 root root 4096 Dec 26 01:25 unbind
+== phy_exynos_usbdrd
+ls: cannot access '/sys/bus/platform/drivers/phy_exynos_usbdrd': No such file or directory
+== usb devices
+131d0000.phy
+soc@0:usb@13200000
+retry: /run/a50-usb/check.sh: line 33: echo: write error: No such device; udc=none
+M16RVF_DONE uptime=39

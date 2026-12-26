@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Build rve: image rvd plus the USB controller check (tools/review/usb_udc_check.sh) before usb-moded.service.
 
-  python3 -I tools/review/build_rve.py rve
+  python3 -I tools/review/build_rve.py rve|rvf|rvg
 
 Same kernel branch, config and runtime as rvd; only the init script in the initramfs changes. Never flashes.
+rvf: the same runtime with the s2mpu09-acpm fix on the kernel branch (one rail out of range no longer fails the probe).
+rvg: rvf with LDO40 (rt5665 MICVDD) writable, so the core can set its 3.3 V.
 """
 import json
 import os
@@ -12,9 +14,10 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if sys.argv[1:] != ["rve"]:
-    raise SystemExit("usage: build_rve.py rve")
-base, stage = ROOT / "src/m12/rvd-runtime", ROOT / "src/m12/rve-runtime"
+if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"]):
+    raise SystemExit("usage: build_rve.py rve|rvf|rvg")
+TAG = sys.argv[1]
+base, stage = ROOT / "src/m12/rvd-runtime", ROOT / f"src/m12/{TAG}-runtime"
 
 check = (ROOT / "tools/review/usb_udc_check.sh").read_text()
 assert "A50USB_EOF" not in check
@@ -62,7 +65,7 @@ build_m16.configure(build_a1, "q")
 build_a1.AUDIO["CONFIG_INITRAMFS_SOURCE"] = f'"{runtime}"'
 build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_CONFIG"] = "y"
 build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_PWE"] = "y"
-build_a1.OUT = ROOT / "src/m10/rve-out"
+build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
 build_a1.main()
-results = json.loads((ROOT / "reference/m10-audio/rve-build-results.json").read_text())
-(ROOT / "reference/m12-power/rve-build-results.json").write_text(json.dumps(results, indent=2) + "\n")
+results = json.loads((ROOT / f"reference/m10-audio/{TAG}-build-results.json").read_text())
+(ROOT / f"reference/m12-power/{TAG}-build-results.json").write_text(json.dumps(results, indent=2) + "\n")

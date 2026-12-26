@@ -25,7 +25,7 @@ Read-only journal analysis on stock, then one test boot (rve). Kernel `a50-revie
 
 - Wrong controller name from `sys.usb.controller`: rejected. Android init contains both the property name and
   `/sys/class/udc`, no vendor rc sets the property.
-- Hypothesis, unproven: `dwc3_core_init()` runs `phy_init` and the core soft reset before `phy_power_on` releases the PMU
+- Hypothesis, **rejected by the rve log below**: `dwc3_core_init()` runs `phy_init` and the core soft reset before `phy_power_on` releases the PMU
   isolation (0x704). That depends on the state the bootloader leaves.
 - Entry into Download mode: the owner put the phone there before all failed boots; the runner's reboot preceded both good
   ones. Few boots, may be coincidence.
@@ -38,5 +38,33 @@ cpio entry `init` and the initramfs path in the config differ; DT identical. BOO
 
 - 01:26:20 flashed (exit 0), Download mode entered by the owner. No USB device and no SSH in 260 s.
 - 01:41:49 Download mode by the 900 s timer. 01:42:06 stock flashed (exit 0).
-- Stock post-flight **failed**: no login over USB. 02:42 still no USB device. Live hashes, fsck, calibration and the saved
+- Laptop kernel log: no USB event at all between 01:26:20 and 01:41:47, so rve never enumerated.
+- Stock post-flight **failed**: no login over USB. Stock did enumerate at 01:42:33 as `04b9:0afe`, bcdDevice 4.14, one
+  mass-storage interface and no RNDIS (an earlier version said "no USB device": the check only searched `04e8|1209`). Live hashes, fsck, calibration and the saved
   log are all unread. Raw: `src/m12/rve-raw`, `src/m13/chain-stock-20261226-014149` (local).
+
+## Result of rve: the PMIC driver failed (read 14:58, after the PC-mode command on stock)
+
+Stock verified first: live DTB, DTBO and BOOT match, userdata clean (8,016 files), calibration matches.
+
+- `vdd_ldo37: Bringing 3300000uV into 2800000-2800000uV`, `failed to apply … -22`, `s2mpu09-acpm … probe … failed with
+  error -22` at 0.927 s.
+- devices_deferred: `usb@13200000` waits for LDO14, `mmc@13550000` for LDO2, `5-001b` (rt5665) for LDO40.
+- The dwc3 re-bind returned ENODEV: the glue driver never probed, so there was no dwc3 device to bind.
+- The driver writes only LDO2 and LDO35 (m15j lesson), so the regulator core got -EINVAL for LDO37.
+- `src/m13/chain-stock-20261207-143141/dump.txt` has the same LDO37 error on 2026-12-07.
+- On stock LDO37 is 2.8 V, disabled, no users. Why the start value varies is **not proven**. Guess: a power-off resets the
+  PMIC, a warm restart from stock keeps its values.
+
+## rvf (kernel `69ccabcdc`: warn and skip the rail)
+
+DT and cpio identical to rve. BOOT `f114502b3327996a…`. Download mode entered by the owner.
+
+- 15:02:02 flashed. LDO37 3.3 V (DT 2.8), LDO38 3.0 V (DT 3.3), LDO40 2.8 V (DT 3.3): all skipped.
+- `udc=13200000.usb present`, state configured, USB SSH by 15:02:56 (uptime 39 s). microSD SDR104 detected. 0 kernel faults.
+- rt5665 deferred on LDO40 (MICVDD): no sound card on such boots.
+- 15:03:50 stock flashed (exit 0). Verification pending: stock USB is mass storage only until the PC-mode command.
+
+## rvg (kernel `a61568c2d`, not flashed)
+
+LDO40 added to the writable rails. Register 0x61, 1.8 V + 25 mV steps, as in the 4.14 driver; 3.3 V as in the stock DT.

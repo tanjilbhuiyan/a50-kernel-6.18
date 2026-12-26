@@ -1,0 +1,66 @@
+From 837cfdf14ade980d9a24129ec93c01e5e2d6f5fe Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Fri, 25 Dec 2026 15:19:12 +0600
+Subject: [PATCH 04/10] iommu/exynos: fail probe_device when the SYSMMU device
+ link cannot be made
+
+Review M6-R2 (same code in linux 6.18.60, upstream candidate):
+exynos_iommu_probe_device() ignored a NULL from device_link_add(). The
+SYSMMU is then never runtime-resumed with its master, and
+release_device() passes the NULL link to device_link_del(), which
+dereferences it. Unwind the links already added and fail with -ENODEV;
+release skips (and clears) missing links.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ia7a5698287d062410b0fe2e7b835a8c8bd909607
+---
+ drivers/iommu/exynos-iommu.c | 22 ++++++++++++++++++++--
+ 1 file changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
+index 54cdf1df3..32308f017 100644
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -1477,6 +1477,14 @@ static struct iommu_device *exynos_iommu_probe_device(struct device *dev)
+ 		data->link = device_link_add(dev, data->sysmmu,
+ 					     DL_FLAG_STATELESS |
+ 					     DL_FLAG_PM_RUNTIME);
++		if (!data->link) {
++			/*
++			 * Without the link the SYSMMU is never runtime-resumed with its master,
++			 * so translation would run on an unpowered SYSMMU. Undo and fail.
++			 */
++			dev_err(dev, "unable to link %s\n", dev_name(data->sysmmu));
++			goto err_unlink;
++		}
+ 	}
+ 
+ 	/* There is always at least one entry, see exynos_iommu_of_xlate() */
+@@ -1484,6 +1492,13 @@ static struct iommu_device *exynos_iommu_probe_device(struct device *dev)
+ 				struct sysmmu_drvdata, owner_node);
+ 
+ 	return &data->iommu;
++
++err_unlink:
++	list_for_each_entry_continue_reverse(data, &owner->controllers, owner_node) {
++		device_link_del(data->link);
++		data->link = NULL;
++	}
++	return ERR_PTR(-ENODEV);
+ }
+ 
+ static void exynos_iommu_release_device(struct device *dev)
+@@ -1493,8 +1508,11 @@ static void exynos_iommu_release_device(struct device *dev)
+ 
+ 	WARN_ON(exynos_iommu_identity_attach(&exynos_identity_domain, dev));
+ 
+-	list_for_each_entry(data, &owner->controllers, owner_node)
+-		device_link_del(data->link);
++	list_for_each_entry(data, &owner->controllers, owner_node) {
++		if (data->link)
++			device_link_del(data->link);
++		data->link = NULL;
++	}
+ }
+ 
+ static int exynos_iommu_of_xlate(struct device *dev,
