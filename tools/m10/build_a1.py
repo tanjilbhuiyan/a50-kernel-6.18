@@ -79,7 +79,9 @@ def main():
     assert not unexpected, sorted(unexpected)
     for k, v in AUDIO.items():
         assert new.get(k, 'n') == v, (k, new.get(k))
-    run('python3', '-I', ROOT / 'tools/m51/check_halium_config.py', OUT / '.config')  # review M5-R2
+    run('python3', '-I', ROOT / 'tools/m51/check_halium_config.py', OUT / '.config',  # review M5-R2
+        ROOT / 'reference/halium-check-kernel-config.sh', ROOT / 'tools/m51/halium.flags',
+        ROOT / 'tools/m51' / os.environ.get('A50_HALIUM_CONTRACT', 'halium-6.18-contract.tsv'))
     run('python3', '-I', ROOT / 'tools/m52/guard_unittest.py', KERNEL, '0x1c8700', '0xee42ff')
     run('python3', '-I', ROOT / 'tools/m53/sense_unittest.py', KERNEL)
     run(*make, 'Image', 'exynos/exynos9610-a50-gpu.dtb', env=env)

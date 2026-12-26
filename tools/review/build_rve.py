@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build rve: image rvd plus the USB controller check (tools/review/usb_udc_check.sh) before usb-moded.service.
 
-  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm
+  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt
 
 Same kernel branch, config and runtime as rvd; only the init script in the initramfs changes. Never flashes.
 rvf: the same runtime with the s2mpu09-acpm fix on the kernel branch (one rail out of range no longer fails the probe).
@@ -38,6 +38,7 @@ rwj: rwi with what Waydroid needs: bridge, veth, legacy iptables tables, FUSE, o
 rwk: rwj with compressed swap (zram, LZ4 as stock) and memory compaction (config only, M18.2).
 rwl: rwk with everyday options stock has: Bluetooth keyboards and game pads, VPN, NTFS, USB gadget functions (config only, M18.2).
 rwm: rwl plus file transfer over USB (f_mtp, M12.13).
+rwn to rwt: rwg to rwm again, in this order, with the camera SysMMU gates left alone (rwg crashed on them).
 """
 import json
 import os
@@ -46,8 +47,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"], ["rwf"], ["rwg"], ["rwh"], ["rwi"], ["rwj"], ["rwk"], ["rwl"], ["rwm"]):
-    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm")
+if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"], ["rwf"], ["rwg"], ["rwh"], ["rwi"], ["rwj"], ["rwk"], ["rwl"], ["rwm"], ["rwn"], ["rwo"], ["rwp"], ["rwq"], ["rwr"], ["rws"], ["rwt"]):
+    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt")
 TAG = sys.argv[1]
 base, stage = ROOT / "src/m12/rvd-runtime", ROOT / f"src/m12/{TAG}-runtime"
 
@@ -86,15 +87,21 @@ assert listing.count(str(base / "halium-init-runtime")) == 1
 runtime = stage / "initramfs.list"
 runtime.write_text(listing.replace(str(base / "halium-init-runtime"), str(updated)))
 
-GNSS = TAG in ("rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm")
+REBUILD = dict(zip(("rwn", "rwo", "rwp", "rwq", "rwr", "rws", "rwt"), ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm")))
+LIKE = REBUILD.get(TAG, TAG)  # options and kernel tree of this image
+GNSS = LIKE in ("rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm")
 os.environ["A50_KERNEL"] = "src/m16/gnss-kernel" if GNSS else "src/m14/gpu-ondemand-kernel"
 os.environ["A50_BRANCH"] = "a50-m16-gnss" if GNSS else "a50-review-fixes"
-if TAG in ("rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/camera-kernel", "a50-m17-camera"
-if TAG == "rwm":
+if LIKE == "rwm":
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/mtp-kernel", "a50-m17-mtp"
-if TAG == "rwg":
+if LIKE == "rwg":
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/infra-kernel", "a50-m17-infra"
+if TAG == "rwo":  # the camera driver without the flash LED commits
+    os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/camdrv-kernel", "a50-m17-camdrv"
+if LIKE not in ("rwj", "rwk", "rwl", "rwm"):  # no legacy iptables tables
+    os.environ["A50_HALIUM_CONTRACT"] = "halium-6.18-contract-nft.tsv"
 os.environ["A50_RUNTIME_LIST"] = str(runtime.relative_to(ROOT))
 sys.path[:0] = [str(ROOT / "tools/m10"), str(ROOT / "tools/m16")]
 import build_a1  # noqa: E402  (reads the tag from argv)
@@ -106,39 +113,39 @@ build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_CONFIG"] = "y"
 build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_PWE"] = "y"
 if GNSS:
     build_a1.AUDIO["CONFIG_EXYNOS9610_GNSS"] = "y"
-if TAG in ("rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_TYPEC"] = "y"
     build_a1.AUDIO["CONFIG_TYPEC_SM5713"] = "y"
-if TAG in ("rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_POWER_RESET_SYSCON"] = "y"
     build_a1.AUDIO["CONFIG_POWER_RESET_SYSCON_POWEROFF"] = "y"
-if TAG in ("rvh", "rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rvh", "rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_A50_DIAG_DUMP_AFTER"] = "-1"
-if TAG in ("rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     for name in ("VFAT_FS", "EXFAT_FS", "NLS_CODEPAGE_437", "NLS_ISO8859_1", "NLS_UTF8"):
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
     build_a1.AUDIO.update({  # follow from VFAT_FS and EXFAT_FS, Kconfig defaults
         "CONFIG_FAT_FS": "y", "CONFIG_LEGACY_DIRECT_IO": "y", "CONFIG_FAT_DEFAULT_CODEPAGE": "437",
         "CONFIG_FAT_DEFAULT_IOCHARSET": '"iso8859-1"', "CONFIG_EXFAT_DEFAULT_IOCHARSET": '"utf8"'})
-if TAG in ("rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_RTC_DRV_S5M"] = "y"
     build_a1.AUDIO["CONFIG_REGMAP_IRQ"] = "y"  # selected by RTC_DRV_S5M
-if TAG in ("rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     for name in ("MEDIA_SUPPORT", "MEDIA_SUPPORT_FILTER", "MEDIA_PLATFORM_SUPPORT", "V4L_MEM2MEM_DRIVERS", "VIDEO_SAMSUNG_S5P_MFC",
                  # follow from the five above
                  "MEDIA_CONTROLLER", "MEDIA_PLATFORM_DRIVERS", "VIDEO_DEV", "VIDEO_V4L2_I2C", "VIDEOBUF2_CORE", "VIDEOBUF2_V4L2",
                  "VIDEOBUF2_MEMOPS", "VIDEOBUF2_DMA_CONTIG"):
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
     build_a1.AUDIO["CONFIG_MEDIA_SUBDRV_AUTOSELECT"] = "n"
-if TAG in ("rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_A50_CAMLIB_TEST"] = "y"
-if TAG in ("rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_VIDEO_EXYNOS9610_FIMC_IS2"] = "y"
     build_a1.AUDIO["CONFIG_VIDEO_V4L2_SUBDEV_API"] = "y"
-if TAG in ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
+if LIKE in ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_PHY_EXYNOS_MIPI_VIDEO"] = "y"
     build_a1.AUDIO["CONFIG_REGULATOR_S2MPB03"] = "y"
-if TAG in ("rwj", "rwk", "rwl", "rwm"):  # Waydroid; waydroid-net.sh prefers iptables-legacy
+if LIKE in ("rwj", "rwk", "rwl", "rwm"):  # Waydroid; waydroid-net.sh prefers iptables-legacy
     for name in """
         BRIDGE BRIDGE_IGMP_SNOOPING CGROUP_PIDS FS_STACK FUSE_FS FUSE_IO_URING FUSE_PASSTHROUGH
         INET_DIAG_DESTROY INET_UDP_DIAG IP6_NF_FILTER IP6_NF_IPTABLES_LEGACY IP6_NF_MANGLE IP6_NF_NAT
@@ -150,7 +157,7 @@ if TAG in ("rwj", "rwk", "rwl", "rwm"):  # Waydroid; waydroid-net.sh prefers ipt
         NF_CT_NETLINK OVERLAY_FS OVERLAY_FS_REDIRECT_ALWAYS_FOLLOW STP TUN UHID VETH
     """.split():
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
-if TAG in ("rwk", "rwl", "rwm"):  # the vendor fstab sets up /dev/zram0
+if LIKE in ("rwk", "rwl", "rwm"):  # the vendor fstab sets up /dev/zram0
     for name in """
         COMPACTION LZ4_COMPRESS LZO_COMPRESS MIGRATION ZRAM ZRAM_BACKEND_LZ4 ZRAM_BACKEND_LZO
         ZRAM_DEF_COMP_LZ4 ZSMALLOC
@@ -159,7 +166,7 @@ if TAG in ("rwk", "rwl", "rwm"):  # the vendor fstab sets up /dev/zram0
     build_a1.AUDIO["CONFIG_COMPACT_UNEVICTABLE_DEFAULT"] = '1'
     build_a1.AUDIO["CONFIG_ZRAM_DEF_COMP"] = '"lz4"'
     build_a1.AUDIO["CONFIG_ZSMALLOC_CHAIN_SIZE"] = '8'
-if TAG in ("rwl", "rwm"):  # on in the stock config
+if LIKE in ("rwl", "rwm"):  # on in the stock config
     for name in """
         BPF_JIT BPF_JIT_DEFAULT_ON CRYPTO_LIB_ARC4 CRYPTO_LIB_CHACHA CRYPTO_LIB_CHACHA20POLY1305
         CRYPTO_LIB_CHACHA_ARCH CRYPTO_LIB_CURVE25519 CRYPTO_LIB_CURVE25519_GENERIC CRYPTO_LIB_POLY1305
@@ -174,7 +181,7 @@ if TAG in ("rwl", "rwm"):  # on in the stock config
     """.split():
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
     build_a1.AUDIO["CONFIG_PPPOE_HASH_BITS"] = '4'
-if TAG == "rwm":
+if LIKE == "rwm":
     build_a1.AUDIO["CONFIG_USB_CONFIGFS_F_MTP"] = "y"
     build_a1.AUDIO["CONFIG_USB_F_MTP"] = "y"
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
