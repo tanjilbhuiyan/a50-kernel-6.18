@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build rve: image rvd plus the USB controller check (tools/review/usb_udc_check.sh) before usb-moded.service.
 
-  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh
+  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi
 
 Same kernel branch, config and runtime as rvd; only the init script in the initramfs changes. Never flashes.
 rvf: the same runtime with the s2mpu09-acpm fix on the kernel branch (one rail out of range no longer fails the probe).
 rvg: rvf with LDO40 (rt5665 MICVDD) writable, so the core can set its 3.3 V.
 rvh: rvg without the 900 s timed dump (still dumps on panic), to keep working on 6.18 between tests.
+rvi: rvh plus the GNSS driver (M16.3, branch a50-m16-gnss).
 """
 import json
 import os
@@ -15,8 +16,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"]):
-    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh")
+if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"]):
+    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi")
 TAG = sys.argv[1]
 base, stage = ROOT / "src/m12/rvd-runtime", ROOT / f"src/m12/{TAG}-runtime"
 
@@ -55,8 +56,9 @@ assert listing.count(str(base / "halium-init-runtime")) == 1
 runtime = stage / "initramfs.list"
 runtime.write_text(listing.replace(str(base / "halium-init-runtime"), str(updated)))
 
-os.environ["A50_KERNEL"] = "src/m14/gpu-ondemand-kernel"
-os.environ["A50_BRANCH"] = "a50-review-fixes"
+GNSS = TAG == "rvi"
+os.environ["A50_KERNEL"] = "src/m16/gnss-kernel" if GNSS else "src/m14/gpu-ondemand-kernel"
+os.environ["A50_BRANCH"] = "a50-m16-gnss" if GNSS else "a50-review-fixes"
 os.environ["A50_RUNTIME_LIST"] = str(runtime.relative_to(ROOT))
 sys.path[:0] = [str(ROOT / "tools/m10"), str(ROOT / "tools/m16")]
 import build_a1  # noqa: E402  (reads the tag from argv)
@@ -66,7 +68,9 @@ build_m16.configure(build_a1, "q")
 build_a1.AUDIO["CONFIG_INITRAMFS_SOURCE"] = f'"{runtime}"'
 build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_CONFIG"] = "y"
 build_a1.AUDIO["CONFIG_SCSC_WLAN_SAE_PWE"] = "y"
-if TAG == "rvh":
+if GNSS:
+    build_a1.AUDIO["CONFIG_EXYNOS9610_GNSS"] = "y"
+if TAG in ("rvh", "rvi"):
     build_a1.AUDIO["CONFIG_A50_DIAG_DUMP_AFTER"] = "-1"
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
 build_a1.main()
