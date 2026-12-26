@@ -1,0 +1,144 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Fri, 25 Dec 2026 15:22:04 +0600
+Subject: [PATCH 197/227] soc: samsung: exynos-pmu: CMU_CPUCL1 from the DT;
+ check and unwind 9610 cpupm setup
+
+Review M13-R1: exynos9610_cpupm_setup() ioremapped CMU_CPUCL1 by a
+hard-coded address and ignored the two cpuhp_setup_state() and the reboot
+notifier results while still reporting 'ready'. The block is now a DT
+node (system-controller@10800000) referenced by the PMU node's
+samsung,cpucl1-cmu phandle and mapped with devm_of_iomap(). Plain MMIO is
+kept on purpose: the registers are written in exynos9610_idle_suspend()
+where RCU is not watching, so a syscon regmap (locks, tracepoints) is not
+used there. Every registration is checked; on failure the earlier ones
+are removed and deep idle stays disabled while the PMU keeps probing.
+
+M13-R2 (CPU_PM_ENTER_FAILED) was already handled in this tree.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ie7d10a53d058ff6146b0369f97d8c0093261aab2
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 11 ++++
+ drivers/soc/samsung/exynos-pmu.c           | 60 +++++++++++++++++-----
+ 2 files changed, 58 insertions(+), 13 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 582cb5178..2661ee910 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -821,9 +821,20 @@ wakeup-interrupt-controller {
+ 		 * exynos7-pmu fallback: that would bind the exynos-pmu driver with
+ 		 * another SoC's register table.
+ 		 */
++		/*
++		 * CMU_CPUCL1 register block used by the PMU's A73 cluster power sequence
++		 * (stock core1x_on / cpd_cl1: CPUCL1_SHORTSTOP at +0x820). The CPU clocks
++		 * themselves are owned by ACPM; no clock driver binds this node.
++		 */
++		cmu_cpucl1: system-controller@10800000 {
++			compatible = "samsung,exynos9610-cmu-cpucl1";
++			reg = <0x10800000 0x1000>;
++		};
++
+ 		pmu_system_controller: system-controller@11860000 {
+ 			compatible = "samsung,exynos9610-pmu", "syscon";
+ 			reg = <0x11860000 0x10000>;
++			samsung,cpucl1-cmu = <&cmu_cpucl1>;
+ 		};
+ 
+ 		pinctrl_cmgp: pinctrl@11c20000 {
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index eee5f3e51..e9de7a2c5 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -308,7 +308,6 @@ static void __exynos9610_cpu_pmu_offline(unsigned int cpu)
+  * core's CONFIGURATION goes back to 0xF: CPUCL1_SHORTSTOP (CMU_CPUCL1 + 0x820) = all ones,
+  * CLUSTER1_CPUSEQUENCER_OPTION (PMU 0x24a8) bit4 set, then bit0 cleared.
+  */
+-#define EXYNOS9610_CPUCL1_CMU_BASE	0x10800000
+ #define EXYNOS9610_CPUCL1_SHORTSTOP	0x0820
+ static void __iomem *exynos9610_cpucl1_cmu;
+ static bool exynos9610_idle_ready;
+@@ -540,34 +539,69 @@ static void exynos9610_lpm_cpu_init(void)
+ 
+ static int exynos9610_cpupm_setup(struct device *dev)
+ {
+-	int cpu, ret;
++	int cpu, ret, prepare, online;
++	struct device_node *np;
++	void __iomem *base;
+ 
+ 	pmu_context->in_cpuhp = devm_bitmap_zalloc(dev, num_possible_cpus(), GFP_KERNEL);
+ 	if (!pmu_context->in_cpuhp)
+ 		return -ENOMEM;
+ 
+ 	exynos9610_lpm_cpu_init();
+-	exynos9610_cpucl1_cmu = ioremap(EXYNOS9610_CPUCL1_CMU_BASE, 0x1000);
++
++	/*
++	 * CMU_CPUCL1 from the DT (review M13-R1), mapped with plain MMIO: it is written inside
++	 * exynos9610_idle_suspend() where RCU is not watching, so no regmap/syscon here.
++	 */
++	np = of_parse_phandle(dev->of_node, "samsung,cpucl1-cmu", 0);
++	if (np) {
++		base = devm_of_iomap(dev, np, 0, NULL);
++		of_node_put(np);
++		if (!IS_ERR(base))
++			exynos9610_cpucl1_cmu = base;
++	}
+ 	if (!exynos9610_cpucl1_cmu)
+ 		dev_warn(dev, "CMU_CPUCL1 unavailable; A73 deep idle disabled\n");
+ 
+ 	for_each_online_cpu(cpu)
+ 		exynos9610_cpuhp_pmu_online(cpu);
+ 
+-	cpuhp_setup_state(CPUHP_BP_PREPARE_DYN, "soc/exynos9610-pmu:prepare",
+-			  exynos9610_cpuhp_pmu_online, NULL);
+-	cpuhp_setup_state(CPUHP_AP_ONLINE_DYN, "soc/exynos9610-pmu:online",
+-			  NULL, exynos9610_cpuhp_pmu_offline);
+-
+-	ret = cpu_pm_register_notifier(&exynos9610_cpu_pm_notifier);
+-	if (ret) {
+-		dev_warn(dev, "CPU PM notifier unavailable; deep idle disabled: %d\n", ret);
+-		return 0;
++	/*
++	 * Each registration is checked (review M13-R1). On failure the earlier ones are undone and
++	 * deep idle stays disabled (exynos9610_idle_ready false); the PMU itself keeps probing.
++	 */
++	prepare = cpuhp_setup_state(CPUHP_BP_PREPARE_DYN, "soc/exynos9610-pmu:prepare",
++				    exynos9610_cpuhp_pmu_online, NULL);
++	if (prepare < 0) {
++		ret = prepare;
++		goto err_none;
+ 	}
+-	register_reboot_notifier(&exynos_cpupm_reboot_nb);
++	online = cpuhp_setup_state(CPUHP_AP_ONLINE_DYN, "soc/exynos9610-pmu:online",
++				   NULL, exynos9610_cpuhp_pmu_offline);
++	if (online < 0) {
++		ret = online;
++		goto err_prepare;
++	}
++	ret = cpu_pm_register_notifier(&exynos9610_cpu_pm_notifier);
++	if (ret)
++		goto err_online;
++	ret = register_reboot_notifier(&exynos_cpupm_reboot_nb);
++	if (ret)
++		goto err_cpu_pm;
++
+ 	smp_store_release(&exynos9610_idle_ready, true);
+ 	dev_info(dev, "Exynos9610 CPU power management ready\n");
+ 	return 0;
++
++err_cpu_pm:
++	cpu_pm_unregister_notifier(&exynos9610_cpu_pm_notifier);
++err_online:
++	cpuhp_remove_state_nocalls(online);
++err_prepare:
++	cpuhp_remove_state_nocalls(prepare);
++err_none:
++	dev_warn(dev, "CPU power management setup failed; deep idle disabled: %d\n", ret);
++	return 0;
+ }
+ 
+ static const struct exynos_pmu_data exynos9610_pmu_data = {

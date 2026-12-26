@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 19:22:07 +0600
+Subject: [PATCH 204/227] arm64: dts: exynos9610: add restart and power-off
+
+The firmware offers PSCI v0.1 without SYSTEM_RESET and SYSTEM_OFF, so the
+kernel had no way to restart or switch off the phone: "reboot" shut user
+space down and then stopped with the USB gadget still attached. Use the
+PMU registers of the 4.14 driver through syscon-reboot and
+syscon-poweroff.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I7f027f25ac7a500c11cb7771e30b203e39a4d771
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 2661ee910..a55113a6c 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -422,6 +422,26 @@ psci {
+ 		cpu_on = <0xc4000003>;
+ 	};
+ 
++	/*
++	 * PSCI here is v0.1 without SYSTEM_RESET and SYSTEM_OFF. Registers from
++	 * the 4.14 drivers/soc/samsung/exynos-reboot.c.
++	 */
++	syscon-poweroff {
++		compatible = "syscon-poweroff";
++		regmap = <&pmu_system_controller>;
++		offset = <0x330c>; /* PS_HOLD_CONTROL */
++		mask = <0x100>;
++		value = <0x0>;
++	};
++
++	syscon-reboot {
++		compatible = "syscon-reboot";
++		regmap = <&pmu_system_controller>;
++		offset = <0x400>; /* SWRESET */
++		mask = <0x1>;
++		value = <0x1>;
++	};
++
+ 	/* S:605-614 - four architected timer PPIs (13,14,11,10), level low;
+ 	 * 26 MHz also what S sets as clock-frequency.
+ 	 */

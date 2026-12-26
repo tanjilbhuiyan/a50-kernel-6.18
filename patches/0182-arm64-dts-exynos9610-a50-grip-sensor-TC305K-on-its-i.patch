@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 17:33:12 +0600
+Subject: [PATCH 182/227] arm64: dts: exynos9610-a50: grip sensor (TC305K) on
+ its i2c-gpio bus, as stock
+
+Stock overlay i2c@20: i2c-gpio on gpp1-2 (SDA)/gpp1-3 (SCL), 5 us; tc3xxk@20
+with irq gpa2-7 (EINT, pull-up), ldo_en gpg2-1. coreriver,bringup skips the
+probe-time firmware check, which would re-flash the chip over GPIO after any
+I2C read failure; the chip already holds stock's firmware.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I9f942085ca03f205468ec67f5c5f6ee19e942f5d
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 61 +++++++++++++++++++
+ 1 file changed, 61 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index bfca728eb..198e595e6 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -401,6 +401,67 @@ touch_irq_pins: touch-irq-pins {
+ 		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+ 		samsung,pin-drv = <EXYNOS5420_PIN_DRV_LV1>;
+ 	};
++
++	/* O: grip-int (gpa2-7): external interrupt, pull-up. */
++	grip_int_pins: grip-int-pins {
++		samsung,pins = "gpa2-7";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
++	};
++};
++
++&pinctrl_top {
++	/* O: grip-i2c (gpp1-2 SDA, gpp1-3 SCL) bit-banged by i2c-gpio, pull-up. */
++	grip_i2c_pins: grip-i2c-pins {
++		samsung,pins = "gpp1-2", "gpp1-3";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_INPUT>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
++	};
++
++	/* O: grip-ldo (gpg2-1): output, no pull. */
++	grip_ldo_pins: grip-ldo-pins {
++		samsung,pins = "gpg2-1";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++	};
++};
++
++/ {
++	/*
++	 * Grip sensor (Coreriver TC305K) on a bit-banged I2C bus, as the stock overlay's i2c@20
++	 * (gpios gpp1-2/gpp1-3, 5 us delay). The tc3xxk driver takes its IRQ from coreriver,irq-gpio
++	 * itself (gpio_to_irq), so no interrupts property.
++	 */
++	i2c-grip {
++		compatible = "i2c-gpio";
++		sda-gpios = <&gpp1 2 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
++		scl-gpios = <&gpp1 3 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
++		i2c-gpio,delay-us = <5>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&grip_i2c_pins>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		grip@20 {
++			compatible = "coreriver,tc3xx-grip";
++			reg = <0x20>;
++			pinctrl-names = "default";
++			pinctrl-0 = <&grip_int_pins &grip_ldo_pins>;
++			coreriver,scl-gpio = <&gpp1 3 GPIO_ACTIVE_HIGH>;
++			coreriver,sda-gpio = <&gpp1 2 GPIO_ACTIVE_HIGH>;
++			coreriver,irq-gpio = <&gpa2 7 GPIO_ACTIVE_HIGH>;
++			coreriver,ldo_en = <&gpg2 1 GPIO_ACTIVE_HIGH>;
++			coreriver,i2c-gpio = "true";
++			coreriver,boot-on-ldo = "true";
++			coreriver,fw_name = "coreriver/tc305k_a50ser.fw";
++			coreriver,use_bitmap = <1>;
++			/*
++			 * Skip the probe-time firmware check: on an I2C read failure the driver treats the chip as
++			 * blank and re-flashes it over GPIO. The chip already carries stock's firmware; 6.18 reads only.
++			 */
++			coreriver,bringup;
++		};
++	};
+ };
+ 
+ &i2c_6 {

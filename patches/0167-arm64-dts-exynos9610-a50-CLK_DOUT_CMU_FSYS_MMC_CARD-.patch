@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 02:53:05 +0600
+Subject: [PATCH 167/227] arm64: dts: exynos9610-a50:
+ CLK_DOUT_CMU_FSYS_MMC_CARD belongs to cmu_top
+
+m15r failed dwmmc probe (-EINVAL) with the clock on cmu_fsys: the FSYS controller only registers its mux and gate
+clocks, the DOUT dividers live in the TOP controller.
+
+Change-Id: I50fd028b8a0dd44256bee751d8ed86d4e4dc5bd9
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index 6427822f0..add212657 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -199,6 +199,6 @@ &mmc_2 {
+ 	 * 10.3 MHz (m15q read 4.8 MB/s). Stock runs an 800 MHz source; the divider's /1 gives 826 MHz -> 206.5 MHz
+ 	 * bus, enough for high speed and SDR104.
+ 	 */
+-	assigned-clocks = <&cmu_fsys CLK_DOUT_CMU_FSYS_MMC_CARD>;
++	assigned-clocks = <&cmu_top CLK_DOUT_CMU_FSYS_MMC_CARD>;
+ 	assigned-clock-rates = <800000000>;
+ };

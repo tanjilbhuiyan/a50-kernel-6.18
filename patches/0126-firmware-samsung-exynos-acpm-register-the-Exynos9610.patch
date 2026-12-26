@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 8 Dec 2026 03:15:28 +0600
+Subject: [PATCH 126/227] firmware: samsung: exynos-acpm: register the
+ Exynos9610 ACPM clocks device
+
+As mainline does for gs101: the protocol driver registers a child platform device that the ACPM clock driver
+binds to. Exynos9610 names it exynos9610-acpm-clk; gs101 keeps no clock device in this tree.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ic3403d4aaa8f8d78f59c67ee35b9370c2a201a6d
+---
+ drivers/firmware/samsung/exynos-acpm.c | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index 96698b158..31bbbcf57 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -178,9 +178,11 @@ struct acpm_info {
+ /**
+  * struct acpm_match_data - of_device_id data.
+  * @initdata_base:	offset in SRAM where the channels configuration resides.
++ * @acpm_clk_dev_name:	base name for the ACPM clocks device that we're registering.
+  */
+ struct acpm_match_data {
+ 	loff_t initdata_base;
++	const char *acpm_clk_dev_name;
+ };
+ 
+ #define client_to_acpm_chan(c) container_of(c, struct acpm_chan, cl)
+@@ -605,8 +607,14 @@ static void acpm_setup_ops(struct acpm_info *acpm)
+ 	pmic_ops->update_reg = acpm_pmic_update_reg;
+ }
+ 
++static void acpm_clk_pdev_unregister(void *data)
++{
++	platform_device_unregister(data);
++}
++
+ static int acpm_probe(struct platform_device *pdev)
+ {
++	struct platform_device *acpm_clk_pdev;
+ 	const struct acpm_match_data *match_data;
+ 	struct device *dev = &pdev->dev;
+ 	struct device_node *shmem;
+@@ -648,6 +656,20 @@ static int acpm_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, acpm);
+ 
++	if (match_data->acpm_clk_dev_name) {
++		acpm_clk_pdev = platform_device_register_data(dev,
++						match_data->acpm_clk_dev_name,
++						PLATFORM_DEVID_NONE, NULL, 0);
++		if (IS_ERR(acpm_clk_pdev))
++			return dev_err_probe(dev, PTR_ERR(acpm_clk_pdev),
++					     "Failed to register ACPM clocks device.\n");
++
++		ret = devm_add_action_or_reset(dev, acpm_clk_pdev_unregister,
++					       acpm_clk_pdev);
++		if (ret)
++			return dev_err_probe(dev, ret, "Failed to add devm action.\n");
++	}
++
+ 	return devm_of_platform_populate(dev);
+ }
+ 
+@@ -753,6 +775,7 @@ static const struct acpm_match_data acpm_gs101 = {
+ 
+ static const struct acpm_match_data acpm_exynos9610 = {
+ 	.initdata_base = ACPM_EXYNOS9610_INITDATA_BASE,
++	.acpm_clk_dev_name = "exynos9610-acpm-clk",
+ };
+ 
+ static const struct of_device_id acpm_match[] = {

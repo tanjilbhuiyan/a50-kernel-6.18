@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 17:24:31 +0600
+Subject: [PATCH 181/227] arm64: dts: exynos9610-a50: sensor-ldo-en is gpm21
+ pin 0 (stock), not gpm2 pin 1
+
+The stock overlay has sensor-ldo-en = <&gpm21 0x0 0x1> (__fixups__: gpm21);
+the port read it as <&gpm2 1>. gpm2 is a 1-pin bank, so the lookup failed
+(of_get_named_gpio -517) and the sensor LDO enable was never driven.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I5afd217cd5d45543254812c13d728a5742e50ccf
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 6f4c12cd9..bfca728eb 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -441,7 +441,7 @@ &contexthub_0 {
+ 	clocks = <&cmu_apm CLK_GOUT_APM_LHM_AXI_P_SHUB_CLK>,
+ 		 <&cmu_cmgp CLK_GOUT_CMGP_I2C_CMGP00_IPCLK>;
+ 	clock-names = "chub_bus", "cmgp_i2c";
+-	sensor-ldo-en = <&gpm2 1 GPIO_ACTIVE_HIGH>;
++	sensor-ldo-en = <&gpm21 0 GPIO_ACTIVE_LOW>;
+ 	mag-check-nfc = <&gpg0 3 GPIO_ACTIVE_HIGH>;
+ 	mag-check-mst = <&gpg0 1 GPIO_ACTIVE_HIGH>;
+ 	ssp-acc-position = <4>;

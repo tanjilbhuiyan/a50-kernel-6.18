@@ -1,0 +1,117 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 13 Dec 2026 02:25:33 +0600
+Subject: [PATCH 144/227] arm64: dts: exynos9610-a50: GPU OPP table from the
+ FVMap on the ACPM G3D clock (M14.3)
+
+Replace the fixed 260 MHz clock with the ACPM G3D DVFS domain (id 4) and the bootloader's
+G3D frequency/voltage table (FVMap idx 4, 260..1053 MHz). Mali devfreq is now allowed by the
+compat layer (legacy DVFS, runtime PM and protected mode stay unsupported).
+
+Change-Id: Ie423597ed024654fa345c2d51fd018ff6acac1d2
+---
+ .../boot/dts/exynos/exynos9610-a50-gpu.dts    | 63 ++++++++++++++++---
+ .../gpu/arm/midgard/a50_compat/a50_compat.c   |  6 +-
+ 2 files changed, 59 insertions(+), 10 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index db1348564..c51b0d396 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -3,12 +3,60 @@
+ #include "exynos9610-a50-display.dts"
+ 
+ / {
+-	/* Describes the measured PLL rate; this provider never programs the PLL. */
+-	g3d_bootclk: g3d-boot-clock {
+-		compatible = "fixed-clock";
+-		#clock-cells = <0>;
+-		clock-frequency = <260000000>;
+-	};
++	/*
++	 * M14.3: G3D frequency/voltage table from the bootloader FVMap (domain idx 4), the table
++	 * stock's CAL programs. The clock is the ACPM G3D DVFS domain (id 4), so rate requests go
++	 * through the firmware exactly like stock; the GPU power domain stays always-on (M7.3 G0b).
++	 */
++		gpu_opp_table: opp-table-gpu {
++			compatible = "operating-points-v2";
++			opp-shared;
++
++			opp-1053 {
++				opp-hz = <1053000000>;
++				opp-microvolt = <993750>;
++			};
++			opp-949 {
++				opp-hz = <949000000>;
++				opp-microvolt = <900000>;
++			};
++			opp-839 {
++				opp-hz = <839000000>;
++				opp-microvolt = <818750>;
++			};
++			opp-764 {
++				opp-hz = <764000000>;
++				opp-microvolt = <775000>;
++			};
++			opp-683 {
++				opp-hz = <683000000>;
++				opp-microvolt = <737500>;
++			};
++			opp-572 {
++				opp-hz = <572000000>;
++				opp-microvolt = <687500>;
++			};
++			opp-546 {
++				opp-hz = <546000000>;
++				opp-microvolt = <681250>;
++			};
++			opp-455 {
++				opp-hz = <455000000>;
++				opp-microvolt = <643750>;
++			};
++			opp-385 {
++				opp-hz = <385000000>;
++				opp-microvolt = <618750>;
++			};
++			opp-338 {
++				opp-hz = <338000000>;
++				opp-microvolt = <606250>;
++			};
++			opp-260 {
++				opp-hz = <260000000>;
++				opp-microvolt = <581250>;
++			};
++		};
+ 
+ 	/* Register range and IRQ order from the stock A50 mali@11500000 node. */
+ 	mali@11500000 {
+@@ -18,8 +66,9 @@ mali@11500000 {
+ 			     <GIC_SPI 67 IRQ_TYPE_LEVEL_HIGH>,
+ 			     <GIC_SPI 65 IRQ_TYPE_LEVEL_HIGH>;
+ 		interrupt-names = "JOB", "MMU", "GPU";
+-		clocks = <&g3d_bootclk>;
++		clocks = <&acpm_ipc 4>;
+ 		clock-names = "clk_mali";
++		operating-points-v2 = <&gpu_opp_table>;
+ 		gpu_pmu_status_reg_offset = <0x4064>;
+ 		gpu_pmu_status_local_pwr_mask = <0xf>;
+ 		gpu_debug_level = <3>;
+diff --git a/drivers/gpu/arm/midgard/a50_compat/a50_compat.c b/drivers/gpu/arm/midgard/a50_compat/a50_compat.c
+index 0e9134faf..98698cc63 100644
+--- a/drivers/gpu/arm/midgard/a50_compat/a50_compat.c
++++ b/drivers/gpu/arm/midgard/a50_compat/a50_compat.c
+@@ -3,11 +3,11 @@
+ #include <linux/io.h>
+ #include <soc/samsung/exynos-pmu.h>
+ 
+-#if IS_ENABLED(CONFIG_MALI_DVFS) || IS_ENABLED(CONFIG_MALI_DEVFREQ) || \
+-    IS_ENABLED(CONFIG_MALI_RT_PM) || \
++#if IS_ENABLED(CONFIG_MALI_DVFS) || IS_ENABLED(CONFIG_MALI_RT_PM) || \
+     !IS_ENABLED(CONFIG_MALI_EXYNOS_SECURE_RENDERING_UNSUPPORTED)
+-#error "A50 G1 requires fixed clock, no domain runtime PM, and no protected mode"
++#error "A50: legacy DVFS, domain runtime PM and protected mode stay unsupported"
+ #endif
++/* M14.3: CONFIG_MALI_DEVFREQ is allowed - the GPU OPP table drives the ACPM G3D clock. */
+ 
+ #define A50_PMU_BASE	0x11860000
+ 

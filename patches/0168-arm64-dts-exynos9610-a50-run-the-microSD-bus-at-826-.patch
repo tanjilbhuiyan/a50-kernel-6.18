@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 11:53:12 +0600
+Subject: [PATCH 168/227] arm64: dts: exynos9610-a50: run the microSD bus at
+ 826 MHz with ciu-div 0
+
+m15s (assigned 800 MHz -> 413 MHz, ciu-div 3 -> bus_hz 103.25 MHz) picked a 25.8 MHz card clock and read 12 MB/s
+(up from 4.8). Assign above the 826 MHz source so the divider is /1 and set ciu-div 0: bus_hz 826 MHz gives 45.9 MHz
+high speed and room for the UHS rates.
+
+Change-Id: I23e0fb65f8669e4c41990106fc8657b3ea0a9306
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index add212657..a9a51bb69 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -191,14 +191,14 @@ &mmc_2 {
+ 	vqmmc-supply = <&ldo2_reg>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&sd2_clk &sd2_cmd &sd2_bus1 &sd2_bus4 &sd2_cd>;
+-	samsung,dw-mshc-ciu-div = <3>;
+-	samsung,dw-mshc-sdr-timing = <0 2 3>;
+-	samsung,dw-mshc-ddr-timing = <1 2 3>;
++	samsung,dw-mshc-ciu-div = <0>;
++	samsung,dw-mshc-sdr-timing = <0 2 0>;
++	samsung,dw-mshc-ddr-timing = <1 2 0>;
+ 	/*
+-	 * The bootloader leaves the card clock chain at 826/20 = 41.3 MHz, so with ciu-div 3 the bus tops out at
+-	 * 10.3 MHz (m15q read 4.8 MB/s). Stock runs an 800 MHz source; the divider's /1 gives 826 MHz -> 206.5 MHz
+-	 * bus, enough for high speed and SDR104.
++	 * The bootloader leaves the card clock chain at 826/20 = 41.3 MHz (10.3 MHz bus with ciu-div 3 -> 4.8 MB/s,
++	 * m15q). Ask for the full 826 MHz source (divider /1) and ciu-div 0: bus_hz = 826 MHz, which gives a 45.9 MHz
++	 * high-speed card clock (was 25.8 MHz with ciu-div 3 and 413 MHz) and leaves room for the UHS rates.
+ 	 */
+ 	assigned-clocks = <&cmu_top CLK_DOUT_CMU_FSYS_MMC_CARD>;
+-	assigned-clock-rates = <800000000>;
++	assigned-clock-rates = <900000000>;
+ };

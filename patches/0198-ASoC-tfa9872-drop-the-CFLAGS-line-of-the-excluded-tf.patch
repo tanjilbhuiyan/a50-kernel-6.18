@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Fri, 25 Dec 2026 15:22:09 +0600
+Subject: [PATCH 198/227] ASoC: tfa9872: drop the CFLAGS line of the excluded
+ tfa_cal.o
+
+tfa_cal.o is deliberately not built (stored calibration is preserved,
+M10.3); its leftover CFLAGS line is removed (review ledger M10 note).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I25b84819251b020aa616029d29f18651bce87f5f
+---
+ sound/soc/codecs/tfa9872/Makefile | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/sound/soc/codecs/tfa9872/Makefile b/sound/soc/codecs/tfa9872/Makefile
+index 149c8d93a..0b1ab5e81 100644
+--- a/sound/soc/codecs/tfa9872/Makefile
++++ b/sound/soc/codecs/tfa9872/Makefile
+@@ -57,7 +57,6 @@ CFLAGS_tfa_container.o += $(TFA98XX_FLAGS)
+ CFLAGS_tfa_dsp.o       += $(TFA98XX_FLAGS)
+ CFLAGS_tfa_init.o      += $(TFA98XX_FLAGS)
+ CFLAGS_tfa_debug.o     += $(TFA98XX_FLAGS)
+-CFLAGS_tfa_cal.o       += $(TFA98XX_FLAGS)
+ CFLAGS_tfa_log.o       += $(TFA98XX_FLAGS)
+ 
+ # built-in driver

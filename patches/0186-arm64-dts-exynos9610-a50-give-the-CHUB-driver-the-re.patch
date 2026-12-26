@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 17 Dec 2026 13:01:04 +0600
+Subject: [PATCH 186/227] arm64: dts: exynos9610-a50: give the CHUB driver the
+ real SHUB bus rate (104005632 Hz)
+
+The driver stores clk_get_rate(chub_bus) in the hub boot args; the firmware derives its bus timing from it
+("SHUB BUS CLOCK is %d Hz"). Stock passes UMUX_CLKCMU_SHUB_BUS = DLL_APM/2 = 104005632 Hz set by
+cal_dll_apm_enable(); the 6.18 chub_bus was the APM AXI gate at 199875000 Hz, ~2x too high. Use a fixed clock for
+chub_bus and keep the APM AXI gate as chub_axi.
+
+Change-Id: Iab98f72c4f4041bf70e14c3e14f727d4cebc1382
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 24 +++++++++++++++++--
+ 1 file changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index ba3748458..e057c1472 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -531,13 +531,33 @@ android {
+  * os-type names the CHUB firmware, the ssp-* values are the per-device calibration/position data the
+  * sensorhub driver passes to the sensors class, clocks are the SHUB bus clock and the CMGP I2C clock.
+  */
++/*
++ * M16.2: SHUB bus clock rate seen by the hub firmware. DLL_APM at N_DCO 0xC65 is 208011264 Hz and
++ * DIV_CLKCMU_SHUB_BUS is /2 (stock cal_dll_apm_enable), so the SHUB bus runs at 104005632 Hz.
++ */
++&{/} {
++	shub_bus_clk: shub-bus-clock {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <104005632>;
++	};
++};
++
+ &contexthub_0 {
+ 	os-type = "sensorhub/shub_exynos9610_a50.fw";
+ 	chub-irq-pin-len = <0>;
+ 	chub-irq-pin = <>;
+-	clocks = <&cmu_apm CLK_GOUT_APM_LHM_AXI_P_SHUB_CLK>,
++	/*
++	 * M16.2: the hub firmware reads the "SHUB BUS CLOCK" the driver stores in the boot args and derives its bus
++	 * timing from it. Stock passes clk_get_rate(UMUX_CLKCMU_SHUB_BUS) = DLL_APM (N_DCO 0xC65 -> 208011264 Hz) / 2
++	 * = 104005632 Hz, set by cal_dll_apm_enable() (stock cal_data.c, replicated in pmucal_shub.c). The 6.18 clock
++	 * driver does not model the dll_dco parent yet, so the real rate is given as a fixed clock; the APM AXI gate is
++	 * kept enabled as a separate clock.
++	 */
++	clocks = <&shub_bus_clk>,
++		 <&cmu_apm CLK_GOUT_APM_LHM_AXI_P_SHUB_CLK>,
+ 		 <&cmu_cmgp CLK_GOUT_CMGP_I2C_CMGP00_IPCLK>;
+-	clock-names = "chub_bus", "cmgp_i2c";
++	clock-names = "chub_bus", "chub_axi", "cmgp_i2c";
+ 	sensor-ldo-en = <&gpm21 0 GPIO_ACTIVE_LOW>;
+ 	mag-check-nfc = <&gpg0 3 GPIO_ACTIVE_HIGH>;
+ 	mag-check-mst = <&gpg0 1 GPIO_ACTIVE_HIGH>;

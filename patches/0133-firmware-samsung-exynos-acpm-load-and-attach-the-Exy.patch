@@ -1,0 +1,175 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Wed, 9 Dec 2026 10:18:50 +0600
+Subject: [PATCH 133/227] firmware: samsung: exynos-acpm: load and attach the
+ Exynos9610 FVP plugin
+
+The 9610 ACPM firmware lists plugins that must be attached but are not: FVP (owner of the DVFS channels 0, 1, 5
+and 6) and TMU (m142d tables). Samsung's 4.14 kernel copies each plugin's firmware into SRAM at its table
+base and sends a dynamic-plugin attach (BIT(25) | id << 26) on the framework channel (4). Do the same, driven by
+match data: Exynos9610 enables FVP only; TMU stays detached because 6.18 drives the TMU registers through
+exynos_tmu. The firmware must match the table size exactly.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I5de6d44da198d4ba30f36da5a23bebb4eb8bc047
+---
+ drivers/firmware/samsung/exynos-acpm.c | 104 +++++++++++++++++++++++++
+ 1 file changed, 104 insertions(+)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index 1b6dd67dd..bb2f425e3 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -12,6 +12,7 @@
+ #include <linux/container_of.h>
+ #include <linux/delay.h>
+ #include <linux/device.h>
++#include <linux/firmware.h>
+ #include <linux/firmware/samsung/exynos-acpm-protocol.h>
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
+@@ -26,6 +27,7 @@
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
++#include <linux/string.h>
+ #include <linux/types.h>
+ 
+ #include "exynos-acpm.h"
+@@ -179,10 +181,14 @@ struct acpm_info {
+  * struct acpm_match_data - of_device_id data.
+  * @initdata_base:	offset in SRAM where the channels configuration resides.
+  * @acpm_clk_dev_name:	base name for the ACPM clocks device that we're registering.
++ * @plugin_fw:		NULL-terminated list of firmware plugins this driver loads and attaches.
++ * @framework_chan:	channel of the ACPM framework (dynamic plugin attach/detach).
+  */
+ struct acpm_match_data {
+ 	loff_t initdata_base;
+ 	const char *acpm_clk_dev_name;
++	const char * const *plugin_fw;
++	unsigned int framework_chan;
+ };
+ 
+ #define client_to_acpm_chan(c) container_of(c, struct acpm_chan, cl)
+@@ -662,6 +668,95 @@ static void a50_acpm_dump_tables(struct acpm_info *acpm)
+ 	}
+ }
+ 
++/*
++ * Exynos9610 dynamic plugins. The firmware's plugin table (struct plugin, 48 bytes: id, base_addr, ...,
++ * is_attached @32, size @36, stay_attached @40, fw_name @44) marks plugins that must be attached but are not.
++ * Samsung's 4.14 kernel (drivers/soc/samsung/acpm/acpm.c plugins_init) copies each one's firmware into SRAM at
++ * base_addr & ~1 and sends a dynamic-plugin attach command on the framework channel. The plugin that owns the
++ * DVFS request channel (FVP) is one of them, so without this step DVFS requests are never consumed.
++ */
++#define ACPM_PLUGIN_ENTRY_SIZE		48
++#define ACPM_IPC_DP_ATTACH		BIT(25)
++#define ACPM_IPC_PLUGIN_ID		GENMASK(28, 26)
++
++static int acpm_attach_plugin(struct acpm_info *acpm, unsigned int chan, u32 id)
++{
++	struct acpm_xfer xfer = {};
++	u32 cmd[4] = {};
++	int ret;
++
++	cmd[0] = ACPM_IPC_DP_ATTACH | FIELD_PREP(ACPM_IPC_PLUGIN_ID, id);
++	xfer.txd = cmd;
++	xfer.rxd = cmd;
++	xfer.txlen = sizeof(cmd);
++	xfer.rxlen = sizeof(cmd);
++	xfer.acpm_chan_id = chan;
++
++	ret = acpm_do_xfer(&acpm->handle, &xfer);
++	dev_info(acpm->dev, "plugin %u attach: %d (reply %08x %08x %08x %08x)\n",
++		 id, ret, cmd[0], cmd[1], cmd[2], cmd[3]);
++	return ret;
++}
++
++static void acpm_load_plugins(struct acpm_info *acpm,
++			      const struct acpm_match_data *match_data,
++			      resource_size_t sram_size)
++{
++	void __iomem *fw = (void __iomem *)acpm->shmem;
++	u32 plugins = readl(fw), nplug = readl(fw + 4);
++	struct device *dev = acpm->dev;
++	u32 i;
++
++	if (!match_data->plugin_fw)
++		return;
++
++	for (i = 0; i < nplug && i < 32; i++) {
++		void __iomem *e = acpm->sram_base + plugins + i * ACPM_PLUGIN_ENTRY_SIZE;
++		u32 id = readl(e), base = readl(e + 4) & ~1U, size = readl(e + 36);
++		u32 name_off = readl(e + 44);
++		const char * const *want;
++		const struct firmware *fwe;
++		char name[32];
++		int k, ret;
++
++		if (readb(e + 32) || !readb(e + 40) || !name_off || name_off >= sram_size)
++			continue;		/* attached, not meant to stay attached, or unnamed */
++
++		for (k = 0; k < sizeof(name) - 1; k++) {
++			name[k] = readb(acpm->sram_base + name_off + k);
++			if (!name[k])
++				break;
++		}
++		name[sizeof(name) - 1] = '\0';
++
++		for (want = match_data->plugin_fw; *want; want++)
++			if (!strcmp(*want, name))
++				break;
++		if (!*want) {
++			dev_info(dev, "plugin %u '%s' not attached: not enabled for this SoC\n", id, name);
++			continue;
++		}
++
++		ret = request_firmware(&fwe, name, dev);
++		if (ret) {
++			dev_err(dev, "plugin %u '%s': firmware not found: %d\n", id, name, ret);
++			continue;
++		}
++		if (!base || fwe->size != size || size % 4 || base + size > sram_size) {
++			dev_err(dev, "plugin %u '%s': %zu bytes do not fit %#x+%#x\n",
++				id, name, fwe->size, base, size);
++			release_firmware(fwe);
++			continue;
++		}
++		__iowrite32_copy(acpm->sram_base + base, fwe->data, size / 4);
++		release_firmware(fwe);
++
++		ret = acpm_attach_plugin(acpm, match_data->framework_chan, id);
++		dev_info(dev, "plugin %u '%s' loaded at %#x (%u bytes), attach %d, is_attached=%u\n",
++			 id, name, base, size, ret, readb(e + 32));
++	}
++}
++
+ static void acpm_clk_pdev_unregister(void *data)
+ {
+ 	platform_device_unregister(data);
+@@ -712,6 +807,7 @@ static int acpm_probe(struct platform_device *pdev)
+ 	platform_set_drvdata(pdev, acpm);
+ 
+ 	a50_acpm_dump_tables(acpm);
++	acpm_load_plugins(acpm, match_data, size);
+ 
+ 	if (match_data->acpm_clk_dev_name) {
+ 		acpm_clk_pdev = platform_device_register_data(dev,
+@@ -830,9 +926,17 @@ static const struct acpm_match_data acpm_gs101 = {
+ 	.initdata_base = ACPM_GS101_INITDATA_BASE,
+ };
+ 
++/* FVP owns the DVFS channels. TMU is not loaded: 6.18 drives the TMU registers through exynos_tmu. */
++static const char * const acpm_exynos9610_plugin_fw[] = {
++	"exynos9610_acpm_fvp.fw",
++	NULL,
++};
++
+ static const struct acpm_match_data acpm_exynos9610 = {
+ 	.initdata_base = ACPM_EXYNOS9610_INITDATA_BASE,
+ 	.acpm_clk_dev_name = "exynos9610-acpm-clk",
++	.plugin_fw = acpm_exynos9610_plugin_fw,
++	.framework_chan = 4,
+ };
+ 
+ static const struct of_device_id acpm_match[] = {

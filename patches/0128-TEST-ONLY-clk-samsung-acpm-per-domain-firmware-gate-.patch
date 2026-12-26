@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 8 Dec 2026 03:16:22 +0600
+Subject: [PATCH 128/227] TEST ONLY: clk: samsung: acpm: per-domain firmware
+ gate (M14.2 m142a)
+
+armed_mask (default 0): a rate request for an ACPM domain reaches the firmware only when its bit is set;
+otherwise it is logged and recorded. cpufreq-dt needs OPP tables on every present CPU, so this is how the
+first test changes exactly one cluster by one step. Every request is logged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I19644ed95b8c5d594593660100f25a1173c1c879
+---
+ drivers/clk/samsung/clk-acpm.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/drivers/clk/samsung/clk-acpm.c b/drivers/clk/samsung/clk-acpm.c
+index d42630fb9..b88cdac25 100644
+--- a/drivers/clk/samsung/clk-acpm.c
++++ b/drivers/clk/samsung/clk-acpm.c
+@@ -11,12 +11,14 @@
+  */
+ 
+ #include <linux/array_size.h>
++#include <linux/bits.h>
+ #include <linux/clk-provider.h>
+ #include <linux/container_of.h>
+ #include <linux/device.h>
+ #include <linux/err.h>
+ #include <linux/firmware/samsung/exynos-acpm-protocol.h>
+ #include <linux/module.h>
++#include <linux/moduleparam.h>
+ #include <linux/overflow.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
+@@ -90,15 +92,32 @@ static int acpm_clk_determine_rate(struct clk_hw *hw,
+ 	return 0;
+ }
+ 
++/*
++ * M14.2 (TEST ONLY): bit N set = rate requests for ACPM domain N reach the firmware. Requests for a domain
++ * whose bit is clear are logged and recorded but not sent, so the first test changes exactly one cluster by
++ * one step. /sys/module/clk_acpm/parameters/armed_mask
++ */
++static unsigned int acpm_clk_armed_mask;
++module_param_named(armed_mask, acpm_clk_armed_mask, uint, 0644);
++
+ static int acpm_clk_set_rate(struct clk_hw *hw, unsigned long rate,
+ 			     unsigned long parent_rate)
+ {
+ 	struct acpm_clk *clk = to_acpm_clk(hw);
+ 	int ret;
+ 
++	if (!(READ_ONCE(acpm_clk_armed_mask) & BIT(clk->id))) {
++		pr_info("acpm-clk: %s %lu -> %lu Hz recorded, not sent (domain not armed)\n",
++			clk_hw_get_name(hw), clk->rate, rate);
++		clk->rate = rate;
++		return 0;
++	}
++
+ 	ret = clk->handle->ops.dvfs_ops.set_rate(clk->handle,
+ 						 clk->mbox_chan_id, clk->id,
+ 						 rate);
++	pr_info("acpm-clk: %s %lu -> %lu Hz sent to ACPM: %d\n",
++		clk_hw_get_name(hw), clk->rate, rate, ret);
+ 	if (!ret)
+ 		clk->rate = rate;
+ 

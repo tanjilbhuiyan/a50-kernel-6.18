@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Fri, 25 Dec 2026 15:17:32 +0600
+Subject: [PATCH 193/227] Input: melfas_mip4: compile the firmware flash path
+ only on request; keep blanked on failed power-on
+
+Review M8-R1: M8.2 states the touch firmware is never written, but the
+driver still registered a root-writable update_fw attribute that flashes
+the controller. The flash path (bootloader helpers, parser, update_fw) is
+now built only with the new TOUCHSCREEN_MELFAS_MIP4_FW_UPDATE option
+(default n); the A50 config leaves it off, and the object then contains no
+update_fw string or flash function.
+
+Review M8-R2: the M12.6 blank notifier cleared 'blanked' even when
+mip4_enable() failed, so the IRQ stayed off and later unblanks skipped the
+retry. The state now changes only on success.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ia016a90f742678981301777eca62153ebdf92c5e
+---
+ drivers/input/touchscreen/Kconfig       |  9 +++++++++
+ drivers/input/touchscreen/melfas_mip4.c | 18 ++++++++++++++++--
+ 2 files changed, 25 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+index 7d5b72ee0..4f1fcba0f 100644
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -655,6 +655,15 @@ config TOUCHSCREEN_MELFAS_MIP4
+ 	  To compile this driver as a module, choose M here:
+ 	  the module will be called melfas_mip4.
+ 
++config TOUCHSCREEN_MELFAS_MIP4_FW_UPDATE
++	bool "MELFAS MIP4 firmware update through sysfs"
++	depends on TOUCHSCREEN_MELFAS_MIP4
++	help
++	  Say Y to expose the writable update_fw attribute, which flashes
++	  the controller with the firmware file named by the driver.
++
++	  If unsure, say N.
++
+ config TOUCHSCREEN_MSG2638
+ 	tristate "MStar msg2638 touchscreen support"
+ 	depends on I2C
+diff --git a/drivers/input/touchscreen/melfas_mip4.c b/drivers/input/touchscreen/melfas_mip4.c
+index 9c75d75fa..433245c42 100644
+--- a/drivers/input/touchscreen/melfas_mip4.c
++++ b/drivers/input/touchscreen/melfas_mip4.c
+@@ -747,15 +747,26 @@ static int mip4_panel_blank(struct notifier_block *nb, unsigned long blank, void
+ 			ts->blanked = true;
+ 		}
+ 	} else if (ts->blanked) {
++		int error = 0;
++
++		/* Stay "blanked" when power-on fails, so the next unblank retries it (review M8-R2). */
+ 		if (input_device_enabled(ts->input))
+-			mip4_enable(ts);
+-		ts->blanked = false;
++			error = mip4_enable(ts);
++		if (error)
++			dev_err(&ts->client->dev, "unblank: power-on failed: %d\n", error);
++		else
++			ts->blanked = false;
+ 	}
+ 	mutex_unlock(&ts->input->mutex);
+ 
+ 	return NOTIFY_OK;
+ }
+ 
++#if IS_ENABLED(CONFIG_TOUCHSCREEN_MELFAS_MIP4_FW_UPDATE)
++/*
++ * A50 (review M8-R1): the firmware flash path is compiled only on request. The A50 keeps the controller firmware the
++ * stock kernel left in place; without this option the driver has no write path to the controller's flash at all.
++ */
+ /*****************************************************************
+  * Firmware update
+  *****************************************************************/
+@@ -1431,6 +1442,7 @@ static ssize_t mip4_sysfs_fw_update(struct device *dev,
+ }
+ 
+ static DEVICE_ATTR(update_fw, S_IWUSR, NULL, mip4_sysfs_fw_update);
++#endif /* CONFIG_TOUCHSCREEN_MELFAS_MIP4_FW_UPDATE */
+ 
+ static ssize_t mip4_sysfs_read_fw_version(struct device *dev,
+ 					  struct device_attribute *attr,
+@@ -1523,7 +1535,9 @@ static struct attribute *mip4_attrs[] = {
+ 	&dev_attr_hw_version.attr,
+ 	&dev_attr_product_id.attr,
+ 	&dev_attr_ic_name.attr,
++#if IS_ENABLED(CONFIG_TOUCHSCREEN_MELFAS_MIP4_FW_UPDATE)
+ 	&dev_attr_update_fw.attr,
++#endif
+ 	NULL,
+ };
+ ATTRIBUTE_GROUPS(mip4);

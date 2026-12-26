@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 15:03:43 +0600
+Subject: [PATCH 172/227] soc: samsung: share exynos_smc between modem_v1 and
+ the CHUB driver (drivers/soc/samsung/exynos-smc.c)
+
+Change-Id: I28c639f5579cd3eb456567300e58c1110bc20f41
+---
+ drivers/misc/modem_v1/modem_soc_compat.h | 11 ++---------
+ drivers/soc/samsung/Makefile             |  2 ++
+ drivers/soc/samsung/cal-if/pmucal_shub.c |  7 -------
+ drivers/soc/samsung/exynos-smc.c         | 17 +++++++++++++++++
+ include/linux/smc.h                      |  2 +-
+ 5 files changed, 22 insertions(+), 17 deletions(-)
+ create mode 100644 drivers/soc/samsung/exynos-smc.c
+
+diff --git a/drivers/misc/modem_v1/modem_soc_compat.h b/drivers/misc/modem_v1/modem_soc_compat.h
+index 0b80750c8..a53fa7a8b 100644
+--- a/drivers/misc/modem_v1/modem_soc_compat.h
++++ b/drivers/misc/modem_v1/modem_soc_compat.h
+@@ -8,19 +8,12 @@
+ #define MODEM_SOC_COMPAT_H
+ 
+ #include <linux/arm-smccc.h>
++#include <linux/smc.h>
+ #include <linux/types.h>
+ 
+ struct device;
+ 
+-/* Samsung SiP calls to the EL3 monitor (CP boot/verify, SSS clock, CP_CTRL). */
+-static inline unsigned long exynos_smc(unsigned long cmd, unsigned long arg1,
+-				       unsigned long arg2, unsigned long arg3)
+-{
+-	struct arm_smccc_res res;
+-
+-	arm_smccc_smc(cmd, arg1, arg2, arg3, 0, 0, 0, 0, &res);
+-	return res.a0;
+-}
++/* Samsung SiP calls to the EL3 monitor: exynos_smc() is in drivers/soc/samsung/exynos-smc.c (include/linux/smc.h). */
+ 
+ /* CP power sequences (stock CAL PMUCAL tables for Exynos 9610; modem_pmucal.c). */
+ int modem_pmucal_init(struct device *dev);
+diff --git a/drivers/soc/samsung/Makefile b/drivers/soc/samsung/Makefile
+index c6525aeff..6bd79f09b 100644
+--- a/drivers/soc/samsung/Makefile
++++ b/drivers/soc/samsung/Makefile
+@@ -16,3 +16,5 @@ obj-$(CONFIG_SAMSUNG_PM_CHECK)	+= s3c-pm-check.o
+ obj-$(CONFIG_EXYNOS_CPUPM)		+= exynos-cpupm.o exynos-powermode.o exynos9610-cal-cpu.o
+ 
+ obj-$(CONFIG_NANOHUB)		+= cal-if/
++
++obj-$(CONFIG_ARCH_EXYNOS)	+= exynos-smc.o
+diff --git a/drivers/soc/samsung/cal-if/pmucal_shub.c b/drivers/soc/samsung/cal-if/pmucal_shub.c
+index e62d0b8e3..a3a799b7a 100644
+--- a/drivers/soc/samsung/cal-if/pmucal_shub.c
++++ b/drivers/soc/samsung/cal-if/pmucal_shub.c
+@@ -191,11 +191,4 @@ int pmucal_shub_status(void)
+ }
+ EXPORT_SYMBOL_GPL(pmucal_shub_status);
+ 
+-int exynos_smc(unsigned long cmd, unsigned long arg1, unsigned long arg2, unsigned long arg3)
+-{
+-	struct arm_smccc_res res;
+-
+-	arm_smccc_smc(cmd, arg1, arg2, arg3, 0, 0, 0, 0, &res);
+-	return (int)res.a0;
+-}
+ EXPORT_SYMBOL_GPL(exynos_smc);
+diff --git a/drivers/soc/samsung/exynos-smc.c b/drivers/soc/samsung/exynos-smc.c
+new file mode 100644
+index 000000000..23e69c11b
+--- /dev/null
++++ b/drivers/soc/samsung/exynos-smc.c
+@@ -0,0 +1,17 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Exynos EL3 monitor call (smc #0 with x0..x3), shared by modem_v1 and the CHUB sensor hub driver on 6.18.
++ * Implemented on the mainline SMCCC interface.
++ */
++#include <linux/arm-smccc.h>
++#include <linux/smc.h>
++#include <linux/module.h>
++
++unsigned long exynos_smc(unsigned long cmd, unsigned long arg1, unsigned long arg2, unsigned long arg3)
++{
++	struct arm_smccc_res res;
++
++	arm_smccc_smc(cmd, arg1, arg2, arg3, 0, 0, 0, 0, &res);
++	return res.a0;
++}
++EXPORT_SYMBOL_GPL(exynos_smc);
+diff --git a/include/linux/smc.h b/include/linux/smc.h
+index 45121b362..b7dbd44c0 100644
+--- a/include/linux/smc.h
++++ b/include/linux/smc.h
+@@ -6,5 +6,5 @@
+ #define SMC_CMD_CONN_IF			(0x82000710)
+ #define EXYNOS_SHUB			(2)
+ #define EXYNOS_SET_CONN_TZPC		(0)
+-int exynos_smc(unsigned long cmd, unsigned long arg1, unsigned long arg2, unsigned long arg3);
++unsigned long exynos_smc(unsigned long cmd, unsigned long arg1, unsigned long arg2, unsigned long arg3);
+ #endif

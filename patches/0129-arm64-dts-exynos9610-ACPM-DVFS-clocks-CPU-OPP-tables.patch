@@ -1,0 +1,257 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 8 Dec 2026 03:17:05 +0600
+Subject: [PATCH 129/227] arm64: dts: exynos9610: ACPM DVFS clocks, CPU OPP
+ tables and the ARM PMUs
+
+The ACPM protocol node becomes the clock provider for the ten ACPM DVFS domains (clk-acpm). Each cluster gets
+its ACPM clock and an OPP table with the stock 4.14 cpufreq levels (A53 403-1742 MHz, 13 levels; A73
+936-2314 MHz, 15 levels), 5 ms transition latency as stock reports, no opp-microvolt (the firmware applies the
+voltage). The stock arm-pmu node (SPIs 82-85, 96-99) is split per core type as mainline expects, which also
+gives a cycle counter to verify rates.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ib530bd72c6150d3a595a09e72ba87fe5e9465c17
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 165 +++++++++++++++++++++
+ 1 file changed, 165 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 7799ca11d..667c93b6d 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -88,6 +88,8 @@ cpu0: cpu@0 {
+ 			reg = <0x0>;
+ 			enable-method = "psci";
+ 			cpu-idle-states = <&CPU_SLEEP_0>;
++			clocks = <&acpm_ipc 2>;
++			operating-points-v2 = <&cpucl0_opp_table>;
+ 		};
+ 		cpu1: cpu@1 {
+ 			device_type = "cpu";
+@@ -95,6 +97,8 @@ cpu1: cpu@1 {
+ 			reg = <0x1>;
+ 			enable-method = "psci";
+ 			cpu-idle-states = <&CPU_SLEEP_0>;
++			clocks = <&acpm_ipc 2>;
++			operating-points-v2 = <&cpucl0_opp_table>;
+ 		};
+ 		cpu2: cpu@2 {
+ 			device_type = "cpu";
+@@ -102,6 +106,8 @@ cpu2: cpu@2 {
+ 			reg = <0x2>;
+ 			enable-method = "psci";
+ 			cpu-idle-states = <&CPU_SLEEP_0>;
++			clocks = <&acpm_ipc 2>;
++			operating-points-v2 = <&cpucl0_opp_table>;
+ 		};
+ 		cpu3: cpu@3 {
+ 			device_type = "cpu";
+@@ -109,6 +115,8 @@ cpu3: cpu@3 {
+ 			reg = <0x3>;
+ 			enable-method = "psci";
+ 			cpu-idle-states = <&CPU_SLEEP_0>;
++			clocks = <&acpm_ipc 2>;
++			operating-points-v2 = <&cpucl0_opp_table>;
+ 		};
+ 		cpu4: cpu@100 {
+ 			device_type = "cpu";
+@@ -116,6 +124,8 @@ cpu4: cpu@100 {
+ 			reg = <0x100>;
+ 			enable-method = "psci";
+ 			cpu-idle-states = <&CPU_SLEEP_1>;
++			clocks = <&acpm_ipc 3>;
++			operating-points-v2 = <&cpucl1_opp_table>;
+ 		};
+ 		cpu5: cpu@101 {
+ 			device_type = "cpu";
+@@ -123,6 +133,8 @@ cpu5: cpu@101 {
+ 			reg = <0x101>;
+ 			enable-method = "psci";
+ 			cpu-idle-states = <&CPU_SLEEP_1>;
++			clocks = <&acpm_ipc 3>;
++			operating-points-v2 = <&cpucl1_opp_table>;
+ 		};
+ 		cpu6: cpu@102 {
+ 			device_type = "cpu";
+@@ -130,6 +142,8 @@ cpu6: cpu@102 {
+ 			reg = <0x102>;
+ 			enable-method = "psci";
+ 			cpu-idle-states = <&CPU_SLEEP_1>;
++			clocks = <&acpm_ipc 3>;
++			operating-points-v2 = <&cpucl1_opp_table>;
+ 		};
+ 		cpu7: cpu@103 {
+ 			device_type = "cpu";
+@@ -137,6 +151,8 @@ cpu7: cpu@103 {
+ 			reg = <0x103>;
+ 			enable-method = "psci";
+ 			cpu-idle-states = <&CPU_SLEEP_1>;
++			clocks = <&acpm_ipc 3>;
++			operating-points-v2 = <&cpucl1_opp_table>;
+ 		};
+ 	};
+ 
+@@ -169,6 +185,152 @@ cpd_cl1 {
+ 		};
+ 	};
+ 
++	/*
++	 * M14.2: CPU OPPs = the stock 4.14 cpufreq tables (scaling_available_frequencies,
++	 * reference/m14-dvfs/stock-dvfs-state.txt); transition latency 5 ms as stock reports.
++	 * No opp-microvolt: the ACPM firmware applies its own voltage for each requested rate.
++	 */
++	cpucl0_opp_table: opp-table-cpucl0 {
++		compatible = "operating-points-v2";
++		opp-shared;
++
++		opp-403000000 {
++			opp-hz = /bits/ 64 <403000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-598000000 {
++			opp-hz = /bits/ 64 <598000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-702000000 {
++			opp-hz = /bits/ 64 <702000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-806000000 {
++			opp-hz = /bits/ 64 <806000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-910000000 {
++			opp-hz = /bits/ 64 <910000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1053000000 {
++			opp-hz = /bits/ 64 <1053000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1118000000 {
++			opp-hz = /bits/ 64 <1118000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1222000000 {
++			opp-hz = /bits/ 64 <1222000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1326000000 {
++			opp-hz = /bits/ 64 <1326000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1456000000 {
++			opp-hz = /bits/ 64 <1456000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1534000000 {
++			opp-hz = /bits/ 64 <1534000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1638000000 {
++			opp-hz = /bits/ 64 <1638000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1742000000 {
++			opp-hz = /bits/ 64 <1742000000>;
++			clock-latency-ns = <5000000>;
++		};
++	};
++	cpucl1_opp_table: opp-table-cpucl1 {
++		compatible = "operating-points-v2";
++		opp-shared;
++
++		opp-936000000 {
++			opp-hz = /bits/ 64 <936000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1040000000 {
++			opp-hz = /bits/ 64 <1040000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1144000000 {
++			opp-hz = /bits/ 64 <1144000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1248000000 {
++			opp-hz = /bits/ 64 <1248000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1352000000 {
++			opp-hz = /bits/ 64 <1352000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1456000000 {
++			opp-hz = /bits/ 64 <1456000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1508000000 {
++			opp-hz = /bits/ 64 <1508000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1664000000 {
++			opp-hz = /bits/ 64 <1664000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1768000000 {
++			opp-hz = /bits/ 64 <1768000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1898000000 {
++			opp-hz = /bits/ 64 <1898000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-1976000000 {
++			opp-hz = /bits/ 64 <1976000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-2080000000 {
++			opp-hz = /bits/ 64 <2080000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-2184000000 {
++			opp-hz = /bits/ 64 <2184000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-2210000000 {
++			opp-hz = /bits/ 64 <2210000000>;
++			clock-latency-ns = <5000000>;
++		};
++		opp-2314000000 {
++			opp-hz = /bits/ 64 <2314000000>;
++			clock-latency-ns = <5000000>;
++		};
++	};
++	/* Stock arm-pmu node (SPIs 82-85 A53, 96-99 A73), split per core type as mainline expects. */
++	pmu-a53 {
++		compatible = "arm,cortex-a53-pmu";
++		interrupts = <GIC_SPI 82 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 83 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 84 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 85 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-affinity = <&cpu0>, <&cpu1>, <&cpu2>, <&cpu3>;
++	};
++
++	pmu-a73 {
++		compatible = "arm,cortex-a73-pmu";
++		interrupts = <GIC_SPI 96 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 97 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 98 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 99 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-affinity = <&cpu4>, <&cpu5>, <&cpu6>, <&cpu7>;
++	};
++
+ 	psci {
+ 		compatible = "arm,psci";
+ 		method = "smc";
+@@ -204,6 +366,9 @@ acpm_ipc: power-management {
+ 			compatible = "samsung,exynos9610-acpm-ipc";
+ 			mboxes = <&ap2apm_mailbox>;
+ 			shmem = <&apm_sram>;
++			/* ACPM DVFS clocks (clk-acpm): ids 0 mif, 1 int, 2 cpucl0, 3 cpucl1, 4 g3d,
++			 * 5 intcam, 6 cam, 7 disp, 8 aud, 9 cp (4.14 dt-bindings ACPM_DVFS_*). */
++			#clock-cells = <1>;
+ 
+ 			pmic {
+ 				compatible = "samsung,s2mpu09-pmic";

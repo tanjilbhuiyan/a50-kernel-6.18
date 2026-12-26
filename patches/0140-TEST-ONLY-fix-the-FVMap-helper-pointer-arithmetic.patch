@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 12 Dec 2026 01:02:14 +0600
+Subject: [PATCH 140/227] TEST ONLY: fix the FVMap helper pointer arithmetic
+
+Change-Id: Icc85a735be60f09693ae247fcd959f2bd2ca232b
+---
+ drivers/firmware/samsung/exynos-acpm.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index 0db20bd9b..c9dd94422 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -709,7 +709,7 @@ struct a50_rate_volt {
+  */
+ static u32 a50_acpm_fvmap_base(struct acpm_info *acpm)
+ {
+-	void __iomem *fw = (void __iomem *)acpm->shmem;
++	void __iomem *fw = (void __iomem *)acpm->sram_base + (u32)((void __iomem *)acpm->shmem - acpm->sram_base);
+ 	u32 plugins = readl(fw + 0), nplug = readl(fw + 4);
+ 	u32 i, k;
+ 
+@@ -718,7 +718,7 @@ static u32 a50_acpm_fvmap_base(struct acpm_info *acpm)
+ 		u32 name = readl(e + 44);
+ 		char buf[24] = "";
+ 
+-		if (!name || name >= (u32)(acpm->shmem - acpm->sram_base))
++		if (!name || name >= (u32)((void __iomem *)acpm->shmem - acpm->sram_base))
+ 			continue;
+ 		for (k = 0; k < sizeof(buf) - 1; k++) {
+ 			buf[k] = readb(acpm->sram_base + name + k);

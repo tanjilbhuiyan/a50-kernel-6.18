@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 13 Dec 2026 12:47:35 +0600
+Subject: [PATCH 150/227] TEST ONLY: gate the GPU counter probe on the Galaxy
+ A50 DT
+
+Change-Id: I42cb55f5a25b4d3837391d6fa72c71d82c2016be
+---
+ drivers/gpu/arm/midgard/mali_kbase_core_linux.c | 5 +----
+ 1 file changed, 1 insertion(+), 4 deletions(-)
+
+diff --git a/drivers/gpu/arm/midgard/mali_kbase_core_linux.c b/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
+index 8f6acdf5b..7fe84b4d8 100644
+--- a/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
++++ b/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
+@@ -4091,9 +4091,6 @@ static int a50_gpu_clock_show(struct seq_file *sfile, void *data)
+ 	u64 start, end;
+ 	s64 elapsed_ns;
+ 
+-	if (!kbdev->a50_compat)
+-		return -ENODEV;
+-
+ 	kbase_pm_context_active(kbdev);
+ 	kbase_pm_wait_for_desired_state(kbdev);
+ 	kbase_pm_request_gpu_cycle_counter(kbdev);
+@@ -4140,7 +4137,7 @@ int kbase_device_debugfs_init(struct kbase_device *kbdev)
+ 		err = -ENOMEM;
+ 		goto out;
+ 	}
+-	if (kbdev->a50_compat)
++	if (of_machine_is_compatible("samsung,a50"))
+ 		debugfs_create_file("a50_gpu_clock", 0400,
+ 				    kbdev->mali_debugfs_directory, kbdev,
+ 				    &a50_gpu_clock_fops);

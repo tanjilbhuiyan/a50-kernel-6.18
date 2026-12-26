@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 19:26:07 +0600
+Subject: [PATCH 205/227] regulator: s2mpu09-acpm: let rt5665 switch on LDO42
+
+After a PMIC reset LDO42 (rt5665 AVDD, 1.8 V) is off. The driver refuses to
+enable rails outside a short list, so the codec probe failed with -EINVAL
+and there was no sound card. LDO42 has no other consumer.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I5ca463e759323f2c2a8a001e07e5c7e02689ca51
+---
+ drivers/regulator/s2mpu09-acpm.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index f33c7f44f..09bdb33d9 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -63,8 +63,9 @@ static int s2mpu09_acpm_update(struct s2mpu09_acpm *pmic, u8 reg, u8 mask, u8 va
+ #define S2MPU09_ENABLE_ON	(S2MPU09_ENABLE_MASK)
+ 
+ /*
+- * Only the microSD rails, LDO35 (vmmc) and LDO2 (vqmmc), and LDO40 (rt5665
+- * MICVDD, at 2.8 V instead of 3.3 V on some boots) may be written. The DT
++ * Only the microSD rails, LDO35 (vmmc) and LDO2 (vqmmc), and the rt5665
++ * supplies LDO40 (MICVDD) and LDO42 (AVDD) may be written. After a PMIC reset
++ * (seen after a forced restart) LDO40 is at 2.8 V and LDO42 is off. The DT
+  * marks many other rails always-on with voltage ranges, so a generic
+  * enable/set_voltage would be called for them at registration time - and a
+  * wrong write to a CPU/DDR rail hangs the SoC (m15j did exactly that and never
+@@ -73,7 +74,7 @@ static int s2mpu09_acpm_update(struct s2mpu09_acpm *pmic, u8 reg, u8 mask, u8 va
+ static bool s2mpu09_acpm_writable(const struct regulator_desc *desc)
+ {
+ 	return !strcmp(desc->name, "LDO35") || !strcmp(desc->name, "LDO2") ||
+-	       !strcmp(desc->name, "LDO40");
++	       !strcmp(desc->name, "LDO40") || !strcmp(desc->name, "LDO42");
+ }
+ 
+ static int s2mpu09_acpm_enable(struct regulator_dev *rdev)

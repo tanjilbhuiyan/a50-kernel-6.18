@@ -1,0 +1,139 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 13 Dec 2026 23:50:00 +0600
+Subject: [PATCH 151/227] TEST ONLY: follow A50 GPU operating points with ACPM
+ MIF devfreq
+
+Change-Id: Id9aa990f956bdd90e819485ddc4ea6ec323abd25
+---
+ .../boot/dts/exynos/exynos9610-a50-gpu.dts    | 52 ++++++++++++++++++-
+ drivers/devfreq/exynos-bus.c                  |  1 +
+ 2 files changed, 51 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index 52ed18e61..7b5ceaab9 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -1,8 +1,45 @@
+ // SPDX-License-Identifier: GPL-2.0
+-/* A50 display and Samsung kbase at the measured fixed 260 MHz clock. */
++/* A50 display, Samsung kbase and GPU-driven memory bus scaling. */
+ #include "exynos9610-a50-display.dts"
+ 
+ / {
++	/*
++	 * ACPM owns the MIF voltages. Keep the tested 1014 MHz floor until
++	 * the non-GPU bandwidth consumers have been brought up.
++	 */
++	mif_opp_table: opp-table-mif {
++		compatible = "operating-points-v2";
++
++		mif_1014: opp-1014000000 {
++			opp-hz = /bits/ 64 <1014000000>;
++		};
++		opp-1352000000 {
++			opp-hz = /bits/ 64 <1352000000>;
++		};
++		mif_1539: opp-1539000000 {
++			opp-hz = /bits/ 64 <1539000000>;
++		};
++		mif_1794: opp-1794000000 {
++			opp-hz = /bits/ 64 <1794000000>;
++		};
++		opp-2002000000 {
++			opp-hz = /bits/ 64 <2002000000>;
++		};
++		mif_2093: opp-2093000000 {
++			opp-hz = /bits/ 64 <2093000000>;
++		};
++	};
++
++	bus-mif {
++		compatible = "samsung,exynos-bus";
++		clocks = <&acpm_ipc 0>;
++		clock-names = "bus";
++		assigned-clocks = <&acpm_ipc 0>;
++		assigned-clock-rates = <1014000000>;
++		operating-points-v2 = <&mif_opp_table>;
++		devfreq = <&gpu>;
++	};
++
+ 	/*
+ 	 * M14.3: G3D frequency/voltage table from the bootloader FVMap (domain idx 4), the table
+ 	 * stock's CAL programs. The clock is the ACPM G3D DVFS domain (id 4), so rate requests go
+@@ -15,51 +52,62 @@ gpu_opp_table: opp-table-gpu {
+ 			opp-1053 {
+ 				opp-hz = /bits/ 64 <1053000000>;
+ 				opp-microvolt = <993750>;
++				required-opps = <&mif_2093>;
+ 			};
+ 			opp-949 {
+ 				opp-hz = /bits/ 64 <949000000>;
+ 				opp-microvolt = <900000>;
++				required-opps = <&mif_2093>;
+ 			};
+ 			opp-839 {
+ 				opp-hz = /bits/ 64 <839000000>;
+ 				opp-microvolt = <818750>;
++				required-opps = <&mif_2093>;
+ 			};
+ 			opp-764 {
+ 				opp-hz = /bits/ 64 <764000000>;
+ 				opp-microvolt = <775000>;
++				required-opps = <&mif_1794>;
+ 			};
+ 			opp-683 {
+ 				opp-hz = /bits/ 64 <683000000>;
+ 				opp-microvolt = <737500>;
++				required-opps = <&mif_1539>;
+ 			};
+ 			opp-572 {
+ 				opp-hz = /bits/ 64 <572000000>;
+ 				opp-microvolt = <687500>;
++				required-opps = <&mif_1539>;
+ 			};
+ 			opp-546 {
+ 				opp-hz = /bits/ 64 <546000000>;
+ 				opp-microvolt = <681250>;
++				required-opps = <&mif_1539>;
+ 			};
+ 			opp-455 {
+ 				opp-hz = /bits/ 64 <455000000>;
+ 				opp-microvolt = <643750>;
++				required-opps = <&mif_1014>;
+ 			};
+ 			opp-385 {
+ 				opp-hz = /bits/ 64 <385000000>;
+ 				opp-microvolt = <618750>;
++				required-opps = <&mif_1014>;
+ 			};
+ 			opp-338 {
+ 				opp-hz = /bits/ 64 <338000000>;
+ 				opp-microvolt = <606250>;
++				required-opps = <&mif_1014>;
+ 			};
+ 			opp-260 {
+ 				opp-hz = /bits/ 64 <260000000>;
+ 				opp-microvolt = <581250>;
++				required-opps = <&mif_1014>;
+ 			};
+ 		};
+ 
+ 	/* Register range and IRQ order from the stock A50 mali@11500000 node. */
+-	mali@11500000 {
++	gpu: mali@11500000 {
+ 		compatible = "arm,mali";
+ 		reg = <0x0 0x11500000 0x5000>;
+ 		interrupts = <GIC_SPI 66 IRQ_TYPE_LEVEL_HIGH>,
+diff --git a/drivers/devfreq/exynos-bus.c b/drivers/devfreq/exynos-bus.c
+index b9ea7ad2e..af1150379 100644
+--- a/drivers/devfreq/exynos-bus.c
++++ b/drivers/devfreq/exynos-bus.c
+@@ -411,6 +411,7 @@ static int exynos_bus_probe(struct platform_device *pdev)
+ 	if (ret < 0)
+ 		goto err_reg;
+ 
++	profile->initial_freq = bus->curr_freq;
+ 	if (passive)
+ 		ret = exynos_bus_profile_init_passive(bus, profile);
+ 	else

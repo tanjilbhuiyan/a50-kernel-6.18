@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 00:56:58 +0600
+Subject: [PATCH 161/227] regulator: s2mpu09-acpm: update (not overwrite) the
+ LDO control register and log a readback
+
+For SM5713/S2MPU09 LDOs the enable bits [7:6] and the voltage select [5:0] are the same register (stock uses
+s2mpu09_update_reg for both), so the earlier plain write of 0xc0 cleared the vsel and the state read back disabled.
+Use update_reg and log the value read back.
+
+Change-Id: I7218161df854fb583fccfa6ff3109922fcf5d252
+---
+ drivers/regulator/s2mpu09-acpm.c | 32 +++++++++++++++++++++-----------
+ 1 file changed, 21 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index 87e8baea3..7819581df 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -53,6 +53,12 @@ static int s2mpu09_acpm_write(struct s2mpu09_acpm *pmic, u8 reg, u8 val)
+ 						    S2MPU09_TYPE_PMIC, reg, 0, val);
+ }
+ 
++static int s2mpu09_acpm_update(struct s2mpu09_acpm *pmic, u8 reg, u8 mask, u8 val)
++{
++	return pmic->handle->ops.pmic_ops.update_reg(pmic->handle, S2MPU09_ACPM_CHANNEL,
++						     S2MPU09_TYPE_PMIC, reg, 0, val, mask);
++}
++
+ /* Stock SEC_OPMODE_ON in the enable field (bits 7:6). */
+ #define S2MPU09_ENABLE_ON	(S2MPU09_ENABLE_MASK)
+ 
+@@ -71,8 +77,8 @@ static int s2mpu09_acpm_enable(struct regulator_dev *rdev)
+ 	if (!s2mpu09_acpm_writable(rdev->desc))
+ 		return -EINVAL;
+ 
+-	return s2mpu09_acpm_write(rdev_get_drvdata(rdev), rdev->desc->enable_reg,
+-				  S2MPU09_ENABLE_ON);
++	return s2mpu09_acpm_update(rdev_get_drvdata(rdev), rdev->desc->enable_reg,
++				   rdev->desc->enable_mask, S2MPU09_ENABLE_ON);
+ }
+ 
+ static int s2mpu09_acpm_disable(struct regulator_dev *rdev)
+@@ -80,7 +86,8 @@ static int s2mpu09_acpm_disable(struct regulator_dev *rdev)
+ 	if (!s2mpu09_acpm_writable(rdev->desc))
+ 		return -EINVAL;
+ 
+-	return s2mpu09_acpm_write(rdev_get_drvdata(rdev), rdev->desc->enable_reg, 0);
++	return s2mpu09_acpm_update(rdev_get_drvdata(rdev), rdev->desc->enable_reg,
++				   rdev->desc->enable_mask, 0);
+ }
+ 
+ static int s2mpu09_acpm_set_voltage_sel(struct regulator_dev *rdev, unsigned int sel)
+@@ -88,8 +95,8 @@ static int s2mpu09_acpm_set_voltage_sel(struct regulator_dev *rdev, unsigned int
+ 	if (!s2mpu09_acpm_writable(rdev->desc))
+ 		return -EINVAL;
+ 
+-	return s2mpu09_acpm_write(rdev_get_drvdata(rdev), rdev->desc->vsel_reg,
+-				  sel & rdev->desc->vsel_mask);
++	return s2mpu09_acpm_update(rdev_get_drvdata(rdev), rdev->desc->vsel_reg,
++				   rdev->desc->vsel_mask, sel & rdev->desc->vsel_mask);
+ }
+ 
+ static int s2mpu09_acpm_is_enabled(struct regulator_dev *rdev)
+@@ -176,19 +183,22 @@ static int s2mpu09_acpm_probe(struct platform_device *pdev)
+ 		unsigned int k;
+ 
+ 		for (k = 0; k < ARRAY_SIZE(sd_ldo_vsel); k++) {
++			u8 now = 0;
+ 			int err;
+ 
+-			err = s2mpu09_acpm_write(pmic, sd_ldo_vsel[k], vsel[k]);
++			err = s2mpu09_acpm_update(pmic, sd_ldo_vsel[k], S2MPU09_LDO_VSEL_MASK, vsel[k]);
+ 			if (err) {
+ 				dev_warn(dev, "microSD rail LDO reg 0x%02x vsel failed: %d\n", sd_ldo_vsel[k], err);
+ 				continue;
+ 			}
+-			err = s2mpu09_acpm_write(pmic, sd_ldo_vsel[k], S2MPU09_ENABLE_ON);
+-			if (err)
++			err = s2mpu09_acpm_update(pmic, sd_ldo_vsel[k], S2MPU09_ENABLE_MASK, S2MPU09_ENABLE_ON);
++			if (err) {
+ 				dev_warn(dev, "microSD rail LDO reg 0x%02x enable failed: %d\n", sd_ldo_vsel[k], err);
+-			else
+-				dev_info(dev, "microSD rail LDO reg 0x%02x enabled at vsel 0x%02x\n",
+-					 sd_ldo_vsel[k], vsel[k]);
++				continue;
++			}
++			err = s2mpu09_acpm_read(pmic, sd_ldo_vsel[k], &now);
++			dev_info(dev, "microSD rail LDO reg 0x%02x set vsel 0x%02x: readback 0x%02x%s\n",
++				 sd_ldo_vsel[k], vsel[k], now, err ? " (read failed)" : "");
+ 		}
+ 	}
+ 

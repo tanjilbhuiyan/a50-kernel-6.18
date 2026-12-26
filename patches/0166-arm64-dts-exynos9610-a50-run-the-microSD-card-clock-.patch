@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 02:40:29 +0600
+Subject: [PATCH 166/227] arm64: dts: exynos9610-a50: run the microSD card
+ clock chain at 826 MHz (was 41.3 MHz)
+
+The bootloader leaves the CMU card divider at /20, so with ciu-div 3 the MMC bus tops out at 10.3 MHz and the card reads
+at 4.8 MB/s. Assign the divider /1 (826 MHz -> 206.5 MHz bus) so high speed (50 MHz) and later SDR104 can be reached.
+
+Change-Id: I16bfd8d4ac4647e04feeaf9550c74f755de2767f
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index ad2b66cd0..6427822f0 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -194,4 +194,11 @@ &mmc_2 {
+ 	samsung,dw-mshc-ciu-div = <3>;
+ 	samsung,dw-mshc-sdr-timing = <0 2 3>;
+ 	samsung,dw-mshc-ddr-timing = <1 2 3>;
++	/*
++	 * The bootloader leaves the card clock chain at 826/20 = 41.3 MHz, so with ciu-div 3 the bus tops out at
++	 * 10.3 MHz (m15q read 4.8 MB/s). Stock runs an 800 MHz source; the divider's /1 gives 826 MHz -> 206.5 MHz
++	 * bus, enough for high speed and SDR104.
++	 */
++	assigned-clocks = <&cmu_fsys CLK_DOUT_CMU_FSYS_MMC_CARD>;
++	assigned-clock-rates = <800000000>;
+ };

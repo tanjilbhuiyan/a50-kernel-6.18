@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 17 Dec 2026 16:05:25 +0600
+Subject: [PATCH 190/227] M16.2: sensorhub: keep the stock A50 (Android 11)
+ sensor type numbering
+
+The stock kernel registers pocket_mode_sensor: it was built with
+CONFIG_MINT_PLATFORM_VERSION <= 11, so SENSOR_TYPE_POCKET_MODE_LEGACY is
++12, POCKET_MODE_LITE +13, PROXIMITY_CALIBRATION +14, MAX +15. 6.18 has no
+MINT option and fell through to the other numbering, shifting the types
+the hub firmware and the stock vendor HAL exchange. Select the stock
+numbering with a driver-local define, like CHUB_EXYNOS9610.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I45413a619c7d73c85c5c367991b7ca4af99c8607
+---
+ drivers/sensorhub/ssp_dev.c         | 2 +-
+ drivers/sensorhub/ssp_sensorlist.h  | 2 +-
+ drivers/sensorhub/ssp_type_define.h | 8 +++++++-
+ 3 files changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/sensorhub/ssp_dev.c b/drivers/sensorhub/ssp_dev.c
+index a824f46d0..7181bb699 100644
+--- a/drivers/sensorhub/ssp_dev.c
++++ b/drivers/sensorhub/ssp_dev.c
+@@ -76,7 +76,7 @@ static void init_sensorlist(struct ssp_data *data)
+ 		SENSOR_INFO_WAKE_UP_MOTION,
+ 		SENSOR_INFO_AUTO_BIRGHTNESS,
+ 		SENSOR_INFO_VDIS_GYRO,
+-#if defined(CONFIG_MINT_PLATFORM_VERSION) && CONFIG_MINT_PLATFORM_VERSION <= 11
++#if defined(SSP_SENSOR_TYPES_A11)
+ 		SENSOR_INFO_POCKET_MODE_LEGACY,
+ #endif
+ 		SENSOR_INFO_POCKET_MODE_LITE,
+diff --git a/drivers/sensorhub/ssp_sensorlist.h b/drivers/sensorhub/ssp_sensorlist.h
+index 21de0af02..555630f8d 100644
+--- a/drivers/sensorhub/ssp_sensorlist.h
++++ b/drivers/sensorhub/ssp_sensorlist.h
+@@ -42,7 +42,7 @@
+ #define SENSOR_INFO_LIGHT_CCT			   {"light_cct_sensor", true, 24, 12}
+ #define SENSOR_INFO_AUTO_BIRGHTNESS		     {"auto_brightness", true, 9, 5}
+ #define SENSOR_INFO_VDIS_GYRO			   {"vdis_gyro_sensor", true, 6, 6}
+-#if defined(CONFIG_MINT_PLATFORM_VERSION) && CONFIG_MINT_PLATFORM_VERSION <= 11
++#if defined(SSP_SENSOR_TYPES_A11)
+ #define SENSOR_INFO_POCKET_MODE_LEGACY             {"pocket_mode_sensor", true, 5, 5}
+ #endif
+ #define SENSOR_INFO_POCKET_MODE_LITE			 {"pocket_mode_lite", true, 5, 5}
+diff --git a/drivers/sensorhub/ssp_type_define.h b/drivers/sensorhub/ssp_type_define.h
+index c25c5248c..4dd43240c 100644
+--- a/drivers/sensorhub/ssp_type_define.h
++++ b/drivers/sensorhub/ssp_type_define.h
+@@ -1,3 +1,9 @@
++/*
++ * The A50's stock kernel (4.14 "Mint", CONFIG_MINT_PLATFORM_VERSION <= 11), its CHUB firmware and the stock Android 11
++ * vendor sensors HAL use the numbering with SENSOR_TYPE_POCKET_MODE_LEGACY; 6.18 has no MINT option, so select it here.
++ */
++#define SSP_SENSOR_TYPES_A11 1
++
+ /* Sensor types defined by android */
+ #define SENSOR_TYPE_ACCELEROMETER                    (1)
+ #define SENSOR_TYPE_GEOMAGNETIC_FIELD                (2)
+@@ -40,7 +46,7 @@
+ #define SENSOR_TYPE_WAKE_UP_MOTION                  (SENSOR_TYPE_DEVICE_PRIVATE_BASE + 9)
+ #define SENSOR_TYPE_LIGHT_AUTOBRIGHTNESS            (SENSOR_TYPE_DEVICE_PRIVATE_BASE + 10)
+ #define SENSOR_TYPE_VDIS_GYROSCOPE                  (SENSOR_TYPE_DEVICE_PRIVATE_BASE + 11)
+-#if defined(CONFIG_MINT_PLATFORM_VERSION) && CONFIG_MINT_PLATFORM_VERSION <= 11
++#if defined(SSP_SENSOR_TYPES_A11)
+ #define SENSOR_TYPE_POCKET_MODE_LEGACY                   (SENSOR_TYPE_DEVICE_PRIVATE_BASE + 12)
+ #define SENSOR_TYPE_POCKET_MODE_LITE                     (SENSOR_TYPE_DEVICE_PRIVATE_BASE + 13)
+ #define SENSOR_TYPE_PROXIMITY_CALIBRATION           (SENSOR_TYPE_DEVICE_PRIVATE_BASE + 14)

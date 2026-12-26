@@ -1,0 +1,235 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 18:36:11 +0600
+Subject: [PATCH 183/227] M16.2: sensorhub chip options depend on
+ NANOHUB_MAILBOX || SPI, like their parents
+
+The per-chip factory options (ICM42605M accel/gyro, AK09918C, STK3X3X,
+TCS3701, ...) carried 'depends on SPI' from the vendor tree, so they could
+not be enabled on the mailbox-only 6.18 build. Without them accel_ops and
+friends stay NULL and every raw_data read returns -EINVAL.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ie2d0efe5a921a6242695a026aa273b81a2bc6e07
+---
+ drivers/sensorhub/factory/Accelometer/Kconfig |  6 +++---
+ drivers/sensorhub/factory/Barometer/Kconfig   |  4 ++--
+ drivers/sensorhub/factory/Gyroscope/Kconfig   |  6 +++---
+ drivers/sensorhub/factory/Light/Kconfig       |  8 ++++----
+ drivers/sensorhub/factory/Magnetic/Kconfig    |  8 ++++----
+ drivers/sensorhub/factory/Proximity/Kconfig   | 10 +++++-----
+ 6 files changed, 21 insertions(+), 21 deletions(-)
+
+diff --git a/drivers/sensorhub/factory/Accelometer/Kconfig b/drivers/sensorhub/factory/Accelometer/Kconfig
+index ba4eb71f6..59a2d63e4 100644
+--- a/drivers/sensorhub/factory/Accelometer/Kconfig
++++ b/drivers/sensorhub/factory/Accelometer/Kconfig
+@@ -5,7 +5,7 @@
+ config SENSORS_SSP_ACCELOMETER_ICM42605M
+ 	tristate "Sensors ssp accelometer sensor icm42605m"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  accelerometer sensor icm42605m file for factory test in ssp driver.
+           If you say yes here you get accelerometer sensor icm42605m support for
+@@ -16,7 +16,7 @@ config SENSORS_SSP_ACCELOMETER_ICM42605M
+ config SENSORS_SSP_ACCELOMETER_LSM6DSL
+ 	tristate "Sensors ssp accelometer sensor lsm6dsl"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  accelerometer sensor lsm6dsl file for factory test in ssp driver.
+           If you say yes here you get accelerometer sensor lsm6dsl support for
+@@ -27,7 +27,7 @@ config SENSORS_SSP_ACCELOMETER_LSM6DSL
+ config SENSORS_SSP_ACCELOMETER_K6DS3TR
+ 	tristate "Sensors ssp accelometer sensor k6ds3tr"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  accelerometer sensor k6ds3tr file for factory test in ssp driver.
+           If you say yes here you get accelerometer sensor k6ds3tr support for
+diff --git a/drivers/sensorhub/factory/Barometer/Kconfig b/drivers/sensorhub/factory/Barometer/Kconfig
+index b2f34bd31..e9c6d6eac 100644
+--- a/drivers/sensorhub/factory/Barometer/Kconfig
++++ b/drivers/sensorhub/factory/Barometer/Kconfig
+@@ -5,7 +5,7 @@
+ config SENSORS_SSP_BAROMETER_LPS22H
+ 	tristate "Sensors ssp barometer lps22h"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  barometer lps22h file for factory test in ssp driver.
+           If you say yes here you get barometer lps22h support for
+@@ -16,7 +16,7 @@ config SENSORS_SSP_BAROMETER_LPS22H
+ config SENSORS_SSP_BAROMETER_LPS25H
+ 	tristate "Sensors ssp barometer lps25h"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  barometer lps25h file for factory test in ssp driver.
+           If you say yes here you get barometer lps25h support for
+diff --git a/drivers/sensorhub/factory/Gyroscope/Kconfig b/drivers/sensorhub/factory/Gyroscope/Kconfig
+index beffdea6c..c13c1eff5 100644
+--- a/drivers/sensorhub/factory/Gyroscope/Kconfig
++++ b/drivers/sensorhub/factory/Gyroscope/Kconfig
+@@ -5,7 +5,7 @@
+ config SENSORS_SSP_GYROSCOPE_ICM42605M
+ 	tristate "Sensors ssp gyroscope sensor icm42605m"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  gyroscope sensor icm42605m file for factory test in ssp driver.
+           If you say yes here you get gyroscope sensor icm42605m support for
+@@ -16,7 +16,7 @@ config SENSORS_SSP_GYROSCOPE_ICM42605M
+ config SENSORS_SSP_GYROSCOPE_LSM6DSL
+ 	tristate "Sensors ssp gyroscope sensor lsm6dsl"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  gyroscope sensor lsm6dsl file for factory test in ssp driver.
+           If you say yes here you get gyroscope sensor lsm6dsl support for
+@@ -27,7 +27,7 @@ config SENSORS_SSP_GYROSCOPE_LSM6DSL
+ config SENSORS_SSP_GYROSCOPE_K6DS3TR
+ 	tristate "Sensors ssp gyroscope sensor k6ds3tr"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  gyroscope sensor k6ds3tr file for factory test in ssp driver.
+           If you say yes here you get gyroscope sensor k6ds3tr support for
+diff --git a/drivers/sensorhub/factory/Light/Kconfig b/drivers/sensorhub/factory/Light/Kconfig
+index 27f51ae14..81825a2fb 100644
+--- a/drivers/sensorhub/factory/Light/Kconfig
++++ b/drivers/sensorhub/factory/Light/Kconfig
+@@ -5,7 +5,7 @@
+ config SENSORS_SSP_LIGHT_TMD3725
+ 	tristate "Sensors ssp light tmd3725"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  light tmd3725 file for factory test in ssp driver.
+           If you say yes here you get light tmd3725 support for
+@@ -16,7 +16,7 @@ config SENSORS_SSP_LIGHT_TMD3725
+ config SENSORS_SSP_LIGHT_TMD3700
+ 	tristate "Sensors ssp light tmd3700"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  light tmd3700 file for factory test in ssp driver.
+           If you say yes here you get light tmd3700 support for
+@@ -27,7 +27,7 @@ config SENSORS_SSP_LIGHT_TMD3700
+ config SENSORS_SSP_LIGHT_TCS3701
+ 	tristate "Sensors ssp light tcs3701"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  light tcs3701 file for factory test in ssp driver.
+           If you say yes here you get light tcs3701 support for
+@@ -38,7 +38,7 @@ config SENSORS_SSP_LIGHT_TCS3701
+ config SENSORS_SSP_LIGHT_VEML3328
+ 	tristate "Sensors ssp light veml3328"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  light veml3328 file for factory test in ssp driver.
+           If you say yes here you get light veml3328 support for
+diff --git a/drivers/sensorhub/factory/Magnetic/Kconfig b/drivers/sensorhub/factory/Magnetic/Kconfig
+index 8ba5b27c9..195ef3522 100644
+--- a/drivers/sensorhub/factory/Magnetic/Kconfig
++++ b/drivers/sensorhub/factory/Magnetic/Kconfig
+@@ -5,7 +5,7 @@
+ config SENSORS_SSP_MAGNETIC_AK09918C
+ 	tristate "Sensors ssp magnetic sensor ak09918c"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  magnetic sensor ak09918c file for factory test in ssp driver.
+           If you say yes here you get magnetic sensor ak09918c support for
+@@ -16,7 +16,7 @@ config SENSORS_SSP_MAGNETIC_AK09918C
+ config SENSORS_SSP_MAGNETIC_AK09916C
+ 	tristate "Sensors ssp magnetic sensor ak09916c"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  magnetic sensor ak09916c file for factory test in ssp driver.
+           If you say yes here you get magnetic sensor ak09916c support for
+@@ -27,7 +27,7 @@ config SENSORS_SSP_MAGNETIC_AK09916C
+ config SENSORS_SSP_MAGNETIC_LSM303AH
+ 	tristate "Sensors ssp magnetic sensor lsm303ah"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  magnetic sensor lsm303ah file for factory test in ssp driver.
+           If you say yes here you get magnetic sensor lsm303ah support for
+@@ -38,7 +38,7 @@ config SENSORS_SSP_MAGNETIC_LSM303AH
+ config SENSORS_SSP_MAGNETIC_MMC5603
+ 	tristate "Sensors ssp magnetic sensor mmc5603"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  magnetic sensor mmc5603 file for factory test in ssp driver.
+           If you say yes here you get magnetic sensor mmc5603 support for
+diff --git a/drivers/sensorhub/factory/Proximity/Kconfig b/drivers/sensorhub/factory/Proximity/Kconfig
+index 94f0b95a6..44288004b 100644
+--- a/drivers/sensorhub/factory/Proximity/Kconfig
++++ b/drivers/sensorhub/factory/Proximity/Kconfig
+@@ -5,7 +5,7 @@
+ config SENSORS_SSP_PROXIMITY_AUTO_CAL_TMD3725
+ 	tristate "Sensors ssp proximity auto cal tmd3725"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  proximity tmd3725 file for factory test in ssp driver.
+           If you say yes here you get proximity tmd3725 support for
+@@ -16,7 +16,7 @@ config SENSORS_SSP_PROXIMITY_AUTO_CAL_TMD3725
+ config SENSORS_SSP_PROXIMITY_STK3X3X
+ 	tristate "Sensors ssp proximity stk3x3x"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  proximity stk3x3x file for factory test in ssp driver.
+           If you say yes here you get proximity stk3x3x support for
+@@ -27,7 +27,7 @@ config SENSORS_SSP_PROXIMITY_STK3X3X
+ config SENSORS_SSP_PROXIMITY_GP2AP110S
+ 	tristate "Sensors ssp proximity gp2ap110s"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+ 	  proximity gp2ap110s file for factory test in ssp driver.
+           If you say yes here you get proximity gp2ap110s support for
+@@ -38,7 +38,7 @@ config SENSORS_SSP_PROXIMITY_GP2AP110S
+ config SENSORS_SSP_PROXIMITY_FACTORY_CAL_THRESH
+ 	tristate "Sensors ssp proximity threshold factory cal"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+           If you say yes here you get threshold factory cal support for
+ 	  factory test.
+@@ -48,7 +48,7 @@ config SENSORS_SSP_PROXIMITY_FACTORY_CAL_THRESH
+ config SENSORS_SSP_PROXIMITY_FACTORY_CAL_OFFSET
+ 	tristate "Sensors ssp proximity offset factory cal"
+ 	default n
+-	depends on SPI
++	depends on NANOHUB_MAILBOX || SPI
+ 	help
+           If you say yes here you get offset factory cal support for
+ 	  factory test.

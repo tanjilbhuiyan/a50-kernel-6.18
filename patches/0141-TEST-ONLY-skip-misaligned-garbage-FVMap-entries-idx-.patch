@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 12 Dec 2026 15:32:40 +0600
+Subject: [PATCH 141/227] TEST ONLY: skip misaligned/garbage FVMap entries (idx
+ 29 read caused an alignment fault after the CPU tables were dumped)
+
+Change-Id: Iebcea3d39a3c1d6882c1cc6ab647fab6ad345920
+---
+ drivers/firmware/samsung/exynos-acpm.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index c9dd94422..23ed9f073 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -754,7 +754,8 @@ static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size)
+ 			continue;
+ 		dev_info(dev, "A50FVMAP idx=%u type=%u lv=%u o_ratevolt=%#x o_tables=%#x\n",
+ 			 i, type, lv, o_rv, o_tab);
+-		if (!lv || lv > 24 || o_rv + lv * sizeof(struct a50_rate_volt) > A50_FVMAP_SIZE)
++		/* unused entries can hold garbage: only aligned, in-range tables are rate/volt arrays */
++		if (!lv || lv > 24 || (o_rv & 3) || o_rv + lv * sizeof(struct a50_rate_volt) > A50_FVMAP_SIZE)
+ 			continue;
+ 		for (j = 0; j < lv; j++) {
+ 			void __iomem *e = acpm->sram_base + base + o_rv + j * sizeof(struct a50_rate_volt);

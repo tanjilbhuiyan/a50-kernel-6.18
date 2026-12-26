@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 00:46:42 +0600
+Subject: [PATCH 224/227] media: s5p-mfc: keep the Exynos9610 firmware below
+ its buffers
+
+The MFC firmware of the Exynos9610 checks every stream and frame buffer
+against the firmware base address and fails with error 55 unless the
+buffer ends within 3 GiB above it. The DMA API hands out addresses from
+the top of the 32-bit space, and the firmware is allocated first, so all
+buffers were below it and no header was ever parsed.
+
+Allocate the firmware area with a 31-bit mask. The upper 2 GiB are then
+free for the buffers and all of it is in reach of the firmware.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I256363c609756eec7826b5e8d52b3c9e42f76773
+---
+ .../media/platform/samsung/s5p-mfc/s5p_mfc.c  | 22 +++++++++++++++++--
+ .../platform/samsung/s5p-mfc/s5p_mfc_common.h |  1 +
+ 2 files changed, 21 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index a7aefe92e..8c96bf016 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -1219,6 +1219,7 @@ static int s5p_mfc_configure_common_memory(struct s5p_mfc_dev *mfc_dev)
+ {
+ 	struct device *dev = &mfc_dev->plat_dev->dev;
+ 	unsigned long mem_size = SZ_4M;
++	int ret;
+ 
+ 	if (IS_ENABLED(CONFIG_DMA_CMA) || exynos_is_iommu_available(dev))
+ 		mem_size = SZ_8M;
+@@ -1230,13 +1231,25 @@ static int s5p_mfc_configure_common_memory(struct s5p_mfc_dev *mfc_dev)
+ 	if (!mfc_dev->mem_bitmap)
+ 		return -ENOMEM;
+ 
++	/*
++	 * Some firmware rejects buffers below its own address or more than
++	 * 3 GiB above it. DMA addresses are given out from the top, so put
++	 * the firmware below 2 GiB and leave the upper half to the buffers.
++	 */
++	if (mfc_dev->variant->fw_below_buffers) {
++		ret = dma_set_coherent_mask(dev, DMA_BIT_MASK(31));
++		if (ret)
++			goto err_bitmap;
++	}
+ 	mfc_dev->mem_virt = dma_alloc_coherent(dev, mem_size,
+ 					       &mfc_dev->mem_base, GFP_KERNEL);
++	if (mfc_dev->variant->fw_below_buffers)
++		dma_set_coherent_mask(dev, DMA_BIT_MASK(32));
+ 	if (!mfc_dev->mem_virt) {
+-		bitmap_free(mfc_dev->mem_bitmap);
+ 		dev_err(dev, "failed to preallocate %ld MiB for the firmware and context buffers\n",
+ 			(mem_size / SZ_1M));
+-		return -ENOMEM;
++		ret = -ENOMEM;
++		goto err_bitmap;
+ 	}
+ 	mfc_dev->mem_size = mem_size;
+ 	mfc_dev->dma_base[BANK_L_CTX] = mfc_dev->mem_base;
+@@ -1264,6 +1277,10 @@ static int s5p_mfc_configure_common_memory(struct s5p_mfc_dev *mfc_dev)
+ 		 (mem_size / SZ_1M));
+ 
+ 	return 0;
++
++err_bitmap:
++	bitmap_free(mfc_dev->mem_bitmap);
++	return ret;
+ }
+ 
+ static void s5p_mfc_unconfigure_common_memory(struct s5p_mfc_dev *mfc_dev)
+@@ -1729,6 +1746,7 @@ static struct s5p_mfc_variant mfc_drvdata_v12_9610 = {
+ 	.fw_name[0]     = "mfc_fw.bin",
+ 	.clk_names	= {"mfc"},
+ 	.num_clocks	= 1,
++	.fw_below_buffers = true,
+ };
+ 
+ static const struct of_device_id exynos_mfc_match[] = {
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+index 58dc17680..dca976558 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+@@ -234,6 +234,7 @@ struct s5p_mfc_variant {
+ 	const char	*clk_names[MFC_MAX_CLOCKS];
+ 	int		num_clocks;
+ 	bool		use_clock_gating;
++	bool		fw_below_buffers;
+ };
+ 
+ /**

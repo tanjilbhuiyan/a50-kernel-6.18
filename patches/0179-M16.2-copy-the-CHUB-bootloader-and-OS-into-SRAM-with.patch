@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 16:51:06 +0600
+Subject: [PATCH 179/227] M16.2: copy the CHUB bootloader and OS into SRAM with
+ memcpy_toio
+
+The CHUB SRAM is an ioremap (Device-nGnRE) mapping. The 6.18 arm64 memcpy
+ends with an overlapping 16-byte store at end-64, which is unaligned for the
+162830-byte hub OS and faults on Device memory; 4.14's copy template used
+aligned tail stores. The vendor driver already uses the _toio/_fromio
+helpers for the other SRAM accesses.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: If7f76c7e301e09ef0501447c788354182cd9ba7e
+---
+ drivers/sensorhub/ssp_firmware.c | 2 +-
+ drivers/staging/nanohub/chub.c   | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/sensorhub/ssp_firmware.c b/drivers/sensorhub/ssp_firmware.c
+index f4bb28292..fcb18f146 100644
+--- a/drivers/sensorhub/ssp_firmware.c
++++ b/drivers/sensorhub/ssp_firmware.c
+@@ -208,7 +208,7 @@ int download_sensorhub_firmware(struct ssp_data *data, struct device *dev, void
+ 
+ 	ssp_infof("fw type %d bin(size:%d) on %lx", data->fw_type, (int)fw_size, (unsigned long)addr);
+ 
+-	memcpy(addr, fw_buf, fw_size);
++	memcpy_toio((void __iomem *)addr, fw_buf, fw_size); /* CHUB SRAM is device memory */
+ 
+ 	if (entry)
+ 		release_firmware(entry);
+diff --git a/drivers/staging/nanohub/chub.c b/drivers/staging/nanohub/chub.c
+index 13a162436..b8266b4d0 100644
+--- a/drivers/staging/nanohub/chub.c
++++ b/drivers/staging/nanohub/chub.c
+@@ -1052,7 +1052,7 @@ int contexthub_download_image(struct contexthub_ipc_info *ipc, enum ipc_region r
+ 			__func__, reg == IPC_REG_BL);
+ 		return ret;
+ 	}
+-	memcpy(ipc_get_base(reg), entry->data, entry->size);
++	memcpy_toio((void __iomem *)ipc_get_base(reg), entry->data, entry->size); /* SRAM is device memory */
+ 	dev_info(ipc->dev, "%s: bl:%d, bin(size:%d) on %lx\n",
+ 		 __func__, reg == IPC_REG_BL, (int)entry->size, (unsigned long)ipc_get_base(reg));
+ 	release_firmware(entry);

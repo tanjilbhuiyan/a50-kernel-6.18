@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 13 Dec 2026 03:52:09 +0600
+Subject: [PATCH 147/227] firmware: samsung: drop the diagnostic FVMap scan
+ from ACPM probe
+
+Change-Id: I3525397efe97dd02f8b9e8339aa0d4fb0bd18723
+---
+ drivers/firmware/samsung/exynos-acpm.c | 102 +------------------------
+ 1 file changed, 2 insertions(+), 100 deletions(-)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index 23ed9f073..7b2ec64eb 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -623,9 +623,7 @@ static void acpm_setup_ops(struct acpm_info *acpm)
+  * Layouts: 4.14 drivers/soc/samsung/acpm/fw_header/{framework,common}.h (acpm_framework, ipc_channel, plugin).
+  */
+ #define A50ACPM_PLUGIN_SIZE	48
+-static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size);
+-
+-static void a50_acpm_dump_tables(struct acpm_info *acpm, size_t sram_size)
++static void a50_acpm_dump_tables(struct acpm_info *acpm)
+ {
+ 	struct device *dev = acpm->dev;
+ 	void __iomem *fw = (void __iomem *)acpm->shmem;
+@@ -668,102 +666,6 @@ static void a50_acpm_dump_tables(struct acpm_info *acpm, size_t sram_size)
+ 		dev_info(dev, "A50ACPM plugin[%u] id=%u base=%#x attached=%u stay=%u size=%#x name@%#x='%s'\n",
+ 			 i, readl(e), readl(e + 4), readb(e + 32), readb(e + 40), readl(e + 36), name, buf);
+ 	}
+-
+-	a50_acpm_dump_fvmap(acpm, sram_size);
+-}
+-
+-/*
+- * M14.2 m142n (TEST ONLY): dump the bootloader FVMap (frequency/voltage map) from SRAM.
+- * Layout from 4.14 drivers/soc/samsung/cal-if/fvmap.h: an array of 24-byte headers indexed by domain, each with
+- * num_of_lv and o_ratevolt (offset to an array of {u32 rate_khz; u32 volt_uv}). Stock gets the CPU tables from here
+- * (cal_dfs_get_asv_table -> fvmap_get_voltage_table), so this is the per-device truth for the energy model.
+- */
+-#define A50_FVMAP_SIZE		8192
+-#define A50_FVMAP_ENTRIES	64
+-
+-struct a50_fvmap_header {
+-	u8 dvfs_type;
+-	u8 num_of_lv;
+-	u8 num_of_members;
+-	u8 num_of_pll;
+-	u8 num_of_mux;
+-	u8 num_of_div;
+-	u16 gearratio;
+-	u8 init_lv;
+-	u8 num_of_gate;
+-	u8 reserved[2];
+-	u16 block_addr[3];
+-	u16 o_members;
+-	u16 o_ratevolt;
+-	u16 o_tables;
+-} __packed;
+-
+-struct a50_rate_volt {
+-	u32 rate;
+-	u32 volt;
+-} __packed;
+-
+-/*
+- * Stock places the FVMap at the DVFS plugin's SRAM base plus the DT fvmap_offset
+- * (drivers/soc/samsung/acpm/acpm.c: fvmap_init(dvfs_base_addr + offset)).
+- */
+-static u32 a50_acpm_fvmap_base(struct acpm_info *acpm)
+-{
+-	void __iomem *fw = (void __iomem *)acpm->sram_base + (u32)((void __iomem *)acpm->shmem - acpm->sram_base);
+-	u32 plugins = readl(fw + 0), nplug = readl(fw + 4);
+-	u32 i, k;
+-
+-	for (i = 0; i < nplug && i < 32; i++) {
+-		void __iomem *e = acpm->sram_base + plugins + i * A50ACPM_PLUGIN_SIZE;
+-		u32 name = readl(e + 44);
+-		char buf[24] = "";
+-
+-		if (!name || name >= (u32)((void __iomem *)acpm->shmem - acpm->sram_base))
+-			continue;
+-		for (k = 0; k < sizeof(buf) - 1; k++) {
+-			buf[k] = readb(acpm->sram_base + name + k);
+-			if (!buf[k])
+-				break;
+-		}
+-		if (strstr(buf, "DVFS") || strstr(buf, "dvfs"))
+-			return readl(e + 4) & ~1U;
+-	}
+-	return 0;
+-}
+-
+-static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size)
+-{
+-	struct device *dev = acpm->dev;
+-	u32 off = 0x6000, base;
+-	u32 i, j;
+-
+-	of_property_read_u32(dev->of_node, "fvmap_offset", &off);
+-	base = a50_acpm_fvmap_base(acpm) + off;
+-	dev_info(dev, "A50FVMAP base=%#x (dvfs plugin + offset %#x)\n", base, off);
+-	if (base + A50_FVMAP_SIZE > sram_size) {
+-		dev_info(dev, "A50FVMAP not read: base %#x+%u outside SRAM (%zu)\n",
+-			 base, A50_FVMAP_SIZE, sram_size);
+-		return;
+-	}
+-	for (i = 0; i < A50_FVMAP_ENTRIES; i++) {
+-		void __iomem *h = acpm->sram_base + base + i * sizeof(struct a50_fvmap_header);
+-		u8 type = readb(h + 0), lv = readb(h + 1);
+-		u16 o_rv = readw(h + 20), o_tab = readw(h + 22);
+-
+-		if (!type && !lv && !o_rv)
+-			continue;
+-		dev_info(dev, "A50FVMAP idx=%u type=%u lv=%u o_ratevolt=%#x o_tables=%#x\n",
+-			 i, type, lv, o_rv, o_tab);
+-		/* unused entries can hold garbage: only aligned, in-range tables are rate/volt arrays */
+-		if (!lv || lv > 24 || (o_rv & 3) || o_rv + lv * sizeof(struct a50_rate_volt) > A50_FVMAP_SIZE)
+-			continue;
+-		for (j = 0; j < lv; j++) {
+-			void __iomem *e = acpm->sram_base + base + o_rv + j * sizeof(struct a50_rate_volt);
+-
+-			dev_info(dev, "A50FVMAP idx=%u lv=%u rate_khz=%u volt_uv=%u\n",
+-				 i, j, readl(e), readl(e + 4));
+-		}
+-	}
+ }
+ 
+ /*
+@@ -912,7 +814,7 @@ static int acpm_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, acpm);
+ 
+-	a50_acpm_dump_tables(acpm, size);
++	a50_acpm_dump_tables(acpm);
+ 	if (match_data->plugin_fw) {
+ 		ret = acpm_init_clock_plugin(acpm, match_data, size);
+ 		if (ret) {

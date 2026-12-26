@@ -1,0 +1,160 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 14 Dec 2026 13:50:58 +0600
+Subject: [PATCH 153/227] arm64: dts: exynos9610: microSD on dwmmc2 with an
+ exynos9610 dw_mmc type (M15.3)
+
+The stock kernel runs Samsung's single-variant dw_mmc-exynos (32-bit CLKSEL,
+DT ciu divider, no HS400 strobe registers). Add samsung,exynos9610-dw-mshc as a
+new type placed before DW_MCI_TYPE_EXYNOS5420 so every type test keeps those
+semantics, plus the DT host node (stock register window and SPI 147, mainline
+biu/ciu clock names) and an A50 enablement with the stock pin groups: gpf2-0..5
+on the FSYS controller and the gpa2-4 card detect (active low). High speed
+only for the first bring-up; UHS timing values are documented but not enabled.
+
+Change-Id: I236bc1b06078ee54738bda73dd4718731c619213
+---
+ .../bindings/mmc/samsung,exynos-dw-mshc.yaml  |  1 +
+ .../boot/dts/exynos/exynos9610-a50-gpu.dts    | 59 +++++++++++++++++++
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi    | 16 ++++-
+ drivers/mmc/host/dw_mmc-exynos.c              |  7 +++
+ 4 files changed, 82 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/mmc/samsung,exynos-dw-mshc.yaml b/Documentation/devicetree/bindings/mmc/samsung,exynos-dw-mshc.yaml
+index 27c4060f2..46222380e 100644
+--- a/Documentation/devicetree/bindings/mmc/samsung,exynos-dw-mshc.yaml
++++ b/Documentation/devicetree/bindings/mmc/samsung,exynos-dw-mshc.yaml
+@@ -20,6 +20,7 @@ properties:
+           - samsung,exynos4210-dw-mshc
+           - samsung,exynos4412-dw-mshc
+           - samsung,exynos5250-dw-mshc
++          - samsung,exynos9610-dw-mshc
+           - samsung,exynos5420-dw-mshc
+           - samsung,exynos5420-dw-mshc-smu
+           - samsung,exynos7-dw-mshc
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index 7b5ceaab9..1bff18dcf 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -131,3 +131,62 @@ gpu: mali@11500000 {
+ 		gpu_ess_id_type = <0>;
+ 	};
+ };
++
++/*
++ * microSD (M15.3). The stock node is dwmmc2@13550000 with a hybrid tray: 4-bit
++ * bus on gpf2-0..5, card detect on gpa2-4 (external interrupt, active low) and
++ * the always-on V_SYS rail, so there is no vmmc/vqmmc supply to model. Timing
++ * and divider values come from the stock DT (samsung,dw-mshc-sdr/ddr-timing
++ * there carry <div fine-drive drive sample>; mainline takes <sample drive> and
++ * the divider separately), so the mapping is:
++ *   stock <3 0 2 0> -> <0 2 3>,  stock <3 0 2 1> -> <1 2 3>.
++ * UHS modes stay off for the first bring-up; high speed only.
++ */
++&pinctrl_fsys {
++	sd2_clk: sd2-clk {
++		samsung,pins = "gpf2-0";
++		samsung,pin-function = <2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <4>;
++	};
++	sd2_cmd: sd2-cmd {
++		samsung,pins = "gpf2-1";
++		samsung,pin-function = <2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
++		samsung,pin-drv = <4>;
++	};
++	sd2_bus1: sd2-bus-width1 {
++		samsung,pins = "gpf2-2";
++		samsung,pin-function = <2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
++		samsung,pin-drv = <4>;
++	};
++	sd2_bus4: sd2-bus-width4 {
++		samsung,pins = "gpf2-3", "gpf2-4", "gpf2-5";
++		samsung,pin-function = <2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
++		samsung,pin-drv = <4>;
++	};
++};
++
++&pinctrl_alive {
++	sd2_cd: sd2-cd {
++		samsung,pins = "gpa2-4";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <3>;
++	};
++};
++
++&mmc_2 {
++	status = "okay";
++	bus-width = <4>;
++	cap-sd-highspeed;
++	disable-wp;
++	cd-gpios = <&gpa2 4 GPIO_ACTIVE_LOW>;
++	pinctrl-names = "default";
++	pinctrl-0 = <&sd2_clk &sd2_cmd &sd2_bus1 &sd2_bus4 &sd2_cd>;
++	samsung,dw-mshc-ciu-div = <3>;
++	samsung,dw-mshc-sdr-timing = <0 2 3>;
++	samsung,dw-mshc-ddr-timing = <1 2 3>;
++};
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index ad3339a1f..c7b752415 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -933,7 +933,21 @@ usbdrd_dwc3: usb@0 {
+ 			};
+ 		};
+ 
+-		cmu_fsys: clock-controller@13400000 {
++		/* microSD (dwmmc2). Stock register window and SPI 147; clock names follow the mainline binding. */
++	mmc_2: mmc@13550000 {
++		compatible = "samsung,exynos9610-dw-mshc";
++		reg = <0x13550000 0x2000>;
++		interrupts = <GIC_SPI 147 IRQ_TYPE_LEVEL_HIGH>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++		clocks = <&cmu_fsys CLK_GOUT_FSYS_MMC_CARD_ACLK>,
++			 <&cmu_fsys CLK_GOUT_FSYS_MMC_CARD_SDCLKIN>;
++		clock-names = "biu", "ciu";
++		fifo-depth = <0x40>;
++		status = "disabled";
++	};
++
++	cmu_fsys: clock-controller@13400000 {
+ 			compatible = "samsung,exynos9610-cmu-fsys";
+ 			reg = <0x13400000 0x8000>;
+ 			#clock-cells = <1>;
+diff --git a/drivers/mmc/host/dw_mmc-exynos.c b/drivers/mmc/host/dw_mmc-exynos.c
+index 384609671..fe23a0e24 100644
+--- a/drivers/mmc/host/dw_mmc-exynos.c
++++ b/drivers/mmc/host/dw_mmc-exynos.c
+@@ -23,6 +23,8 @@ enum dw_mci_exynos_type {
+ 	DW_MCI_TYPE_EXYNOS4210,
+ 	DW_MCI_TYPE_EXYNOS4412,
+ 	DW_MCI_TYPE_EXYNOS5250,
++	/* Exynos9610: 32-bit CLKSEL, DT ctu divider, no HS400 strobe registers (stock driver behaviour) */
++	DW_MCI_TYPE_EXYNOS9610,
+ 	DW_MCI_TYPE_EXYNOS5420,
+ 	DW_MCI_TYPE_EXYNOS5420_SMU,
+ 	DW_MCI_TYPE_EXYNOS7,
+@@ -59,6 +61,9 @@ static struct dw_mci_exynos_compatible {
+ 	}, {
+ 		.compatible	= "samsung,exynos5250-dw-mshc",
+ 		.ctrl_type	= DW_MCI_TYPE_EXYNOS5250,
++	}, {
++		.compatible	= "samsung,exynos9610-dw-mshc",
++		.ctrl_type	= DW_MCI_TYPE_EXYNOS9610,
+ 	}, {
+ 		.compatible	= "samsung,exynos5420-dw-mshc",
+ 		.ctrl_type	= DW_MCI_TYPE_EXYNOS5420,
+@@ -655,6 +660,8 @@ static const struct of_device_id dw_mci_exynos_match[] = {
+ 			.data = &exynos_drv_data, },
+ 	{ .compatible = "samsung,exynos5250-dw-mshc",
+ 			.data = &exynos_drv_data, },
++	{ .compatible = "samsung,exynos9610-dw-mshc",
++			.data = &exynos_drv_data, },
+ 	{ .compatible = "samsung,exynos5420-dw-mshc",
+ 			.data = &exynos_drv_data, },
+ 	{ .compatible = "samsung,exynos5420-dw-mshc-smu",

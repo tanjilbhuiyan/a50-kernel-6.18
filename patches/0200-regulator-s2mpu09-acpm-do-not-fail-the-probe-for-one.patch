@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 14:58:32 +0600
+Subject: [PATCH 200/227] regulator: s2mpu09-acpm: do not fail the probe for
+ one rail outside its range
+
+On some boots LDO37 is at 3.3 V while the DT asks for 2.8 V. The driver
+only writes the microSD rails, so the core got -EINVAL, the probe failed
+and no regulator was registered. dwc3-exynos then waited for LDO14 forever:
+no USB device controller (image rve, 2026-12-26). Warn and go on.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ibba4d3a51a4c558fc15a98b4b205cb4d54db6c10
+---
+ drivers/regulator/s2mpu09-acpm.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index de823e04a..f3a2aabc4 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -168,8 +168,16 @@ static int s2mpu09_acpm_probe(struct platform_device *pdev)
+ 		descs[i].enable_mask = S2MPU09_ENABLE_MASK;
+ 
+ 		rdev = devm_regulator_register(dev, &descs[i], &cfg);
++		if (PTR_ERR_OR_ZERO(rdev) == -EPROBE_DEFER)
++			return dev_err_probe(dev, -EPROBE_DEFER, "%s\n", r->name);
++		/*
++		 * Most rails are read-only here, so the core cannot correct one
++		 * that is outside its DT range (on some boots LDO37 is at 3.3 V
++		 * instead of 2.8 V). Skip that rail: failing the probe would also
++		 * take away the supplies of USB, microSD and touch.
++		 */
+ 		if (IS_ERR(rdev))
+-			return dev_err_probe(dev, PTR_ERR(rdev), "%s\n", r->name);
++			dev_warn(dev, "%s not registered: %ld\n", r->name, PTR_ERR(rdev));
+ 	}
+ 
+ 	/*

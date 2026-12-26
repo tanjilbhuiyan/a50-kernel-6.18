@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 14 Dec 2026 00:07:19 +0600
+Subject: [PATCH 152/227] gpu: arm: midgard: lower the A50 G3D simple_ondemand
+ up threshold to 70 percent (M14.4)
+
+The vendor kernel runs its own Interactive G3D governor with per-OPP min/max thresholds. simple_ondemand's
+default upthreshold of 90 leaves the A50 GPU at 260 MHz during ordinary GLES work (measured 120-130 fps against
+375 fps on stock). With 70 the GPU ramps under the same load: 498.59 fps matched run and a 395 fps median
+sustained soak, both above stock, and it returns to 260 MHz when the load stops.
+
+Change-Id: Ibaacd79483b6cf1a187488eef8c21bf9ff3ad4df
+---
+ .../arm/midgard/backend/gpu/mali_kbase_devfreq.c  | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_devfreq.c b/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_devfreq.c
+index 2806f05c1..757e05126 100644
+--- a/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_devfreq.c
++++ b/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_devfreq.c
+@@ -595,9 +595,20 @@ static void kbase_devfreq_work_term(struct kbase_device *kbdev)
+ #endif
+ }
+ 
++/*
++ * The A50's Galaxy A50 (Exynos 9610) part spends most GLES frames between ~65% and ~85% GPU utilization, so the
++ * simple_ondemand default upthreshold of 90 leaves the GPU at its lowest OPP under real workloads (measured 260 MHz and
++ * 120-130 fps against 375 fps on stock, whose vendor governor is an Interactive governor with its own aggressive
++ * thresholds). 70 makes the governor ramp on the same load; the measured result is 498.59 fps matched and a 395 fps
++ * median soak, both above stock, and it still returns to 260 MHz when the load stops. */
++static struct devfreq_simple_ondemand_data a50_ondemand_data = {
++	.upthreshold = 70,
++};
++
+ int kbase_devfreq_init(struct kbase_device *kbdev)
+ {
+ 	struct devfreq_dev_profile *dp;
++	struct devfreq_simple_ondemand_data *ondemand_data = NULL;
+ 	int err;
+ 	unsigned int i;
+ 
+@@ -647,8 +658,10 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
+ 		return err;
+ 	}
+ 
++	if (of_machine_is_compatible("samsung,a50"))
++		ondemand_data = &a50_ondemand_data;
+ 	kbdev->devfreq = devfreq_add_device(kbdev->dev, dp,
+-				"simple_ondemand", NULL);
++				"simple_ondemand", ondemand_data);
+ 	if (IS_ERR(kbdev->devfreq)) {
+ 		err = PTR_ERR(kbdev->devfreq);
+ 		kbase_devfreq_work_term(kbdev);

@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 15:58:13 +0600
+Subject: [PATCH 178/227] M16.2: map chub_reset/chub_baaw/cmu_chub_qch with
+ devm_ioremap (the PMU and clock drivers already own those regions)
+
+Change-Id: I927e74ab8b992eb522eedd176b43732346b2d4cd
+---
+ drivers/staging/nanohub/chub.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/staging/nanohub/chub.c b/drivers/staging/nanohub/chub.c
+index 086219dbb..13a162436 100644
+--- a/drivers/staging/nanohub/chub.c
++++ b/drivers/staging/nanohub/chub.c
+@@ -1381,7 +1381,7 @@ static int contexthub_ipc_hw_init(struct platform_device *pdev,
+ 
+ 	/* get pmu reset base */
+ 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "chub_reset");
+-	chub->pmu_chub_reset = devm_ioremap_resource(dev, res);
++	chub->pmu_chub_reset = devm_ioremap(dev, res->start, resource_size(res)); /* shared with exynos-pmu */
+ 	if (IS_ERR(chub->pmu_chub_reset)) {
+ 		dev_err(dev, "fails to get dumpgpr\n");
+ 		return PTR_ERR(chub->pmu_chub_reset);
+@@ -1389,7 +1389,7 @@ static int contexthub_ipc_hw_init(struct platform_device *pdev,
+ 
+ 	/* get chub baaw base */
+ 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "chub_baaw");
+-	chub->chub_baaw = devm_ioremap_resource(dev, res);
++	chub->chub_baaw = devm_ioremap(dev, res->start, resource_size(res)); /* shared with the PMU block */
+ 	if (IS_ERR(chub->chub_baaw)) {
+ 		pr_err("driver failed to get chub_baaw\n");
+ 		chub->chub_baaw = 0;	/* it can be set on other-side (vts) */
+@@ -1398,7 +1398,7 @@ static int contexthub_ipc_hw_init(struct platform_device *pdev,
+ #if defined(CONFIG_SOC_EXYNOS9610)
+ 	/* get cmu qch base */
+ 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "cmu_chub_qch");
+-	chub->cmu_chub_qch = devm_ioremap_resource(dev, res);
++	chub->cmu_chub_qch = devm_ioremap(dev, res->start, resource_size(res)); /* shared with the clock driver */
+ 	if (IS_ERR(chub->cmu_chub_qch)) {
+ 		pr_err("driver failed to get cmu_chub_qch\n");
+ 		return PTR_ERR(chub->cmu_chub_qch);

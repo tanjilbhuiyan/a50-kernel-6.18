@@ -1,0 +1,210 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 19:02:40 +0600
+Subject: [PATCH 185/227] soc: samsung: USI v2 mode switch for the sensor-hub
+ CMGP ports (A50)
+
+m16i: the hub's scan (0x7c824f0032) misses the magnetometer and proximity.
+The stock overlay sets the CMGP USI SW_CONF switches (usi_0_cmgp spi,
+usi_1_cmgp_i2c/usi_2/usi_3_cmgp i2c, usi_4_cmgp spi) through the vendor
+samsung,exynos-usi-v2 driver; nothing on 6.18 programs them. Port that
+driver in minimal form (one writel at probe and on resume) and add the five
+nodes. Mainline exynos-usi would also reset and clock the USI controller,
+which the hub firmware owns.
+
+Also make the grip node's coreriver,i2c-gpio/boot-on-ldo booleans: the
+stock "true" string under a -gpio name made fw_devlink log a bogus phandle.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Id32208b11d15c3416eaeffce14c34c79e53a1994
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 40 ++++++++-
+ drivers/soc/samsung/Kconfig                   |  7 ++
+ drivers/soc/samsung/Makefile                  |  1 +
+ drivers/soc/samsung/usi_v2.c                  | 89 +++++++++++++++++++
+ 4 files changed, 135 insertions(+), 2 deletions(-)
+ create mode 100644 drivers/soc/samsung/usi_v2.c
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 198e595e6..ba3748458 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -427,6 +427,41 @@ grip_ldo_pins: grip-ldo-pins {
+ };
+ 
+ / {
++	/*
++	 * CMGP USI mode switches for the ports the sensor hub drives, as the stock overlay
++	 * (usi_0_cmgp spi, usi_1_cmgp_i2c i2c, usi_2_cmgp i2c, usi_3_cmgp i2c, usi_4_cmgp spi;
++	 * the others stay disabled). Without them the hub's scan misses the magnetometer and proximity.
++	 */
++	usi@11c12000 {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x0 0x11c12000 0x4>;
++		usi_v2_mode = "spi";
++	};
++
++	usi@11c12014 {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x0 0x11c12014 0x4>;
++		usi_v2_mode = "i2c";
++	};
++
++	usi@11c12020 {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x0 0x11c12020 0x4>;
++		usi_v2_mode = "i2c";
++	};
++
++	usi@11c12030 {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x0 0x11c12030 0x4>;
++		usi_v2_mode = "i2c";
++	};
++
++	usi@11c12040 {
++		compatible = "samsung,exynos-usi-v2";
++		reg = <0x0 0x11c12040 0x4>;
++		usi_v2_mode = "spi";
++	};
++
+ 	/*
+ 	 * Grip sensor (Coreriver TC305K) on a bit-banged I2C bus, as the stock overlay's i2c@20
+ 	 * (gpios gpp1-2/gpp1-3, 5 us delay). The tc3xxk driver takes its IRQ from coreriver,irq-gpio
+@@ -451,8 +486,9 @@ grip@20 {
+ 			coreriver,sda-gpio = <&gpp1 2 GPIO_ACTIVE_HIGH>;
+ 			coreriver,irq-gpio = <&gpa2 7 GPIO_ACTIVE_HIGH>;
+ 			coreriver,ldo_en = <&gpg2 1 GPIO_ACTIVE_HIGH>;
+-			coreriver,i2c-gpio = "true";
+-			coreriver,boot-on-ldo = "true";
++			/* bool (stock had "true"); a "-gpio" string makes fw_devlink look for a phandle */
++			coreriver,i2c-gpio;
++			coreriver,boot-on-ldo;
+ 			coreriver,fw_name = "coreriver/tc305k_a50ser.fw";
+ 			coreriver,use_bitmap = <1>;
+ 			/*
+diff --git a/drivers/soc/samsung/Kconfig b/drivers/soc/samsung/Kconfig
+index 1048c866e..77c6a2213 100644
+--- a/drivers/soc/samsung/Kconfig
++++ b/drivers/soc/samsung/Kconfig
+@@ -23,6 +23,13 @@ config EXYNOS_CHIPID
+ 	  Support for Samsung Exynos SoC ChipID and Adaptive Supply Voltage.
+ 	  This driver can also be built as module (exynos_chipid).
+ 
++config USI_V2
++	bool "Exynos USI v2 mode switch (vendor binding, sensor-hub-owned USIs)"
++	depends on ARCH_EXYNOS || COMPILE_TEST
++	help
++	  Selects the I2C/SPI/UART mode of USIs whose controller is driven by another processor (the A50
++	  sensor hub uses the CMGP USIs). Vendor "samsung,exynos-usi-v2" binding from the 4.14 tree.
++
+ config EXYNOS_USI
+ 	tristate "Exynos USI (Universal Serial Interface) driver"
+ 	default ARCH_EXYNOS && ARM64
+diff --git a/drivers/soc/samsung/Makefile b/drivers/soc/samsung/Makefile
+index 6bd79f09b..bce20bdaf 100644
+--- a/drivers/soc/samsung/Makefile
++++ b/drivers/soc/samsung/Makefile
+@@ -5,6 +5,7 @@ obj-$(CONFIG_EXYNOS_CHIPID)	+= exynos_chipid.o
+ exynos_chipid-y			+= exynos-chipid.o exynos-asv.o
+ 
+ obj-$(CONFIG_EXYNOS_USI)	+= exynos-usi.o
++obj-$(CONFIG_USI_V2)		+= usi_v2.o
+ 
+ obj-$(CONFIG_EXYNOS_PMU)	+= exynos-pmu.o
+ 
+diff --git a/drivers/soc/samsung/usi_v2.c b/drivers/soc/samsung/usi_v2.c
+new file mode 100644
+index 000000000..5aaf17c50
+--- /dev/null
++++ b/drivers/soc/samsung/usi_v2.c
+@@ -0,0 +1,89 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Exynos USI v2 mode switch (vendor "samsung,exynos-usi-v2", from the A50 4.14 tree drivers/soc/samsung/usi_v2.c).
++ *
++ * Writes the I2C/SPI/UART select into a USI's SW_CONF register and again on resume. On the A50 this is used for
++ * the CMGP USIs that the sensor hub (CHUB) firmware drives itself: the AP only selects the mode. The mainline
++ * exynos-usi driver also resets and clocks the USI controller, which belongs to the hub here.
++ */
++#include <linux/io.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/pm.h>
++#include <linux/string.h>
++
++#define I2C_SW_CONF	BIT(2)
++#define SPI_SW_CONF	BIT(1)
++#define UART_SW_CONF	BIT(0)
++
++struct usi_v2_data {
++	void __iomem *base;
++	u32 mode;
++};
++
++static int usi_v2_probe(struct platform_device *pdev)
++{
++	struct usi_v2_data *data;
++	const char *mode;
++
++	data = devm_kzalloc(&pdev->dev, sizeof(*data), GFP_KERNEL);
++	if (!data)
++		return -ENOMEM;
++
++	data->base = devm_platform_ioremap_resource(pdev, 0);
++	if (IS_ERR(data->base))
++		return PTR_ERR(data->base);
++
++	if (of_property_read_string(pdev->dev.of_node, "usi_v2_mode", &mode))
++		return dev_err_probe(&pdev->dev, -EINVAL, "missing usi_v2_mode\n");
++	if (!strcmp(mode, "i2c"))
++		data->mode = I2C_SW_CONF;
++	else if (!strcmp(mode, "spi"))
++		data->mode = SPI_SW_CONF;
++	else if (!strcmp(mode, "uart"))
++		data->mode = UART_SW_CONF;
++	else
++		return dev_err_probe(&pdev->dev, -EINVAL, "wrong usi_v2_mode %s\n", mode);
++
++	platform_set_drvdata(pdev, data);
++	writel(data->mode, data->base);
++	dev_info(&pdev->dev, "mode %s (%#x)\n", mode, data->mode);
++	return 0;
++}
++
++static int usi_v2_resume_noirq(struct device *dev)
++{
++	struct usi_v2_data *data = dev_get_drvdata(dev);
++
++	writel(data->mode, data->base);
++	return 0;
++}
++
++static const struct dev_pm_ops usi_v2_pm = {
++	NOIRQ_SYSTEM_SLEEP_PM_OPS(NULL, usi_v2_resume_noirq)
++};
++
++static const struct of_device_id usi_v2_dt_match[] = {
++	{ .compatible = "samsung,exynos-usi-v2" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, usi_v2_dt_match);
++
++static struct platform_driver usi_v2_driver = {
++	.driver = {
++		.name = "usi_v2",
++		.pm = pm_sleep_ptr(&usi_v2_pm),
++		.of_match_table = usi_v2_dt_match,
++	},
++	.probe = usi_v2_probe,
++};
++
++static int __init usi_v2_init(void)
++{
++	return platform_driver_register(&usi_v2_driver);
++}
++arch_initcall(usi_v2_init);
++
++MODULE_DESCRIPTION("Samsung Exynos USI v2 mode switch");
++MODULE_LICENSE("GPL");

@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Wed, 9 Dec 2026 10:18:02 +0600
+Subject: [PATCH 132/227] firmware: samsung: exynos-acpm-dvfs: pass the command
+ length in bytes
+
+This tree's acpm_xfer txlen/rxlen are byte counts (the PMIC client passes sizeof(cmd)); the backport passed
+ARRAY_SIZE(cmd), so only the first word of a DVFS request reached the queue (m142c). Mainline later switched
+the transport to word counts, which is where the backport came from.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I661a83fe3218146d2a36e137fcd1bd3d15784b08
+---
+ drivers/firmware/samsung/exynos-acpm-dvfs.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm-dvfs.c b/drivers/firmware/samsung/exynos-acpm-dvfs.c
+index 272eee2d7..d896ab04f 100644
+--- a/drivers/firmware/samsung/exynos-acpm-dvfs.c
++++ b/drivers/firmware/samsung/exynos-acpm-dvfs.c
+@@ -26,6 +26,7 @@
+ #define ACPM_DVFS_FREQ_REQ		0
+ #define ACPM_DVFS_FREQ_GET		1
+ 
++/* This tree's acpm_xfer lengths are in bytes (mainline later moved to word counts). */
+ static void acpm_dvfs_set_xfer(struct acpm_xfer *xfer, u32 *cmd, size_t cmdlen,
+ 			       unsigned int acpm_chan_id)
+ {
+@@ -46,7 +47,7 @@ int acpm_dvfs_set_rate(struct acpm_handle *handle,
+ 	cmd[0] = FIELD_PREP(ACPM_DVFS_ID, clk_id);
+ 	cmd[1] = rate / HZ_PER_KHZ;
+ 	cmd[2] = FIELD_PREP(ACPM_DVFS_REQ_TYPE, ACPM_DVFS_FREQ_REQ);
+-	acpm_dvfs_set_xfer(&xfer, cmd, ARRAY_SIZE(cmd), acpm_chan_id);
++	acpm_dvfs_set_xfer(&xfer, cmd, sizeof(cmd), acpm_chan_id);
+ 
+ 	return acpm_do_xfer(handle, &xfer);
+ }
+@@ -60,7 +61,7 @@ unsigned long acpm_dvfs_get_rate(struct acpm_handle *handle,
+ 
+ 	cmd[0] = FIELD_PREP(ACPM_DVFS_ID, clk_id);
+ 	cmd[2] = FIELD_PREP(ACPM_DVFS_REQ_TYPE, ACPM_DVFS_FREQ_GET);
+-	acpm_dvfs_set_xfer(&xfer, cmd, ARRAY_SIZE(cmd), acpm_chan_id);
++	acpm_dvfs_set_xfer(&xfer, cmd, sizeof(cmd), acpm_chan_id);
+ 
+ 	ret = acpm_do_xfer(handle, &xfer);
+ 	if (ret)

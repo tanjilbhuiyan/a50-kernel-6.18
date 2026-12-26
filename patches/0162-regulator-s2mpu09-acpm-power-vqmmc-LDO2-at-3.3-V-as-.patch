@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 01:16:29 +0600
+Subject: [PATCH 162/227] regulator: s2mpu09-acpm: power vqmmc (LDO2) at 3.3 V
+ as well for SD init
+
+m15m had both rails on (LDO2 readback 0xc0 = 1.8 V, LDO35 0xfc = 3.3 V) but the card still timed out - SD init needs
+VDDIO at 3.3 V; stock's 1.8 V vqmmc is the post-UHS-switch state.
+
+Change-Id: Iea9d14b2208bcfc9420aed876c1d528450678ab9
+---
+ drivers/regulator/s2mpu09-acpm.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index 7819581df..de823e04a 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -179,7 +179,9 @@ static int s2mpu09_acpm_probe(struct platform_device *pdev)
+ 	 */
+ 	if (of_machine_is_compatible("samsung,a50")) {
+ 		static const u8 sd_ldo_vsel[] = { 0x3a, 0x5c };	/* LDO2 (vqmmc), LDO35 (vmmc) */
+-		u8 vsel[] = { 0x00, 0x3c };			/* 1.8 V, 3.3 V from the 1.8 V / 25 mV step table */
++		/* Both at 3.3 V (vsel 0x3c from the 1.8 V / 25 mV table): SD init needs VDDIO at 3.3 V; the 1.8 V
++		 * vqmmc used by stock appears only after the UHS switch. */
++		u8 vsel[] = { 0x3c, 0x3c };
+ 		unsigned int k;
+ 
+ 		for (k = 0; k < ARRAY_SIZE(sd_ldo_vsel); k++) {

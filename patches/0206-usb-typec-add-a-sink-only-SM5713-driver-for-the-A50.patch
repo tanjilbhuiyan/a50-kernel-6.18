@@ -1,0 +1,141 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 20:03:35 +0600
+Subject: [PATCH 206/227] usb: typec: add a sink-only SM5713 driver for the A50
+
+The CC block of the SM5713 had no driver and runs as a dual-role port. On
+some plug-ins the phone became the power source for the laptop (CC_STATUS
+0x02), nobody supplied VBUS and USB stayed dead until a replug. Set the
+port to sink only, as the 4.14 driver does for charging while off.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I71312d6c1c126fde562a45f107848341d337ea9f
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts |  5 ++
+ drivers/usb/typec/Kconfig                     | 11 ++++
+ drivers/usb/typec/Makefile                    |  1 +
+ drivers/usb/typec/sm5713.c                    | 66 +++++++++++++++++++
+ 4 files changed, 83 insertions(+)
+ create mode 100644 drivers/usb/typec/sm5713.c
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 8d52c5a3c..c89fe47b6 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -308,6 +308,11 @@ &i2c_0 {
+ 	clock-names = "i2c";
+ 	samsung,i2c-max-bus-freq = <400000>;
+ 	status = "okay";
++
++	typec@33 {
++		compatible = "siliconmitus,sm5713-typec";
++		reg = <0x33>;
++	};
+ };
+ 
+ &i2c_1 {
+diff --git a/drivers/usb/typec/Kconfig b/drivers/usb/typec/Kconfig
+index 2f80c2792..56e9caf0a 100644
+--- a/drivers/usb/typec/Kconfig
++++ b/drivers/usb/typec/Kconfig
+@@ -100,6 +100,17 @@ config TYPEC_STUSB160X
+ 	  If you choose to build this driver as a dynamically linked module, the
+ 	  module will be called stusb160x.ko.
+ 
++config TYPEC_SM5713
++	tristate "Silicon Mitus SM5713 Type-C port, sink only"
++	depends on I2C
++	help
++	  Say Y or M here if your system has the Silicon Mitus SM5713. The
++	  driver sets its USB Type-C port to the sink role. There is no
++	  source or USB host support.
++
++	  If you choose to build this driver as a dynamically linked module, the
++	  module will be called sm5713.ko.
++
+ config TYPEC_WUSB3801
+ 	tristate "Willsemi WUSB3801 Type-C port controller driver"
+ 	depends on I2C
+diff --git a/drivers/usb/typec/Makefile b/drivers/usb/typec/Makefile
+index 8a6a1c663..d4024b570 100644
+--- a/drivers/usb/typec/Makefile
++++ b/drivers/usb/typec/Makefile
+@@ -10,5 +10,6 @@ obj-$(CONFIG_TYPEC_ANX7411)	+= anx7411.o
+ obj-$(CONFIG_TYPEC_HD3SS3220)	+= hd3ss3220.o
+ obj-$(CONFIG_TYPEC_STUSB160X) 	+= stusb160x.o
+ obj-$(CONFIG_TYPEC_RT1719)	+= rt1719.o
++obj-$(CONFIG_TYPEC_SM5713)	+= sm5713.o
+ obj-$(CONFIG_TYPEC_WUSB3801)	+= wusb3801.o
+ obj-$(CONFIG_TYPEC)		+= mux/
+diff --git a/drivers/usb/typec/sm5713.c b/drivers/usb/typec/sm5713.c
+new file mode 100644
+index 000000000..50d54fe86
+--- /dev/null
++++ b/drivers/usb/typec/sm5713.c
+@@ -0,0 +1,66 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Silicon Mitus SM5713 USB Type-C (CC) block, sink only.
++ *
++ * The chip starts as a dual-role port. Against another dual-role port, such as
++ * a laptop, it becomes the power source on some plug-ins. Nothing switches on
++ * VBUS here, so such a connection stays dead. Make the port a sink until there
++ * is VBUS boost and role support. Registers from the 4.14 sm5713_typec driver.
++ */
++#include <linux/bits.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++
++#define SM5713_CC_STATUS		0x28
++#define SM5713_CC_STATUS_ATTACH		GENMASK(2, 0)
++#define SM5713_CC_ATTACHED_AS_SOURCE	2
++#define SM5713_CC_CNTL1			0x29
++#define SM5713_CC_CNTL1_SNK_ONLY	0x84
++#define SM5713_CC_CNTL3			0x2b
++#define SM5713_CC_CNTL3_ERROR_RECOVERY	BIT(2)
++
++static int sm5713_typec_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	int status, val, ret;
++
++	ret = i2c_smbus_write_byte_data(client, SM5713_CC_CNTL1, SM5713_CC_CNTL1_SNK_ONLY);
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot set the sink role\n");
++
++	status = i2c_smbus_read_byte_data(client, SM5713_CC_STATUS);
++	if (status < 0)
++		return dev_err_probe(dev, status, "cannot read the CC status\n");
++
++	/* Already attached as the source: start the connection over as a sink. */
++	if ((status & SM5713_CC_STATUS_ATTACH) == SM5713_CC_ATTACHED_AS_SOURCE) {
++		val = i2c_smbus_read_byte_data(client, SM5713_CC_CNTL3);
++		if (val < 0)
++			return val;
++		ret = i2c_smbus_write_byte_data(client, SM5713_CC_CNTL3,
++						val | SM5713_CC_CNTL3_ERROR_RECOVERY);
++		if (ret)
++			return ret;
++	}
++
++	dev_info(dev, "sink only, CC status 0x%02x\n", status);
++	return 0;
++}
++
++static const struct of_device_id sm5713_typec_of_match[] = {
++	{ .compatible = "siliconmitus,sm5713-typec" },
++	{}
++};
++MODULE_DEVICE_TABLE(of, sm5713_typec_of_match);
++
++static struct i2c_driver sm5713_typec_driver = {
++	.driver = {
++		.name = "sm5713-typec",
++		.of_match_table = sm5713_typec_of_match,
++	},
++	.probe = sm5713_typec_probe,
++};
++module_i2c_driver(sm5713_typec_driver);
++
++MODULE_DESCRIPTION("SM5713 USB Type-C sink-only driver");
++MODULE_LICENSE("GPL");

@@ -1,0 +1,415 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 23:41:58 +0600
+Subject: [PATCH 216/227] rtc: s5m: support the S2MPU09 RTC over ACPM
+
+The Exynos 9610 reaches its S2MPU09 PMIC through the ACPM firmware. The
+RTC is a second register bank (type 2) behind the channel that the
+regulator driver uses. Give rtc-s5m a regmap for it and a register map
+like that of the S2MPS15 at other addresses.
+
+As in the vendor driver, every update writes one operation bit with the
+others cleared and waits 1 ms. A clock that still runs in 24 hour mode is
+left alone at probe. The PMIC interrupt is not wired up, so there is no
+alarm.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I69a109a9c7de73414f0bd4082396a38280efc4a4
+---
+ drivers/regulator/Kconfig           |  1 +
+ drivers/regulator/s2mpu09-acpm.c    | 95 +++++++++++++++++++++++++++++
+ drivers/rtc/Kconfig                 |  2 +-
+ drivers/rtc/rtc-s5m.c               | 85 +++++++++++++++++++++++++-
+ include/linux/mfd/samsung/core.h    |  1 +
+ include/linux/mfd/samsung/s2mpu09.h | 25 ++++++++
+ 6 files changed, 207 insertions(+), 2 deletions(-)
+ create mode 100644 include/linux/mfd/samsung/s2mpu09.h
+
+diff --git a/drivers/regulator/Kconfig b/drivers/regulator/Kconfig
+index 0faa6b85a..e46a5c7c7 100644
+--- a/drivers/regulator/Kconfig
++++ b/drivers/regulator/Kconfig
+@@ -1411,6 +1411,7 @@ config REGULATOR_S2MPA01
+ config REGULATOR_S2MPU09_ACPM
+ 	tristate "Samsung S2MPU09 regulators over ACPM (read-only)"
+ 	depends on EXYNOS_ACPM_PROTOCOL
++	select REGMAP
+ 	help
+ 	  Report the state of the S2MPU09 PMIC regulators, which are reached
+ 	  through the ACPM firmware on Exynos 9610. The driver cannot change
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index 09bdb33d9..a4351daa2 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -11,15 +11,20 @@
+  */
+ #include <linux/err.h>
+ #include <linux/firmware/samsung/exynos-acpm-protocol.h>
++#include <linux/mfd/samsung/core.h>
++#include <linux/mfd/samsung/s2mpu09.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
++#include <linux/regmap.h>
+ #include <linux/regulator/driver.h>
+ #include <linux/slab.h>
+ #include <linux/string.h>
+ 
+ #define S2MPU09_ACPM_CHANNEL	2	/* "acpm-ipc-channel" of the stock s2mpu09mfd node */
+ #define S2MPU09_TYPE_PMIC	1	/* I2C_ADDR_PMIC in the 4.14 driver */
++#define S2MPU09_TYPE_RTC	2	/* I2C_ADDR_RTC in the 4.14 driver */
++#define S2MPU09_MAX_BULK	8	/* data bytes in one ACPM message */
+ #define S2MPU09_ENABLE_MASK	0xc0
+ #define S2MPU09_LDO_VSEL_MASK	0x3f
+ #define S2MPU09_LDO_N_VOLTAGES	0x40
+@@ -38,6 +43,7 @@ struct s2mpu09_acpm_reg {
+ #include "s2mpu09-acpm-regs.h"
+ 
+ struct s2mpu09_acpm {
++	struct sec_pmic_dev sec;	/* what the rtc-s5m driver expects of its parent */
+ 	struct acpm_handle *handle;
+ };
+ 
+@@ -133,6 +139,89 @@ static const struct regulator_ops s2mpu09_acpm_ops = {
+ 	.list_voltage	= regulator_list_voltage_linear,
+ };
+ 
++/* The RTC is a second register bank of the PMIC behind the same ACPM channel. */
++static int s2mpu09_rtc_bus_read(void *context, const void *reg, size_t reg_size,
++				void *val, size_t count)
++{
++	struct s2mpu09_acpm *pmic = context;
++	const struct acpm_pmic_ops *ops = &pmic->handle->ops.pmic_ops;
++
++	if (count == 1)
++		return ops->read_reg(pmic->handle, S2MPU09_ACPM_CHANNEL, S2MPU09_TYPE_RTC,
++				     *(const u8 *)reg, 0, val);
++	return ops->bulk_read(pmic->handle, S2MPU09_ACPM_CHANNEL, S2MPU09_TYPE_RTC,
++			      *(const u8 *)reg, 0, count, val);
++}
++
++static int s2mpu09_rtc_bus_write(void *context, const void *data, size_t count)
++{
++	struct s2mpu09_acpm *pmic = context;
++	const struct acpm_pmic_ops *ops = &pmic->handle->ops.pmic_ops;
++	const u8 *d = data;
++
++	if (count == 2)
++		return ops->write_reg(pmic->handle, S2MPU09_ACPM_CHANNEL, S2MPU09_TYPE_RTC,
++				      d[0], 0, d[1]);
++	return ops->bulk_write(pmic->handle, S2MPU09_ACPM_CHANNEL, S2MPU09_TYPE_RTC,
++			       d[0], 0, count - 1, d + 1);
++}
++
++/* One firmware command, which also writes when the bits are set already. */
++static int s2mpu09_rtc_bus_update_bits(void *context, unsigned int reg, unsigned int mask,
++				       unsigned int val)
++{
++	struct s2mpu09_acpm *pmic = context;
++
++	return pmic->handle->ops.pmic_ops.update_reg(pmic->handle, S2MPU09_ACPM_CHANNEL,
++						     S2MPU09_TYPE_RTC, reg, 0, val, mask);
++}
++
++static const struct regmap_bus s2mpu09_rtc_bus = {
++	.read = s2mpu09_rtc_bus_read,
++	.write = s2mpu09_rtc_bus_write,
++	.reg_update_bits = s2mpu09_rtc_bus_update_bits,
++	.max_raw_read = S2MPU09_MAX_BULK,
++	.max_raw_write = S2MPU09_MAX_BULK,
++};
++
++static const struct regmap_config s2mpu09_rtc_regmap_config = {
++	.name = "rtc",
++	.reg_bits = 8,
++	.val_bits = 8,
++	.max_register = S2MPU09_RTC_OSC_CTRL,
++};
++
++static void s2mpu09_rtc_unregister(void *rtc)
++{
++	platform_device_unregister(rtc);
++}
++
++static int s2mpu09_rtc_register(struct device *dev, struct s2mpu09_acpm *pmic)
++{
++	struct platform_device *rtc;
++	struct regmap *regmap;
++	int ret;
++
++	regmap = devm_regmap_init(dev, &s2mpu09_rtc_bus, pmic, &s2mpu09_rtc_regmap_config);
++	if (IS_ERR(regmap))
++		return PTR_ERR(regmap);
++
++	pmic->sec.dev = dev;
++	pmic->sec.device_type = S2MPU09;
++	dev_set_drvdata(dev, &pmic->sec);
++
++	rtc = platform_device_alloc("s2mpu09-rtc", PLATFORM_DEVID_NONE);
++	if (!rtc)
++		return -ENOMEM;
++	rtc->dev.parent = dev;
++	ret = platform_device_add(rtc);
++	if (ret) {
++		platform_device_put(rtc);
++		return ret;
++	}
++	return devm_add_action_or_reset(dev, s2mpu09_rtc_unregister, rtc);
++}
++
+ static int s2mpu09_acpm_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -140,6 +229,7 @@ static int s2mpu09_acpm_probe(struct platform_device *pdev)
+ 	struct regulator_desc *descs;
+ 	struct s2mpu09_acpm *pmic;
+ 	unsigned int i;
++	int ret;
+ 
+ 	pmic = devm_kzalloc(dev, sizeof(*pmic), GFP_KERNEL);
+ 	if (!pmic)
+@@ -217,6 +307,11 @@ static int s2mpu09_acpm_probe(struct platform_device *pdev)
+ 		}
+ 	}
+ 
++	/* The rails matter more than the clock: do not fail the probe for it. */
++	ret = s2mpu09_rtc_register(dev, pmic);
++	if (ret)
++		dev_warn(dev, "RTC not registered: %d\n", ret);
++
+ 	return 0;
+ }
+ 
+diff --git a/drivers/rtc/Kconfig b/drivers/rtc/Kconfig
+index 2933c41c7..b5d6fe9a9 100644
+--- a/drivers/rtc/Kconfig
++++ b/drivers/rtc/Kconfig
+@@ -755,7 +755,7 @@ config RTC_DRV_RV8803
+ 
+ config RTC_DRV_S5M
+ 	tristate "Samsung S2M/S5M series"
+-	depends on MFD_SEC_CORE || COMPILE_TEST
++	depends on MFD_SEC_CORE || REGULATOR_S2MPU09_ACPM || COMPILE_TEST
+ 	select REGMAP_IRQ
+ 	select REGMAP_I2C
+ 	help
+diff --git a/drivers/rtc/rtc-s5m.c b/drivers/rtc/rtc-s5m.c
+index a7220b4d0..1c7ccb08b 100644
+--- a/drivers/rtc/rtc-s5m.c
++++ b/drivers/rtc/rtc-s5m.c
+@@ -10,6 +10,7 @@
+ #include <linux/module.h>
+ #include <linux/i2c.h>
+ #include <linux/bcd.h>
++#include <linux/delay.h>
+ #include <linux/reboot.h>
+ #include <linux/regmap.h>
+ #include <linux/rtc.h>
+@@ -18,6 +19,7 @@
+ #include <linux/mfd/samsung/irq.h>
+ #include <linux/mfd/samsung/rtc.h>
+ #include <linux/mfd/samsung/s2mps14.h>
++#include <linux/mfd/samsung/s2mpu09.h>
+ 
+ /*
+  * Maximum number of retries for checking changes in UDR field
+@@ -58,6 +60,7 @@ enum {
+  * S2MPS11/14 | WUDR       | RUDR      | WUDR + RUDR
+  * S2MPS13    | WUDR       | RUDR      | WUDR + AUDR
+  * S2MPS15    | WUDR       | RUDR      | AUDR
++ * S2MPU09    | WUDR       | RUDR      | AUDR
+  */
+ struct s5m_rtc_reg_config {
+ 	/* Number of registers used for setting time/alarm0/alarm1 */
+@@ -160,6 +163,20 @@ static const struct s5m_rtc_reg_config s2mps15_rtc_regs = {
+ 	.write_alarm_udr_mask	= S2MPS15_RTC_AUDR_MASK,
+ };
+ 
++/* Register map for S2MPU09 */
++static const struct s5m_rtc_reg_config s2mpu09_rtc_regs = {
++	.regs_count		= 7,
++	.time			= S2MPU09_RTC_SEC,
++	.ctrl			= S2MPU09_RTC_CTRL,
++	.alarm0			= S2MPU09_RTC_A0SEC,
++	.alarm1			= S2MPU09_RTC_A1SEC,
++	.udr_update		= S2MPU09_RTC_UPDATE,
++	.autoclear_udr_mask	= S2MPS15_RTC_WUDR_MASK | S2MPS15_RTC_AUDR_MASK,
++	.read_time_udr_mask	= S2MPS_RTC_RUDR_MASK,
++	.write_time_udr_mask	= S2MPS15_RTC_WUDR_MASK,
++	.write_alarm_udr_mask	= S2MPS15_RTC_AUDR_MASK,
++};
++
+ struct s5m_rtc_info {
+ 	struct device *dev;
+ 	struct sec_pmic_dev *s5m87xx;
+@@ -276,10 +293,33 @@ static int s5m_check_pending_alarm_interrupt(struct s5m_rtc_info *info,
+ 	return 0;
+ }
+ 
++/*
++ * The vendor driver of the S2MPU09 writes one operation bit with the others
++ * cleared and then waits 1 ms, without polling the register.
++ */
++static int s2mpu09_rtc_update(struct s5m_rtc_info *info, unsigned int op)
++{
++	int ret;
++
++	ret = regmap_update_bits(info->regmap, info->regs->udr_update,
++				 S2MPS_RTC_RUDR_MASK | S2MPS15_RTC_WUDR_MASK |
++				 S2MPS15_RTC_AUDR_MASK | S2MPU09_RTC_FREEZE_MASK,
++				 op);
++	if (ret)
++		dev_err(info->dev, "failed to write update reg(%d)\n", ret);
++	else
++		usleep_range(1000, 1500);
++
++	return ret;
++}
++
+ static int s5m8767_rtc_set_time_reg(struct s5m_rtc_info *info)
+ {
+ 	int ret;
+ 
++	if (info->device_type == S2MPU09)
++		return s2mpu09_rtc_update(info, info->regs->write_time_udr_mask);
++
+ 	ret = regmap_set_bits(info->regmap, info->regs->udr_update,
+ 			      info->regs->write_time_udr_mask);
+ 	if (ret < 0) {
+@@ -336,7 +376,11 @@ static int s5m_rtc_read_time(struct device *dev, struct rtc_time *tm)
+ 	u8 data[RTC_MAX_NUM_TIME_REGS];
+ 	int ret;
+ 
+-	if (info->regs->read_time_udr_mask) {
++	if (info->device_type == S2MPU09) {
++		ret = s2mpu09_rtc_update(info, info->regs->read_time_udr_mask);
++		if (ret)
++			return ret;
++	} else if (info->regs->read_time_udr_mask) {
+ 		ret = regmap_set_bits(info->regmap, info->regs->udr_update,
+ 				      info->regs->read_time_udr_mask);
+ 		if (ret) {
+@@ -357,6 +401,7 @@ static int s5m_rtc_read_time(struct device *dev, struct rtc_time *tm)
+ 	case S2MPS15X:
+ 	case S2MPS14X:
+ 	case S2MPS13X:
++	case S2MPU09:
+ 		s5m8767_data_to_tm(data, tm, info->rtc_24hr_mode);
+ 		break;
+ 
+@@ -381,6 +426,7 @@ static int s5m_rtc_set_time(struct device *dev, struct rtc_time *tm)
+ 	case S2MPS15X:
+ 	case S2MPS14X:
+ 	case S2MPS13X:
++	case S2MPU09:
+ 		ret = s5m8767_tm_to_data(tm, data);
+ 		break;
+ 	default:
+@@ -591,6 +637,35 @@ static const struct rtc_class_ops s5m_rtc_ops = {
+ 	.alarm_irq_enable = s5m_rtc_alarm_irq_enable,
+ };
+ 
++static int s2mpu09_rtc_init_reg(struct s5m_rtc_info *info)
++{
++	unsigned int ctrl, capsel;
++	int ret;
++
++	ret = regmap_read(info->regmap, S2MPU09_RTC_CTRL, &ctrl);
++	if (ret)
++		return ret;
++	ret = regmap_read(info->regmap, S2MPU09_RTC_CAPSEL, &capsel);
++	if (ret)
++		return ret;
++
++	/* Still running in 24 hour mode: leave the settings and the time alone */
++	if ((ctrl & MODEL24_MASK) &&
++	    (capsel & S2MPU09_RTC_CAPSEL_INIT) == S2MPU09_RTC_CAPSEL_INIT)
++		return 0;
++
++	dev_warn(info->dev, "RTC lost power (ctrl %#x capsel %#x), time invalid\n",
++		 ctrl, capsel);
++	ret = regmap_write(info->regmap, S2MPU09_RTC_CTRL, MODEL24_MASK);
++	if (ret)
++		return ret;
++	ret = s2mpu09_rtc_update(info, info->regs->write_alarm_udr_mask);
++	if (ret)
++		return ret;
++	return regmap_write(info->regmap, S2MPU09_RTC_CAPSEL,
++			    capsel | S2MPU09_RTC_CAPSEL_INIT);
++}
++
+ static int s5m8767_rtc_init_reg(struct s5m_rtc_info *info)
+ {
+ 	u8 data[2];
+@@ -630,6 +705,10 @@ static int s5m8767_rtc_init_reg(struct s5m_rtc_info *info)
+ 		ret = s5m8767_rtc_set_alarm_reg(info);
+ 		break;
+ 
++	case S2MPU09:
++		ret = s2mpu09_rtc_init_reg(info);
++		break;
++
+ 	default:
+ 		return -EINVAL;
+ 	}
+@@ -720,6 +799,9 @@ static int s5m_rtc_probe(struct platform_device *pdev)
+ 	} else if (device_type == S2MPG10) {
+ 		info->regs = &s2mpg10_rtc_regs;
+ 		alarm_irq = S2MPG10_IRQ_RTCA0;
++	} else if (device_type == S2MPU09) {
++		info->regs = &s2mpu09_rtc_regs;
++		alarm_irq = 0; /* no PMIC interrupt yet, so no alarm */
+ 	} else {
+ 		return dev_err_probe(&pdev->dev, -ENODEV,
+ 				     "Unsupported device type %d\n",
+@@ -817,6 +899,7 @@ static const struct platform_device_id s5m_rtc_id[] = {
+ 	{ "s2mps13-rtc",	S2MPS13X },
+ 	{ "s2mps14-rtc",	S2MPS14X },
+ 	{ "s2mps15-rtc",	S2MPS15X },
++	{ "s2mpu09-rtc",	S2MPU09 },
+ 	{ },
+ };
+ MODULE_DEVICE_TABLE(platform, s5m_rtc_id);
+diff --git a/include/linux/mfd/samsung/core.h b/include/linux/mfd/samsung/core.h
+index d785e101f..5d8806964 100644
+--- a/include/linux/mfd/samsung/core.h
++++ b/include/linux/mfd/samsung/core.h
+@@ -46,6 +46,7 @@ enum sec_device_type {
+ 	S2MPS15X,
+ 	S2MPU02,
+ 	S2MPU05,
++	S2MPU09,
+ };
+ 
+ /**
+diff --git a/include/linux/mfd/samsung/s2mpu09.h b/include/linux/mfd/samsung/s2mpu09.h
+new file mode 100644
+index 000000000..fe8fc0cfe
+--- /dev/null
++++ b/include/linux/mfd/samsung/s2mpu09.h
+@@ -0,0 +1,25 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/* Samsung S2MPU09 PMIC (Exynos 9610), registers of the RTC block. */
++#ifndef __LINUX_MFD_S2MPU09_H
++#define __LINUX_MFD_S2MPU09_H
++
++#include <linux/bits.h>
++
++enum s2mpu09_rtc_reg {
++	S2MPU09_RTC_CTRL	= 0x00,
++	S2MPU09_RTC_WTSR_SMPL	= 0x01,
++	S2MPU09_RTC_UPDATE	= 0x02,
++	S2MPU09_RTC_CAPSEL	= 0x03,
++	S2MPU09_RTC_MSEC	= 0x04,
++	S2MPU09_RTC_SEC		= 0x05,
++	S2MPU09_RTC_A0SEC	= 0x0c,
++	S2MPU09_RTC_A1SEC	= 0x13,
++	S2MPU09_RTC_OSC_CTRL	= 0x1a,
++};
++
++/* UPDATE: read, write and alarm update as on S2MPS15, plus a freeze bit */
++#define S2MPU09_RTC_FREEZE_MASK		BIT(2)
++/* CAPSEL: all set once the RTC was configured, cleared when it lost power */
++#define S2MPU09_RTC_CAPSEL_INIT		GENMASK(7, 4)
++
++#endif /* __LINUX_MFD_S2MPU09_H */

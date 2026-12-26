@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 15:27:48 +0600
+Subject: [PATCH 175/227] arm64: dts: exynos9610: move the contexthub node to
+ the root (soc@0 uses 1-cell addresses, the reg is 64-bit addr + size)
+
+Change-Id: I0b17fb0d9bd8d7cb6a7367c70af7e97c19d30781
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 38 ++++++++++++----------
+ 1 file changed, 20 insertions(+), 18 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index b7cdb0f3f..582cb5178 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -846,24 +846,7 @@ wakeup-interrupt-controller {
+ 		 * these CMUs stay in manual mode for the first boot. Wiring per the
+ 		 * v3 binding samsung,exynos9610-cmu.yaml.
+ 		 */
+-		/*
+-	 * M16.2: sensor hub (CHUB / CM4). Registers and interrupts from the stock 9610 DT; the properties below are
+-	 * the SoC defaults, the A50 values (os-type, ssp-* calibration, GPIOs, clocks) are in the board file.
+-	 */
+-	contexthub_0: contexthub {
+-		compatible = "samsung,exynos-nanohub";
+-		interrupts = <GIC_SPI 39 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 111 IRQ_TYPE_LEVEL_HIGH>;
+-		reg = <0x0 0x11980000 0x200>,
+-		      <0x0 0x11200000 0x40000>,
+-		      <0x0 0x111f0000 0x100>,
+-		      <0x0 0x11863d20 0x10>,
+-		      <0x0 0x11100000 0x100>,
+-		      <0x0 0x11003010 0x10>;
+-		reg-names = "mailbox", "sram", "dumpgpr", "chub_reset", "chub_baaw", "cmu_chub_qch";
+-		baaw,baaw-p-apm-chub = <0x40300 0x40800 0x11900>;
+-		reset-mode = "block";
+-	};
+-
++	
+ 	cmu_top: clock-controller@12100000 {
+ 			compatible = "samsung,exynos9610-cmu-top";
+ 			reg = <0x12100000 0x8000>;
+@@ -1141,6 +1124,25 @@ wlbt: wlbt@119c0000 {
+ 			status = "disabled";
+ 		};
+ 	};
++
++	/*
++	 * M16.2: sensor hub (CHUB / CM4). Registers and interrupts from the stock 9610 DT; the properties below are
++	 * the SoC defaults, the A50 values (os-type, ssp-* calibration, GPIOs, clocks) are in the board file.
++	 */
++	contexthub_0: contexthub {
++		compatible = "samsung,exynos-nanohub";
++		interrupts = <GIC_SPI 39 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 111 IRQ_TYPE_LEVEL_HIGH>;
++		reg = <0x0 0x11980000 0x200>,
++		      <0x0 0x11200000 0x40000>,
++		      <0x0 0x111f0000 0x100>,
++		      <0x0 0x11863d20 0x10>,
++		      <0x0 0x11100000 0x100>,
++		      <0x0 0x11003010 0x10>;
++		reg-names = "mailbox", "sram", "dumpgpr", "chub_reset", "chub_baaw", "cmu_chub_qch";
++		baaw,baaw-p-apm-chub = <0x40300 0x40800 0x11900>;
++		reset-mode = "block";
++	};
++
+ };
+ 
+ #include "exynos9610-pinctrl.dtsi"

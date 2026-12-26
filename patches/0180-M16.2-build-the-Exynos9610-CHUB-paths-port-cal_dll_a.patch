@@ -1,0 +1,264 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 17:04:12 +0600
+Subject: [PATCH 180/227] M16.2: build the Exynos9610 CHUB paths, port
+ cal_dll_apm_enable, fix EXYNOS_SHUB width
+
+m16e loaded both firmware images but the CM4 never answered the alive
+handshake. 6.18 has no CONFIG_SOC_EXYNOS9610, so the driver compiled its
+'TODO: Need to check' fallbacks: CHUB_RESET_RELEASE_VALUE 0 (the PMU
+reset-release wrote nothing), REG_CHUB_CPU_STATUS/OPTION and
+REG_MAILBOX_VERSION 0, and no CM4 QCH clock gate/release, CPU-status wait
+or cal_dll_apm_enable(). Select the 9610 values with a driver-local
+CHUB_EXYNOS9610 and port the vendor DLL_APM -> CLKCMU_SHUB_BUS sequence
+into the SHUB cal shim.
+
+EXYNOS_SHUB was a plain int shifted by 32 into the TZPC SMC argument
+(clang: shift count >= width of type; dump: 'TZPC setting fail'); stock
+defines it as (u64)2.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ifa646ab3e57ac6a531720f55deaeb66ef1911e41
+---
+ drivers/soc/samsung/cal-if/pmucal_shub.c | 69 ++++++++++++++++++++++++
+ drivers/soc/samsung/cal-if/pmucal_shub.h |  1 +
+ drivers/staging/nanohub/chub.c           | 10 ++--
+ drivers/staging/nanohub/chub.h           | 10 ++--
+ drivers/staging/nanohub/chub_ipc.h       |  9 +++-
+ include/linux/smc.h                      |  2 +-
+ 6 files changed, 89 insertions(+), 12 deletions(-)
+
+diff --git a/drivers/soc/samsung/cal-if/pmucal_shub.c b/drivers/soc/samsung/cal-if/pmucal_shub.c
+index 313fc3113..f8ef4142a 100644
+--- a/drivers/soc/samsung/cal-if/pmucal_shub.c
++++ b/drivers/soc/samsung/cal-if/pmucal_shub.c
+@@ -7,6 +7,7 @@
+  * write or a poll-until-value wait, with the same order and timeout as the vendor's pmucal_rae_handle_shub_seq().
+  */
+ #include <linux/io.h>
++#include <linux/sizes.h>
+ #include <linux/arm-smccc.h>
+ #include <linux/smc.h>
+ #include <linux/delay.h>
+@@ -191,4 +192,72 @@ int pmucal_shub_status(void)
+ }
+ EXPORT_SYMBOL_GPL(pmucal_shub_status);
+ 
++/*
++ * The SHUB bus clock source: lock the APM DLL and switch CLKCMU_SHUB_BUS to it (DLL/2), as the vendor
++ * cal_dll_apm_enable() (cal-if/exynos9610/cal_data.c) does before the CHUB probe reads its clock. DLL_APM at
++ * 0x118b0000, SYSREG_APM at 0x11810000, CMU_APM at 0x11800000 (the 6.18 clock driver owns CMU_APM; its
++ * "dll_dco" mux parent is not modelled yet, so this stays a direct register sequence). Vendor BUG_ON on a
++ * DLL lock timeout becomes an error return.
++ */
++#define DLL_APM_BASE		0x118b0000UL
++#define SYSREG_APM_BASE		0x11810000UL
++#define CMU_APM_BASE		0x11800000UL
++
++static int cmu_apm_wait_idle(void __iomem *reg, unsigned int shift)
++{
++	int usec = 100;
++
++	do {
++		if (!((readl(reg) >> shift) & 1))
++			return 0;
++		udelay(1);
++	} while (--usec > 0);
++	return -ETIMEDOUT;
++}
++
++int cal_dll_apm_enable(void)
++{
++	void __iomem *dll, *sysreg, *cmu;
++	unsigned int timeout = 0;
++	int ret = -ENOMEM;
++
++	dll = ioremap(DLL_APM_BASE, SZ_4K);
++	sysreg = ioremap(SYSREG_APM_BASE, SZ_4K);
++	cmu = ioremap(CMU_APM_BASE, SZ_8K);
++	if (!dll || !sysreg || !cmu)
++		goto out;
++
++	writel(0xc65, dll + 0x4);			/* DLL_APM_N_DCO */
++	writel(0x111, sysreg + 0x440);			/* DLL_APM_CTRL0 */
++	while (!(readl(sysreg + 0x444) & 0x1)) {
++		if (++timeout > 1000) {
++			pr_err("%s: DLL lock timed out\n", __func__);
++			ret = -ETIMEDOUT;
++			goto out;
++		}
++		usleep_range(10, 11);
++	}
++
++	writel(readl(cmu + 0x120) | BIT(4), cmu + 0x120);	/* MUX_DLL_USER = CLK_DLL_DCO */
++	ret = cmu_apm_wait_idle(cmu + 0x120, 7);
++	if (ret)
++		goto out;
++	writel((readl(cmu + 0x1800) & ~0x7) | 0x1, cmu + 0x1800);	/* DIV_CLKCMU_SHUB_BUS = /2 */
++	ret = cmu_apm_wait_idle(cmu + 0x1800, 16);
++	if (ret)
++		goto out;
++	writel(readl(cmu + 0x1000) | BIT(0), cmu + 0x1000);	/* MUX_CLKCMU_SHUB_BUS = MUX_DLL_USER */
++	ret = cmu_apm_wait_idle(cmu + 0x1000, 16);
++out:
++	pr_info("%s: %d\n", __func__, ret);
++	if (cmu)
++		iounmap(cmu);
++	if (sysreg)
++		iounmap(sysreg);
++	if (dll)
++		iounmap(dll);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(cal_dll_apm_enable);
++
+ EXPORT_SYMBOL_GPL(exynos_smc);
+diff --git a/drivers/soc/samsung/cal-if/pmucal_shub.h b/drivers/soc/samsung/cal-if/pmucal_shub.h
+index b7939b542..ce881bb1e 100644
+--- a/drivers/soc/samsung/cal-if/pmucal_shub.h
++++ b/drivers/soc/samsung/cal-if/pmucal_shub.h
+@@ -9,5 +9,6 @@ int pmucal_shub_status(void);
+ int pmucal_shub_reset_assert(void);
+ int pmucal_shub_reset_release_config(void);
+ int pmucal_shub_reset_release(void);
++int cal_dll_apm_enable(void);
+ 
+ #endif
+diff --git a/drivers/staging/nanohub/chub.c b/drivers/staging/nanohub/chub.c
+index b8266b4d0..1ebbe4d8b 100644
+--- a/drivers/staging/nanohub/chub.c
++++ b/drivers/staging/nanohub/chub.c
+@@ -545,7 +545,7 @@ static int contexthub_hw_reset(struct contexthub_ipc_info *ipc,
+ 			/* enable Dump gpr */
+ 			IPC_HW_WRITE_DUMPGPR_CTRL(ipc->chub_dumpgpr, 0x1);
+ 
+-#if defined(CONFIG_SOC_EXYNOS9610)
++#if defined(CHUB_EXYNOS9610)
+ 			/* cmu cm4 clock - gating */
+ 			val = __raw_readl(ipc->cmu_chub_qch +
+ 					REG_QCH_CON_CM4_SHUB_QCH);
+@@ -561,7 +561,7 @@ static int contexthub_hw_reset(struct contexthub_ipc_info *ipc,
+ 				     ipc->pmu_chub_reset +
+ 				     REG_CHUB_RESET_CHUB_OPTION);
+ 
+-#if defined(CONFIG_SOC_EXYNOS9610)
++#if defined(CHUB_EXYNOS9610)
+ 			/* check chub cpu status */
+ 			do {
+ 				val = __raw_readl(ipc->pmu_chub_reset +
+@@ -1272,7 +1272,7 @@ static struct clk *devm_clk_get_and_prepare(struct device *dev,
+ 	return clk;
+ }
+ 
+-#if defined(CONFIG_SOC_EXYNOS9610)
++#if defined(CHUB_EXYNOS9610)
+ extern int cal_dll_apm_enable(void);
+ #endif
+ 
+@@ -1395,7 +1395,7 @@ static int contexthub_ipc_hw_init(struct platform_device *pdev,
+ 		chub->chub_baaw = 0;	/* it can be set on other-side (vts) */
+ 	}
+ 
+-#if defined(CONFIG_SOC_EXYNOS9610)
++#if defined(CHUB_EXYNOS9610)
+ 	/* get cmu qch base */
+ 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "cmu_chub_qch");
+ 	chub->cmu_chub_qch = devm_ioremap(dev, res->start, resource_size(res)); /* shared with the clock driver */
+@@ -1451,7 +1451,7 @@ static int contexthub_ipc_hw_init(struct platform_device *pdev,
+ 			dev_info(&pdev->dev, "get chub irq_pin:%d\n", chub->irq_pins[i]);
+ 		}
+ 	}
+-#if defined(CONFIG_SOC_EXYNOS9610)
++#if defined(CHUB_EXYNOS9610)
+ 	cal_dll_apm_enable();
+ #endif
+ 
+diff --git a/drivers/staging/nanohub/chub.h b/drivers/staging/nanohub/chub.h
+index 73bebbec5..97aa8630c 100644
+--- a/drivers/staging/nanohub/chub.h
++++ b/drivers/staging/nanohub/chub.h
+@@ -219,7 +219,7 @@ struct contexthub_ipc_info {
+ };
+ 
+ /*	PMU SHUB REGISTERS	*/
+-#if defined(CONFIG_SOC_EXYNOS9610) || defined(CONFIG_ARCH_EXYNOS)
++#if defined(CHUB_EXYNOS9610) || defined(CONFIG_ARCH_EXYNOS)
+ #define TOP_BUS_SHUB_STATUS		0x2c64
+ #define TOP_PWR_SHUB_STATUS		0x2ce4
+ #define LOGIC_RESET_SHUB_STATUS		0x2d84
+@@ -231,7 +231,7 @@ struct contexthub_ipc_info {
+ /*	PMU CHUB_CPU registers */
+ #if defined(CONFIG_SOC_EXYNOS9810)
+ #define REG_CHUB_CPU_STATUS (0x0)
+-#elif defined(CONFIG_SOC_EXYNOS9610)
++#elif defined(CHUB_EXYNOS9610)
+ #define REG_CHUB_CPU_STATUS (0x4)
+ #else
+ /* TODO: Need to check */
+@@ -241,7 +241,7 @@ struct contexthub_ipc_info {
+ #if defined(CONFIG_SOC_EXYNOS9810)
+ #define REG_CHUB_CPU_OPTION (0x4)
+ #define ENABLE_SYSRESETREQ BIT(4)
+-#elif defined(CONFIG_SOC_EXYNOS9610)
++#elif defined(CHUB_EXYNOS9610)
+ #define REG_CHUB_CPU_OPTION (0x8)
+ #define ENABLE_SYSRESETREQ BIT(9)
+ #else
+@@ -257,7 +257,7 @@ struct contexthub_ipc_info {
+ #define REG_CHUB_RESET_CHUB_OPTION (0x8)
+ #if defined(CONFIG_SOC_EXYNOS9810)
+ #define CHUB_RESET_RELEASE_VALUE (0x10000000)
+-#elif defined(CONFIG_SOC_EXYNOS9610)
++#elif defined(CHUB_EXYNOS9610)
+ #define CHUB_RESET_RELEASE_VALUE (0x8000)
+ #else
+ /* TODO: Need to check */
+@@ -265,7 +265,7 @@ struct contexthub_ipc_info {
+ #endif
+ 
+ /*	CMU CHUB_QCH registers	*/
+-#if defined(CONFIG_SOC_EXYNOS9610) || defined(CONFIG_ARCH_EXYNOS)
++#if defined(CHUB_EXYNOS9610) || defined(CONFIG_ARCH_EXYNOS)
+ #define REG_QCH_CON_CM4_SHUB_QCH (0x8)
+ #define IGNORE_FORCE_PM_EN BIT(2)
+ #define CLOCK_REQ BIT(1)
+diff --git a/drivers/staging/nanohub/chub_ipc.h b/drivers/staging/nanohub/chub_ipc.h
+index c916297f3..94f9928a2 100644
+--- a/drivers/staging/nanohub/chub_ipc.h
++++ b/drivers/staging/nanohub/chub_ipc.h
+@@ -13,6 +13,13 @@
+ #ifndef _MAILBOX_CHUB_IPC_H
+ #define _MAILBOX_CHUB_IPC_H
+ 
++/*
++ * 6.18 has no CONFIG_SOC_EXYNOS9610 (the vendor SoC symbol). This port drives the Exynos9610 CHUB only, so the
++ * vendor 9610 register values and sequences are selected unconditionally; without them the driver used its
++ * "TODO: Need to check" fallbacks (reset-release value 0, no CM4 QCH clock release) and the CM4 never ran.
++ */
++#define CHUB_EXYNOS9610 1
++
+ #if defined(SEOS) || defined(EMBOS)
+ #define CHUB_IPC
+ #else
+@@ -394,7 +401,7 @@ struct mailbox_sfr {
+ #if defined(AP_IPC)
+ #if defined(CONFIG_SOC_EXYNOS9810)
+ #define REG_MAILBOX_VERSION (0x050)
+-#elif defined(CONFIG_SOC_EXYNOS9610)
++#elif defined(CHUB_EXYNOS9610)
+ #define REG_MAILBOX_VERSION (0x070)
+ #else
+ //
+diff --git a/include/linux/smc.h b/include/linux/smc.h
+index b7dbd44c0..11eff1a2c 100644
+--- a/include/linux/smc.h
++++ b/include/linux/smc.h
+@@ -4,7 +4,7 @@
+ #define __LINUX_SMC_H
+ #include <linux/arm-smccc.h>
+ #define SMC_CMD_CONN_IF			(0x82000710)
+-#define EXYNOS_SHUB			(2)
++#define EXYNOS_SHUB			((u64)2)	/* shifted by 32 into arg1, as stock */
+ #define EXYNOS_SET_CONN_TZPC		(0)
+ unsigned long exynos_smc(unsigned long cmd, unsigned long arg1, unsigned long arg2, unsigned long arg3);
+ #endif

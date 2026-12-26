@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 13 Dec 2026 02:12:26 +0600
+Subject: [PATCH 143/227] arm64: dts: exynos9610: give the BIG thermal zone
+ stock's sustainable-power (2000 mW)
+
+Stock's BIG zone runs power_allocator with an explicit sustainable_power of 2000 mW. Without
+it, IPA estimates from our dynamic-only EM and pins the A73 at 2080 MHz from boot, which the
+m142q run showed.
+
+Change-Id: I5b5a1c71e9a3d79ba33e1f0c6fbe6959cc4df0e6
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 810c7e070..6c9c8f30e 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -660,6 +660,10 @@ big-thermal {
+ 			polling-delay-passive = <50>;
+ 			polling-delay = <1000>;
+ 			thermal-sensors = <&tmu 0>;
++			/* M14.2: stock's explicit BIG-zone budget (power_allocator); without it IPA estimates from
++			 * the dynamic-only EM and pins the cluster at 2080 MHz from boot.
++			 */
++			sustainable-power = <2000>;
+ 
+ 			trips {
+ 				/* Stock ECT PIDTM frequency limit and release threshold. */

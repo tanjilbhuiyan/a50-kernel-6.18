@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 12:12:57 +0600
+Subject: [PATCH 169/227] arm64: dts: exynos9610-a50: microSD at stock's 800
+ MHz MMC PLL with ciu-div 1 (bus 400 MHz)
+
+m15t (ciu-div 0) failed identification at every speed: the CLKSEL divider field 0 is not usable. Run the dedicated
+MMC PLL at stock's 800 MHz with the CMU divider /1 and ciu-div 1 -> bus_hz 400 MHz -> 50 MHz high speed and 200 MHz
+available for SDR104.
+
+Change-Id: I45142c2d35beeff85fe4e0590f8253981a5a1f06
+---
+ .../boot/dts/exynos/exynos9610-a50-gpu.dts      | 17 +++++++++--------
+ 1 file changed, 9 insertions(+), 8 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index a9a51bb69..4630366b2 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -191,14 +191,15 @@ &mmc_2 {
+ 	vqmmc-supply = <&ldo2_reg>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&sd2_clk &sd2_cmd &sd2_bus1 &sd2_bus4 &sd2_cd>;
+-	samsung,dw-mshc-ciu-div = <0>;
+-	samsung,dw-mshc-sdr-timing = <0 2 0>;
+-	samsung,dw-mshc-ddr-timing = <1 2 0>;
++	samsung,dw-mshc-ciu-div = <1>;
++	samsung,dw-mshc-sdr-timing = <0 2 1>;
++	samsung,dw-mshc-ddr-timing = <1 2 1>;
+ 	/*
+-	 * The bootloader leaves the card clock chain at 826/20 = 41.3 MHz (10.3 MHz bus with ciu-div 3 -> 4.8 MB/s,
+-	 * m15q). Ask for the full 826 MHz source (divider /1) and ciu-div 0: bus_hz = 826 MHz, which gives a 45.9 MHz
+-	 * high-speed card clock (was 25.8 MHz with ciu-div 3 and 413 MHz) and leaves room for the UHS rates.
++	 * Card clock: the bootloader leaves the MMC PLL at 826 MHz and the CMU divider at /20 (41.3 MHz), which gave
++	 * a 10.3 MHz bus (4.8 MB/s, m15q). ciu-div 0 made the controller unusable at identification (m15t), so run
++	 * the dedicated MMC PLL at stock's 800 MHz, the divider at /1, and ciu-div 1: bus_hz = 400 MHz gives a 50 MHz
++	 * high-speed clock and room for the 200 MHz UHS clock.
+ 	 */
+-	assigned-clocks = <&cmu_top CLK_DOUT_CMU_FSYS_MMC_CARD>;
+-	assigned-clock-rates = <900000000>;
++	assigned-clocks = <&cmu_top CLK_FOUT_MMC_PLL>, <&cmu_top CLK_DOUT_CMU_FSYS_MMC_CARD>;
++	assigned-clock-rates = <800000000>, <800000000>;
+ };

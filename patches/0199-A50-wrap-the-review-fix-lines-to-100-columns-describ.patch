@@ -1,0 +1,204 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Fri, 25 Dec 2026 15:47:38 +0600
+Subject: [PATCH 199/227] A50: wrap the review-fix lines to 100 columns;
+ describe the MIP4 flash option
+
+checkpatch on the whole a50-m16-sensors..a50-review-fixes diff: no style
+problems left (sign-off is added at export). No functional change: the
+charge-limit encodings move into locals with the same precedence; the
+sm5713 harness passes its 7 cases and W=1 adds no warning.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Id42ecae53b19f5822c53276ec564c33114caac2c
+---
+ drivers/input/touchscreen/Kconfig       |  8 +++-
+ drivers/input/touchscreen/melfas_mip4.c |  7 +--
+ drivers/power/supply/sm5713_battery.c   | 58 ++++++++++++++++---------
+ drivers/video/fbdev/a50-decon.c         |  5 ++-
+ 4 files changed, 51 insertions(+), 27 deletions(-)
+
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+index 4f1fcba0f..eb4d81499 100644
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -659,8 +659,12 @@ config TOUCHSCREEN_MELFAS_MIP4_FW_UPDATE
+ 	bool "MELFAS MIP4 firmware update through sysfs"
+ 	depends on TOUCHSCREEN_MELFAS_MIP4
+ 	help
+-	  Say Y to expose the writable update_fw attribute, which flashes
+-	  the controller with the firmware file named by the driver.
++	  Say Y to expose the writable update_fw sysfs attribute. Writing
++	  to it flashes the touch controller with the firmware file named
++	  by the driver. A failed or interrupted flash can leave the
++	  controller without working firmware, and the A50 has no recovery
++	  path for that from Linux. With N the driver has no code that
++	  writes the controller's flash.
+ 
+ 	  If unsure, say N.
+ 
+diff --git a/drivers/input/touchscreen/melfas_mip4.c b/drivers/input/touchscreen/melfas_mip4.c
+index 433245c42..6df5dd550 100644
+--- a/drivers/input/touchscreen/melfas_mip4.c
++++ b/drivers/input/touchscreen/melfas_mip4.c
+@@ -749,7 +749,7 @@ static int mip4_panel_blank(struct notifier_block *nb, unsigned long blank, void
+ 	} else if (ts->blanked) {
+ 		int error = 0;
+ 
+-		/* Stay "blanked" when power-on fails, so the next unblank retries it (review M8-R2). */
++		/* Stay "blanked" if power-on fails: the next unblank retries (review M8-R2). */
+ 		if (input_device_enabled(ts->input))
+ 			error = mip4_enable(ts);
+ 		if (error)
+@@ -764,8 +764,9 @@ static int mip4_panel_blank(struct notifier_block *nb, unsigned long blank, void
+ 
+ #if IS_ENABLED(CONFIG_TOUCHSCREEN_MELFAS_MIP4_FW_UPDATE)
+ /*
+- * A50 (review M8-R1): the firmware flash path is compiled only on request. The A50 keeps the controller firmware the
+- * stock kernel left in place; without this option the driver has no write path to the controller's flash at all.
++ * A50 (review M8-R1): the firmware flash path is compiled only on request.
++ * The A50 keeps the controller firmware the stock kernel left in place;
++ * without this option the driver has no write path to the controller's flash.
+  */
+ /*****************************************************************
+  * Firmware update
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index 1390035b2..ac8151f5c 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -73,7 +73,7 @@ struct sm5713_bat {
+ 	struct power_supply *bat_psy;
+ 	struct power_supply *ac_psy;
+ 	struct power_supply *usb_psy;
+-	bool limits_ok;			/* stock float/charge/input limits written and acknowledged */
++	bool limits_ok;			/* stock float/charge/input limits written */
+ 
+ 	/* M12.4 charger control (stock DT values, read once at probe) */
+ 	u32 float_mv;
+@@ -241,29 +241,35 @@ static u8 sm5713_batreg_offset(u32 mv)
+ 	return 0x15;		/* 4.2 V, outside the stock range */
+ }
+ 
+-/* Program the stock limits. Charging is enabled only after this succeeded (fail closed on an I2C error). */
++/*
++ * Program the stock limits. Charging is enabled only after this succeeded
++ * (fail closed on an I2C error).
++ */
+ static int sm5713_program_limits(struct sm5713_bat *bat)
+ {
++	u8 chg = bat->charge_ma < 100 ? 0 : ((bat->charge_ma - 100) / 50) & 0x7f;
++	u8 vbus = bat->input_ma < 100 ? 0 : ((bat->input_ma - 100) / 25) & 0x7f;
+ 	int ret;
+ 
+-	ret = sm5713_chg_update(bat, SM5713_CHG_CHGCNTL4, 0x3f, sm5713_batreg_offset(bat->float_mv));
++	ret = sm5713_chg_update(bat, SM5713_CHG_CHGCNTL4, 0x3f,
++				sm5713_batreg_offset(bat->float_mv));
+ 	if (!ret)
+-		ret = sm5713_chg_update(bat, SM5713_CHG_CHGCNTL2, SM5713_CHG_CTRL_MASK,
+-					bat->charge_ma < 100 ? 0 : (((bat->charge_ma - 100) / 50) & 0x7f));
++		ret = sm5713_chg_update(bat, SM5713_CHG_CHGCNTL2, SM5713_CHG_CTRL_MASK, chg);
+ 	if (!ret)
+-		ret = sm5713_chg_update(bat, SM5713_CHG_VBUSCNTL, SM5713_CHG_CTRL_MASK,
+-					bat->input_ma < 100 ? 0 : (((bat->input_ma - 100) / 25) & 0x7f));
++		ret = sm5713_chg_update(bat, SM5713_CHG_VBUSCNTL, SM5713_CHG_CTRL_MASK, vbus);
+ 	bat->limits_ok = !ret;
+ 	if (ret)
+-		dev_err_ratelimited(bat->dev, "charge limits not programmed (%d); charging stays off\n", ret);
++		dev_err_ratelimited(bat->dev,
++				    "charge limits not programmed (%d); charging stays off\n", ret);
+ 
+ 	return ret;
+ }
+ 
+ /*
+- * Switch the charge FET and the watchdog off. Both writes are attempted even if the first fails. When the FET write
+- * fails the charger state is unknown: say so instead of reporting success. The hardware watchdog (90 s) is the
+- * backstop when the FET write fails but the earlier kick stopped.
++ * Switch the charge FET and the watchdog off. Both writes are attempted even
++ * if the first fails. When the FET write fails the charger state is unknown:
++ * say so instead of reporting success. The hardware watchdog (90 s) is then
++ * the backstop, since nothing kicks it any more.
+  */
+ static int sm5713_charger_off(struct sm5713_bat *bat, const char *why)
+ {
+@@ -271,7 +277,8 @@ static int sm5713_charger_off(struct sm5713_bat *bat, const char *why)
+ 	int wdt = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE, 0);
+ 
+ 	if (fet || wdt) {
+-		dev_err_ratelimited(bat->dev, "charging off (%s) not confirmed: fet %d wdt %d\n", why, fet, wdt);
++		dev_err_ratelimited(bat->dev, "charging off (%s) not confirmed: fet %d wdt %d\n",
++				    why, fet, wdt);
+ 		return fet ? fet : wdt;
+ 	}
+ 	dev_info_ratelimited(bat->dev, "charging disabled: %s\n", why);
+@@ -319,17 +326,21 @@ static void sm5713_charger_work(struct work_struct *work)
+ 	}
+ 	ret = 0;
+ 	if (st2 & SM5713_CHG_STATUS2_WDT_EXPIRED)
+-		ret = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_CLEAR, SM5713_CHG_WDT_CLEAR);
++		ret = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_CLEAR,
++					SM5713_CHG_WDT_CLEAR);
+ 	if (!ret)
+-		ret = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT90S, SM5713_CHG_WDT90S);
++		ret = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT90S,
++					SM5713_CHG_WDT90S);
+ 	if (!ret)
+-		ret = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK,
++		ret = sm5713_chg_update(bat, SM5713_CHG_WDTCNTL,
++					SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK,
+ 					SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK);
+ 	if (ret) {
+ 		sm5713_charger_off(bat, "watchdog not armed");
+ 		goto rearm;
+ 	}
+-	ret = sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET, SM5713_CHG_CNTL1_CHG_FET);
++	ret = sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET,
++				SM5713_CHG_CNTL1_CHG_FET);
+ 	if (ret)
+ 		dev_err_ratelimited(bat->dev, "charge FET enable failed (%d)\n", ret);
+ 
+@@ -492,8 +503,9 @@ static const struct power_supply_desc sm5713_ac_desc = {
+ };
+ 
+ /*
+- * devres teardown (unbind or a later probe failure): runs before the power supplies are unregistered. Stop the
+- * self-rearming work first, then leave the charger off so nothing keeps the FET on without a watchdog kick.
++ * devres teardown (unbind or a later probe failure): runs before the power
++ * supplies are unregistered. Stop the self-rearming work first, then leave the
++ * charger off so nothing keeps the FET on without a watchdog kick.
+  */
+ static void sm5713_charger_teardown(void *data)
+ {
+@@ -556,9 +568,13 @@ static int sm5713_bat_probe(struct i2c_client *client)
+ 	of_property_read_u32(client->dev.of_node, "chg-charge-current-ma", &bat->charge_ma);
+ 	of_property_read_u32(client->dev.of_node, "chg-input-current-ma", &bat->input_ma);
+ 
+-	/* Program only the stock limits (same encodings as the stock charger driver), then let the work keep the charger
+-	 * alive. Charge is not enabled here: the work does that once VBUS, the temperature window and the limits are known
+-	 * good (a failed write here is retried by the work, which keeps charging off until it succeeds). */
++	/*
++	 * Program only the stock limits (same encodings as the stock charger
++	 * driver), then let the work keep the charger alive. Charge is not
++	 * enabled here: the work does that once VBUS, the temperature window and
++	 * the limits are known good (a failed write here is retried by the work,
++	 * which keeps charging off until it succeeds).
++	 */
+ 	sm5713_program_limits(bat);
+ 	INIT_DELAYED_WORK(&bat->charger_work, sm5713_charger_work);
+ 	ret = devm_add_action_or_reset(bat->dev, sm5713_charger_teardown, bat);
+diff --git a/drivers/video/fbdev/a50-decon.c b/drivers/video/fbdev/a50-decon.c
+index df6b65dce..d096c85e7 100644
+--- a/drivers/video/fbdev/a50-decon.c
++++ b/drivers/video/fbdev/a50-decon.c
+@@ -662,7 +662,10 @@ static void a50_copy_layer(struct a50_decon *d, struct a50_layer *l)
+ 		dma_buf_end_cpu_access(l->buf, DMA_FROM_DEVICE);
+ 		return;
+ 	}
+-	/* The pixel loop reads through a plain pointer; an I/O-memory mapping (vaddr_iomem) is not bridged. */
++	/*
++	 * The pixel loop reads through a plain pointer; an I/O-memory mapping
++	 * (vaddr_iomem) is not bridged.
++	 */
+ 	if (map.is_iomem) {
+ 		dev_info_ratelimited(d->dev, "win_config: I/O-memory buffer not bridged\n");
+ 		d->skipped++;

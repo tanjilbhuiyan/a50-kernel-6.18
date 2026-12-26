@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 17 Dec 2026 15:33:31 +0600
+Subject: [PATCH 189/227] clk: samsung: exynos9610, arm64: dts: run the A50
+ CMGP I2C/USI01 muxes from the RCO, as stock
+
+Stock exynos9610_vclk_init() (late_time_init) calls
+cal_clk_setrate(MUX_CLK_CMGP_I2C / MUX_CLK_CMGP_USI01, 24576000); the CAL
+mux set-rate picks the nearest parent, OSCCLK_RCO_CMGP (30 MHz), over the
+199.875 MHz CMGP bus. On 6.18 both muxes read 1 (bus) with DIV_CLK_CMGP_I2C
+/2, so the I2C source the sensor hub firmware drives its buses from is
+~100 MHz instead of the RCO. With the gpm8/gpm9 pins muxed (m16n) the hub
+still fails every transfer to the proximity sensor (0x47) with the lines
+idle high.
+
+Expose oscclk_rco_cmgp as CLK_OSCCLK_RCO_CMGP and select it with
+assigned-clock-parents on cmu_cmgp (Samsung MUX() has
+CLK_SET_RATE_NO_REPARENT, so a rate request cannot do it).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I6faecf510862c2823610e5a5cd75227f80752911
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts | 7 +++++++
+ drivers/clk/samsung/clk-exynos9610.c                 | 4 ++--
+ include/dt-bindings/clock/samsung,exynos9610-cmu.h   | 3 +++
+ 3 files changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index 5d93d1ae1..6cbf36056 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -567,6 +567,13 @@ cmu_cmgp: clock-controller@11c00000 {
+ 		#clock-cells = <1>;
+ 		clocks = <&oscclk>, <&cmu_apm CLK_GOUT_CMU_CMGP_BUS>;
+ 		clock-names = "oscclk", "gout_cmu_cmgp_bus";
++		/*
++		 * M16.2: stock exynos9610_vclk_init() (late_time_init) does cal_clk_setrate(MUX_CLK_CMGP_I2C / _USI01,
++		 * 24576000), and the CAL mux takes the nearest parent: OSCCLK_RCO_CMGP (30 MHz), not the 199.875 MHz CMGP
++		 * bus. The sensor hub firmware drives the CMGP I2C buses from that source.
++		 */
++		assigned-clocks = <&cmu_cmgp CLK_MOUT_CLK_CMGP_I2C>, <&cmu_cmgp CLK_MOUT_CLK_CMGP_USI01>;
++		assigned-clock-parents = <&cmu_top CLK_OSCCLK_RCO_CMGP>, <&cmu_top CLK_OSCCLK_RCO_CMGP>;
+ 	};
+ };
+ 
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 3fbab84ac..6a39ad04d 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -16,7 +16,7 @@
+ #include "clk-exynos-arm64.h"
+ #include "clk-pll.h"
+ 
+-#define CLKS_NR_TOP	(CLK_GOUT_CMU_VIPX2_BUS + 1)
++#define CLKS_NR_TOP	(CLK_OSCCLK_RCO_CMGP + 1)
+ #define CLKS_NR_APM	(CLK_GOUT_APM_XIU_DP_ACLK + 1)
+ #define CLKS_NR_CAM	(CLK_GOUT_CAM_SYSREG_PCLK + 1)
+ #define CLKS_NR_CMGP	(CLK_GOUT_CMGP_USI_CMGP04_PCLK + 1)
+@@ -336,7 +336,7 @@ static const struct samsung_pll_clock top_pll_clks[] __initconst = {
+ 
+ static const struct samsung_fixed_rate_clock top_fixed_clks[] __initconst = {
+ 	/* OSCCLK for CMGP */
+-	FRATE(0, "oscclk_rco_cmgp", NULL, 0, 30000000),
++	FRATE(CLK_OSCCLK_RCO_CMGP, "oscclk_rco_cmgp", NULL, 0, 30000000),
+ 	/* input clock for I2S/PCM */
+ 	FRATE(0, "ioclk_audiocdclk0", NULL, 0, 10000000),
+ 	FRATE(0, "ioclk_audiocdclk1", NULL, 0, 100000000),
+diff --git a/include/dt-bindings/clock/samsung,exynos9610-cmu.h b/include/dt-bindings/clock/samsung,exynos9610-cmu.h
+index 1169373b2..ea21dac54 100644
+--- a/include/dt-bindings/clock/samsung,exynos9610-cmu.h
++++ b/include/dt-bindings/clock/samsung,exynos9610-cmu.h
+@@ -151,6 +151,9 @@
+ #define CLK_GOUT_CMU_VIPX1_BUS		134
+ #define CLK_GOUT_CMU_VIPX2_BUS		135
+ 
++/* CMU_TOP fixed clocks */
++#define CLK_OSCCLK_RCO_CMGP		136
++
+ /* CMU_APM muxes */
+ #define CLK_MOUT_PLL_APM_BUS_USER		1
+ #define CLK_MOUT_PLL_DLL_USER			2

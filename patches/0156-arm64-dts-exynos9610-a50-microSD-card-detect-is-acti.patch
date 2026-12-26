@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 14 Dec 2026 16:18:47 +0600
+Subject: [PATCH 156/227] arm64: dts: exynos9610-a50: microSD card detect is
+ active high (measured on the owner's card)
+
+Change-Id: Ifd50192dc347e0e822965f5c093a0b720691a984
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index 1bff18dcf..4a36ada17 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -183,7 +183,8 @@ &mmc_2 {
+ 	bus-width = <4>;
+ 	cap-sd-highspeed;
+ 	disable-wp;
+-	cd-gpios = <&gpa2 4 GPIO_ACTIVE_LOW>;
++	/* Measured: the detect line reads high with the owner's card inserted, so it is not inverted. */
++	cd-gpios = <&gpa2 4 GPIO_ACTIVE_HIGH>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&sd2_clk &sd2_cmd &sd2_bus1 &sd2_bus4 &sd2_cd>;
+ 	samsung,dw-mshc-ciu-div = <3>;

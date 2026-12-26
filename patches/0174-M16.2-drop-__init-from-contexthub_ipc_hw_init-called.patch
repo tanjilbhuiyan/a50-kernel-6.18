@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 15:12:57 +0600
+Subject: [PATCH 174/227] M16.2: drop __init from contexthub_ipc_hw_init
+ (called from probe; fixes modpost section mismatch)
+
+Change-Id: Ide2ae6df1550f7e88f364cb611a6e24d48b90057
+---
+ drivers/staging/nanohub/chub.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/staging/nanohub/chub.c b/drivers/staging/nanohub/chub.c
+index 403f1a1b8..086219dbb 100644
+--- a/drivers/staging/nanohub/chub.c
++++ b/drivers/staging/nanohub/chub.c
+@@ -1276,7 +1276,7 @@ static struct clk *devm_clk_get_and_prepare(struct device *dev,
+ extern int cal_dll_apm_enable(void);
+ #endif
+ 
+-static __init int contexthub_ipc_hw_init(struct platform_device *pdev,
++static int contexthub_ipc_hw_init(struct platform_device *pdev,
+ 					 struct contexthub_ipc_info *chub)
+ {
+ 	int ret;

@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 17 Dec 2026 15:11:07 +0600
+Subject: [PATCH 188/227] arm64: dts: exynos9610-a50: mux the hub's USI_CMGP02
+ I2C pins (gpm8/gpm9)
+
+The CHUB firmware talks to the magnetometer (AK09918C, 0x0c) and the
+proximity sensor (STK3031, 0x47) on USI_CMGP02's I2C pins. Its own log on
+6.18 shows 'i2cDrvMaster Transmit Fail' with 'SDA line:0, SCL line:0' for
+address 0x47, and the register readback shows gpm8/gpm9 at the reset
+input/pull-down state. Stock muxes them (hsi2c6-bus, function 2, no pull,
+drive 0; read back as CON 2 PUD 0 DRV 0) only because its AP-side
+hsi2c@11d40000 node for an NFC chip claims them. Make the pins the
+contexthub's default pinctrl state instead: the hub firmware owns the port.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Id59e96256aefcc1cea7e17bc6cecdfee7a306fb1
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index e057c1472..75880bff9 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -543,8 +543,26 @@ shub_bus_clk: shub-bus-clock {
+ 	};
+ };
+ 
++&pinctrl_cmgp {
++	/* stock hsi2c6-bus; drive and pull as read back on stock (CON 2, PUD 0, DRV 0) */
++	chub_cmgp_i2c2_pins: chub-cmgp-i2c2-pins {
++		samsung,pins = "gpm8-0", "gpm9-0";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <0>;
++	};
++};
++
+ &contexthub_0 {
+ 	os-type = "sensorhub/shub_exynos9610_a50.fw";
++	/*
++	 * M16.2: the hub firmware drives the magnetometer (AK09918C, 0x0c) and proximity sensor (STK3031, 0x47) on the
++	 * USI_CMGP02 I2C pins gpm8/gpm9. Stock muxes them only as a side effect of its AP-side hsi2c@11d40000 node
++	 * (hsi2c6-bus, for an NFC chip this phone lacks); without it they stay at the reset pull-down and the hub reads
++	 * "SDA line:0, SCL line:0". The hub owns this port, so the pins are its default state, not an AP controller's.
++	 */
++	pinctrl-names = "default";
++	pinctrl-0 = <&chub_cmgp_i2c2_pins>;
+ 	chub-irq-pin-len = <0>;
+ 	chub-irq-pin = <>;
+ 	/*

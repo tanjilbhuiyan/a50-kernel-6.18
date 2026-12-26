@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 14 Dec 2026 16:53:36 +0600
+Subject: [PATCH 158/227] regulator: s2mpu09-acpm: allow explicit
+ enable/disable/set_voltage through the ACPM write command (M15.3)
+
+The microSD rails (LDO35 vmmc, LDO2 vqmmc) are off at boot on 6.18 and the
+read-only driver made the MMC core's regulator_enable fail with -EINVAL, so the
+card never powered and init commands timed out. Use the ACPM write command with
+the stock s2mpu09-regulator.c encodings; a regulator still only changes when a
+consumer explicitly asks for it.
+
+Change-Id: Ie1ce4f31e28e03a0cb2c000822ec29a697e047ad
+---
+ drivers/regulator/s2mpu09-acpm.c | 39 ++++++++++++++++++++++++++++----
+ 1 file changed, 35 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index b549ed536..0e61f020b 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -2,10 +2,12 @@
+ /*
+  * Samsung S2MPU09 PMIC regulators, read through the ACPM firmware.
+  *
+- * Read-only for now: the operations can report whether a regulator is on and
+- * its voltage, but cannot change either. There are no enable, disable or
+- * set_voltage operations, and this driver never calls an ACPM write, so the
+- * regulator core cannot change the state the bootloader left.
++ * The operations report whether a regulator is on and its voltage, and can
++ * enable, disable or set the voltage of a rail that a driver explicitly asks
++ * for (M15.3: the microSD card rails vmmc = LDO35 and vqmmc = LDO2 are off at
++ * boot on 6.18). Writes go through the ACPM write command and use the stock
++ * s2mpu09-regulator.c encodings: enable = SEC_OPMODE_ON << 6 (0xc0) in the
++ * 0xc0 enable field, disable = 0, set_voltage_sel = vsel & mask.
+  */
+ #include <linux/err.h>
+ #include <linux/firmware/samsung/exynos-acpm-protocol.h>
+@@ -44,6 +46,32 @@ static int s2mpu09_acpm_read(struct s2mpu09_acpm *pmic, u8 reg, u8 *val)
+ 						   S2MPU09_TYPE_PMIC, reg, 0, val);
+ }
+ 
++static int s2mpu09_acpm_write(struct s2mpu09_acpm *pmic, u8 reg, u8 val)
++{
++	return pmic->handle->ops.pmic_ops.write_reg(pmic->handle, S2MPU09_ACPM_CHANNEL,
++						    S2MPU09_TYPE_PMIC, reg, 0, val);
++}
++
++/* Stock SEC_OPMODE_ON in the enable field (bits 7:6). */
++#define S2MPU09_ENABLE_ON	(S2MPU09_ENABLE_MASK)
++
++static int s2mpu09_acpm_enable(struct regulator_dev *rdev)
++{
++	return s2mpu09_acpm_write(rdev_get_drvdata(rdev), rdev->desc->enable_reg,
++				  S2MPU09_ENABLE_ON);
++}
++
++static int s2mpu09_acpm_disable(struct regulator_dev *rdev)
++{
++	return s2mpu09_acpm_write(rdev_get_drvdata(rdev), rdev->desc->enable_reg, 0);
++}
++
++static int s2mpu09_acpm_set_voltage_sel(struct regulator_dev *rdev, unsigned int sel)
++{
++	return s2mpu09_acpm_write(rdev_get_drvdata(rdev), rdev->desc->vsel_reg,
++				  sel & rdev->desc->vsel_mask);
++}
++
+ static int s2mpu09_acpm_is_enabled(struct regulator_dev *rdev)
+ {
+ 	u8 val;
+@@ -66,7 +94,10 @@ static int s2mpu09_acpm_get_voltage_sel(struct regulator_dev *rdev)
+ 
+ static const struct regulator_ops s2mpu09_acpm_ops = {
+ 	.is_enabled	= s2mpu09_acpm_is_enabled,
++	.enable		= s2mpu09_acpm_enable,
++	.disable	= s2mpu09_acpm_disable,
+ 	.get_voltage_sel = s2mpu09_acpm_get_voltage_sel,
++	.set_voltage_sel = s2mpu09_acpm_set_voltage_sel,
+ 	.list_voltage	= regulator_list_voltage_linear,
+ };
+ 

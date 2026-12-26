@@ -1,0 +1,295 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 13 Dec 2026 12:22:13 +0600
+Subject: [PATCH 148/227] arm64: dts: exynos9610: encode CPU OPP frequencies in
+ hertz
+
+Use the stock cpufreq levels with the FVMap voltage and power estimates. The generated kHz values were read as Hz, causing ACPM to receive 1/1000 of the intended CPU rate.
+
+Change-Id: I616abac48830bd2c10f374736c1e01faedcfebdc
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 155 +++++++++++----------
+ 1 file changed, 84 insertions(+), 71 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 6c9c8f30e..ad3339a1f 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -188,88 +188,99 @@ cpd_cl1 {
+ 	};
+ 
+ 	/*
+-	 * M14.2: CPU OPPs = the stock 4.14 cpufreq tables (scaling_available_frequencies,
+-	 * reference/m14-dvfs/stock-dvfs-state.txt); transition latency 5 ms as stock reports.
+-	 * No opp-microvolt: the ACPM firmware applies its own voltage for each requested rate.
++	 * Stock cpufreq rates in Hz and FVMap-derived voltage and power.
++	 * ACPM applies the CPU voltage for each rate.
+ 	 */
+ 	cpucl0_opp_table: opp-table-cpucl0 {
+ 		compatible = "operating-points-v2";
+ 		opp-shared;
+ 
+-		opp-403000 {
+-			opp-hz = /bits/ 64 <403000>;
++		opp-403000000 {
++			opp-hz = /bits/ 64 <403000000>;
+ 			opp-microvolt = <600000>;
+ 			opp-microwatt = <65286>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-598000 {
+-			opp-hz = /bits/ 64 <598000>;
++
++		opp-598000000 {
++			opp-hz = /bits/ 64 <598000000>;
+ 			opp-microvolt = <656250>;
+ 			opp-microwatt = <115892>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-702000 {
+-			opp-hz = /bits/ 64 <702000>;
++
++		opp-702000000 {
++			opp-hz = /bits/ 64 <702000000>;
+ 			opp-microvolt = <687500>;
+ 			opp-microwatt = <149312>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-806000 {
+-			opp-hz = /bits/ 64 <806000>;
++
++		opp-806000000 {
++			opp-hz = /bits/ 64 <806000000>;
+ 			opp-microvolt = <718750>;
+ 			opp-microwatt = <187371>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-910000 {
+-			opp-hz = /bits/ 64 <910000>;
++
++		opp-910000000 {
++			opp-hz = /bits/ 64 <910000000>;
+ 			opp-microvolt = <750000>;
+ 			opp-microwatt = <230344>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1053000 {
+-			opp-hz = /bits/ 64 <1053000>;
++
++		opp-1053000000 {
++			opp-hz = /bits/ 64 <1053000000>;
+ 			opp-microvolt = <793750>;
+ 			opp-microwatt = <298544>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1118000 {
+-			opp-hz = /bits/ 64 <1118000>;
++
++		opp-1118000000 {
++			opp-hz = /bits/ 64 <1118000000>;
+ 			opp-microvolt = <812500>;
+ 			opp-microwatt = <332125>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1222000 {
+-			opp-hz = /bits/ 64 <1222000>;
++
++		opp-1222000000 {
++			opp-hz = /bits/ 64 <1222000000>;
+ 			opp-microvolt = <850000>;
+ 			opp-microwatt = <397303>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1326000 {
+-			opp-hz = /bits/ 64 <1326000>;
++
++		opp-1326000000 {
++			opp-hz = /bits/ 64 <1326000000>;
+ 			opp-microvolt = <887500>;
+ 			opp-microwatt = <469994>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1456000 {
+-			opp-hz = /bits/ 64 <1456000>;
++
++		opp-1456000000 {
++			opp-hz = /bits/ 64 <1456000000>;
+ 			opp-microvolt = <937500>;
+ 			opp-microwatt = <575859>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1534000 {
+-			opp-hz = /bits/ 64 <1534000>;
++
++		opp-1534000000 {
++			opp-hz = /bits/ 64 <1534000000>;
+ 			opp-microvolt = <981250>;
+ 			opp-microwatt = <664656>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1638000 {
+-			opp-hz = /bits/ 64 <1638000>;
++
++		opp-1638000000 {
++			opp-hz = /bits/ 64 <1638000000>;
+ 			opp-microvolt = <1037500>;
+ 			opp-microwatt = <793419>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1742000 {
+-			opp-hz = /bits/ 64 <1742000>;
++
++		opp-1742000000 {
++			opp-hz = /bits/ 64 <1742000000>;
+ 			opp-microvolt = <1093750>;
+ 			opp-microwatt = <937771>;
+ 			clock-latency-ns = <5000000>;
+@@ -279,104 +290,106 @@ cpucl1_opp_table: opp-table-cpucl1 {
+ 		compatible = "operating-points-v2";
+ 		opp-shared;
+ 
+-		opp-728000 {
+-			opp-hz = /bits/ 64 <728000>;
+-			opp-microvolt = <643750>;
+-			opp-microwatt = <262473>;
+-			clock-latency-ns = <5000000>;
+-		};
+-		opp-832000 {
+-			opp-hz = /bits/ 64 <832000>;
+-			opp-microvolt = <668750>;
+-			opp-microwatt = <323720>;
+-			clock-latency-ns = <5000000>;
+-		};
+-		opp-936000 {
+-			opp-hz = /bits/ 64 <936000>;
++		opp-936000000 {
++			opp-hz = /bits/ 64 <936000000>;
+ 			opp-microvolt = <687500>;
+ 			opp-microwatt = <384893>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1040000 {
+-			opp-hz = /bits/ 64 <1040000>;
++
++		opp-1040000000 {
++			opp-hz = /bits/ 64 <1040000000>;
+ 			opp-microvolt = <706250>;
+ 			opp-microwatt = <451304>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1144000 {
+-			opp-hz = /bits/ 64 <1144000>;
++
++		opp-1144000000 {
++			opp-hz = /bits/ 64 <1144000000>;
+ 			opp-microvolt = <725000>;
+ 			opp-microwatt = <523144>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1248000 {
+-			opp-hz = /bits/ 64 <1248000>;
++
++		opp-1248000000 {
++			opp-hz = /bits/ 64 <1248000000>;
+ 			opp-microvolt = <750000>;
+ 			opp-microwatt = <610740>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1352000 {
+-			opp-hz = /bits/ 64 <1352000>;
++
++		opp-1352000000 {
++			opp-hz = /bits/ 64 <1352000000>;
+ 			opp-microvolt = <781250>;
+ 			opp-microwatt = <717920>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1456000 {
+-			opp-hz = /bits/ 64 <1456000>;
++
++		opp-1456000000 {
++			opp-hz = /bits/ 64 <1456000000>;
+ 			opp-microvolt = <812500>;
+ 			opp-microwatt = <836233>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1508000 {
+-			opp-hz = /bits/ 64 <1508000>;
++
++		opp-1508000000 {
++			opp-hz = /bits/ 64 <1508000000>;
+ 			opp-microvolt = <831250>;
+ 			opp-microwatt = <906534>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1664000 {
+-			opp-hz = /bits/ 64 <1664000>;
++
++		opp-1664000000 {
++			opp-hz = /bits/ 64 <1664000000>;
+ 			opp-microvolt = <900000>;
+ 			opp-microwatt = <1172621>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1768000 {
+-			opp-hz = /bits/ 64 <1768000>;
++
++		opp-1768000000 {
++			opp-hz = /bits/ 64 <1768000000>;
+ 			opp-microvolt = <943750>;
+ 			opp-microwatt = <1369984>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1898000 {
+-			opp-hz = /bits/ 64 <1898000>;
++
++		opp-1898000000 {
++			opp-hz = /bits/ 64 <1898000000>;
+ 			opp-microvolt = <987500>;
+ 			opp-microwatt = <1610237>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-1976000 {
+-			opp-hz = /bits/ 64 <1976000>;
++
++		opp-1976000000 {
++			opp-hz = /bits/ 64 <1976000000>;
+ 			opp-microvolt = <1031250>;
+ 			opp-microwatt = <1828244>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-2080000 {
+-			opp-hz = /bits/ 64 <2080000>;
++
++		opp-2080000000 {
++			opp-hz = /bits/ 64 <2080000000>;
+ 			opp-microvolt = <1087500>;
+ 			opp-microwatt = <2140135>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-2184000 {
+-			opp-hz = /bits/ 64 <2184000>;
++
++		opp-2184000000 {
++			opp-hz = /bits/ 64 <2184000000>;
+ 			opp-microvolt = <1131250>;
+ 			opp-microwatt = <2431583>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-2210000 {
+-			opp-hz = /bits/ 64 <2210000>;
++
++		opp-2210000000 {
++			opp-hz = /bits/ 64 <2210000000>;
+ 			opp-microvolt = <1175000>;
+ 			opp-microwatt = <2654528>;
+ 			clock-latency-ns = <5000000>;
+ 		};
+-		opp-2314000 {
+-			opp-hz = /bits/ 64 <2314000>;
++
++		opp-2314000000 {
++			opp-hz = /bits/ 64 <2314000000>;
+ 			opp-microvolt = <1225000>;
+ 			opp-microwatt = <3021028>;
+ 			clock-latency-ns = <5000000>;

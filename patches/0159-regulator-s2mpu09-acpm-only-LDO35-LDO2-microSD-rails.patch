@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 00:23:25 +0600
+Subject: [PATCH 159/227] regulator: s2mpu09-acpm: only LDO35/LDO2 (microSD
+ rails) may be written
+
+m15j exposed generic enable/set_voltage_sel, so regulator registration called them for the many always-on rails with DT
+voltage ranges - including CPU/DDR bucks - and the phone never came up on USB. Restrict writes to the two SD rails.
+
+Change-Id: Ib603b75b5c4e7531d068f302e93059ee91322245
+---
+ drivers/regulator/s2mpu09-acpm.c | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index 0e61f020b..71e4b14da 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -16,6 +16,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/regulator/driver.h>
+ #include <linux/slab.h>
++#include <linux/string.h>
+ 
+ #define S2MPU09_ACPM_CHANNEL	2	/* "acpm-ipc-channel" of the stock s2mpu09mfd node */
+ #define S2MPU09_TYPE_PMIC	1	/* I2C_ADDR_PMIC in the 4.14 driver */
+@@ -55,19 +56,38 @@ static int s2mpu09_acpm_write(struct s2mpu09_acpm *pmic, u8 reg, u8 val)
+ /* Stock SEC_OPMODE_ON in the enable field (bits 7:6). */
+ #define S2MPU09_ENABLE_ON	(S2MPU09_ENABLE_MASK)
+ 
++/*
++ * Only the microSD rails may be written: LDO35 (vmmc) and LDO2 (vqmmc). The DT marks many other rails always-on with
++ * voltage ranges, so a generic enable/set_voltage would be called for them at registration time - and a wrong write
++ * to a CPU/DDR rail hangs the SoC (m15j did exactly that and never came up on USB).
++ */
++static bool s2mpu09_acpm_writable(const struct regulator_desc *desc)
++{
++	return !strcmp(desc->name, "LDO35") || !strcmp(desc->name, "LDO2");
++}
++
+ static int s2mpu09_acpm_enable(struct regulator_dev *rdev)
+ {
++	if (!s2mpu09_acpm_writable(rdev->desc))
++		return -EINVAL;
++
+ 	return s2mpu09_acpm_write(rdev_get_drvdata(rdev), rdev->desc->enable_reg,
+ 				  S2MPU09_ENABLE_ON);
+ }
+ 
+ static int s2mpu09_acpm_disable(struct regulator_dev *rdev)
+ {
++	if (!s2mpu09_acpm_writable(rdev->desc))
++		return -EINVAL;
++
+ 	return s2mpu09_acpm_write(rdev_get_drvdata(rdev), rdev->desc->enable_reg, 0);
+ }
+ 
+ static int s2mpu09_acpm_set_voltage_sel(struct regulator_dev *rdev, unsigned int sel)
+ {
++	if (!s2mpu09_acpm_writable(rdev->desc))
++		return -EINVAL;
++
+ 	return s2mpu09_acpm_write(rdev_get_drvdata(rdev), rdev->desc->vsel_reg,
+ 				  sel & rdev->desc->vsel_mask);
+ }

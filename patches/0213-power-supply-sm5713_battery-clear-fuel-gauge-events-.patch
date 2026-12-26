@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 21:19:34 +0600
+Subject: [PATCH 213/227] power: supply: sm5713_battery: clear fuel-gauge
+ events in the interrupt
+
+An event that the fuel gauge had latched before the driver masked it held
+the shared level-low line: about 1000 interrupts a second from the start.
+Read the fuel-gauge interrupt register in the handler too, as the 4.14
+driver does.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I24da6a90aeeec1984f51182453a4239d6c211443
+---
+ drivers/power/supply/sm5713_battery.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index 29619575a..8ef6c6b88 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -44,6 +44,7 @@
+ 
+ /* fuel gauge block, 0x71 */
+ #define SM5713_FG_DEVICE_ID		0x00
++#define SM5713_FG_INTFG			0x02	/* cleared by reading */
+ #define SM5713_FG_INTFG_MASK		0x03
+ #define SM5713_FG_INTFG_ALL		0x1f
+ #define SM5713_FG_SOC			0x05
+@@ -383,6 +384,9 @@ static irqreturn_t sm5713_irq_thread(int irq, void *data)
+ 		if (i == 0)
+ 			vbus = val & (SM5713_CHG_INT1_VBUSPOK | SM5713_CHG_INT1_VBUSUVLO);
+ 	}
++	/* The mask does not release an event that the fuel gauge already latched. */
++	if (sm5713_fg_word(bat, SM5713_FG_INTFG) < 0)
++		return IRQ_NONE;
+ 	if (vbus) {
+ 		atomic_set(&bat->plug_checks, 2);
+ 		mod_delayed_work(system_percpu_wq, &bat->charger_work,

@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Wed, 9 Dec 2026 10:05:47 +0600
+Subject: [PATCH 131/227] TEST ONLY: firmware: samsung: exynos-acpm: log the
+ 9610 ACPM tables and timeout queue state (M14.2 m142d)
+
+At probe: the framework header (plugins, ipc_channels, counts), every channel descriptor (id, owner, type,
+ap_poll, queue geometry and pointers) and, only when it lies inside SRAM pages the driver already reads, the
+plugin table (id, attached, stay_attached, name). On a channel timeout: that channel's tx/rx front and rear.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I74a01ecf523ace6ff8a7ab1e65365e014f3f5162
+---
+ drivers/firmware/samsung/exynos-acpm.c | 57 ++++++++++++++++++++++++++
+ 1 file changed, 57 insertions(+)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index 31bbbcf57..1b6dd67dd 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -325,6 +325,10 @@ static int acpm_dequeue_by_polling(struct acpm_chan *achan,
+ 
+ 	dev_err(dev, "Timeout! ch:%u s:%u bitmap:%lx.\n",
+ 		achan->id, seqnum, achan->bitmap_seqnum[0]);
++	/* M14.2 m142d (TEST ONLY): did the firmware consume the request (tx rear) or answer (rx front)? */
++	dev_err(dev, "A50ACPM timeout ch:%u tx front=%u rear=%u rx front=%u rear=%u qlen=%u\n",
++		achan->id, readl(achan->tx.front), readl(achan->tx.rear),
++		readl(achan->rx.front), readl(achan->rx.rear), achan->qlen);
+ 
+ 	return -ETIME;
+ }
+@@ -607,6 +611,57 @@ static void acpm_setup_ops(struct acpm_info *acpm)
+ 	pmic_ops->update_reg = acpm_pmic_update_reg;
+ }
+ 
++/*
++ * M14.2 m142d (TEST ONLY): log the Exynos9610 ACPM framework header, every channel descriptor and, when it lies
++ * inside SRAM pages this driver already reads (the initdata page and the channel table), the plugin table.
++ * Layouts: 4.14 drivers/soc/samsung/acpm/fw_header/{framework,common}.h (acpm_framework, ipc_channel, plugin).
++ */
++#define A50ACPM_PLUGIN_SIZE	48
++static void a50_acpm_dump_tables(struct acpm_info *acpm)
++{
++	struct device *dev = acpm->dev;
++	void __iomem *fw = (void __iomem *)acpm->shmem;
++	u32 initdata = (u32)(fw - acpm->sram_base);
++	u32 plugins = readl(fw + 0), nplug = readl(fw + 4);
++	u32 chans = readl(fw + 8), nchan_fw = readl(fw + 12);
++	u32 lo, hi, i;
++
++	dev_info(dev, "A50ACPM framework initdata=%#x plugins=%#x num_plugins=%u ipc_channels=%#x num_ipc_channels=%u ipc_ap_max=%u driver_chans=%u\n",
++		 initdata, plugins, nplug, chans, nchan_fw, readl(fw + 24), acpm->num_chans);
++	for (i = 0; i < acpm->num_chans; i++) {
++		void __iomem *c = acpm->sram_base + chans + i * 72;
++
++		dev_info(dev, "A50ACPM chan[%u] id=%u field=%#x owner=%d type=%u ap_poll=%u qlen=%u elem=%u credit=%u mbox=%#x rx(r=%#x f=%#x b=%#x) tx(r=%#x f=%#x b=%#x)\n",
++			 i, readl(c), readl(c + 4), (int)readl(c + 8), readl(c + 12), readl(c + 68),
++			 readl(c + 52), readl(c + 56), readl(c + 60), readl(c + 64),
++			 readl(c + 16), readl(c + 20), readl(c + 24),
++			 readl(c + 40), readl(c + 44), readl(c + 48));
++	}
++	/* pages already read by this driver: the initdata page and the channel table */
++	lo = min(initdata, chans) & ~0xfffU;
++	hi = ALIGN(max(initdata + 64, chans + acpm->num_chans * 72), 0x1000);
++	if (nplug > 32 || plugins < lo || plugins + nplug * A50ACPM_PLUGIN_SIZE > hi) {
++		dev_info(dev, "A50ACPM plugins not read: table %#x+%u*48 outside pages %#x-%#x already read\n",
++			 plugins, nplug, lo, hi);
++		return;
++	}
++	for (i = 0; i < nplug; i++) {
++		void __iomem *e = acpm->sram_base + plugins + i * A50ACPM_PLUGIN_SIZE;
++		u32 name = readl(e + 44);
++		char buf[24] = "";
++		int k;
++
++		if (name >= lo && name + sizeof(buf) <= hi)
++			for (k = 0; k < sizeof(buf) - 1; k++) {
++				buf[k] = readb(acpm->sram_base + name + k);
++				if (!buf[k])
++					break;
++			}
++		dev_info(dev, "A50ACPM plugin[%u] id=%u base=%#x attached=%u stay=%u size=%#x name@%#x='%s'\n",
++			 i, readl(e), readl(e + 4), readb(e + 32), readb(e + 40), readl(e + 36), name, buf);
++	}
++}
++
+ static void acpm_clk_pdev_unregister(void *data)
+ {
+ 	platform_device_unregister(data);
+@@ -656,6 +711,8 @@ static int acpm_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, acpm);
+ 
++	a50_acpm_dump_tables(acpm);
++
+ 	if (match_data->acpm_clk_dev_name) {
+ 		acpm_clk_pdev = platform_device_register_data(dev,
+ 						match_data->acpm_clk_dev_name,

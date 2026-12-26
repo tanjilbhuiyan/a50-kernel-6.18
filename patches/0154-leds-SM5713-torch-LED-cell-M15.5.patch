@@ -1,0 +1,246 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 14 Dec 2026 14:12:10 +0600
+Subject: [PATCH 154/227] leds: SM5713 torch LED cell (M15.5)
+
+Stock runs the torch through the charger's flash-LED block: FLED1CNTL2 sets the
+current step (50 mA + 25 mA/step, A50 uses 0x4 = 150 mA) and FLED1CNTL1 mode
+'external', with gpa1-3 raised as the enable. Add an LED class cell that
+exposes /sys/class/leds/torch, reachable from the charger driver that owns
+i2c 0x49 through an exported register helper; the flash/strobe path stays with
+the camera work. Only the torch is claimed, and it starts off.
+
+Change-Id: I965e414acbbf7739ecf05038d573311d5a4be1ac
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts |  10 ++
+ drivers/leds/flash/Kconfig                    |  12 ++
+ drivers/leds/flash/Makefile                   |   1 +
+ drivers/leds/flash/leds-sm5713-torch.c        | 121 ++++++++++++++++++
+ drivers/power/supply/sm5713_battery.c         |  19 +++
+ 5 files changed, 163 insertions(+)
+ create mode 100644 drivers/leds/flash/leds-sm5713-torch.c
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index df82e900f..0a2278c72 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -330,6 +330,16 @@ sm5713: pmic@49 {
+ 		chg-float-voltage-mv = <4350>;
+ 		chg-charge-current-ma = <1000>;
+ 		chg-input-current-ma = <1800>;
++
++		/*
++		 * M15.5 torch. Stock DT (exynos9610-a50_camera.dtsi, sm5713-fled@0): torch-enable on gpa1-3,
++		 * flash-enable on gpg0-6, torch current step 0x4 (150 mA). Only the torch is exposed for now.
++		 */
++		torch {
++			compatible = "siliconmitus,sm5713-torch";
++			torch-en-gpios = <&gpa1 3 GPIO_ACTIVE_HIGH>;
++			torch-current = <4>;
++		};
+ 	};
+ };
+ 
+diff --git a/drivers/leds/flash/Kconfig b/drivers/leds/flash/Kconfig
+index 5e08102a6..0da784344 100644
+--- a/drivers/leds/flash/Kconfig
++++ b/drivers/leds/flash/Kconfig
+@@ -1,3 +1,15 @@
++config LEDS_SM5713_TORCH
++	tristate "SM5713 flash/torch LED cell (Galaxy A50)"
++	depends on LEDS_CLASS
++	depends on BATTERY_SM5713 || COMPILE_TEST
++	help
++	  Torch LED class device for the SM5713 charger's flash-LED block, as used
++	  on the Samsung Galaxy A50. The charger block owns the i2c bus; this cell
++	  uses its exported register helper and exposes /sys/class/leds/torch.
++
++	  To compile this driver as a module, choose M here: the module will be
++	  called leds-sm5713-torch.
++
+ # SPDX-License-Identifier: GPL-2.0
+ 
+ if LEDS_CLASS_FLASH
+diff --git a/drivers/leds/flash/Makefile b/drivers/leds/flash/Makefile
+index 712fb737a..3edbc264c 100644
+--- a/drivers/leds/flash/Makefile
++++ b/drivers/leds/flash/Makefile
+@@ -5,6 +5,7 @@ obj-$(CONFIG_LEDS_MT6370_FLASH)	+= leds-mt6370-flash.o
+ obj-$(CONFIG_LEDS_AAT1290)	+= leds-aat1290.o
+ obj-$(CONFIG_LEDS_AS3645A)	+= leds-as3645a.o
+ obj-$(CONFIG_LEDS_KTD2692)	+= leds-ktd2692.o
++obj-$(CONFIG_LEDS_SM5713_TORCH)	+= leds-sm5713-torch.o
+ obj-$(CONFIG_LEDS_LM3601X)	+= leds-lm3601x.o
+ obj-$(CONFIG_LEDS_MAX77693)	+= leds-max77693.o
+ obj-$(CONFIG_LEDS_QCOM_FLASH)	+= leds-qcom-flash.o
+diff --git a/drivers/leds/flash/leds-sm5713-torch.c b/drivers/leds/flash/leds-sm5713-torch.c
+new file mode 100644
+index 000000000..adc77cbbb
+--- /dev/null
++++ b/drivers/leds/flash/leds-sm5713-torch.c
+@@ -0,0 +1,121 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * leds-sm5713-torch.c - SM5713 flash/torch LED cell for the Galaxy A50 (M15.5).
++ *
++ * Stock reference: drivers/leds/leds-sm5713-fled.c in the 4.14 tree. Stock enables the torch by programming
++ * FLED1CNTL2 (torch current, 50 mA + 25 mA per step) and FLED1CNTL1 mode = "external" (0x3), then raising the
++ * torch-enable GPIO (gpa1-3 on the A50); the flash path uses the same mode register with the flash-enable GPIO
++ * (gpg0-6). This cell exposes only the torch as an LED class device, which is what the UT indicator path needs;
++ * the flash/strobe path belongs with the camera work (M17.3).
++ *
++ * The charger block at i2c 0x49 is owned by sm5713_battery.c, so the register writes go through its exported
++ * helper instead of a second i2c client.
++ */
++#include <linux/gpio/consumer.h>
++#include <linux/leds.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++
++#define SM5713_CHG_REG_FLED1CNTL1	0x41	/* [1:0] mode: 0 off, 1 torch, 2 flash, 3 external */
++#define SM5713_CHG_REG_FLED1CNTL2	0x42	/* [3:0] torch current: 50 mA + 25 mA per step */
++
++#define SM5713_FLED_MODE_OFF		0x0
++#define SM5713_FLED_MODE_EXTERNAL	0x3
++#define SM5713_FLED_MODE_MASK		0x3
++#define SM5713_FLED_CURRENT_MASK		0xf
++
++int sm5713_chg_update_bits(u8 reg, u8 mask, u8 val);
++
++struct sm5713_torch {
++	struct led_classdev	cdev;
++	struct gpio_desc	*torch_en;
++	u8			current;
++};
++
++static int sm5713_torch_hw(struct sm5713_torch *torch, bool on)
++{
++	int ret;
++
++	if (on) {
++		ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL2, SM5713_FLED_CURRENT_MASK,
++					     torch->current);
++		if (ret)
++			return ret;
++		ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL1, SM5713_FLED_MODE_MASK,
++					     SM5713_FLED_MODE_EXTERNAL);
++		if (ret)
++			return ret;
++		gpiod_set_value_cansleep(torch->torch_en, 1);
++		return 0;
++	}
++
++	gpiod_set_value_cansleep(torch->torch_en, 0);
++
++	return sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL1, SM5713_FLED_MODE_MASK,
++				      SM5713_FLED_MODE_OFF);
++}
++
++static int sm5713_torch_brightness_set(struct led_classdev *cdev, enum led_brightness value)
++{
++	struct sm5713_torch *torch = container_of(cdev, struct sm5713_torch, cdev);
++
++	/* Stock runs the torch at one current step (torch-brightness = 0x4); brightness is on/off. */
++	return sm5713_torch_hw(torch, value != LED_OFF);
++}
++
++static int sm5713_torch_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct sm5713_torch *torch;
++	u32 current = 4;	/* stock A50 torch-brightness */
++	int ret;
++
++	torch = devm_kzalloc(dev, sizeof(*torch), GFP_KERNEL);
++	if (!torch)
++		return -ENOMEM;
++
++	torch->torch_en = devm_gpiod_get(dev, "torch-en", GPIOD_OUT_LOW);
++	if (IS_ERR(torch->torch_en))
++		return dev_err_probe(dev, PTR_ERR(torch->torch_en), "no torch-en GPIO\n");
++
++	of_property_read_u32(dev->of_node, "torch-current", &current);
++	torch->current = min(current, SM5713_FLED_CURRENT_MASK);
++
++	platform_set_drvdata(pdev, torch);
++
++	torch->cdev.name = "torch";
++	torch->cdev.max_brightness = 1;
++	torch->cdev.brightness_set_blocking = sm5713_torch_brightness_set;
++	torch->cdev.flags = LED_CORE_SUSPENDRESUME;
++
++	ret = devm_led_classdev_register(dev, &torch->cdev);
++	if (ret)
++		return ret;
++
++	/* Leave the torch off with a known register state. */
++	sm5713_torch_hw(torch, false);
++
++	dev_info(dev, "SM5713 torch cell: current step %u (%u mA), /sys/class/leds/torch\n",
++		 torch->current, 50 + 25 * torch->current);
++
++	return 0;
++}
++
++static const struct of_device_id sm5713_torch_of_match[] = {
++	{ .compatible = "siliconmitus,sm5713-torch" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, sm5713_torch_of_match);
++
++static struct platform_driver sm5713_torch_driver = {
++	.probe = sm5713_torch_probe,
++	.driver = {
++		.name = "sm5713-torch",
++		.of_match_table = sm5713_torch_of_match,
++	},
++};
++module_platform_driver(sm5713_torch_driver);
++
++MODULE_DESCRIPTION("SM5713 flash/torch LED cell for the Galaxy A50");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index 799701d20..7a0ccff87 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -13,6 +13,7 @@
+ #include <linux/module.h>
+ #include <linux/mutex.h>
+ #include <linux/of.h>
++#include <linux/of_platform.h>
+ #include <linux/power_supply.h>
+ #include <linux/slab.h>
+ 
+@@ -210,6 +211,21 @@ static int sm5713_chg_update(struct sm5713_bat *bat, u8 reg, u8 mask, u8 val)
+ 	return ret;
+ }
+ 
++/*
++ * Flash-LED cell access (M15.5): this driver owns i2c 0x49, so the SM5713 torch LED cell reaches the charger block
++ * through here instead of creating a second client at the same address.
++ */
++static struct sm5713_bat *sm5713_chg_shared;
++
++int sm5713_chg_update_bits(u8 reg, u8 mask, u8 val)
++{
++	if (!sm5713_chg_shared)
++		return -ENODEV;
++
++	return sm5713_chg_update(sm5713_chg_shared, reg, mask, val);
++}
++EXPORT_SYMBOL_GPL(sm5713_chg_update_bits);
++
+ /* Same encoding as the stock chg_set_batreg(). */
+ static u8 sm5713_batreg_offset(u32 mv)
+ {
+@@ -479,6 +495,9 @@ static int sm5713_bat_probe(struct i2c_client *client)
+ 			  bat->input_ma < 100 ? 0 : (((bat->input_ma - 100) / 25) & 0x7f));
+ 	INIT_DELAYED_WORK(&bat->charger_work, sm5713_charger_work);
+ 	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(1000));
++	sm5713_chg_shared = bat;
++	/* The flash-LED cell is a non-i2c child node, so it needs an explicit populate. */
++	devm_of_platform_populate(bat->dev);
+ 
+ 	dev_info(bat->dev, "SM5713 charger control: float %u mV, charge %u mA, input %u mA, WDT 90 s kick every %d ms\n",
+ 		 bat->float_mv, bat->charge_ma, bat->input_ma, SM5713_CHG_KICK_MS);

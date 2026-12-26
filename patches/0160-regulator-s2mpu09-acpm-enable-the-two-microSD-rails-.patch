@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 00:37:29 +0600
+Subject: [PATCH 160/227] regulator: s2mpu09-acpm: enable the two microSD rails
+ (LDO35/LDO2) on the A50 at probe
+
+The mmc device probes before the pmic regulators are resolvable through the supply map, so the MMC core got no
+regulator and never powered the card. Enable LDO35 (vmmc, 3.3 V) and LDO2 (vqmmc, 1.8 V) directly, gated on the A50
+compatible; the whitelist keeps every other rail unwritable.
+
+Change-Id: I54646248c556544f0ee933406b88223d340d50ad
+---
+ drivers/regulator/s2mpu09-acpm.c | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index 71e4b14da..87e8baea3 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -164,6 +164,34 @@ static int s2mpu09_acpm_probe(struct platform_device *pdev)
+ 		if (IS_ERR(rdev))
+ 			return dev_err_probe(dev, PTR_ERR(rdev), "%s\n", r->name);
+ 	}
++
++	/*
++	 * microSD rails (M15.3): on the A50 LDO35 (vmmc) and LDO2 (vqmmc) are off at boot while stock has them on at
++	 * 3.3 V / 1.8 V. The mmc device probes before this driver is reachable through the supply map, so turn the two
++	 * rails on here; no other rail is written (see s2mpu09_acpm_writable()).
++	 */
++	if (of_machine_is_compatible("samsung,a50")) {
++		static const u8 sd_ldo_vsel[] = { 0x3a, 0x5c };	/* LDO2 (vqmmc), LDO35 (vmmc) */
++		u8 vsel[] = { 0x00, 0x3c };			/* 1.8 V, 3.3 V from the 1.8 V / 25 mV step table */
++		unsigned int k;
++
++		for (k = 0; k < ARRAY_SIZE(sd_ldo_vsel); k++) {
++			int err;
++
++			err = s2mpu09_acpm_write(pmic, sd_ldo_vsel[k], vsel[k]);
++			if (err) {
++				dev_warn(dev, "microSD rail LDO reg 0x%02x vsel failed: %d\n", sd_ldo_vsel[k], err);
++				continue;
++			}
++			err = s2mpu09_acpm_write(pmic, sd_ldo_vsel[k], S2MPU09_ENABLE_ON);
++			if (err)
++				dev_warn(dev, "microSD rail LDO reg 0x%02x enable failed: %d\n", sd_ldo_vsel[k], err);
++			else
++				dev_info(dev, "microSD rail LDO reg 0x%02x enabled at vsel 0x%02x\n",
++					 sd_ldo_vsel[k], vsel[k]);
++		}
++	}
++
+ 	return 0;
+ }
+ 

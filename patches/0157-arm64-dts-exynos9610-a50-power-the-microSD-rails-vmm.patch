@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 14 Dec 2026 16:36:33 +0600
+Subject: [PATCH 157/227] arm64: dts: exynos9610-a50: power the microSD rails
+ (vmmc LDO35, vqmmc LDO2)
+
+Change-Id: Icf8b745e922e9aa1388e9013e4b7c4d443f7dcbe
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index 4a36ada17..ad2b66cd0 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -185,6 +185,10 @@ &mmc_2 {
+ 	disable-wp;
+ 	/* Measured: the detect line reads high with the owner's card inserted, so it is not inverted. */
+ 	cd-gpios = <&gpa2 4 GPIO_ACTIVE_HIGH>;
++	/* The SD rails are S2MPU09 LDO35 (vmmc) and LDO2 (vqmmc); both are off at boot on 6.18 and the card
++	 * needs them, which is why init commands time out without these supplies. */
++	vmmc-supply = <&ldo35_reg>;
++	vqmmc-supply = <&ldo2_reg>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&sd2_clk &sd2_cmd &sd2_bus1 &sd2_bus4 &sd2_cd>;
+ 	samsung,dw-mshc-ciu-div = <3>;

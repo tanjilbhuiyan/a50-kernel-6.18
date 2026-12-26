@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 15:28:03 +0600
+Subject: [PATCH 176/227] arm64: dts: exynos9610-a50: mark chub@fd000000 with
+ compatible = exynos,chub_rmem (the driver's RESERVEDMEM_OF_DECLARE match)
+
+Change-Id: Ifd87c67c0db88b0412d4c86b2a75c988befca581
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index d792331d1..c923b7b6b 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -239,6 +239,7 @@ gnss_if@fb000000 {
+ 			no-map;
+ 		};
+ 		chub@fd000000 {
++			compatible = "exynos,chub_rmem";
+ 			reg = <0x0 0xfd000000 0x80000>;
+ 			no-map;
+ 		};

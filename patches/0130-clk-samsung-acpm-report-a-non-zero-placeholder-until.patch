@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Wed, 9 Dec 2026 09:46:34 +0600
+Subject: [PATCH 130/227] clk: samsung: acpm: report a non-zero placeholder
+ until the first Exynos9610 rate
+
+cpufreq rejects a policy whose clock reads 0 (m142a: 'cpufreq_policy_online: ->get() failed', cpufreq-dt
+-19). The 9610 firmware rate is never queried, so report 1 kHz until the first accepted request: cpufreq then
+treats it as an unlisted initial frequency and selects a table level itself.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I7f4ff02c3b2fdc526121a9de8ffe4fb90857110c
+---
+ drivers/clk/samsung/clk-acpm.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/clk/samsung/clk-acpm.c b/drivers/clk/samsung/clk-acpm.c
+index b88cdac25..91efd8822 100644
+--- a/drivers/clk/samsung/clk-acpm.c
++++ b/drivers/clk/samsung/clk-acpm.c
+@@ -47,6 +47,8 @@ struct acpm_clk_driver_data {
+ 
+ #define to_acpm_clk(clk) container_of(clk, struct acpm_clk, hw)
+ 
++#define ACPM_CLK_UNKNOWN_RATE	1000	/* Hz, see acpm_clk_probe() */
++
+ #define ACPM_CLK(cname)					\
+ 	{						\
+ 		.name		= cname,		\
+@@ -182,6 +184,13 @@ static int acpm_clk_probe(struct platform_device *pdev)
+ 		aclk->id = i;
+ 		aclk->handle = acpm_handle;
+ 		aclk->mbox_chan_id = drv_data->mbox_chan_id;
++		/*
++		 * The boot rate is unknown to the kernel. Report 1 kHz until the first accepted request:
++		 * non-zero, so cpufreq accepts the policy, and not an OPP, so cpufreq selects a table
++		 * level itself ("unlisted initial frequency") instead of trusting a guess.
++		 */
++		if (drv_data->cached_rate)
++			aclk->rate = ACPM_CLK_UNKNOWN_RATE;
+ 
+ 		clk_data->hws[i] = &aclk->hw;
+ 

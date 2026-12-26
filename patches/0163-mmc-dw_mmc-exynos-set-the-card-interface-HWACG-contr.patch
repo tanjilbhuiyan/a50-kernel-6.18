@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 01:34:13 +0600
+Subject: [PATCH 163/227] mmc: dw_mmc-exynos: set the card-interface HWACG
+ control bit for exynos9610
+
+The stock A50 node has card-init-hwacg-ctrl and stock's dw_mcig_exynos sets MMC_HWACG_CONTROL (FORCE_CLK_STOP 0x0b0
+bit 4) for the card interface; without it the interface clock can stay gated. Log the register before/after.
+
+Change-Id: I29a1e7ace4a3b1cadfac10f91521815385f14260
+---
+ drivers/mmc/host/dw_mmc-exynos.c | 11 +++++++++++
+ drivers/mmc/host/dw_mmc-exynos.h |  4 ++++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/drivers/mmc/host/dw_mmc-exynos.c b/drivers/mmc/host/dw_mmc-exynos.c
+index fe23a0e24..f918fb95e 100644
+--- a/drivers/mmc/host/dw_mmc-exynos.c
++++ b/drivers/mmc/host/dw_mmc-exynos.c
+@@ -148,6 +148,17 @@ static int dw_mci_exynos_priv_init(struct dw_mci *host)
+ 		host->quirks |= DW_MMC_QUIRK_FIFO64_32;
+ 	}
+ 
++	if (priv->ctrl_type == DW_MCI_TYPE_EXYNOS9610) {
++		/* The stock node has card-init-hwacg-ctrl: stock sets the HWACG control bit in FORCE_CLK_STOP
++		 * (SDMMC_FORCE_CLK_STOP 0x0b0 bit 4) for the card interface. Log the value so the effect is
++		 * visible in the boot log. */
++		u32 hwacg = mci_readl(host, FORCE_CLK_STOP);
++
++		dev_info(host->dev, "FORCE_CLK_STOP 0x%08x -> ", hwacg);
++		mci_writel(host, FORCE_CLK_STOP, hwacg | MMC_HWACG_CONTROL);
++		dev_info(host->dev, "0x%08x (HWACG)\n", mci_readl(host, FORCE_CLK_STOP));
++	}
++
+ 	if (priv->ctrl_type == DW_MCI_TYPE_ARTPEC8) {
+ 		/* Quirk needed for the ARTPEC-8 SoC */
+ 		host->quirks |= DW_MMC_QUIRK_EXTENDED_TMOUT;
+diff --git a/drivers/mmc/host/dw_mmc-exynos.h b/drivers/mmc/host/dw_mmc-exynos.h
+index 0280d394a..d609c2daa 100644
+--- a/drivers/mmc/host/dw_mmc-exynos.h
++++ b/drivers/mmc/host/dw_mmc-exynos.h
+@@ -30,6 +30,10 @@
+ #define SDMMC_CLKSEL_TIMING_MASK	SDMMC_CLKSEL_TIMING(0x7, 0x7, 0x7)
+ #define SDMMC_CLKSEL_WAKEUP_INT		BIT(11)
+ 
++/* Samsung card-interface clock gating (stock dw_mmc-exynos.h: SDMMC_FORCE_CLK_STOP 0x0b0, HWACG bit 4). */
++#define SDMMC_FORCE_CLK_STOP		0x0b0
++#define MMC_HWACG_CONTROL		BIT(4)
++
+ /* RCLK_EN register defines */
+ #define DATA_STROBE_EN			BIT(0)
+ #define AXI_NON_BLOCKING_WR	BIT(7)

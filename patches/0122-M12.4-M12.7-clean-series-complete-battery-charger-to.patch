@@ -1,0 +1,3400 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 5 Dec 2026 00:36:22 +0600
+Subject: [PATCH 122/227] M12.4-M12.7 clean series (complete): battery/charger,
+ touch, backlight, cpupm/cpuidle/PMUCAL inert, abox containment, GPU compat,
+ diag, DT/defconfig
+
+Change-Id: If9b9980dd6abc33dd86597c09335525afe38308e
+---
+ arch/arm64/Kconfig.debug                      |  43 +
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts |  18 +
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi    |  26 +
+ arch/arm64/configs/a50_firstlight_defconfig   |   3 +-
+ arch/arm64/kernel/Makefile                    |   1 +
+ arch/arm64/kernel/a50_diag.c                  | 293 ++++++
+ arch/arm64/kernel/head.S                      |  40 +
+ arch/arm64/kernel/setup.c                     |   7 +
+ drivers/clocksource/exynos_mct.c              |   5 +
+ drivers/cpuidle/Kconfig.arm                   |   9 +
+ drivers/cpuidle/Makefile                      |   1 +
+ drivers/cpuidle/cpuidle-exynos64.c            | 292 ++++++
+ .../gpu/arm/midgard/mali_kbase_core_linux.c   |   8 +
+ drivers/input/touchscreen/melfas_mip4.c       |  72 +-
+ drivers/power/supply/Kconfig                  |   9 +
+ drivers/power/supply/Makefile                 |   1 +
+ drivers/power/supply/sm5713_battery.c         | 505 +++++++++
+ drivers/soc/samsung/Kconfig                   |  10 +
+ drivers/soc/samsung/Makefile                  |   1 +
+ drivers/soc/samsung/exynos-cpupm.c            | 989 ++++++++++++++++++
+ drivers/soc/samsung/exynos-pmu.c              |  36 +
+ drivers/soc/samsung/exynos-pmu.h              |   5 +
+ drivers/soc/samsung/exynos-powermode.c        |  22 +
+ drivers/soc/samsung/exynos9610-cal-cpu.c      | 126 +++
+ drivers/video/fbdev/a50-decon.c               | 151 ++-
+ include/soc/samsung/cal-if.h                  |  48 +
+ include/soc/samsung/exynos-cpupm.h            |  51 +
+ include/soc/samsung/exynos-pmu.h              |  22 +
+ include/soc/samsung/exynos-powermode.h        |  12 +
+ init/main.c                                   |  14 +
+ sound/soc/samsung/abox/abox.c                 |  53 +
+ sound/soc/samsung/abox/abox.h                 |   1 +
+ sound/soc/samsung/abox/abox_rdma.c            |   4 +-
+ 33 files changed, 2869 insertions(+), 9 deletions(-)
+ create mode 100644 arch/arm64/kernel/a50_diag.c
+ create mode 100644 drivers/cpuidle/cpuidle-exynos64.c
+ create mode 100644 drivers/power/supply/sm5713_battery.c
+ create mode 100644 drivers/soc/samsung/exynos-cpupm.c
+ create mode 100644 drivers/soc/samsung/exynos-powermode.c
+ create mode 100644 drivers/soc/samsung/exynos9610-cal-cpu.c
+ create mode 100644 include/soc/samsung/cal-if.h
+ create mode 100644 include/soc/samsung/exynos-cpupm.h
+ create mode 100644 include/soc/samsung/exynos-pmu.h
+ create mode 100644 include/soc/samsung/exynos-powermode.h
+
+diff --git a/arch/arm64/Kconfig.debug b/arch/arm64/Kconfig.debug
+index 265c44610..36ee00405 100644
+--- a/arch/arm64/Kconfig.debug
++++ b/arch/arm64/Kconfig.debug
+@@ -20,4 +20,47 @@ config ARM64_RELOC_TEST
+ 	depends on m
+ 	tristate "Relocation testing module"
+ 
++config A50_DIAG
++	bool "Galaxy A50 first-light diagnostics (paints framebuffer bands, writes DRAM markers)"
++	help
++	  Debug aid for bringing up the Samsung Galaxy A50 without a serial
++	  console: paints coloured bands into the bootloader framebuffer and
++	  writes stage markers into DRAM at several points of the boot, then
++	  tries a PSCI SYSTEM_RESET. Never enable on anything else.
++
++config A50_DIAG_RESET_STAGE
++	int "A50 diag: reset the SoC on reaching stage N (0 = never)"
++	depends on A50_DIAG
++	range 0 16
++	default 0
++	help
++	  Writes 1 to the Exynos9610 PMU SWRESET register at the start of
++	  diagnostic stage N (1 setup_arch, 2 arch_initcall, 3 late_initcall).
++	  The resulting boot loop is the only observable signal on the phone.
++	  10..16: bisection points in start_kernel()/kernel_init_freeable(),
++	  see A50_POINT() in init/main.c.
++
++config A50_DIAG_SKIP_MCT
++	bool "A50 diag: skip the Exynos MCT timer init"
++	depends on A50_DIAG && CLKSRC_EXYNOS_MCT
++	help
++	  The stock A50 DT has an exynos4210-mct node whose clocks come from
++	  samsung,exynos9610-clock, which has no 6.18 driver; mct_init_dt()
++	  then panics. Diagnostic switch only.
++
++config A50_DIAG_DUMP_DSS
++	bool "A50 diag: at late_initcall, dump the printk log to the DSS buffer and reboot to Download mode"
++	depends on A50_DIAG
++	help
++	  Appends the printk log to the debug-snapshot log_kernel buffer at
++	  the bootloader's end pointer, then reboots to Download mode by
++	  software. The baseline kernel's /proc/last_kmsg then shows it.
++
++config A50_DIAG_DUMP_AFTER
++	int "A50 diag: when to dump (0 = late_initcall, N = after N s, -1 = only on panic)"
++	depends on A50_DIAG_DUMP_DSS
++	default 0
++	help
++	  Default for the a50_diag.dump_after= parameter. A panic always dumps.
++
+ source "drivers/hwtracing/coresight/Kconfig"
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 8d6eb699c..bf05b2409 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -288,6 +288,24 @@ &i2c_1 {
+ 	clock-names = "i2c";
+ 	samsung,i2c-max-bus-freq = <400000>;
+ 	status = "okay";
++
++	/*
++	 * M12.4: SM5713 charger/MFD at 0x49 with its fuel gauge at 0x71 on the same adapter (the stock DTBO has
++	 * sm5713@49 here too). Read-only reporting first: the charger write path, the IRQ domain (gpa2) and the
++	 * wakeup source are added with the MFD split and a later, owner-approved step.
++	 */
++	sm5713: pmic@49 {
++		compatible = "siliconmitus,sm5713mfd";
++		reg = <0x49>;
++		/*
++		 * M12.4 charger control, stock DTBO values only (fragment@battery):
++		 * chg_float_voltage = <0x10FE> = 4350 mV, siop_charging_limit_current = <0x3E8> = 1000 mA,
++		 * default_input_current = <0x708> = 1800 mA. The full sec_battery state machine is not reimplemented.
++		 */
++		chg-float-voltage-mv = <4350>;
++		chg-charge-current-ma = <1000>;
++		chg-input-current-ma = <1800>;
++	};
+ };
+ 
+ &i2c_3 {
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 3866096e0..812e2fdab 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -105,6 +105,32 @@ cpu7: cpu@103 {
+ 	/* S:387-392 - SMC conduit, explicit SMC64 function IDs (PSCI version
+ 	 * not verified, so not claiming arm,psci-0.2).
+ 	 */
++	/*
++	 * M12.7a: the stock A50 cpupm modes (decompiled from the stock dt.img). Only the
++	 * cluster-1 (Cortex-A73) power mode is enterable: cpd_cl0 has no entry-allowed list,
++	 * which Samsung's cpupm treats as disabled (the boot cluster stays on). The
++	 * system-idle (sicd) mode is deliberately absent: it needs the ACPM handshake,
++	 * which is not ported, and the placeholder returns -EOPNOTSUPP.
++	 */
++	cpupm {
++		cpd_cl0 {
++			device_type = "cpupm";
++			target-residency = <10000>;
++			psci-index = <0x80>;
++			type = <0>;
++			siblings = "0-3";
++		};
++
++		cpd_cl1 {
++			device_type = "cpupm";
++			target-residency = <3000>;
++			psci-index = <0x80>;
++			type = <0>;
++			siblings = "4-7";
++			entry-allowed = "4-7";
++		};
++	};
++
+ 	psci {
+ 		compatible = "arm,psci";
+ 		method = "smc";
+diff --git a/arch/arm64/configs/a50_firstlight_defconfig b/arch/arm64/configs/a50_firstlight_defconfig
+index fdeaf30a7..97ac2577d 100644
+--- a/arch/arm64/configs/a50_firstlight_defconfig
++++ b/arch/arm64/configs/a50_firstlight_defconfig
+@@ -57,7 +57,7 @@ CONFIG_ARCH_EXYNOS=y
+ # CONFIG_ARM64_POE is not set
+ # CONFIG_ARM64_GCS is not set
+ # CONFIG_ARM64_SVE is not set
+-CONFIG_CMDLINE="console=tty0 loglevel=7 ignore_loglevel firmware_class.path=/vendor/firmware,/vendor/etc/wifi"
++CONFIG_CMDLINE="console=tty0 loglevel=7 ignore_loglevel"
+ CONFIG_CMDLINE_EXTEND=y
+ # CONFIG_EFI is not set
+ # CONFIG_SUSPEND is not set
+@@ -140,7 +140,6 @@ CONFIG_INPUT_KEYBOARD=y
+ CONFIG_KEYBOARD_GPIO=y
+ CONFIG_LEDS_GPIO=y
+ CONFIG_LEDS_TRIGGER_TRANSIENT=y
+-CONFIG_SCSC_CORE=y
+ # ABOX IPC queue sleeps usleep_range(10, 100) between messages; without high-resolution timers each
+ # sleep lasts a full tick (4 ms at HZ=250), delaying the audio DSP by tens of ms (stock and GKI: y).
+ CONFIG_HIGH_RES_TIMERS=y
+diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
+index 76f32e424..9822eb9b8 100644
+--- a/arch/arm64/kernel/Makefile
++++ b/arch/arm64/kernel/Makefile
+@@ -85,3 +85,4 @@ endif
+ 
+ # for cleaning
+ subdir- += vdso vdso32
++obj-$(CONFIG_A50_DIAG)			+= a50_diag.o
+diff --git a/arch/arm64/kernel/a50_diag.c b/arch/arm64/kernel/a50_diag.c
+new file mode 100644
+index 000000000..10c14b663
+--- /dev/null
++++ b/arch/arm64/kernel/a50_diag.c
+@@ -0,0 +1,293 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Galaxy A50 first-light diagnostics (CONFIG_A50_DIAG). No console exists on
++ * this phone, so each boot stage paints a band into the bootloader
++ * framebuffer (0xca000000, 1080x2340, 4320 bytes/row assumed ARGB8888) AND
++ * writes a marker into DRAM at 0xf9030000 (inside the debug-snapshot
++ * log_kernel buffer, which the baseline kernel exposes as /proc/last_kmsg
++ * after a reboot). Stage 0 lives in head.S. Band rows: S0 0-49 red, S1 60-109
++ * green, S2 120-169 blue, S3 180-229 white, heartbeat 240-289 blinking.
++ */
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/delay.h>
++#include <linux/string.h>
++#include <linux/arm-smccc.h>
++#include <asm/early_ioremap.h>
++#include <asm/cacheflush.h>
++#include <linux/slab.h>
++#include <linux/vmalloc.h>
++#include <linux/kmsg_dump.h>
++#include <linux/moduleparam.h>
++#include <linux/workqueue.h>
++#include <linux/atomic.h>
++#include <linux/syscalls.h>
++
++#define FB_PHYS		0xca000000UL
++#define ROW_BYTES	4320UL
++#define BAND_BYTES	(50UL * ROW_BYTES)	/* 216000, below the 256 KiB early_ioremap slot */
++#define MARK_PHYS	0xf9030000UL
++#define PMU_PHYS	0x11860000UL	/* stock DT: reboot { pmu_base = <0x11860000>; } */
++#define PMU_SWRESET	0x400		/* drivers/soc/samsung/exynos-reboot.c (4.14): writel(1, SWRESET) */
++
++/*
++ * CONFIG_A50_DIAG_RESET_STAGE=N: reset the SoC at the START of stage N. A boot loop
++ * then proves stage N was reached (no console and no readable log exist; the
++ * reset is the only channel validated on the phone, Tests 10/11).
++ */
++static void __noreturn a50_reset_now(void __iomem *pmu)
++{
++	if (pmu)
++		writel(1, pmu + PMU_SWRESET);
++	for (;;)
++		cpu_relax();
++}
++
++#define ARGB_RED	0xffff0000u
++#define ARGB_GREEN	0xff00ff00u
++#define ARGB_BLUE	0xff0000ffu
++#define ARGB_WHITE	0xffffffffu
++#define ARGB_BLACK	0xff000000u
++
++static void __init a50_fill(void __iomem *p, size_t bytes, u32 argb)
++{
++	size_t i;
++
++	for (i = 0; i < bytes; i += 4)
++		writel_relaxed(argb, p + i);
++}
++
++/*
++ * Bisection points (CONFIG_A50_DIAG_RESET_STAGE = 10..16): reset the SoC when
++ * point n is reached. early_ioremap() before the slab allocator, ioremap() after.
++ */
++void __init a50_diag_point(int n)
++{
++	if (n != CONFIG_A50_DIAG_RESET_STAGE)
++		return;
++	if (slab_is_available())
++		a50_reset_now(ioremap(PMU_PHYS, 0x1000));
++	a50_reset_now(early_ioremap(PMU_PHYS, 0x1000));
++}
++
++/* Stage 1: setup_arch(), only early_ioremap() exists yet. */
++void __init a50_diag_stage1(void)
++{
++	void __iomem *p;
++	static const char msg[] = "A50DIAG1 setup_arch\n";
++
++	if (CONFIG_A50_DIAG_RESET_STAGE == 1)
++		a50_reset_now(early_ioremap(PMU_PHYS, 0x1000));
++
++	p = early_ioremap(FB_PHYS + 60 * ROW_BYTES, BAND_BYTES);
++	if (p) {
++		a50_fill(p, BAND_BYTES, ARGB_GREEN);
++		early_iounmap(p, BAND_BYTES);
++	}
++	p = early_ioremap(MARK_PHYS, 0x1000);
++	if (p) {
++		memcpy_toio(p + 0x100, msg, sizeof(msg));
++		early_iounmap(p, 0x1000);
++	}
++}
++
++/* Map a physical range for writing: device mapping if possible, else the linear map (RAM). */
++static void *a50_map(unsigned long phys, size_t size, bool *linear)
++{
++	void *v = (void __force *)ioremap_wc(phys, size);
++
++	*linear = false;
++	if (v)
++		return v;
++	*linear = true;
++	return memremap(phys, size, MEMREMAP_WB);
++}
++
++static void a50_unmap(void *v, size_t size, bool linear)
++{
++	if (!v)
++		return;
++	if (linear) {
++		dcache_clean_inval_poc((unsigned long)v, (unsigned long)v + size);
++		memunmap(v);
++	} else {
++		iounmap((void __iomem *)v);
++	}
++}
++
++static void a50_band(unsigned long row, u32 argb)
++{
++	bool lin;
++	void *v = a50_map(FB_PHYS + row * ROW_BYTES, BAND_BYTES, &lin);
++	size_t i;
++
++	if (!v)
++		return;
++	for (i = 0; i < BAND_BYTES; i += 4)
++		*(volatile u32 *)((char *)v + i) = argb;
++	a50_unmap(v, BAND_BYTES, lin);
++}
++
++static void a50_mark(unsigned long off, const char *s)
++{
++	bool lin;
++	void *v = a50_map(MARK_PHYS, 0x1000, &lin);
++
++	if (!v)
++		return;
++	memcpy((char *)v + off, s, strlen(s) + 1);
++	a50_unmap(v, 0x1000, lin);
++}
++
++#ifdef CONFIG_A50_DIAG_DUMP_DSS
++/*
++ * Readout (validated with the baseline on 2026-11-07): append the whole printk
++ * log to the debug-snapshot log_kernel buffer at the end pointer the bootloader
++ * keeps in the DSS header (0xf9000000 + 0x200, 4.14 lib/debug-snapshot-log.h),
++ * update the pointer, then reboot to Download mode by software (PMU INFORM3 =
++ * 0x12345671, 4.14 drivers/samsung/sec_reboot.c; then SWRESET). S-Boot appends
++ * after the pointer on a software reset, and the baseline's /proc/last_kmsg
++ * shows it after "heimdall flash" with reboot.
++ */
++#define DSS_HDR_PHYS		0xf9000000UL
++#define DSS_LAST_LOGBUF		0x200
++#define LOGK_PHYS		0xf9010000UL
++#define LOGK_SIZE		0x200000UL
++#define LKMSG_MAGIC		0x0000000a6c6c7546ULL	/* "Full\n", 4.14 sec_debug.h */
++#define PMU_INFORM3		0x080c
++#define SEC_RESET_DOWNLOAD	0x12345671
++
++static size_t a50_put(char *log, size_t off, const char *src, size_t len, bool *wrapped)
++{
++	while (len) {
++		size_t n = min(len, (size_t)LOGK_SIZE - off);
++
++		memcpy(log + off, src, n);
++		off += n; src += n; len -= n;
++		if (off == LOGK_SIZE) {
++			off = 0;
++			*wrapped = true;
++		}
++	}
++	return off;
++}
++
++/*
++ * M3.2: the dump must work at any time, including from panic context, so
++ * everything it needs is mapped and allocated in advance (a50_dss_prepare).
++ */
++static char *a50_buf;			/* printk text, 1 MiB, vmalloc'ed at init */
++static char *a50_log;			/* log_kernel mapping */
++static u32 *a50_hdr;			/* DSS header mapping */
++static void __iomem *a50_pmu;		/* PMU mapping */
++static bool a50_hdr_lin, a50_log_lin;	/* true = cached linear map (stock DT): clean before reset */
++static atomic_t a50_dumping = ATOMIC_INIT(0);
++
++static void a50_dss_dump(const char *why)
++{
++	static const char end[] = "===== A50 6.18 DMESG END =====\n";
++	char begin[96];
++	struct kmsg_dump_iter iter;
++	bool wrapped = false;
++	size_t len = 0, off;
++	u32 ptr;
++
++	if (atomic_xchg(&a50_dumping, 1))
++		return;				/* one dump per boot */
++	if (a50_buf && a50_hdr && a50_log) {
++		snprintf(begin, sizeof(begin), "\n===== A50 6.18 DMESG BEGIN (%s) =====\n", why);
++		kmsg_dump_rewind(&iter);
++		kmsg_dump_get_buffer(&iter, false, a50_buf, SZ_1M, &len);
++		ptr = READ_ONCE(a50_hdr[DSS_LAST_LOGBUF / 4]);
++		off = (ptr >= LOGK_PHYS && ptr < LOGK_PHYS + LOGK_SIZE) ? ptr - LOGK_PHYS : 0;
++		off = a50_put(a50_log, off, begin, strlen(begin), &wrapped);
++		off = a50_put(a50_log, off, a50_buf, len, &wrapped);
++		off = a50_put(a50_log, off, end, sizeof(end) - 1, &wrapped);
++		if (wrapped)
++			*(u64 *)(a50_log + LOGK_SIZE - 8) = LKMSG_MAGIC;
++		WRITE_ONCE(a50_hdr[DSS_LAST_LOGBUF / 4], (u32)(LOGK_PHYS + off));
++		if (a50_log_lin)
++			dcache_clean_inval_poc((unsigned long)a50_log, (unsigned long)a50_log + LOGK_SIZE);
++		if (a50_hdr_lin)
++			dcache_clean_inval_poc((unsigned long)a50_hdr, (unsigned long)a50_hdr + 0x1000);
++		dsb(sy);	/* our DT: no-map -> ioremap_wc (Normal-NC); drain before the reset */
++	}
++	if (a50_pmu)
++		writel(SEC_RESET_DOWNLOAD, a50_pmu + PMU_INFORM3);
++	a50_reset_now(a50_pmu);
++}
++
++/* dump on panic: kmsg_dump(KMSG_DUMP_PANIC) runs after the panic text is in the log */
++static void a50_kmsg_dump(struct kmsg_dumper *d, struct kmsg_dump_detail *detail)
++{
++	if (detail->reason == KMSG_DUMP_PANIC)
++		a50_dss_dump("panic");
++}
++static struct kmsg_dumper a50_dumper = { .dump = a50_kmsg_dump };
++
++/* a50_diag.dump_after=N: 0 = at late_initcall_sync, N > 0 = after N s, < 0 = only on panic */
++static int dump_after = CONFIG_A50_DIAG_DUMP_AFTER;
++module_param(dump_after, int, 0444);
++
++static void a50_dump_work_fn(struct work_struct *w)
++{
++	char why[32];
++
++	snprintf(why, sizeof(why), "dump_after=%d", dump_after);
++	/* M5.3: a full userspace may have filesystems mounted read-write; flush them before the reset */
++	pr_info("A50DIAG: sync before the timed dump\n");
++	ksys_sync();
++	pr_info("A50DIAG: sync done\n");
++	a50_dss_dump(why);
++}
++static DECLARE_DELAYED_WORK(a50_dump_work, a50_dump_work_fn);
++
++static int __init a50_dss_prepare(void)
++{
++	a50_buf = vmalloc(SZ_1M);
++	a50_hdr = a50_map(DSS_HDR_PHYS, 0x1000, &a50_hdr_lin);
++	a50_log = a50_map(LOGK_PHYS, LOGK_SIZE, &a50_log_lin);
++	a50_pmu = ioremap(PMU_PHYS, 0x1000);
++	pr_info("A50DIAG: DSS readout armed (buf %d hdr %d log %d%s pmu %d), dump_after=%d\n",
++		!!a50_buf, !!a50_hdr, !!a50_log, a50_log_lin ? " linear" : "", !!a50_pmu, dump_after);
++	kmsg_dump_register(&a50_dumper);
++	if (dump_after > 0)
++		schedule_delayed_work(&a50_dump_work, dump_after * HZ);
++	return 0;
++}
++core_initcall(a50_dss_prepare);
++#endif
++
++static int __init a50_diag_stage2(void)
++{
++	if (CONFIG_A50_DIAG_RESET_STAGE == 2)
++		a50_reset_now(ioremap(PMU_PHYS, 0x1000));
++	a50_band(120, ARGB_BLUE);
++	a50_mark(0x200, "A50DIAG2 arch_initcall\n");
++	return 0;
++}
++arch_initcall(a50_diag_stage2);
++
++static int __init a50_diag_stage3(void)
++{
++	struct arm_smccc_res res;
++	int i;
++
++	if (CONFIG_A50_DIAG_RESET_STAGE == 3)
++		a50_reset_now(ioremap(PMU_PHYS, 0x1000));
++#ifdef CONFIG_A50_DIAG_DUMP_DSS
++	if (dump_after == 0)
++		a50_dss_dump("late_initcall");
++#endif
++	a50_band(180, ARGB_WHITE);
++	a50_mark(0x300, "A50DIAG3 late_initcall\n");
++	for (i = 0; i < 15; i++) {			/* heartbeat, 15 s */
++		a50_band(240, (i & 1) ? ARGB_BLACK : ARGB_WHITE);
++		mdelay(1000);
++	}
++	a50_mark(0x400, "A50DIAG4 trying PSCI SYSTEM_RESET\n");
++	arm_smccc_smc(0x84000009, 0, 0, 0, 0, 0, 0, 0, &res);	/* PSCI_0_2_FN_SYSTEM_RESET */
++	a50_mark(0x500, "A50DIAG5 SYSTEM_RESET returned\n");
++	return 0;
++}
++late_initcall_sync(a50_diag_stage3);
+diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
+index 87a822e5c..441708537 100644
+--- a/arch/arm64/kernel/head.S
++++ b/arch/arm64/kernel/head.S
+@@ -83,6 +83,46 @@
+ 	 *  x21        primary_entry() .. start_kernel()        FDT pointer passed at boot in x0
+ 	 */
+ SYM_CODE_START(primary_entry)
++#ifdef CONFIG_A50_DIAG
++	/*
++	 * A50 DIAG stage 0 (v2): first instructions of the kernel, MMU off, only
++	 * x9-x15 touched (x0-x3 hold the boot arguments). The markers at
++	 * 0xf9030000 come FIRST so that they do not depend on the framebuffer
++	 * being writable; then rows 0-49 of the bootloader framebuffer
++	 * (0xca000000, 4320 bytes per row, ARGB red) are painted, and a second
++	 * marker records that the paint loop completed.
++	 */
++	movz	x9, #0xf903, lsl #16
++	movz	x12, #0x3541			/* "A50DIAG0" little endian */
++	movk	x12, #0x4430, lsl #16
++	movk	x12, #0x4149, lsl #32
++	movk	x12, #0x3047, lsl #48
++	str	x12, [x9]
++	adr	x13, .				/* physical address we are running at */
++	str	x13, [x9, #8]
++	str	x0, [x9, #16]			/* DTB pointer from the bootloader */
++	mrs	x14, CurrentEL
++	str	x14, [x9, #24]
++	movz	x10, #0x3541			/* "A50DIAG6" = markers stored, paint starts */
++	movk	x10, #0x4430, lsl #16
++	movk	x10, #0x4149, lsl #32
++	movk	x10, #0x3647, lsl #48
++	str	x10, [x9, #32]
++	movz	x9, #0xca00, lsl #16
++	mov	x10, #27000			/* 216000 bytes / 8 */
++	movz	x11, #0x0000
++	movk	x11, #0xffff, lsl #16
++	movk	x11, #0xffff, lsl #48		/* 0xffff0000ffff0000 */
++0:	str	x11, [x9], #8
++	subs	x10, x10, #1
++	b.ne	0b
++	movz	x9, #0xf903, lsl #16
++	movz	x10, #0x3541			/* "A50DIAG7" = paint loop finished */
++	movk	x10, #0x4430, lsl #16
++	movk	x10, #0x4149, lsl #32
++	movk	x10, #0x3747, lsl #48
++	str	x10, [x9, #40]
++#endif
+ 	bl	record_mmu_state
+ 	bl	preserve_boot_args
+ 
+diff --git a/arch/arm64/kernel/setup.c b/arch/arm64/kernel/setup.c
+index 56e69b249..c3724aaa5 100644
+--- a/arch/arm64/kernel/setup.c
++++ b/arch/arm64/kernel/setup.c
+@@ -289,6 +289,13 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ 
+ 	early_fixmap_init();
+ 	early_ioremap_init();
++#ifdef CONFIG_A50_DIAG
++	{
++		extern void a50_diag_stage1(void);
++
++		a50_diag_stage1();
++	}
++#endif
+ 
+ 	setup_machine_fdt(__fdt_pointer);
+ 
+diff --git a/drivers/clocksource/exynos_mct.c b/drivers/clocksource/exynos_mct.c
+index da09f467a..76e1ca779 100644
+--- a/drivers/clocksource/exynos_mct.c
++++ b/drivers/clocksource/exynos_mct.c
+@@ -644,6 +644,11 @@ static int __init mct_init_dt(struct device_node *np, unsigned int int_type)
+ 	u32 local_idx[MCT_NR_LOCAL] = {0};
+ 	int nr_local;
+ 	int ret;
++#ifdef CONFIG_A50_DIAG_SKIP_MCT
++	/* A50 diag: the stock DT MCT clocks (exynos9610-clock) have no 6.18 provider. */
++	pr_info("%s: skipped (CONFIG_A50_DIAG_SKIP_MCT)\n", __func__);
++	return 0;
++#endif
+ 
+ 	nr_local = of_property_count_u32_elems(np, "samsung,local-timers");
+ 	if (nr_local == 0)
+diff --git a/drivers/cpuidle/Kconfig.arm b/drivers/cpuidle/Kconfig.arm
+index a1ee475d1..321e52539 100644
+--- a/drivers/cpuidle/Kconfig.arm
++++ b/drivers/cpuidle/Kconfig.arm
+@@ -130,3 +130,12 @@ config ARM_QCOM_SPM_CPUIDLE
+ 	  The Subsystem Power Manager (SPM) controls low power modes for the
+ 	  CPU and L2 cores. It interface with various system drivers to put
+ 	  the cores in low power modes.
++
++config ARM64_EXYNOS_CPUIDLE
++	bool "Exynos 64-bit cpuidle driver (downstream port, M12.7a)"
++	depends on EXYNOS_CPUPM
++	select DT_IDLE_STATES
++	select CPU_IDLE_MULTIPLE_DRIVERS
++	help
++	  Samsung's exynos64 cpuidle driver: WFI plus the DT idle states entered
++	  through the cpupm power modes (PSCI CPU_SUSPEND with the mode index).
+diff --git a/drivers/cpuidle/Makefile b/drivers/cpuidle/Makefile
+index 1de9e92c5..6ccdb0303 100644
+--- a/drivers/cpuidle/Makefile
++++ b/drivers/cpuidle/Makefile
+@@ -42,3 +42,4 @@ obj-$(CONFIG_POWERNV_CPUIDLE)		+= cpuidle-powernv.o
+ ###############################################################################
+ # RISC-V drivers
+ obj-$(CONFIG_RISCV_SBI_CPUIDLE)		+= cpuidle-riscv-sbi.o
++obj-$(CONFIG_ARM64_EXYNOS_CPUIDLE)	+= cpuidle-exynos64.o
+diff --git a/drivers/cpuidle/cpuidle-exynos64.c b/drivers/cpuidle/cpuidle-exynos64.c
+new file mode 100644
+index 000000000..563ee3095
+--- /dev/null
++++ b/drivers/cpuidle/cpuidle-exynos64.c
+@@ -0,0 +1,292 @@
++/*
++ * Copyright (c) 2014 Samsung Electronics Co., Ltd.
++ *		http://www.samsung.com
++ *
++ * CPUIDLE driver for exynos 64bit
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++
++#include <linux/cpuidle.h>
++#include <linux/cpu_pm.h>
++#include <linux/slab.h>
++#include <linux/io.h>
++#include <linux/suspend.h>
++#include <linux/cpu.h>
++#include <linux/reboot.h>
++#include <linux/of.h>
++#include <linux/psci.h>
++
++#include <asm/tlbflush.h>
++#include <asm/cpuidle.h>
++#include <linux/psci.h>
++#include <asm/topology.h>
++
++#include <soc/samsung/exynos-cpupm.h>
++
++#include "dt_idle_states.h"
++
++/*
++ * Exynos cpuidle driver supports the below idle states
++ *
++ * IDLE_C1 : WFI(Wait For Interrupt) low-power state
++ * IDLE_C2 : Local CPU power gating
++ */
++
++/***************************************************************************
++ *                           Cpuidle state handler                         *
++ ***************************************************************************/
++static unsigned int prepare_idle(unsigned int cpu, int index)
++{
++	unsigned int entry_state = 0;
++
++	if (index > 0) {
++		cpu_pm_enter();
++		entry_state = exynos_cpu_pm_enter(cpu, index);
++	}
++
++
++	return entry_state;
++}
++
++static void post_idle(unsigned int cpu, int index, int fail)
++{
++
++	if (!index)
++		return;
++
++	exynos_cpu_pm_exit(cpu, fail);
++	cpu_pm_exit();
++}
++
++/*
++ * M12.7a: Samsung's 4.14 psci_cpu_suspend_enter() translates the cpuidle state
++ * index before calling the firmware:
++ *   index <  PSCI_CUSTOMIZED_INDEX (0x80): the firmware receives the idle state's
++ *           DT arm,psci-suspend-param value (0x10000 for the A50 c2 state);
++ *   index >= PSCI_CUSTOMIZED_INDEX:       the raw index (the cpupm ORs in its
++ *           psci-index, e.g. 0x81 for cpuidle state 1 in a cluster power mode).
++ * 6.18's psci_cpu_suspend_enter() passes its argument straight to the firmware, so
++ * the translation lives here. Without it every entry was rejected (state 1 is not
++ * a valid firmware state).
++ */
++#define PSCI_CUSTOMIZED_INDEX	(1 << 7)
++
++static DEFINE_PER_CPU(u32 *, a50_psci_states);
++
++static int a50_psci_init_idle(unsigned int cpu)
++{
++	struct device_node *cpu_node = of_get_cpu_node(cpu, NULL);
++	struct device_node *state_node;
++	u32 *states;
++	int count, i, ret = 0;
++
++	if (!cpu_node)
++		return -ENODEV;
++
++	count = of_count_phandle_with_args(cpu_node, "cpu-idle-states", NULL);
++	if (count <= 0) {
++		of_node_put(cpu_node);
++		/* -ENOENT: this CPU simply has no idle states (e.g. cpus 4-7 in slice 3) */
++		return (count == -ENOENT) ? 0 : (count ? count : 0);
++	}
++
++	states = kcalloc(count, sizeof(*states), GFP_KERNEL);
++	if (!states) {
++		of_node_put(cpu_node);
++		return -ENOMEM;
++	}
++
++	for (i = 0; i < count; i++) {
++		state_node = of_parse_phandle(cpu_node, "cpu-idle-states", i);
++		if (!state_node ||
++		    of_property_read_u32(state_node, "arm,psci-suspend-param", &states[i])) {
++			pr_warn("cpu%d idle state %d: no arm,psci-suspend-param\n", cpu, i);
++			ret = -EINVAL;
++		}
++		of_node_put(state_node);
++		if (ret)
++			break;
++	}
++
++	of_node_put(cpu_node);
++	if (ret) {
++		kfree(states);
++		return ret;
++	}
++
++	per_cpu(a50_psci_states, cpu) = states;
++	return count;
++}
++
++static int enter_idle(unsigned int index)
++{
++	u32 *states = __this_cpu_read(a50_psci_states);
++
++	/*
++	 * idle state index 0 corresponds to wfi, should never be called
++	 * from the cpu_suspend operations
++	 */
++	if (!index) {
++		cpu_do_idle();
++		return 0;
++	}
++
++	if (index >= PSCI_CUSTOMIZED_INDEX)
++		return psci_cpu_suspend_enter(index);
++
++	if (!states || !states[index - 1])
++		return -EOPNOTSUPP;
++
++	return psci_cpu_suspend_enter(states[index - 1]);
++}
++
++static int exynos_enter_idle(struct cpuidle_device *dev,
++				struct cpuidle_driver *drv, int index)
++{
++	int entry_state, ret = 0;
++
++	entry_state = prepare_idle(dev->cpu, index);
++
++	ret = enter_idle(entry_state);
++
++	post_idle(dev->cpu, index, ret);
++
++	/*
++	 * If cpu fail to enter idle, it should not update state usage
++	 * count. Driver have to return an error value to
++	 * cpuidle_enter_state().
++	 */
++	if (ret < 0)
++		return ret;
++	else
++		return index;
++}
++
++/***************************************************************************
++ *                            Define notifier call                         *
++ ***************************************************************************/
++static int exynos_cpuidle_reboot_notifier(struct notifier_block *this,
++				unsigned long event, void *_cmd)
++{
++	switch (event) {
++	case SYSTEM_POWER_OFF:
++	case SYS_RESTART:
++		cpuidle_pause();
++		break;
++	}
++
++	return NOTIFY_OK;
++}
++
++static struct notifier_block exynos_cpuidle_reboot_nb = {
++	.notifier_call = exynos_cpuidle_reboot_notifier,
++};
++
++/***************************************************************************
++ *                         Initialize cpuidle driver                       *
++ ***************************************************************************/
++#define exynos_idle_wfi_state(state)					\
++	do {								\
++		state.enter = exynos_enter_idle;			\
++		state.exit_latency = 1;					\
++		state.target_residency = 1;				\
++		state.power_usage = UINT_MAX;				\
++		strncpy(state.name, "WFI", CPUIDLE_NAME_LEN - 1);	\
++		strncpy(state.desc, "c1", CPUIDLE_DESC_LEN - 1);	\
++	} while (0)
++
++static struct cpuidle_driver exynos_idle_driver[NR_CPUS];
++
++static const struct of_device_id exynos_idle_state_match[] __initconst = {
++	{ .compatible = "exynos,idle-state",
++	  .data = exynos_enter_idle },
++	{ },
++};
++
++static int __init exynos_idle_driver_init(struct cpuidle_driver *drv,
++					   struct cpumask *cpumask)
++{
++	int cpu = cpumask_first(cpumask);
++
++	drv->name = kzalloc(sizeof("exynos_idleX"), GFP_KERNEL);
++	if (!drv->name)
++		return -ENOMEM;
++
++	scnprintf((char *)drv->name, 12, "exynos_idle%d", cpu);
++	drv->owner = THIS_MODULE;
++	drv->cpumask = cpumask;
++	exynos_idle_wfi_state(drv->states[0]);
++
++	return 0;
++}
++
++static int __init exynos_idle_init(void)
++{
++	int ret, cpu, i;
++
++	for_each_possible_cpu(cpu) {
++		ret = exynos_idle_driver_init(&exynos_idle_driver[cpu],
++					      topology_sibling_cpumask(cpu));
++
++		if (ret) {
++			pr_err("failed to initialize cpuidle driver for cpu%d",
++					cpu);
++			goto out_unregister;
++		}
++
++		/*
++		 * Initialize idle states data, starting at index 1.
++		 * This driver is DT only, if no DT idle states are detected
++		 * (ret == 0) let the driver initialization fail accordingly
++		 * since there is no reason to initialize the idle driver
++		 * if only wfi is supported.
++		 */
++		ret = a50_psci_init_idle(cpu);
++		if (ret < 0) {
++			pr_err("failed to parse PSCI idle params for cpu%d\n", cpu);
++			goto out_unregister;
++		}
++
++		ret = dt_init_idle_driver(&exynos_idle_driver[cpu],
++					exynos_idle_state_match, 1);
++		if (ret < 0) {
++			pr_err("failed to initialize idle state for cpu%d\n", cpu);
++			goto out_unregister;
++		}
++
++		ret = cpuidle_register(&exynos_idle_driver[cpu], NULL);
++		if (ret) {
++			pr_err("failed to register cpuidle for cpu%d\n", cpu);
++			goto out_unregister;
++		}
++	}
++
++
++	register_reboot_notifier(&exynos_cpuidle_reboot_nb);
++
++
++	pr_info("Exynos cpuidle driver Initialized\n");
++
++	return 0;
++
++out_unregister:
++	for (i = 0; i <= cpu; i++) {
++		kfree(exynos_idle_driver[i].name);
++
++		/*
++		 * Cpuidle driver of variable "cpu" is always not registered.
++		 * "cpu" should not call cpuidle_unregister().
++		 */
++		if (i < cpu)
++			cpuidle_unregister(&exynos_idle_driver[i]);
++	}
++
++	return ret;
++}
++/* M12.7a: keep this behind the same config as the cpupm so the driver and its
++ * userspace knobs only exist when the port is built.
++ */
++device_initcall(exynos_idle_init);
+diff --git a/drivers/gpu/arm/midgard/mali_kbase_core_linux.c b/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
+index 9f13af82f..922a0d1be 100644
+--- a/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
++++ b/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
+@@ -24,6 +24,10 @@
+ #include <linux/moduleparam.h>
+ #include <linux/irq.h>
+ 
++/* TEST ONLY: keep background vendor clients from submitting work in G1. */
++static bool a50_g1_probe_only;
++module_param(a50_g1_probe_only, bool, 0444);
++MODULE_PARM_DESC(a50_g1_probe_only, "G1 diagnostic: version, context and GPU properties only");
+ #include <mali_kbase_config_defaults.h>
+ #include <gpu/mali_kbase_gpu_regmap.h>
+ #include <mali_kbase_gator.h>
+@@ -1478,6 +1482,10 @@ static long __kbase_ioctl(struct file *filp, unsigned int cmd, unsigned long arg
+ 	struct kbase_device *kbdev = kfile->kbdev;
+ 	void __user *uarg = (void __user *)arg;
+ 
++	if (a50_g1_probe_only && cmd != KBASE_IOCTL_VERSION_CHECK &&
++	    cmd != KBASE_IOCTL_SET_FLAGS && cmd != KBASE_IOCTL_GET_GPUPROPS)
++		return -EOPNOTSUPP;
++
+ 	/* Only these ioctls are available until setup is complete */
+ 	switch (cmd) {
+ 	case KBASE_IOCTL_VERSION_CHECK:
+diff --git a/drivers/input/touchscreen/melfas_mip4.c b/drivers/input/touchscreen/melfas_mip4.c
+index 80e2e53f8..9c75d75fa 100644
+--- a/drivers/input/touchscreen/melfas_mip4.c
++++ b/drivers/input/touchscreen/melfas_mip4.c
+@@ -173,6 +173,10 @@ struct mip4_ts {
+ 
+ 	bool wake_irq_enabled;
+ 
++	/* M12.6: the panel blank state, so the controller is powered down while the screen is off. */
++	bool blanked;
++	struct notifier_block panel_nb;
++
+ 	u8 buf[MIP4_BUF_SIZE];
+ };
+ 
+@@ -648,10 +652,37 @@ static irqreturn_t mip4_interrupt(int irq, void *dev_id)
+ 
+ 	/* Check size */
+ 	if (!size) {
+-		dev_err(&client->dev, "Empty packet\n");
++		/*
++		 * M8.2 P3 (TEST ONLY): P1/P2 saw INT held low with empty packets from probe until the
++		 * first touch. Count them, read MIP4 READY_STATUS (0x0600) and, as Samsung's MSS100
++		 * driver does for status 0x77 (log), write LOG_TRIGGER (0x1014) = 0.
++		 */
++		static unsigned int p3_empty;
++		u8 st_cmd[2] = { MIP4_R0_CTRL, MIP4_R1_CTRL_READY_STATUS };
++		u8 st = 0xff;
++		int st_err = mip4_i2c_xfer(ts, st_cmd, sizeof(st_cmd), &st, 1);
++
++		if (!st_err && st == 0x77) {
++			u8 clr[3] = { 0x10, 0x14, 0x00 };
++
++			i2c_master_send(client, clr, sizeof(clr));
++		}
++		if (p3_empty < 10 || !(p3_empty % 20000))
++			dev_info(&client->dev, "P3 empty packet #%u ready_status 0x%02x err %d\n",
++				 p3_empty, st, st_err);
++		p3_empty++;
+ 		goto out;
+ 	}
+ 
++	{
++		static unsigned int p3_pkts;
++
++		if (p3_pkts < 10 || !(p3_pkts % 1000))
++			dev_info(&client->dev, "P3 packet #%u info 0x%02x size %u format %u event_size %u\n",
++				 p3_pkts, ts->buf[0], size, ts->event_format, ts->event_size);
++		p3_pkts++;
++	}
++
+ 	/* Read packet data */
+ 	cmd[0] = MIP4_R0_EVENT;
+ 	cmd[1] = MIP4_R1_EVENT_PACKET_DATA;
+@@ -695,6 +726,36 @@ static void mip4_input_close(struct input_dev *dev)
+ 	mip4_disable(ts);
+ }
+ 
++/*
++ * M12.6: power the controller down while the panel is blanked and back up on unblank. The 6.18 fbdev core no longer
++ * emits FB_EVENT_BLANK, so the display driver (a50-decon) publishes the state through its own blocking notifier
++ * (value 1 = blanked, 0 = unblanked). mip4_disable() drops the CE GPIO (the touch LDO) and disables the IRQ, so a
++ * blanked phone draws no touch power and cannot storm; mip4_enable() waits the controller's 200-300 ms boot delay,
++ * well inside the one-second unblank budget.
++ */
++extern struct blocking_notifier_head a50_panel_blank_notifier;
++
++static int mip4_panel_blank(struct notifier_block *nb, unsigned long blank, void *data)
++{
++	struct mip4_ts *ts = container_of(nb, struct mip4_ts, panel_nb);
++
++	mutex_lock(&ts->input->mutex);
++	if (blank) {
++		if (!ts->blanked) {
++			if (input_device_enabled(ts->input))
++				mip4_disable(ts);
++			ts->blanked = true;
++		}
++	} else if (ts->blanked) {
++		if (input_device_enabled(ts->input))
++			mip4_enable(ts);
++		ts->blanked = false;
++	}
++	mutex_unlock(&ts->input->mutex);
++
++	return NOTIFY_OK;
++}
++
+ /*****************************************************************
+  * Firmware update
+  *****************************************************************/
+@@ -1557,6 +1618,15 @@ static int mip4_probe(struct i2c_client *client)
+ 		return error;
+ 	}
+ 
++	ts->panel_nb.notifier_call = mip4_panel_blank;
++	error = blocking_notifier_chain_register(&a50_panel_blank_notifier, &ts->panel_nb);
++	if (error) {
++		dev_err(&client->dev, "Failed to register the panel blank notifier: %d\n", error);
++		return error;
++	}
++
++	dev_info(&client->dev, "M12.6: panel blank powers the controller down (fb notifier registered)\n");
++
+ 	return 0;
+ }
+ 
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index dca4be23e..b2ea37771 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -130,6 +130,15 @@ config BATTERY_CPCAP
+ 	  Say Y here to enable support for battery on Motorola
+ 	  phones and tablets such as droid 4.
+ 
++config BATTERY_SM5713
++	tristate "Silicon Mitus SM5713 read-only battery reporting (Galaxy A50)"
++	depends on I2C
++	help
++	  Read-only fuel-gauge and charger-status reporting for the SM5713 PMIC used on the
++	  Samsung Galaxy A50. It registers the standard power_supply "battery" and "ac"
++	  devices and never writes a charger or fuel-gauge register: the bootloader-configured
++	  charger keeps full control. Say M here unless you are porting a device with this PMIC.
++
+ config BATTERY_CW2015
+ 	tristate "CW2015 Battery driver"
+ 	depends on I2C
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index 99a820d38..ff832dd24 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -27,6 +27,7 @@ obj-$(CONFIG_CHARGER_AXP20X)	+= axp20x_ac_power.o
+ obj-$(CONFIG_BATTERY_CHAGALL)	+= chagall-battery.o
+ obj-$(CONFIG_BATTERY_CPCAP)	+= cpcap-battery.o
+ obj-$(CONFIG_BATTERY_CW2015)	+= cw2015_battery.o
++obj-$(CONFIG_BATTERY_SM5713)	+= sm5713_battery.o
+ obj-$(CONFIG_BATTERY_DS2760)	+= ds2760_battery.o
+ obj-$(CONFIG_BATTERY_DS2780)	+= ds2780_battery.o
+ obj-$(CONFIG_BATTERY_DS2781)	+= ds2781_battery.o
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+new file mode 100644
+index 000000000..799701d20
+--- /dev/null
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -0,0 +1,505 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * sm5713_battery.c - read-only SM5713 fuel-gauge and charger-status reporting for the Galaxy A50 (M12.4).
++ *
++ * Contract and register map: reference/m12-power/m124-sm5713-read-contract.md (taken from the stock 4.14
++ * sm5713_fuelgauge.c / sm5713_charger.c). The driver **never writes** a charger or fuel-gauge register: it reports
++ * what the bootloader-configured charger already does, so the stock charging behaviour and limits stay in charge.
++ *
++ * One i2c adapter (i2c_1, 13840000): charger/MFD at 0x49 (this device), fuel gauge at 0x71 (dummy client). MUIC (0x25)
++ * and the charger write path belong to M12.5/a later M12.4 step.
++ */
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/power_supply.h>
++#include <linux/slab.h>
++
++/* charger/MFD block, 0x49 */
++#define SM5713_CHG_STATUS1		0x0D
++#define SM5713_CHG_STATUS2		0x0E
++#define SM5713_CHG_CNTL1		0x13	/* bit 3: charge (Q4) FET */
++#define SM5713_CHG_VBUSCNTL		0x15	/* [6:0] input current limit */
++#define SM5713_CHG_CHGCNTL2		0x18	/* [6:0] charge current */
++#define SM5713_CHG_CHGCNTL4		0x1A	/* [5:0] float (BATREG) voltage */
++#define SM5713_CHG_WDTCNTL		0x22	/* bit0 enable, [2:1] timer, bit3 kick, bit6 clear-expired */
++#define SM5713_CHG_CNTL1_CHG_FET	BIT(3)
++#define SM5713_CHG_STATUS2_WDT_EXPIRED	BIT(7)
++#define SM5713_CHG_WDT_ENABLE		BIT(0)
++#define SM5713_CHG_WDT90S		(0x2 << 1)
++#define SM5713_CHG_WDT_KICK		BIT(3)
++#define SM5713_CHG_WDT_CLEAR		BIT(6)
++#define SM5713_CHG_CTRL_MASK		0x7f
++#define SM5713_CHG_STATUS1_VBUS_POK	BIT(0)
++#define SM5713_CHG_STATUS2_CHG_ON	BIT(3)
++#define SM5713_CHG_STATUS2_TOPOFF	BIT(5)
++
++/* fuel gauge block, 0x71 */
++#define SM5713_FG_DEVICE_ID		0x00
++#define SM5713_FG_SOC			0x05
++#define SM5713_FG_VBAT			0x07
++#define SM5713_FG_CURRENT		0x08
++#define SM5713_FG_TEMPERATURE		0x09
++#define SM5713_FG_SOC_CYCLE		0x0A
++
++#define SM5713_MUIC_ADDR		0x25
++#define SM5713_MUIC_DEVICETYPE1		0x07
++#define SM5713_MUIC_DEVICETYPE2		0x08
++#define SM5713_MUIC_VBUS_VOLTAGE1	0x0C
++#define SM5713_MUIC_VBUS_VOLTAGE2	0x0D
++#define SM5713_MUIC_DT1_DCD_OUT_SDP	BIT(0)
++#define SM5713_MUIC_DT1_SDP		BIT(1)
++#define SM5713_MUIC_DT1_DCP		BIT(2)
++#define SM5713_MUIC_DT1_CDP		BIT(3)
++#define SM5713_MUIC_DT1_USB_MASK	(BIT(1) | BIT(3))	/* SDP | CDP: a PC-class port */
++#define SM5713_MUIC_DT1_DCP_MASK	(BIT(2) | BIT(3))
++
++#define SM5713_FG_ADDR			0x71
++
++/* Minimal charger control (M12.4, owner-approved 2026-12-03): only stock DT values, plus a watchdog and a temperature
++ * window. The stock sec_battery state machine (SIOP levels, top-off, thermal current derating) is NOT reimplemented. */
++#define SM5713_CHG_TEMP_MIN		50	/* 0.1 degC */
++#define SM5713_CHG_TEMP_MAX		450
++#define SM5713_CHG_KICK_MS		30000
++
++struct sm5713_bat {
++	struct device *dev;
++	struct i2c_client *chg;
++	struct i2c_client *fg;
++	struct i2c_client *muic;
++	struct mutex lock;		/* serialises i2c access to the two clients */
++	struct power_supply *bat_psy;
++	struct power_supply *ac_psy;
++	struct power_supply *usb_psy;
++
++	/* M12.4 charger control (stock DT values, read once at probe) */
++	u32 float_mv;
++	u32 charge_ma;
++	u32 input_ma;
++	struct delayed_work charger_work;
++};
++
++static int sm5713_fg_word(struct sm5713_bat *bat, u8 reg)
++{
++	int ret;
++
++	mutex_lock(&bat->lock);
++	ret = i2c_smbus_read_word_data(bat->fg, reg);
++	mutex_unlock(&bat->lock);
++
++	return ret;
++}
++
++static int sm5713_chg_byte(struct sm5713_bat *bat, u8 reg)
++{
++	int ret;
++
++	mutex_lock(&bat->lock);
++	ret = i2c_smbus_read_byte_data(bat->chg, reg);
++	mutex_unlock(&bat->lock);
++
++	return ret;
++}
++
++static int sm5713_muic_byte(struct sm5713_bat *bat, u8 reg)
++{
++	int ret;
++
++	mutex_lock(&bat->lock);
++	ret = i2c_smbus_read_byte_data(bat->muic, reg);
++	mutex_unlock(&bat->lock);
++
++	return ret;
++}
++
++/* Same decode as the stock psy_chg_get_status(): top-off, charging on, VBUS present, else discharging. */
++static int sm5713_get_status(struct sm5713_bat *bat)
++{
++	int st1 = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
++	int st2 = sm5713_chg_byte(bat, SM5713_CHG_STATUS2);
++
++	if (st1 < 0 || st2 < 0)
++		return POWER_SUPPLY_STATUS_UNKNOWN;
++	if (st2 & SM5713_CHG_STATUS2_TOPOFF)
++		return POWER_SUPPLY_STATUS_FULL;
++	if (st2 & SM5713_CHG_STATUS2_CHG_ON)
++		return POWER_SUPPLY_STATUS_CHARGING;
++	if (st1 & SM5713_CHG_STATUS1_VBUS_POK)
++		return POWER_SUPPLY_STATUS_NOT_CHARGING;
++
++	return POWER_SUPPLY_STATUS_DISCHARGING;
++}
++
++/* Stock conversion: tenths of a percent in two fields. */
++static int sm5713_get_capacity(struct sm5713_bat *bat, int *val)
++{
++	int raw = sm5713_fg_word(bat, SM5713_FG_SOC);
++	int tenths;
++
++	if (raw < 0)
++		return raw;
++	tenths = ((raw & 0x7f00) >> 8) * 10 + ((raw & 0x00ff) * 10) / 256;
++	*val = tenths / 10;
++
++	return 0;
++}
++
++/*
++ * Stock conversion (sm5713_get_vbat): vbat = ((raw & 0x3fff) * 1000) >> 11 mV. The register is a raw ADC value,
++ * not millivolts: treating it as mV made the first build report 8.74 V instead of ~4.37 V (M12.4 A test).
++ */
++static int sm5713_get_voltage(struct sm5713_bat *bat, int *val)
++{
++	int raw = sm5713_fg_word(bat, SM5713_FG_VBAT);
++	int mv;
++
++	if (raw < 0)
++		return raw;
++	mv = ((raw & 0x3fff) * 1000) >> 11;
++	*val = mv * 1000;
++
++	return 0;
++}
++
++/* Stock conversion: ((raw & 0x3fff) * 1000) >> 11 mA, sign in bit 15. Report uA (the power_supply unit). */
++static int sm5713_get_current(struct sm5713_bat *bat, int *val)
++{
++	int raw = sm5713_fg_word(bat, SM5713_FG_CURRENT);
++	int ma;
++
++	if (raw < 0)
++		return raw;
++	ma = ((raw & 0x3fff) * 1000) >> 11;
++	if (raw & 0x8000)
++		ma = -ma;
++	*val = ma * 1000;
++
++	return 0;
++}
++
++/* Stock conversion: ((raw & 0x7ff0) * 10) >> 8 in 0.1 degC, sign in bit 15. */
++static int sm5713_get_temp(struct sm5713_bat *bat, int *val)
++{
++	int raw = sm5713_fg_word(bat, SM5713_FG_TEMPERATURE);
++	int tenths;
++
++	if (raw < 0)
++		return raw;
++	tenths = ((raw & 0x7ff0) * 10) >> 8;
++	if (raw & 0x8000)
++		tenths = -tenths;
++	*val = tenths;
++
++	return 0;
++}
++
++static int sm5713_chg_update(struct sm5713_bat *bat, u8 reg, u8 mask, u8 val)
++{
++	int old, ret;
++
++	mutex_lock(&bat->lock);
++	old = i2c_smbus_read_byte_data(bat->chg, reg);
++	if (old < 0) {
++		mutex_unlock(&bat->lock);
++		return old;
++	}
++	ret = i2c_smbus_write_byte_data(bat->chg, reg, (old & ~mask) | (val & mask));
++	mutex_unlock(&bat->lock);
++
++	return ret;
++}
++
++/* Same encoding as the stock chg_set_batreg(). */
++static u8 sm5713_batreg_offset(u32 mv)
++{
++	if (mv <= 3700)
++		return 0;
++	if (mv < 3900)
++		return (mv - 3700) / 50;
++	if (mv < 4050)
++		return ((mv - 3900) / 100) + 4;
++	if (mv < 4630)
++		return ((mv - 4050) / 10) + 6;
++	return 0x15;		/* 4.2 V, outside the stock range */
++}
++
++static void sm5713_charger_off(struct sm5713_bat *bat, const char *why)
++{
++	sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET, 0);
++	sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE, 0);
++	dev_info_ratelimited(bat->dev, "charging disabled: %s\n", why);
++}
++
++/*
++ * Kick the charger watchdog and keep the charge FET on while a charger is present and the fuel-gauge temperature is in
++ * a conservative window. Outside it the FET is switched off (the stock driver derates the current instead; this v1
++ * only enables or disables, which is the safe subset).
++ */
++static void sm5713_charger_work(struct work_struct *work)
++{
++	struct sm5713_bat *bat = container_of(work, struct sm5713_bat, charger_work.work);
++	int ac = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
++	int temp = 0;
++
++	if (ac < 0 || !(ac & SM5713_CHG_STATUS1_VBUS_POK)) {
++		sm5713_charger_off(bat, "no VBUS");
++		goto rearm;
++	}
++	sm5713_get_temp(bat, &temp);
++	if (temp < SM5713_CHG_TEMP_MIN || temp > SM5713_CHG_TEMP_MAX) {
++		sm5713_charger_off(bat, "battery temperature out of the 5-45 C window");
++		goto rearm;
++	}
++
++	/* Clear a latched WDT-expired status, re-arm the 90 s timer and kick it, then enable the charge FET. */
++	if (sm5713_chg_byte(bat, SM5713_CHG_STATUS2) & SM5713_CHG_STATUS2_WDT_EXPIRED)
++		sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_CLEAR, SM5713_CHG_WDT_CLEAR);
++	sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT90S, SM5713_CHG_WDT90S);
++	sm5713_chg_update(bat, SM5713_CHG_WDTCNTL, SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK,
++			  SM5713_CHG_WDT_ENABLE | SM5713_CHG_WDT_KICK);
++	sm5713_chg_update(bat, SM5713_CHG_CNTL1, SM5713_CHG_CNTL1_CHG_FET, SM5713_CHG_CNTL1_CHG_FET);
++
++rearm:
++	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(SM5713_CHG_KICK_MS));
++}
++
++static enum power_supply_property sm5713_bat_props[] = {
++	POWER_SUPPLY_PROP_STATUS,
++	POWER_SUPPLY_PROP_PRESENT,
++	POWER_SUPPLY_PROP_TECHNOLOGY,
++	POWER_SUPPLY_PROP_CAPACITY,
++	POWER_SUPPLY_PROP_VOLTAGE_NOW,
++	POWER_SUPPLY_PROP_CURRENT_NOW,
++	POWER_SUPPLY_PROP_TEMP,
++	POWER_SUPPLY_PROP_HEALTH,
++};
++
++static int sm5713_bat_get_property(struct power_supply *psy,
++				   enum power_supply_property psp,
++				   union power_supply_propval *val)
++{
++	struct sm5713_bat *bat = power_supply_get_drvdata(psy);
++	int ret;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_STATUS:
++		val->intval = sm5713_get_status(bat);
++		return 0;
++	case POWER_SUPPLY_PROP_PRESENT:
++		val->intval = 1;
++		return 0;
++	case POWER_SUPPLY_PROP_TECHNOLOGY:
++		val->intval = POWER_SUPPLY_TECHNOLOGY_LION;
++		return 0;
++	case POWER_SUPPLY_PROP_HEALTH:
++		val->intval = POWER_SUPPLY_HEALTH_GOOD;
++		return 0;
++	case POWER_SUPPLY_PROP_CAPACITY:
++		ret = sm5713_get_capacity(bat, &val->intval);
++		break;
++	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
++		ret = sm5713_get_voltage(bat, &val->intval);
++		break;
++	case POWER_SUPPLY_PROP_CURRENT_NOW:
++		ret = sm5713_get_current(bat, &val->intval);
++		break;
++	case POWER_SUPPLY_PROP_TEMP:
++		ret = sm5713_get_temp(bat, &val->intval);
++		break;
++	default:
++		return -EINVAL;
++	}
++	if (ret < 0)
++		return ret;
++	if (psp == POWER_SUPPLY_PROP_CAPACITY)
++		val->intval = clamp(val->intval, 0, 100);
++
++	return 0;
++}
++
++static enum power_supply_property sm5713_ac_props[] = {
++	POWER_SUPPLY_PROP_ONLINE,
++};
++
++static int sm5713_ac_get_property(struct power_supply *psy,
++				  enum power_supply_property psp,
++				  union power_supply_propval *val)
++{
++	struct sm5713_bat *bat = power_supply_get_drvdata(psy);
++	int st1, dt1;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_ONLINE:
++		st1 = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
++		if (st1 < 0)
++			return st1;
++		dt1 = sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE1);
++		if (dt1 < 0)
++			return dt1;
++		/* A PC-class port (SDP/CDP) is USB, not mains: the UD7 fix at this level. */
++		val->intval = !!(st1 & SM5713_CHG_STATUS1_VBUS_POK) && !(dt1 & SM5713_MUIC_DT1_USB_MASK);
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static const struct power_supply_desc sm5713_bat_desc = {
++	.name			= "battery",
++	.type			= POWER_SUPPLY_TYPE_BATTERY,
++	.properties		= sm5713_bat_props,
++	.num_properties		= ARRAY_SIZE(sm5713_bat_props),
++	.get_property		= sm5713_bat_get_property,
++};
++
++static enum power_supply_property sm5713_usb_props[] = {
++	POWER_SUPPLY_PROP_ONLINE,
++	POWER_SUPPLY_PROP_PRESENT,
++	POWER_SUPPLY_PROP_STATUS,
++	POWER_SUPPLY_PROP_USB_TYPE,
++};
++
++/*
++ * The MUIC device type is what the stock usb-moded keys on: SDP/CDP mean a PC-class port (a laptop must be reported as
++ * USB, not mains - the UD7 defect), DCP/PD are chargers. Read-only: the bootloader-configured MUIC keeps its state.
++ */
++static int sm5713_usb_get_property(struct power_supply *psy,
++				   enum power_supply_property psp,
++				   union power_supply_propval *val)
++{
++	struct sm5713_bat *bat = power_supply_get_drvdata(psy);
++	int dt1;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_ONLINE:
++	case POWER_SUPPLY_PROP_PRESENT:
++		dt1 = sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE1);
++		if (dt1 < 0)
++			return dt1;
++		val->intval = !!(dt1 & (SM5713_MUIC_DT1_USB_MASK | SM5713_MUIC_DT1_DCD_OUT_SDP));
++		return 0;
++	case POWER_SUPPLY_PROP_STATUS:
++		val->intval = sm5713_get_status(bat);
++		return 0;
++	case POWER_SUPPLY_PROP_USB_TYPE:
++		dt1 = sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE1);
++		if (dt1 < 0)
++			return dt1;
++		if (dt1 & SM5713_MUIC_DT1_CDP)
++			val->intval = POWER_SUPPLY_USB_TYPE_CDP;
++		else if (dt1 & (SM5713_MUIC_DT1_SDP | SM5713_MUIC_DT1_DCD_OUT_SDP))
++			val->intval = POWER_SUPPLY_USB_TYPE_SDP;
++		else if (dt1 & SM5713_MUIC_DT1_DCP)
++			val->intval = POWER_SUPPLY_USB_TYPE_DCP;
++		else
++			val->intval = POWER_SUPPLY_USB_TYPE_UNKNOWN;
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static const struct power_supply_desc sm5713_usb_desc = {
++	.name			= "usb",
++	.type			= POWER_SUPPLY_TYPE_USB,
++	.usb_types		= BIT(POWER_SUPPLY_USB_TYPE_SDP) | BIT(POWER_SUPPLY_USB_TYPE_CDP) |
++				  BIT(POWER_SUPPLY_USB_TYPE_DCP) | BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN),
++	.properties		= sm5713_usb_props,
++	.num_properties		= ARRAY_SIZE(sm5713_usb_props),
++	.get_property		= sm5713_usb_get_property,
++};
++
++static const struct power_supply_desc sm5713_ac_desc = {
++	.name			= "ac",
++	.type			= POWER_SUPPLY_TYPE_MAINS,
++	.properties		= sm5713_ac_props,
++	.num_properties		= ARRAY_SIZE(sm5713_ac_props),
++	.get_property		= sm5713_ac_get_property,
++};
++
++static int sm5713_bat_probe(struct i2c_client *client)
++{
++	struct power_supply_config cfg = { };
++	struct sm5713_bat *bat;
++	int id;
++
++	bat = devm_kzalloc(&client->dev, sizeof(*bat), GFP_KERNEL);
++	if (!bat)
++		return -ENOMEM;
++	bat->dev = &client->dev;
++	bat->chg = client;
++	mutex_init(&bat->lock);
++
++	bat->fg = devm_i2c_new_dummy_device(&client->dev, client->adapter, SM5713_FG_ADDR);
++	if (IS_ERR(bat->fg))
++		return PTR_ERR(bat->fg);
++	bat->muic = devm_i2c_new_dummy_device(&client->dev, client->adapter, SM5713_MUIC_ADDR);
++	if (IS_ERR(bat->muic))
++		return PTR_ERR(bat->muic);
++
++	i2c_set_clientdata(client, bat);
++	cfg.drv_data = bat;
++
++	id = sm5713_fg_word(bat, SM5713_FG_DEVICE_ID);
++	dev_info(bat->dev, "SM5713 fuel gauge device id 0x%04x (read-only driver)\n",
++		 id < 0 ? 0xffff : id);
++	dev_info(bat->dev, "MUIC device type DT1=0x%02x DT2=0x%02x\n",
++		 sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE1),
++		 sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE2));
++
++	bat->bat_psy = devm_power_supply_register(bat->dev, &sm5713_bat_desc, &cfg);
++	if (IS_ERR(bat->bat_psy))
++		return dev_err_probe(bat->dev, PTR_ERR(bat->bat_psy),
++				     "failed to register the battery supply\n");
++
++	bat->ac_psy = devm_power_supply_register(bat->dev, &sm5713_ac_desc, &cfg);
++	if (IS_ERR(bat->ac_psy))
++		return dev_err_probe(bat->dev, PTR_ERR(bat->ac_psy),
++				     "failed to register the ac supply\n");
++
++	bat->usb_psy = devm_power_supply_register(bat->dev, &sm5713_usb_desc, &cfg);
++	if (IS_ERR(bat->usb_psy))
++		return dev_err_probe(bat->dev, PTR_ERR(bat->usb_psy),
++				     "failed to register the usb supply\n");
++
++	bat->float_mv = 4350;	/* stock DTBO fragment@battery: battery,chg_float_voltage = <0x10FE> */
++	bat->charge_ma = 1000;	/* stock DTBO: battery,siop_charging_limit_current = <0x3E8> */
++	bat->input_ma = 1800;	/* stock DTBO: battery,default_input_current = <0x708> */
++	of_property_read_u32(client->dev.of_node, "chg-float-voltage-mv", &bat->float_mv);
++	of_property_read_u32(client->dev.of_node, "chg-charge-current-ma", &bat->charge_ma);
++	of_property_read_u32(client->dev.of_node, "chg-input-current-ma", &bat->input_ma);
++
++	/* Program only the stock limits (same encodings as the stock charger driver), then let the work keep the charger
++	 * alive. Charge is not enabled here: the work does that once VBUS and the temperature window are known good. */
++	sm5713_chg_update(bat, SM5713_CHG_CHGCNTL4, 0x3f, sm5713_batreg_offset(bat->float_mv));
++	sm5713_chg_update(bat, SM5713_CHG_CHGCNTL2, SM5713_CHG_CTRL_MASK,
++			  bat->charge_ma < 100 ? 0 : (((bat->charge_ma - 100) / 50) & 0x7f));
++	sm5713_chg_update(bat, SM5713_CHG_VBUSCNTL, SM5713_CHG_CTRL_MASK,
++			  bat->input_ma < 100 ? 0 : (((bat->input_ma - 100) / 25) & 0x7f));
++	INIT_DELAYED_WORK(&bat->charger_work, sm5713_charger_work);
++	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(1000));
++
++	dev_info(bat->dev, "SM5713 charger control: float %u mV, charge %u mA, input %u mA, WDT 90 s kick every %d ms\n",
++		 bat->float_mv, bat->charge_ma, bat->input_ma, SM5713_CHG_KICK_MS);
++
++	return 0;
++}
++
++static const struct of_device_id sm5713_bat_of_match[] = {
++	{ .compatible = "siliconmitus,sm5713mfd" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, sm5713_bat_of_match);
++
++static struct i2c_driver sm5713_bat_driver = {
++	.driver = {
++		.name		= "sm5713-battery",
++		.of_match_table	= sm5713_bat_of_match,
++	},
++	.probe		= sm5713_bat_probe,
++};
++module_i2c_driver(sm5713_bat_driver);
++
++MODULE_DESCRIPTION("Read-only SM5713 fuel gauge and charger status (Galaxy A50)");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/soc/samsung/Kconfig b/drivers/soc/samsung/Kconfig
+index 1a5dfdc97..1048c866e 100644
+--- a/drivers/soc/samsung/Kconfig
++++ b/drivers/soc/samsung/Kconfig
+@@ -76,3 +76,13 @@ config EXYNOS_REGULATOR_COUPLER
+ 	bool "Exynos SoC Regulator Coupler" if COMPILE_TEST
+ 	depends on ARCH_EXYNOS || COMPILE_TEST
+ endif
++
++config EXYNOS_CPUPM
++	bool "Exynos CPU power management (cpupm, M12.7a port)"
++	depends on ARCH_EXYNOS || COMPILE_TEST
++	select CPU_IDLE
++	help
++	  Samsung's CPU power management: the cpupm DT modes (cluster power-down and
++	  system idle) and the per-CPU power-mode bookkeeping used by the Exynos
++	  cpuidle driver. Ported from the downstream 4.14 tree; ACPM-backed system
++	  idle modes are not implemented yet.
+diff --git a/drivers/soc/samsung/Makefile b/drivers/soc/samsung/Makefile
+index 248a33d77..faa979e08 100644
+--- a/drivers/soc/samsung/Makefile
++++ b/drivers/soc/samsung/Makefile
+@@ -13,3 +13,4 @@ obj-$(CONFIG_EXYNOS_PMU_ARM_DRIVERS)	+= exynos3250-pmu.o exynos4-pmu.o \
+ obj-$(CONFIG_EXYNOS_REGULATOR_COUPLER) += exynos-regulator-coupler.o
+ 
+ obj-$(CONFIG_SAMSUNG_PM_CHECK)	+= s3c-pm-check.o
++obj-$(CONFIG_EXYNOS_CPUPM)		+= exynos-cpupm.o exynos-powermode.o exynos9610-cal-cpu.o
+diff --git a/drivers/soc/samsung/exynos-cpupm.c b/drivers/soc/samsung/exynos-cpupm.c
+new file mode 100644
+index 000000000..ea0125c09
+--- /dev/null
++++ b/drivers/soc/samsung/exynos-cpupm.c
+@@ -0,0 +1,989 @@
++/*
++ * Copyright (c) 2018 Park Bumgyu, Samsung Electronics Co., Ltd <bumgyu.park@samsung.com>
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ *
++ * Exynos CPU Power Management driver implementation
++ */
++
++#include <linux/cpuidle.h>
++#include <linux/cpumask.h>
++#include <linux/slab.h>
++#include <linux/tick.h>
++#include <linux/psci.h>
++#include <linux/cpuhotplug.h>
++#include <linux/tick.h>
++#include <linux/ktime.h>
++
++#include <soc/samsung/exynos-cpupm.h>
++#include <soc/samsung/exynos-powermode.h>
++#include <soc/samsung/cal-if.h>
++#include <soc/samsung/exynos-pmu.h>
++
++#if defined(CONFIG_SEC_PM)
++#if defined(CONFIG_MUIC_NOTIFIER) && defined(CONFIG_CCIC_NOTIFIER)
++#include <linux/muic/muic.h>
++#include <linux/muic/muic_notifier.h>
++#include <linux/usb/typec/pdic_notifier.h>
++#endif /* CONFIG_MUIC_NOTIFIER && CONFIG_CCIC_NOTIFIER */
++#endif /* CONFIG_SEC_PM */
++
++#ifdef CONFIG_CPU_IDLE
++/*
++ * State of each cpu is managed by a structure declared by percpu, so there
++ * is no need for protection for synchronization. However, when entering
++ * the power mode, it is necessary to set the critical section to check the
++ * state of cpus in the power domain, cpupm_lock is used for it.
++ */
++static spinlock_t cpupm_lock;
++
++/******************************************************************************
++ *                                  IDLE_IP                                   *
++ ******************************************************************************/
++#define PMU_IDLE_IP_BASE		0x03E0
++#define PMU_IDLE_IP_MASK_BASE		0x03F0
++#define PMU_IDLE_IP(x)			(PMU_IDLE_IP_BASE + (x * 0x4))
++#define PMU_IDLE_IP_MASK(x)		(PMU_IDLE_IP_MASK_BASE + (x * 0x4))
++
++#define IDLE_IP_REG_SIZE		32
++#define NUM_IDLE_IP_REG			4
++
++static int idle_ip_mask[NUM_IDLE_IP_REG];
++
++#define IDLE_IP_MAX_INDEX		127
++static int idle_ip_max_index = IDLE_IP_MAX_INDEX;
++
++char *idle_ip_names[NUM_IDLE_IP_REG][IDLE_IP_REG_SIZE];
++
++static int check_idle_ip(int reg_index)
++{
++	unsigned int val, mask;
++	int ret;
++
++	exynos_pmu_reg_read(PMU_IDLE_IP(reg_index), &val);
++	mask = idle_ip_mask[reg_index];
++
++	ret = (val & ~mask) == ~mask ? 0 : -EBUSY;
++	if (ret) {
++		/*
++		 * Profile non-idle IP using idle_ip.
++		 * A bit of idle-ip equals 0, it means non-idle. But then, if
++		 * same bit of idle-ip-mask is 1, PMU does not see this bit.
++		 * To know what IP blocks to enter system power mode, suppose
++		 * below example: (express only 8 bits)
++		 *
++		 * idle-ip  : 1 0 1 1 0 0 1 0
++		 * mask     : 1 1 0 0 1 0 0 1
++		 *
++		 * First, clear masked idle-ip bit.
++		 *
++		 * idle-ip  : 1 0 1 1 0 0 1 0
++		 * ~mask    : 0 0 1 1 0 1 1 0
++		 * -------------------------- (AND)
++		 * idle-ip' : 0 0 1 1 0 0 1 0
++		 *
++		 * In upper case, only idle-ip[2] is not in idle. Calculates
++		 * as follows, then we can get the non-idle IP easily.
++		 *
++		 * idle-ip' : 0 0 1 1 0 0 1 0
++		 * ~mask    : 0 0 1 1 0 1 1 0
++		 *--------------------------- (XOR)
++		 *            0 0 0 0 0 1 0 0
++		 */
++	}
++
++	return ret;
++}
++
++static void set_idle_ip_mask(void)
++{
++	int i;
++
++	for (i = 0; i < NUM_IDLE_IP_REG; i++)
++		exynos_pmu_reg_write(PMU_IDLE_IP_MASK(i), idle_ip_mask[i]);
++}
++
++static void clear_idle_ip_mask(void)
++{
++	int i;
++
++	for (i = 0; i < NUM_IDLE_IP_REG; i++)
++		exynos_pmu_reg_write(PMU_IDLE_IP_MASK(i), 0);
++}
++
++/**
++ * There are 4 IDLE_IP registers in PMU, IDLE_IP therefore supports 128 index,
++ * 0 from 127. To access the IDLE_IP register, convert_idle_ip_index() converts
++ * idle_ip index to register index and bit in regster. For example, idle_ip index
++ * 33 converts to IDLE_IP1[1]. convert_idle_ip_index() returns register index
++ * and ships bit in register to *ip_index.
++ */
++static int convert_idle_ip_index(int *ip_index)
++{
++	int reg_index;
++
++	reg_index = *ip_index / IDLE_IP_REG_SIZE;
++	*ip_index = *ip_index % IDLE_IP_REG_SIZE;
++
++	return reg_index;
++}
++
++static int idle_ip_index_available(int ip_index)
++{
++	struct device_node *dn = of_find_node_by_path("/cpupm/idle-ip");
++	int proplen;
++	int ref_idle_ip[IDLE_IP_MAX_INDEX];
++	int i;
++
++	proplen = of_property_count_u32_elems(dn, "idle-ip-mask");
++
++	if (proplen <= 0)
++		return false;
++
++	if (!of_property_read_u32_array(dn, "idle-ip-mask",
++					ref_idle_ip, proplen)) {
++		for (i = 0; i < proplen; i++)
++			if (ip_index == ref_idle_ip[i])
++				return true;
++	}
++
++	return false;
++}
++
++static DEFINE_SPINLOCK(idle_ip_mask_lock);
++static void unmask_idle_ip(int ip_index)
++{
++	int reg_index;
++	unsigned long flags;
++
++	if (!idle_ip_index_available(ip_index))
++		return;
++
++	reg_index = convert_idle_ip_index(&ip_index);
++
++	spin_lock_irqsave(&idle_ip_mask_lock, flags);
++	idle_ip_mask[reg_index] &= ~(0x1 << ip_index);
++	spin_unlock_irqrestore(&idle_ip_mask_lock, flags);
++}
++
++int exynos_get_idle_ip_index(const char *ip_name)
++{
++	struct device_node *dn = of_find_node_by_path("/cpupm/idle-ip");
++	int ip_index;
++
++	ip_index = of_property_match_string(dn, "idle-ip-list", ip_name);
++	if (ip_index < 0) {
++		pr_err("%s: Fail to find %s in idle-ip list with err %d\n",
++					__func__, ip_name, ip_index);
++		return ip_index;
++	}
++
++	if (ip_index > idle_ip_max_index) {
++		pr_err("%s: %s index %d is out of range\n",
++					__func__, ip_name, ip_index);
++		return -EINVAL;
++	}
++
++	/**
++	 * If it successes to find IP in idle_ip list, we set
++	 * corresponding bit in idle_ip mask.
++	 */
++	unmask_idle_ip(ip_index);
++
++	return ip_index;
++}
++
++static DEFINE_SPINLOCK(ip_idle_lock);
++void exynos_update_ip_idle_status(int ip_index, int idle)
++{
++	unsigned long flags;
++	int reg_index;
++
++	if (ip_index < 0 || ip_index > idle_ip_max_index)
++		return;
++
++	reg_index = convert_idle_ip_index(&ip_index);
++
++	spin_lock_irqsave(&ip_idle_lock, flags);
++	exynos_pmu_reg_update(PMU_IDLE_IP(reg_index),
++				1 << ip_index, idle << ip_index);
++	spin_unlock_irqrestore(&ip_idle_lock, flags);
++
++	return;
++}
++
++static void __init init_idle_ip_names(struct device_node *dn)
++{
++	int size;
++	const char *list[IDLE_IP_MAX_INDEX];
++	int i, bit, reg_index;
++
++	size = of_property_count_strings(dn, "idle-ip-list");
++	if (size < 0)
++		return;
++
++	of_property_read_string_array(dn, "idle-ip-list", list, size);
++	for (i = 0, bit = 0; i < size; i++, bit = i) {
++		reg_index = convert_idle_ip_index(&bit);
++		idle_ip_names[reg_index][bit] = (char *)list[i];
++	}
++
++	size = of_property_count_strings(dn, "fix-idle-ip");
++	if (size < 0)
++		return;
++
++	of_property_read_string_array(dn, "fix-idle-ip", list, size);
++	for (i = 0; i < size; i++) {
++		if (!of_property_read_u32_index(dn, "fix-idle-ip-index", i, &bit)) {
++			reg_index = convert_idle_ip_index(&bit);
++			idle_ip_names[reg_index][bit] = (char *)list[i];
++		}
++	}
++}
++
++static void __init idle_ip_init(void)
++{
++	struct device_node *dn = of_find_node_by_path("/cpupm/idle-ip");
++	int index, count, i;
++
++	for (i = 0; i < NUM_IDLE_IP_REG; i++)
++		idle_ip_mask[i] = 0xFFFFFFFF;
++
++	init_idle_ip_names(dn);
++
++	/*
++	 * To unmask fixed idle-ip, fix-idle-ip and fix-idle-ip-index,
++	 * both properties must be existed and size must be same.
++	 */
++	if (!of_find_property(dn, "fix-idle-ip", NULL)
++			|| !of_find_property(dn, "fix-idle-ip-index", NULL))
++		return;
++
++	count = of_property_count_strings(dn, "fix-idle-ip");
++	if (count != of_property_count_u32_elems(dn, "fix-idle-ip-index")) {
++		pr_err("Mismatch between fih-idle-ip and fix-idle-ip-index\n");
++		return;
++	}
++
++	for (i = 0; i < count; i++) {
++		of_property_read_u32_index(dn, "fix-idle-ip-index", i, &index);
++		unmask_idle_ip(index);
++	}
++
++	idle_ip_max_index -= count;
++}
++#endif
++
++/******************************************************************************
++ *                                CAL interfaces                              *
++ ******************************************************************************/
++
++static void cpu_enable(unsigned int cpu)
++{
++	cal_cpu_enable(cpu);
++}
++
++static void cpu_disable(unsigned int cpu)
++{
++	cal_cpu_disable(cpu);
++}
++
++static void cluster_enable(unsigned int cluster_id)
++{
++	cal_cluster_enable(cluster_id);
++}
++
++static void cluster_disable(unsigned int cluster_id)
++{
++	cal_cluster_disable(cluster_id);
++}
++
++/******************************************************************************
++ *                               CPU HOTPLUG                                  *
++ ******************************************************************************/
++/* cpumask for indecating last cpu of a cluster */
++struct cpumask cpuhp_last_mask;
++
++bool exynos_cpuhp_last_cpu(unsigned int cpu)
++{
++	return cpumask_test_cpu(cpu, &cpuhp_last_mask);
++}
++
++static int cpuhp_cpupm_online(unsigned int cpu)
++{
++	struct cpumask mask;
++
++	cpumask_and(&mask, topology_core_cpumask((int)cpu), cpu_online_mask);
++	if (cpumask_weight(&mask) == 0) {
++		cluster_enable((int)topology_physical_package_id(cpu));
++		/* clear cpus of this cluster from cpuhp_last_mask */
++		cpumask_andnot(&cpuhp_last_mask,
++			&cpuhp_last_mask, topology_core_cpumask((int)cpu));
++	}
++
++	cpu_enable(cpu);
++
++	return 0;
++}
++
++static int cpuhp_cpupm_offline(unsigned int cpu)
++{
++	struct cpumask online_mask, last_mask;
++
++	cpu_disable(cpu);
++
++	spin_lock(&cpupm_lock);
++	cpumask_and(&online_mask, topology_core_cpumask((int)cpu), cpu_online_mask);
++	cpumask_and(&last_mask, topology_core_cpumask((int)cpu), &cpuhp_last_mask);
++	if ((cpumask_weight(&online_mask) == 0) && cpumask_empty(&last_mask)) {
++		/* set cpu cpuhp_last_mask */
++		cpumask_set_cpu(cpu, &cpuhp_last_mask);
++		cluster_disable((int)topology_physical_package_id(cpu));
++	}
++	spin_unlock(&cpupm_lock);
++
++	return 0;
++}
++
++#ifdef CONFIG_CPU_IDLE
++
++/******************************************************************************
++ *                            CPU idle management                             *
++ ******************************************************************************/
++#define IS_NULL(object)		(object == NULL)
++
++/*
++ * State of CPUPM objects
++ * All CPUPM objects have 2 states, RUN and POWERDOWN.
++ *
++ * @RUN
++ * a state in which the power domain referred to by the object is turned on.
++ *
++ * @POWERDOWN
++ * a state in which the power domain referred to by the object is turned off.
++ * However, the power domain is not necessarily turned off even if the object
++ * is in POEWRDOWN state because the cpu may be booting or executing power off
++ * sequence.
++ */
++enum {
++	CPUPM_STATE_RUN = 0,
++	CPUPM_STATE_POWERDOWN,
++};
++
++/* Macros for CPUPM state */
++#define set_state_run(object)		(object)->state = CPUPM_STATE_RUN
++#define set_state_powerdown(object)	(object)->state = CPUPM_STATE_POWERDOWN
++#define check_state_run(object)		((object)->state == CPUPM_STATE_RUN)
++#define check_state_powerdown(object)	((object)->state == CPUPM_STATE_POWERDOWN)
++
++/* Length of power mode name */
++#define NAME_LEN	32
++
++/*
++ * Power modes
++ * In CPUPM, power mode controls the power domain consisting of cpu and enters
++ * the power mode by cpuidle. Basically, to enter power mode, all cpus in power
++ * domain must be in POWERDOWN state, and sleep length of cpus must be smaller
++ * than target_residency.
++ */
++struct power_mode {
++	/* id of this power mode, it is used by cpuidle profiler now */
++	int		id;
++
++	/* name of power mode, it is declared in device tree */
++	char		name[NAME_LEN];
++
++	/* power mode state, RUN or POWERDOWN */
++	int		state;
++
++	/* sleep length criterion of cpus to enter power mode */
++	int		target_residency;
++
++	/* PSCI index for entering power mode */
++	int		psci_index;
++
++	/* type according to h/w configuration of power domain */
++	int		type;
++
++	/* cpus belonging to the power domain */
++	struct cpumask	siblings;
++
++	/*
++	 * Among siblings, the cpus that can enter the power mode.
++	 * Due to H/W constraint, only certain cpus need to enter power mode.
++	 */
++	struct cpumask	entry_allowed;
++
++	/* disable count */
++	atomic_t	disable;
++
++	/*
++	 * Some power modes can determine whether to enter power mode
++	 * depending on system idle state
++	 */
++	bool		system_idle;
++
++	/*
++	 * kobject attribute for sysfs,
++	 * it supports for enabling or disabling this power mode
++	 */
++	struct kobj_attribute	attr;
++
++	/* user's request for enabling/disabling power mode */
++	bool		user_request;
++};
++
++/* Maximum number of power modes manageable per cpu */
++#define MAX_MODE	5
++
++/*
++ * Main struct of CPUPM
++ * Each cpu has its own data structure and main purpose of this struct is to
++ * manage the state of the cpu and the power modes containing the cpu.
++ */
++struct exynos_cpupm {
++	/* cpu state, RUN or POWERDOWN */
++	int			state;
++
++	/* array to manage the power mode that contains the cpu */
++	struct power_mode *	modes[MAX_MODE];
++};
++
++static DEFINE_PER_CPU(struct exynos_cpupm, cpupm);
++
++/* Nop function to awake cpus */
++static void do_nothing(void *unused)
++{
++}
++
++static void awake_cpus(const struct cpumask *cpus)
++{
++	int cpu;
++
++	for_each_cpu_and(cpu, cpus, cpu_online_mask)
++		smp_call_function_single(cpu, do_nothing, NULL, 1);
++}
++
++/*
++ * disable_power_mode/enable_power_mode
++ * It provides "disable" function to enable/disable power mode as required by
++ * user or device driver. To handle multiple disable requests, it use the
++ * atomic disable count, and disable the mode that contains the given cpu.
++ */
++void disable_power_mode(int cpu, int type)
++{
++	struct exynos_cpupm *pm;
++	struct power_mode *mode;
++	int i;
++
++	spin_lock(&cpupm_lock);
++	pm = &per_cpu(cpupm, cpu);
++
++	for (i = 0; i < MAX_MODE; i++) {
++		mode = pm->modes[i];
++
++		if (IS_NULL(mode))
++			break;
++
++		/*
++		 * There are no entry allowed cpus, it means that mode is
++		 * disabled, skip awaking cpus.
++		 */
++		if (cpumask_empty(&mode->entry_allowed))
++			continue;
++
++		if (mode->type == type) {
++			/*
++			 * The first mode disable request wakes the cpus to
++			 * exit power mode
++			 */
++			if (atomic_inc_return(&mode->disable) > 0) {
++				spin_unlock(&cpupm_lock);
++				awake_cpus(&mode->siblings);
++				return;
++			}
++		}
++	}
++	spin_unlock(&cpupm_lock);
++}
++
++void enable_power_mode(int cpu, int type)
++{
++	struct exynos_cpupm *pm;
++	struct power_mode *mode;
++	int i;
++
++	spin_lock(&cpupm_lock);
++	pm = &per_cpu(cpupm, cpu);
++
++	for (i = 0; i < MAX_MODE; i++) {
++		mode = pm->modes[i];
++		if (IS_NULL(mode))
++			break;
++
++		if (mode->type == type) {
++			atomic_dec(&mode->disable);
++			spin_unlock(&cpupm_lock);
++			awake_cpus(&mode->siblings);
++			return;
++		}
++	}
++	spin_unlock(&cpupm_lock);
++}
++
++/* get sleep length of the given cpu (M12.7a: only the calling cpu is exact; other
++ * cpus are already required to be in POWERDOWN, so treat them as a long sleep).
++ */
++static s64 get_sleep_length(int cpu)
++{
++	if (cpu == raw_smp_processor_id())
++		return ktime_to_us(ktime_sub(tick_nohz_get_next_hrtimer(), ktime_get()));
++	return S64_MAX / 2;
++}
++
++static int cpus_busy(int target_residency, const struct cpumask *cpus)
++{
++	int cpu;
++
++	/*
++	 * If there is even one cpu which is not in POWERDOWN state or has
++	 * the smaller sleep length than target_residency, CPUPM regards
++	 * it as BUSY.
++	 */
++	for_each_cpu_and(cpu, cpu_online_mask, cpus) {
++		struct exynos_cpupm *pm = &per_cpu(cpupm, cpu);
++
++		if (check_state_run(pm))
++			return -EBUSY;
++
++		if (get_sleep_length(cpu) < target_residency)
++			return -EBUSY;
++	}
++
++	return 0;
++}
++
++static int initcall_done;
++static int system_busy(void)
++{
++	int i;
++
++	/* do not allow system idle util initialization time */
++	if (!initcall_done)
++		return 1;
++
++	for (i = 0; i < NUM_IDLE_IP_REG; i++)
++		if (check_idle_ip(i))
++			return 1;
++
++	return 0;
++}
++
++/*
++ * In order to enter the power mode, the following conditions must be met:
++ * 1. power mode should not be disabled
++ * 2. the cpu attempting to enter must be a cpu that is allowed to enter the
++ *    power mode.
++ * 3. all cpus in the power domain must be in POWERDOWN state and the sleep
++ *    length of the cpus must be less than target_residency.
++ */
++static int can_enter_power_mode(int cpu, struct power_mode *mode)
++{
++	if (atomic_read(&mode->disable))
++		return 0;
++
++	if (!cpumask_test_cpu(cpu, &mode->entry_allowed))
++		return 0;
++
++	if (cpus_busy(mode->target_residency, &mode->siblings))
++		return 0;
++
++	if (mode->system_idle && system_busy())
++		return 0;
++
++	return 1;
++}
++
++
++static int try_to_enter_power_mode(int cpu, struct power_mode *mode)
++{
++	/* Check whether mode can be entered */
++	if (!can_enter_power_mode(cpu, mode)) {
++		/* fail to enter power mode */
++		return 0;
++	}
++
++	/*
++	 * From this point on, it has succeeded in entering the power mode.
++	 * It prepares to enter power mode, and makes the corresponding
++	 * setting according to type of power mode.
++	 */
++	switch (mode->type) {
++	case POWERMODE_TYPE_CLUSTER:
++		cluster_disable((int)topology_physical_package_id(cpu));
++		break;
++	case POWERMODE_TYPE_SYSTEM:
++		if (unlikely(exynos_system_idle_enter()))
++			return 0;
++
++		set_idle_ip_mask();
++		break;
++	}
++
++	set_state_powerdown(mode);
++
++
++	return 1;
++}
++
++static void exit_mode(int cpu, struct power_mode *mode, int cancel)
++{
++
++	/*
++	 * Configure settings to exit power mode. This is executed by the
++	 * first cpu exiting from power mode.
++	 */
++	set_state_run(mode);
++
++	switch (mode->type) {
++	case POWERMODE_TYPE_CLUSTER:
++		cluster_enable((int)topology_physical_package_id(cpu));
++		break;
++	case POWERMODE_TYPE_SYSTEM:
++		exynos_system_idle_exit(cancel);
++		clear_idle_ip_mask();
++		break;
++	}
++}
++
++/*
++ * Exynos cpuidle driver call exynos_cpu_pm_enter() and exynos_cpu_pm_exit()
++ * to handle platform specific configuration to control cpu power domain.
++ */
++int exynos_cpu_pm_enter(int cpu, int index)
++{
++	struct exynos_cpupm *pm;
++	struct power_mode *mode;
++	int i;
++
++	spin_lock(&cpupm_lock);
++	pm = &per_cpu(cpupm, cpu);
++
++	/* Configure PMUCAL to power down core */
++	cpu_disable(cpu);
++
++	/* Set cpu state to POWERDOWN */
++	set_state_powerdown(pm);
++
++	/* Try to enter power mode */
++	for (i = 0; i < MAX_MODE; i++) {
++		mode = pm->modes[i];
++		if (IS_NULL(mode))
++			break;
++
++		if (try_to_enter_power_mode(cpu, mode))
++			index |= mode->psci_index;
++	}
++
++	spin_unlock(&cpupm_lock);
++
++	return index;
++}
++
++void exynos_cpu_pm_exit(int cpu, int cancel)
++{
++	struct exynos_cpupm *pm;
++	struct power_mode *mode;
++	int i;
++
++	spin_lock(&cpupm_lock);
++	pm = &per_cpu(cpupm, cpu);
++
++	/* Make settings to exit from mode */
++	for (i = 0; i < MAX_MODE; i++) {
++		mode = pm->modes[i];
++		if (IS_NULL(mode))
++			break;
++
++		if (check_state_powerdown(mode))
++			exit_mode(cpu, mode, cancel);
++	}
++
++	/* Set cpu state to RUN */
++	set_state_run(pm);
++
++	/* Configure PMUCAL to power up core */
++	cpu_enable(cpu);
++
++	spin_unlock(&cpupm_lock);
++}
++
++/******************************************************************************
++ *                               sysfs interface                              *
++ ******************************************************************************/
++static ssize_t show_power_mode(struct kobject *kobj,
++			struct kobj_attribute *attr, char *buf)
++{
++	struct power_mode *mode = container_of(attr, struct power_mode, attr);
++
++	return sprintf(buf, "%s\n",
++		atomic_read(&mode->disable) > 0 ? "disabled" : "enabled");
++}
++
++static ssize_t store_power_mode(struct kobject *kobj,
++			struct kobj_attribute *attr, const char *buf,
++			size_t count)
++{
++	unsigned int val;
++	int cpu, type;
++	struct power_mode *mode = container_of(attr, struct power_mode, attr);
++
++	if (!sscanf(buf, "%u", &val))
++		return -EINVAL;
++
++	cpu = cpumask_any(&mode->siblings);
++	type = mode->type;
++
++	val = !!val;
++	if (mode->user_request == val)
++		return count;
++
++	mode->user_request = val;
++	if (val)
++		enable_power_mode(cpu, type);
++	else
++		disable_power_mode(cpu, type);
++
++	return count;
++}
++
++/*
++ * attr_pool is used to create sysfs node at initialization time. Saving the
++ * initiailized attr to attr_pool, and it creates nodes of each attr at the
++ * time of sysfs creation. 10 is the appropriate value for the size of
++ * attr_pool.
++ */
++static struct attribute *attr_pool[10];
++
++static struct kobject *cpupm_kobj;
++static struct attribute_group attr_group;
++
++static void cpupm_sysfs_node_init(int attr_count)
++{
++	attr_group.attrs = kcalloc(attr_count + 1,
++			sizeof(struct attribute *), GFP_KERNEL);
++	if (!attr_group.attrs)
++		return;
++
++	memcpy(attr_group.attrs, attr_pool,
++		sizeof(struct attribute *) * attr_count);
++
++	cpupm_kobj = kobject_create_and_add("cpupm", power_kobj);
++	if (!cpupm_kobj)
++		goto out;
++
++	if (sysfs_create_group(cpupm_kobj, &attr_group))
++		goto out;
++
++	return;
++
++out:
++	kfree(attr_group.attrs);
++}
++
++#define cpupm_attr_init(_attr, _name, _index)				\
++	sysfs_attr_init(&_attr.attr);				\
++	_attr.attr.name	= _name;				\
++	_attr.attr.mode	= VERIFY_OCTAL_PERMISSIONS(0644);	\
++	_attr.show	= show_power_mode;			\
++	_attr.store	= store_power_mode;			\
++	attr_pool[_index] = &_attr.attr;
++
++/******************************************************************************
++ *                                Initialization                              *
++ ******************************************************************************/
++static void __init
++add_mode(struct power_mode **modes, struct power_mode *new)
++{
++	struct power_mode *mode;
++	int i;
++
++	for (i = 0; i < MAX_MODE; i++) {
++		mode = modes[i];
++		if (IS_NULL(mode)) {
++			modes[i] = new;
++			return;
++		}
++	}
++
++	pr_warn("The number of modes exceeded\n");
++}
++
++static int __init cpu_power_mode_init(void)
++{
++	struct device_node *dn = NULL;
++	struct power_mode *mode;
++	const char *buf;
++	int id = 0, attr_count = 0;
++
++	while ((dn = of_find_node_by_type(dn, "cpupm"))) {
++		int cpu;
++
++		/*
++		 * Power mode is dynamically generated according to what is defined
++		 * in device tree.
++		 */
++		mode = kzalloc(sizeof(struct power_mode), GFP_KERNEL);
++		if (!mode) {
++			pr_warn("%s: No memory space!\n", __func__);
++			continue;
++		}
++
++		mode->id = id++;
++		strncpy(mode->name, dn->name, NAME_LEN - 1);
++
++		of_property_read_u32(dn, "target-residency", &mode->target_residency);
++		of_property_read_u32(dn, "psci-index", &mode->psci_index);
++		of_property_read_u32(dn, "type", &mode->type);
++
++		if (of_property_read_bool(dn, "system-idle"))
++			mode->system_idle = true;
++
++		if (!of_property_read_string(dn, "siblings", &buf))
++			cpulist_parse(buf, &mode->siblings);
++
++		if (!of_property_read_string(dn, "entry-allowed", &buf))
++			cpulist_parse(buf, &mode->entry_allowed);
++
++		atomic_set(&mode->disable, 0);
++
++		/*
++		 * The users' request is set to enable since initialization state of
++		 * power mode is enabled.
++		 */
++		mode->user_request = true;
++
++		/*
++		 * Initialize attribute for sysfs.
++		 * The absence of entry allowed cpu is equivalent to this power
++		 * mode being disabled. In this case, no attribute is created.
++		 */
++		if (!cpumask_empty(&mode->entry_allowed)) {
++			cpupm_attr_init(mode->attr, mode->name, attr_count);
++			attr_count++;
++		}
++
++		/* Connect power mode to the cpus in the power domain */
++		for_each_cpu(cpu, &mode->siblings)
++			add_mode(per_cpu(cpupm, cpu).modes, mode);
++
++	}
++
++	if (attr_count)
++		cpupm_sysfs_node_init(attr_count);
++
++	return 0;
++}
++
++static int __init exynos_cpupm_init(void)
++{
++	cpu_power_mode_init();
++
++	spin_lock_init(&cpupm_lock);
++
++	idle_ip_init();
++
++	return 0;
++}
++arch_initcall(exynos_cpupm_init);
++
++static int __init exynos_cpupm_late_init(void)
++{
++	initcall_done = true;
++
++	return 0;
++}
++late_initcall(exynos_cpupm_late_init);
++#endif
++
++static int cpuhp_cpupm_enable_idle(unsigned int cpu)
++{
++	struct cpuidle_device *dev = per_cpu(cpuidle_devices, cpu);
++	cpuidle_enable_device(dev);
++
++	return 0;
++}
++static int cpuhp_cpupm_disable_idle(unsigned int cpu)
++{
++	struct cpuidle_device *dev = per_cpu(cpuidle_devices, cpu);
++	cpuidle_disable_device(dev);
++
++	return 0;
++}
++
++static int __init exynos_cpupm_early_init(void)
++{
++	cpuhp_setup_state(CPUHP_AP_ONLINE_DYN,
++				"AP_EXYNOS_IDLE_CTROL",
++				cpuhp_cpupm_enable_idle,
++				cpuhp_cpupm_disable_idle);
++
++	cpuhp_setup_state(CPUHP_AP_ONLINE_DYN,
++				"AP_EXYNOS_CPU_UP_POWER_CONTROL",
++				cpuhp_cpupm_online, NULL);
++	cpuhp_setup_state(CPUHP_AP_ONLINE_DYN,
++				"AP_EXYNOS_CPU_DOWN_POWER_CONTROL",
++				NULL, cpuhp_cpupm_offline);
++
++	return 0;
++}
++early_initcall(exynos_cpupm_early_init);
++
++#if defined(CONFIG_SEC_PM)
++#if defined(CONFIG_MUIC_NOTIFIER) && defined(CONFIG_CCIC_NOTIFIER)
++struct notifier_block cpuidle_muic_nb;
++
++static int exynos_cpupm_muic_notifier(struct notifier_block *nb,
++				unsigned long action, void *data)
++{
++	CC_NOTI_ATTACH_TYPEDEF *pnoti = (CC_NOTI_ATTACH_TYPEDEF *)data;
++	muic_attached_dev_t attached_dev = pnoti->cable_type;
++	bool jig_is_attached = false;
++
++	switch (attached_dev) {
++	case ATTACHED_DEV_JIG_UART_OFF_MUIC:
++	case ATTACHED_DEV_JIG_UART_OFF_VB_MUIC:
++	case ATTACHED_DEV_JIG_UART_OFF_VB_OTG_MUIC:
++	case ATTACHED_DEV_JIG_UART_OFF_VB_FG_MUIC:
++	case ATTACHED_DEV_JIG_UART_ON_MUIC:
++	case ATTACHED_DEV_JIG_UART_ON_VB_MUIC:
++		if (action == MUIC_NOTIFY_CMD_DETACH) {
++			jig_is_attached = false;
++			enable_power_mode(0, POWERMODE_TYPE_SYSTEM);
++		} else if (action == MUIC_NOTIFY_CMD_ATTACH) {
++			jig_is_attached = true;
++			disable_power_mode(0, POWERMODE_TYPE_SYSTEM);
++		} else {
++			pr_err("%s: ACTION Error!(%lu)\n", __func__, action);
++		}
++
++		pr_info("%s: JIG(%d) is %s\n", __func__, attached_dev,
++				jig_is_attached ? "attached" : "detached");
++		break;
++	default:
++		break;
++	}
++
++	return NOTIFY_DONE;
++}
++
++static int __init exynos_cpupm_muic_notifier_init(void)
++{
++	return muic_notifier_register(&cpuidle_muic_nb,
++			exynos_cpupm_muic_notifier, MUIC_NOTIFY_DEV_CPUIDLE);
++}
++late_initcall(exynos_cpupm_muic_notifier_init);
++#endif /* CONFIG_MUIC_NOTIFIER && CONFIG_CCIC_NOTIFIER */
++#endif /* CONFIG_SEC_PM */
+\ No newline at end of file
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index f8fe1a596..32b72b57d 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -298,6 +298,42 @@ static const struct mfd_cell exynos_pmu_devs[] = {
+  *
+  * Return: A pointer to regmap if found or ERR_PTR error value.
+  */
++/*
++ * M12.7a: generic PMU reg accessors used by the cpupm port (the Mali compat layer keeps the
++ * whitelisted exynos_pmu_read/write pair under those names). The
++ * upstream driver keeps the PMU regmap internal; these are the Samsung API
++ * shape (offset, value) that exynos-cpupm.c expects.
++ */
++int exynos_pmu_reg_read(unsigned int offset, unsigned int *val)
++{
++	if (!pmu_base_addr)
++		return -ENODEV;
++	*val = readl(pmu_base_addr + offset);
++	return 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pmu_reg_read);
++
++int exynos_pmu_reg_write(unsigned int offset, unsigned int val)
++{
++	if (!pmu_base_addr)
++		return -ENODEV;
++	writel(val, pmu_base_addr + offset);
++	return 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pmu_reg_write);
++
++int exynos_pmu_reg_update(unsigned int offset, unsigned int mask, unsigned int val)
++{
++	u32 v;
++
++	if (!pmu_base_addr)
++		return -ENODEV;
++	v = readl(pmu_base_addr + offset);
++	writel((v & ~mask) | (val & mask), pmu_base_addr + offset);
++	return 0;
++}
++EXPORT_SYMBOL_GPL(exynos_pmu_reg_update);
++
+ struct regmap *exynos_get_pmu_regmap(void)
+ {
+ 	struct device_node *np = of_find_matching_node(NULL,
+diff --git a/drivers/soc/samsung/exynos-pmu.h b/drivers/soc/samsung/exynos-pmu.h
+index 0938bb4fe..dc4679e25 100644
+--- a/drivers/soc/samsung/exynos-pmu.h
++++ b/drivers/soc/samsung/exynos-pmu.h
+@@ -31,6 +31,11 @@ struct exynos_pmu_data {
+ 
+ extern void __iomem *pmu_base_addr;
+ 
++/* M12.7a: Samsung-shaped PMU accessors for the cpupm port */
++int exynos_pmu_reg_read(unsigned int offset, unsigned int *val);
++int exynos_pmu_reg_write(unsigned int offset, unsigned int val);
++int exynos_pmu_reg_update(unsigned int offset, unsigned int mask, unsigned int val);
++
+ #ifdef CONFIG_EXYNOS_PMU_ARM_DRIVERS
+ /* list of all exported SoC specific data */
+ extern const struct exynos_pmu_data exynos3250_pmu_data;
+diff --git a/drivers/soc/samsung/exynos-powermode.c b/drivers/soc/samsung/exynos-powermode.c
+new file mode 100644
+index 000000000..9fbdcb866
+--- /dev/null
++++ b/drivers/soc/samsung/exynos-powermode.c
+@@ -0,0 +1,22 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * M12.7a: placeholders for the Exynos power-mode glue.
++ *
++ * The downstream exynos-powermode.c also carries the system-idle entry
++ * (PMU CON_REQ / ACPM handshake) that the cpupm SYSTEM mode uses. ACPM is not
++ * ported yet, so the system-idle modes stay disabled: the DT cpupm nodes with
++ * "system-idle" must not be declared until this is real.
++ */
++#include <linux/kernel.h>
++#include <linux/errno.h>
++#include <soc/samsung/exynos-powermode.h>
++
++int exynos_system_idle_enter(void)
++{
++	pr_warn_once("cpupm: system idle entry is not implemented yet (M12.7a)\n");
++	return -EOPNOTSUPP;
++}
++
++void exynos_system_idle_exit(int cancel)
++{
++}
+diff --git a/drivers/soc/samsung/exynos9610-cal-cpu.c b/drivers/soc/samsung/exynos9610-cal-cpu.c
+new file mode 100644
+index 000000000..d43c38dfe
+--- /dev/null
++++ b/drivers/soc/samsung/exynos9610-cal-cpu.c
+@@ -0,0 +1,126 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * M12.7a: minimal A50 (Exynos 9610) CPU/cluster "CAL" sequences for the cpupm port.
++ *
++ * The downstream kernel powers a core down through Samsung's PMUCAL: a table of
++ * PMU (and CMU_CPUCL1) register writes. This file implements just the four
++ * operations the ported cpupm calls, using the sequence values from
++ * cal-if/exynos9610/pmucal_cpu_exynos9610.h in the 4.14 tree:
++ *
++ *   core off : PMU 0x2000 + core*0x80 (mask 0xf) <- 0x0     (cluster 0: cpus 0-3)
++ *              PMU 0x2200 + core*0x80 (mask 0xf) <- 0x0     (cluster 1: cpus 4-7)
++ *   core on  : same register <- 0xf; cluster-1 cores additionally pulse
++ *              CPUCL1_SHORTSTOP (CMU 0x10800000 + 0x820 <- all ones) and set
++ *              CLUSTER1_CPUSEQUENCER_OPTION (PMU 0x24a8) bit4, clear bit0 first.
++ *   cluster off: PMU 0x1420/0x1424 (EMBEDDED_CMU_CPUCLx_SYS_PWR_REG, mask 0xf) <- 0,
++ *              then cluster sequencer option bit0 <- 1, bit4 <- 0, and wait for
++ *              CLUSTERx_CPUSEQUENCER_STATUS (PMU 0x2484/0x24a4 bit0) to match.
++ *   cluster on : reverse order (option bit4 <- 1, bit0 <- 0, wait bit0 == 1).
++ *
++ * The PMU base is the one the exynos-pmu driver already maps; CMU_CPUCL1 is mapped
++ * here on first use.
++ */
++#include <linux/io.h>
++#include <linux/kernel.h>
++#include <linux/delay.h>
++#include <linux/of.h>
++#include <linux/of_address.h>
++
++#include <soc/samsung/cal-if.h>
++#include <soc/samsung/exynos-pmu.h>
++
++#define A50_PMU_BASE_PA		0x11860000
++#define A50_CMU_CPUCL1_PA	0x10800000
++
++#define PMU_CORE_CFG(cluster, core)	PADDR(cluster, core)
++#define PADDR(cluster, core)		(((cluster) ? 0x2200 : 0x2000) + (core) * 0x80)
++#define PMU_CLUSTER_SYS_PWR(cluster)	((cluster) ? 0x1424 : 0x1420)
++#define PMU_CLUSTER_SEQ_OPT(cluster)	((cluster) ? 0x24a8 : 0x2488)
++#define PMU_CLUSTER_SEQ_STAT(cluster)	((cluster) ? 0x24a4 : 0x2484)
++#define CMU_CPUCL1_SHORTSTOP		0x0820
++
++#define SEQ_OPT_BIT4			(1 << 4)
++#define SEQ_OPT_BIT0			(1 << 0)
++#define SEQ_STAT_BIT0			(1 << 0)
++
++static void __iomem *cmu_cpucl1;
++
++static int a50_cmu_cpucl1_map(void)
++{
++	if (cmu_cpucl1)
++		return 0;
++	cmu_cpucl1 = ioremap(A50_CMU_CPUCL1_PA, 0x1000);
++	return cmu_cpucl1 ? 0 : -ENOMEM;
++}
++
++/* (cluster, local core) from the Linux cpu number: cpu0-3 -> cluster0, cpu4-7 -> cluster1. */
++static void a50_cpupm_split(unsigned int cpu, unsigned int *cluster, unsigned int *core)
++{
++	*cluster = (cpu >= 4) ? 1 : 0;
++	*core = (cpu >= 4) ? cpu - 4 : cpu;
++}
++
++static void a50_pmu_rmw(unsigned int offset, u32 mask, u32 value)
++{
++	u32 v;
++
++	if (exynos_pmu_reg_read(offset, &v))
++		return;
++	v = (v & ~mask) | (value & mask);
++	exynos_pmu_reg_write(offset, v);
++}
++
++static int a50_wait_seq_stat(unsigned int cluster, bool set)
++{
++	int i;
++
++	for (i = 0; i < 1000; i++) {
++		u32 v;
++
++		if (!exynos_pmu_reg_read(PMU_CLUSTER_SEQ_STAT(cluster), &v) &&
++		    (!!(v & SEQ_STAT_BIT0) == set))
++			return 0;
++		udelay(10);
++	}
++	pr_warn("cpupm: cluster%u sequencer status timeout\n", cluster);
++	return -ETIMEDOUT;
++}
++
++void cal_cpu_disable(unsigned int cpu)
++{
++	unsigned int cluster, core;
++
++	a50_cpupm_split(cpu, &cluster, &core);
++	a50_pmu_rmw(PMU_CORE_CFG(cluster, core), 0xf, 0x0);
++}
++
++void cal_cpu_enable(unsigned int cpu)
++{
++	unsigned int cluster, core;
++
++	a50_cpupm_split(cpu, &cluster, &core);
++	if (cluster) {
++		if (!a50_cmu_cpucl1_map())
++			writel(0xffffffff, cmu_cpucl1 + CMU_CPUCL1_SHORTSTOP);
++		a50_pmu_rmw(PMU_CLUSTER_SEQ_OPT(cluster), SEQ_OPT_BIT4, SEQ_OPT_BIT4);
++		a50_pmu_rmw(PMU_CLUSTER_SEQ_OPT(cluster), SEQ_OPT_BIT0, 0);
++	}
++	a50_pmu_rmw(PMU_CORE_CFG(cluster, core), 0xf, 0xf);
++}
++
++void cal_cluster_disable(unsigned int cluster)
++{
++	a50_pmu_rmw(PMU_CLUSTER_SYS_PWR(cluster), 0xf, 0x0);
++	a50_pmu_rmw(PMU_CLUSTER_SEQ_OPT(cluster), SEQ_OPT_BIT0, SEQ_OPT_BIT0);
++	a50_pmu_rmw(PMU_CLUSTER_SEQ_OPT(cluster), SEQ_OPT_BIT4, 0);
++	a50_wait_seq_stat(cluster, false);
++}
++
++void cal_cluster_enable(unsigned int cluster)
++{
++	if (cluster && !a50_cmu_cpucl1_map())
++		writel(0xffffffff, cmu_cpucl1 + CMU_CPUCL1_SHORTSTOP);
++	a50_pmu_rmw(PMU_CLUSTER_SEQ_OPT(cluster), SEQ_OPT_BIT4, SEQ_OPT_BIT4);
++	a50_pmu_rmw(PMU_CLUSTER_SEQ_OPT(cluster), SEQ_OPT_BIT0, 0);
++	a50_wait_seq_stat(cluster, true);
++}
+diff --git a/drivers/video/fbdev/a50-decon.c b/drivers/video/fbdev/a50-decon.c
+index 7e545b1dc..21e599416 100644
+--- a/drivers/video/fbdev/a50-decon.c
++++ b/drivers/video/fbdev/a50-decon.c
+@@ -35,6 +35,7 @@
+  * and programs IDMA source/format/address through the active DPU SysMMU.
+  * Scaling, blending, protected content and power sequencing are unsupported.
+  */
++#include <linux/backlight.h>
+ #include <linux/clk.h>
+ #include <linux/delay.h>
+ #include <linux/dma-buf.h>
+@@ -276,6 +277,7 @@ struct a50_decon {
+ 	void __iomem *dsim;
+ 	bool blanked;
+ 	u32 dcs_sent, dcs_timeouts, blanks, unblanks;
++	struct backlight_device *bd;	/* M12.6: /sys/class/backlight/panel */
+ 	u32 pseudo_palette[16];
+ 	/* Passive snapshots, never used to control the worker. */
+ 	const char *g2b_stage;
+@@ -432,13 +434,125 @@ static int a50_dcs(struct a50_decon *d, u8 cmd)
+ 	return 0;
+ }
+ 
+-/* Called with hw_lock held. */
+-static void a50_set_blank_locked(struct a50_decon *d, bool blank)
++/*
++ * M12.6: panel blank notifications for the touch controller. The 6.18 fbdev core no longer emits FB_EVENT_BLANK, and
++ * its internal blank helpers only cover backlight/LCD, so the display driver publishes the state itself. Value: 1 =
++ * blanked, 0 = unblanked; callers fire it *after* dropping hw_lock (blocking context, fb_blank/ioctl).
++ */
++/*
++ * M12.6 backlight: repowerd needs a /sys/class/backlight device (on 6.18 it fell back to NullBrightnessControl, so the
++ * brightness keys did nothing). The panel is Samsung's EA8076; the levels come verbatim from the stock 4.14 table
++ * (drivers/video/fbdev/exynos/dpu20/panels/ea8076_a50_param.h, brightness_table[0..255]; UI range only for v1 - the
++ * HBM/ELVSS path for levels > 255 is not ported) and are sent as DCS 0x51 (two parameters).
++ */
++#define A50_BL_MAX_BRIGHTNESS	255
++#define A50_BL_DEFAULT_BRIGHTNESS 128
++#define DSIM_PAYLOAD		0x5c
++#define MIPI_DSI_DCS_LONG_WRITE	0x39
++
++static const u16 a50_brightness_table[A50_BL_MAX_BRIGHTNESS + 1] = {
++	3, 6, 9, 12, 15, 18, 21, 24, 27, 30,
++	33, 36, 39, 42, 45, 48, 53, 56, 60, 63,
++	67, 70, 74, 77, 81, 84, 88, 91, 95, 98,
++	102, 105, 109, 112, 116, 120, 123, 127, 130, 134,
++	137, 141, 144, 148, 151, 155, 158, 162, 165, 169,
++	172, 176, 179, 183, 186, 190, 193, 197, 200, 204,
++	207, 211, 214, 218, 221, 225, 228, 232, 235, 239,
++	242, 246, 249, 253, 257, 260, 264, 267, 271, 274,
++	278, 281, 285, 288, 292, 295, 299, 302, 306, 309,
++	313, 316, 320, 323, 327, 330, 334, 337, 341, 344,
++	348, 351, 355, 358, 362, 365, 369, 372, 376, 379,
++	383, 387, 390, 394, 397, 401, 404, 408, 411, 415,
++	418, 422, 425, 429, 432, 436, 439, 443, 445, 451,
++	456, 460, 465, 470, 474, 479, 483, 488, 492, 497,
++	500, 506, 510, 515, 520, 524, 529, 533, 538, 542,
++	547, 551, 556, 561, 565, 570, 574, 579, 583, 588,
++	592, 597, 601, 606, 611, 615, 620, 624, 629, 633,
++	638, 642, 647, 652, 656, 661, 665, 670, 674, 679,
++	683, 688, 693, 697, 702, 706, 711, 715, 720, 724,
++	729, 733, 738, 743, 747, 752, 756, 761, 765, 770,
++	774, 779, 784, 788, 793, 797, 802, 806, 811, 815,
++	820, 825, 829, 834, 838, 843, 847, 852, 856, 861,
++	865, 870, 875, 879, 884, 888, 893, 897, 902, 906,
++	911, 916, 920, 925, 929, 934, 938, 943, 947, 952,
++	956, 961, 966, 970, 975, 979, 984, 988, 993, 997,
++	1002, 1007, 1011, 1016, 1020, 1023,
++};
++
++static u16 a50_brightness_level(int level)
++{
++	if (level <= 0)
++		return 0;
++	if (level > A50_BL_MAX_BRIGHTNESS)
++		level = A50_BL_MAX_BRIGHTNESS;
++	return a50_brightness_table[level];
++}
++
++/*
++ * DCS long write, the form Samsung's panel driver uses for the 3-byte brightness command (dsim_write_data() ->
++ * dsim_long_data_wr() + a 0x39 header whose DATA0/DATA1 carry the payload byte count). The 2-parameter short write
++ * (0x15) is accepted by the DSIM but the EA8076 did not apply it (the panel stayed dark in the first backlight test).
++ */
++static int a50_dcs_long(struct a50_decon *d, const u8 *buf, int len)
++{
++	u32 w = 0;
++	int i;
++
++	if (len <= 0 || len > 8)
++		return -EINVAL;
++	for (i = 0; i < len; i++)
++		w |= (u32)buf[i] << (8 * (i & 3));
++	for (i = 0; i < 100 && (readl(d->dsim + DSIM_FIFOCTRL) & DSIM_FIFOCTRL_FULL_PH); i++)
++		usleep_range(100, 200);
++	writel(w, d->dsim + DSIM_PAYLOAD);
++	writel((((u32)(len >> 8) & 0xff) << 16) | ((u32)(len & 0xff) << 8) | MIPI_DSI_DCS_LONG_WRITE,
++	       d->dsim + DSIM_PKTHDR);
++	for (i = 0; i < 200 && !(readl(d->dsim + DSIM_FIFOCTRL) & DSIM_FIFOCTRL_EMPTY_PH); i++)
++		usleep_range(100, 200);
++	d->dcs_sent++;
++	if (!(readl(d->dsim + DSIM_FIFOCTRL) & DSIM_FIFOCTRL_EMPTY_PH)) {
++		d->dcs_timeouts++;
++		dev_warn(d->dev, "DCS 0x%02x long write %d bytes: FIFO not empty (FIFOCTRL=0x%08x INTSRC=0x%08x)\n",
++			 buf[0], len, readl(d->dsim + DSIM_FIFOCTRL), readl(d->dsim + DSIM_INTSRC));
++		return -ETIMEDOUT;
++	}
++	return 0;
++}
++
++static int a50_bl_set(struct a50_decon *d, int level)
++{
++	u16 v = a50_brightness_level(level);
++	const u8 buf[3] = { 0x51, v >> 8, v & 0xff };
++
++	return a50_dcs_long(d, buf, sizeof(buf));
++}
++
++static int a50_bl_update_status(struct backlight_device *bd)
++{
++	struct a50_decon *d = bl_get_data(bd);
++	int ret = 0;
++
++	mutex_lock(&d->hw_lock);
++	if (!d->blanked)
++		ret = a50_bl_set(d, bd->props.power == FB_BLANK_UNBLANK ? bd->props.brightness : 0);
++	mutex_unlock(&d->hw_lock);
++	return ret;
++}
++
++static const struct backlight_ops a50_bl_ops = {
++	.update_status	= a50_bl_update_status,
++};
++
++BLOCKING_NOTIFIER_HEAD(a50_panel_blank_notifier);
++EXPORT_SYMBOL_GPL(a50_panel_blank_notifier);
++
++/* Called with hw_lock held. Returns true when the blank state changed. */
++static bool a50_set_blank_locked(struct a50_decon *d, bool blank)
+ {
+ 	u32 te0 = d->te_count;
+ 
+ 	if (blank == d->blanked)
+-		return;
++		return false;
+ 	if (blank) {
+ 		a50_dcs(d, 0x28);		/* display off */
+ 		msleep(20);
+@@ -450,12 +564,15 @@ static void a50_set_blank_locked(struct a50_decon *d, bool blank)
+ 		msleep(120);
+ 		a50_frame_sync(d);		/* resend the current scanout */
+ 		a50_dcs(d, 0x29);		/* display on */
++		if (d->bd)
++			a50_bl_set(d, d->bd->props.brightness);
+ 		d->unblanks++;
+ 	}
+ 	d->blanked = blank;
+ 	dev_info(d->dev, "%s: TE during sequence=%u DSIM INTSRC=0x%08x FIFOCTRL=0x%08x dcs_timeouts=%u\n",
+ 		 blank ? "blank" : "unblank", d->te_count - te0, readl(d->dsim + DSIM_INTSRC),
+ 		 readl(d->dsim + DSIM_FIFOCTRL), d->dcs_timeouts);
++	return true;
+ }
+ 
+ static int a50_fb_pan_display(struct fb_var_screeninfo *var, struct fb_info *info)
+@@ -473,10 +590,13 @@ static int a50_fb_pan_display(struct fb_var_screeninfo *var, struct fb_info *inf
+ static int a50_fb_blank(int blank, struct fb_info *info)
+ {
+ 	struct a50_decon *d = info->par;
++	bool changed;
+ 
+ 	mutex_lock(&d->hw_lock);
+-	a50_set_blank_locked(d, blank != FB_BLANK_UNBLANK);
++	changed = a50_set_blank_locked(d, blank != FB_BLANK_UNBLANK);
+ 	mutex_unlock(&d->hw_lock);
++	if (changed)
++		blocking_notifier_call_chain(&a50_panel_blank_notifier, blank != FB_BLANK_UNBLANK, NULL);
+ 	return 0;
+ }
+ 
+@@ -896,6 +1016,7 @@ static int a50_display_info(void __user *arg)
+ static int a50_fb_ioctl(struct fb_info *info, unsigned int cmd, unsigned long arg)
+ {
+ 	struct a50_decon *d = info->par;
++	bool changed;
+ 	u32 v;
+ 
+ 	switch (cmd) {
+@@ -914,8 +1035,11 @@ static int a50_fb_ioctl(struct fb_info *info, unsigned int cmd, unsigned long ar
+ 		if (v > DECON_POWER_MODE_DOZE_SUSPEND)
+ 			return -EINVAL;
+ 		mutex_lock(&d->hw_lock);
+-		a50_set_blank_locked(d, v == DECON_POWER_MODE_OFF || v == DECON_POWER_MODE_DOZE_SUSPEND);
++		changed = a50_set_blank_locked(d, v == DECON_POWER_MODE_OFF || v == DECON_POWER_MODE_DOZE_SUSPEND);
+ 		mutex_unlock(&d->hw_lock);
++		if (changed)
++			blocking_notifier_call_chain(&a50_panel_blank_notifier,
++						     v == DECON_POWER_MODE_OFF || v == DECON_POWER_MODE_DOZE_SUSPEND, NULL);
+ 		return 0;
+ 	default:
+ 		return -ENOTTY;
+@@ -1096,6 +1220,23 @@ static int a50_decon_probe(struct platform_device *pdev)
+ 		return dev_err_probe(dev, ret, "register_framebuffer\n");
+ 	}
+ 	dev_info(dev, "fb%d on the boot framebuffer %pR\n", info->node, fbres);
++	{
++		struct backlight_properties props = {
++			.type		= BACKLIGHT_RAW,
++			.max_brightness	= A50_BL_MAX_BRIGHTNESS,
++			.brightness	= A50_BL_DEFAULT_BRIGHTNESS,
++			.power		= FB_BLANK_UNBLANK,
++		};
++
++		d->bd = devm_backlight_device_register(dev, "panel", dev, d, &a50_bl_ops, &props);
++		if (IS_ERR(d->bd)) {
++			dev_warn(dev, "backlight registration failed: %ld\n", PTR_ERR(d->bd));
++			d->bd = NULL;
++		} else {
++			dev_info(dev, "backlight panel registered (DCS 0x51, 0-%d, stock EA8076 table)\n",
++				 A50_BL_MAX_BRIGHTNESS);
++		}
++	}
+ 	/* Diagnostics may be absent if sysfs setup fails; never alter the display path. */
+ 	ret = devm_device_add_group(dev, &g2b_group);
+ 	if (ret)
+diff --git a/include/soc/samsung/cal-if.h b/include/soc/samsung/cal-if.h
+new file mode 100644
+index 000000000..f0fa8dc95
+--- /dev/null
++++ b/include/soc/samsung/cal-if.h
+@@ -0,0 +1,48 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * M12.7a: global <soc/samsung/cal-if.h> for the cpupm port. It shadows the Mali
++ * compat stub, so it carries that stub's surface (the G3D fixed-clock CAL API)
++ * plus the CPU/cluster clock hooks the cpupm calls (no-ops until they are mapped
++ * to the real CMU clocks - see the M12.7a ticket).
++ */
++#ifndef _A50_COMPAT_CAL_IF_H
++#define _A50_COMPAT_CAL_IF_H
++#include <linux/types.h>
++#include <linux/errno.h>
++
++#include <linux/types.h>
++#include <linux/errno.h>
++
++/* PLL_G3D measured in G0b: 26 MHz x 160 / (4 x 2^2) = 260 MHz (kHz units as Samsung CAL). */
++#define A50_G3D_FIXED_KHZ	260000
++
++struct dvfs_rate_volt {
++	unsigned long rate;
++	unsigned int volt;
++};
++
++enum cal_dfs_ext_ops { cal_dfs_dvs };
++
++static inline unsigned long cal_dfs_get_rate(unsigned int id) { return A50_G3D_FIXED_KHZ; }
++static inline int cal_dfs_set_rate(unsigned int id, unsigned long rate) { return rate == A50_G3D_FIXED_KHZ ? 0 : -EOPNOTSUPP; }
++static inline int cal_dfs_get_lv_num(unsigned int id) { return 1; }
++static inline unsigned long cal_dfs_get_max_freq(unsigned int id) { return A50_G3D_FIXED_KHZ; }
++static inline unsigned long cal_dfs_get_min_freq(unsigned int id) { return A50_G3D_FIXED_KHZ; }
++static inline int cal_dfs_get_rate_asv_table(unsigned int id, struct dvfs_rate_volt *table)
++{
++	table[0].rate = A50_G3D_FIXED_KHZ;
++	table[0].volt = 0;	/* voltage is set by the bootloader/ACPM, not known to the kernel */
++	return 1;
++}
++static inline int cal_dfs_ext_ctrl(unsigned int id, enum cal_dfs_ext_ops ops, int para) { return -EOPNOTSUPP; }
++/* The G3D power domain stays on (G0b: PMU status 0x3000f); nothing switches it. */
++static inline int cal_pd_status(unsigned int id) { return 1; }
++static inline int cal_pd_control(unsigned int id, int on) { return -EOPNOTSUPP; }
++
++/* cpupm CPU/cluster power sequences (minimal A50 PMUCAL port, M12.7a). */
++void cal_cpu_enable(unsigned int cpu);
++void cal_cpu_disable(unsigned int cpu);
++void cal_cluster_enable(unsigned int cluster);
++void cal_cluster_disable(unsigned int cluster);
++
++#endif /* _A50_COMPAT_CAL_IF_H */
+diff --git a/include/soc/samsung/exynos-cpupm.h b/include/soc/samsung/exynos-cpupm.h
+new file mode 100644
+index 000000000..06292fc19
+--- /dev/null
++++ b/include/soc/samsung/exynos-cpupm.h
+@@ -0,0 +1,51 @@
++/*
++ * Copyright (c) 2018 Park Bumgyu, Samsung Electronics Co., Ltd <bumgyu.park@samsung.com>
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++ */
++
++#ifndef __EXYNOS_CPUPM_H
++#define __EXYNOS_CPUPM_H __FILE__
++
++extern int exynos_cpu_pm_enter(int cpu, int index);
++extern void exynos_cpu_pm_exit(int cpu, int cancel);
++
++enum {
++	POWERMODE_TYPE_CLUSTER = 0,
++	POWERMODE_TYPE_SYSTEM,
++};
++
++extern void disable_power_mode(int cpu, int type);
++extern void enable_power_mode(int cpu, int type);
++extern bool exynos_cpuhp_last_cpu(unsigned int cpu);
++
++#ifdef CONFIG_CPU_IDLE
++void exynos_update_ip_idle_status(int index, int idle);
++int exynos_get_idle_ip_index(const char *name);
++extern void disable_power_mode(int cpu, int type);
++extern void enable_power_mode(int cpu, int type);
++#else
++static inline void exynos_update_ip_idle_status(int index, int idle)
++{
++	return;
++}
++
++static inline int exynos_get_idle_ip_index(const char *name)
++{
++	return 0;
++}
++
++static inline void disable_power_mode(int cpu, int type)
++{
++	return;
++}
++
++static inline void enable_power_mode(int cpu, int type)
++{
++	return;
++}
++#endif
++
++#endif /* __EXYNOS_CPUPM_H */
+diff --git a/include/soc/samsung/exynos-pmu.h b/include/soc/samsung/exynos-pmu.h
+new file mode 100644
+index 000000000..27277e615
+--- /dev/null
++++ b/include/soc/samsung/exynos-pmu.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * M12.7a: downstream-style include for the PMU driver header.
++ *
++ * This header shadows the Mali compat stub (drivers/gpu/arm/midgard/a50_compat),
++ * so it must also carry the surface that stub provided: the G3D status offset and
++ * the whitelisted exynos_pmu_read/write pair implemented by a50_compat.c.
++ */
++#ifndef _A50_COMPAT_EXYNOS_PMU_H
++#define _A50_COMPAT_EXYNOS_PMU_H
++
++#include <linux/types.h>
++#include <linux/soc/samsung/exynos-pmu.h>
++#include "../../../drivers/soc/samsung/exynos-pmu.h"
++
++#define A50_PMU_G3D_STATUS_OFFSET	0x4064
++
++/* Implemented by drivers/gpu/arm/midgard/a50_compat/a50_compat.c (whitelisted). */
++int exynos_pmu_read(unsigned int offset, unsigned int *val);
++int exynos_pmu_write(unsigned int offset, unsigned int val);
++
++#endif
+diff --git a/include/soc/samsung/exynos-powermode.h b/include/soc/samsung/exynos-powermode.h
+new file mode 100644
+index 000000000..9ab9429a3
+--- /dev/null
++++ b/include/soc/samsung/exynos-powermode.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/* Minimal Exynos power-mode surface used by the cpupm port (M12.7a). */
++#ifndef __EXYNOS_POWERMODE_H
++#define __EXYNOS_POWERMODE_H
++
++#include <linux/types.h>
++#include <soc/samsung/cal-if.h>
++
++extern int exynos_system_idle_enter(void);
++extern void exynos_system_idle_exit(int cancel);
++
++#endif /* __EXYNOS_POWERMODE_H */
+diff --git a/init/main.c b/init/main.c
+index 3e5287361..437dd20e9 100644
+--- a/init/main.c
++++ b/init/main.c
+@@ -116,6 +116,13 @@
+ 
+ #include <kunit/test.h>
+ 
++#ifdef CONFIG_A50_DIAG
++void __init a50_diag_point(int n);
++#define A50_POINT(n) a50_diag_point(n)
++#else
++#define A50_POINT(n) do { } while (0)
++#endif
++
+ static int kernel_init(void *);
+ 
+ /*
+@@ -1053,6 +1060,7 @@ void start_kernel(void)
+ 	setup_arch_task_struct_size();
+ #endif
+ 	setup_arch(&command_line);
++	A50_POINT(10);
+ 	/* Static keys and static calls are needed by LSMs */
+ 	jump_label_init();
+ 	static_call_init();
+@@ -1092,6 +1100,7 @@ void start_kernel(void)
+ 	sort_main_extable();
+ 	trap_init();
+ 	mm_core_init();
++	A50_POINT(11);
+ 	maple_tree_init();
+ 	poking_init();
+ 	ftrace_init();
+@@ -1145,6 +1154,7 @@ void start_kernel(void)
+ 	softirq_init();
+ 	timekeeping_init();
+ 	time_init();
++	A50_POINT(12);
+ 
+ 	/* This must be after timekeeping is initialized */
+ 	random_init();
+@@ -1160,6 +1170,7 @@ void start_kernel(void)
+ 
+ 	early_boot_irqs_disabled = false;
+ 	local_irq_enable();
++	A50_POINT(13);
+ 
+ 	kmem_cache_init_late();
+ 
+@@ -1198,6 +1209,7 @@ void start_kernel(void)
+ 		late_time_init();
+ 	sched_clock_init();
+ 	calibrate_delay();
++	A50_POINT(14);
+ 
+ 	arch_cpu_finalize_init();
+ 
+@@ -1231,6 +1243,7 @@ void start_kernel(void)
+ 	kcsan_init();
+ 
+ 	/* Do the rest non-__init'ed, we're now alive */
++	A50_POINT(15);
+ 	rest_init();
+ 
+ 	/*
+@@ -1713,6 +1726,7 @@ static noinline void __init kernel_init_freeable(void)
+ 	padata_init();
+ 	page_alloc_init_late();
+ 
++	A50_POINT(16);
+ 	do_basic_setup();
+ 
+ 	kunit_run_all_tests();
+diff --git a/sound/soc/samsung/abox/abox.c b/sound/soc/samsung/abox/abox.c
+index 929d15068..1a00bebe2 100644
+--- a/sound/soc/samsung/abox/abox.c
++++ b/sound/soc/samsung/abox/abox.c
+@@ -20,6 +20,8 @@
+ #include <linux/firmware.h>
+ #include <linux/regmap.h>
+ #include <linux/panic_notifier.h>
++#include <linux/debugfs.h>
++#include <linux/uaccess.h>
+ #include <linux/pinctrl/consumer.h>
+ #include <linux/arm-smccc.h>
+ #include <linux/iommu.h>
+@@ -5904,6 +5906,53 @@ static DEVICE_ATTR_RO(calliope_version);
+ static DEVICE_ATTR_WO(calliope_debug);
+ static DEVICE_ATTR_WO(calliope_cmd);
+ 
++/*
++ * TEST ONLY (a50-m12-r131-test, ADR-0013): deliberate fault injection for the R13 containment boot.
++ *   echo "unmap <rdma-id>"      > /sys/kernel/debug/abox/test   # unmap a live RDMA ring (fault storm)
++ *   echo "stoptimeout <rdma-id>" > /sys/kernel/debug/abox/test  # make the next hw_free take the timed-out path
++ * Not exported to the clean branch.
++ */
++static struct dentry *abox_test_dir;
++
++static ssize_t abox_test_write(struct file *file, const char __user *ubuf,
++			       size_t count, loff_t *ppos)
++{
++	struct abox_data *data = p_abox_data;
++	struct abox_platform_data *pd;
++	char cmd[32];
++	unsigned int id;
++
++	if (!data || count >= sizeof(cmd) || !count)
++		return -EINVAL;
++	if (copy_from_user(cmd, ubuf, count))
++		return -EFAULT;
++	cmd[count] = '\0';
++
++	if (sscanf(cmd, "unmap %u", &id) == 1) {
++		if (id >= ARRAY_SIZE(data->pdev_rdma) || !data->pdev_rdma[id])
++			return -EINVAL;
++		dev_info(&data->pdev->dev, "TEST: unmapping the RDMA %u ring (IOVA %#lx)\n",
++				id, (unsigned long)IOVA_RDMA_BUFFER(id));
++		abox_iommu_unmap(&data->pdev->dev, IOVA_RDMA_BUFFER(id));
++		return count;
++	}
++	if (sscanf(cmd, "stoptimeout %u", &id) == 1) {
++		if (id >= ARRAY_SIZE(data->pdev_rdma) || !data->pdev_rdma[id])
++			return -EINVAL;
++		pd = platform_get_drvdata(data->pdev_rdma[id]);
++		if (!pd)
++			return -EINVAL;
++		pd->test_force_stop_timeout = true;
++		dev_info(&data->pdev->dev, "TEST: RDMA %u will report a stop timeout\n", id);
++		return count;
++	}
++	return -EINVAL;
++}
++
++static const struct file_operations abox_test_fops = {
++	.write = abox_test_write,
++};
++
+ static int samsung_abox_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -5946,6 +5995,9 @@ static int samsung_abox_probe(struct platform_device *pdev)
+ 	data->pdev = pdev;
+ 	p_abox_data = data;
+ 
++	abox_test_dir = debugfs_create_dir("abox", NULL);
++	debugfs_create_file("test", 0200, abox_test_dir, NULL, &abox_test_fops);
++
+ 	atomic_set(&data->suspend_state, 0);
+ 
+ 	abox_probe_quirks(data, np);
+@@ -6278,6 +6330,7 @@ static void samsung_abox_remove(struct platform_device *pdev)
+ 	abox_qos_remove(&abox_pm_qos_big);
+ 	snd_soc_unregister_component(dev);
+ 	abox_iommu_unmap(dev, IOVA_DRAM_FIRMWARE);
++	debugfs_remove_recursive(abox_test_dir);
+ #ifdef EMULATOR
+ 	iounmap(pmu_alive);
+ #endif
+diff --git a/sound/soc/samsung/abox/abox.h b/sound/soc/samsung/abox/abox.h
+index 883e40210..74ce29c1e 100644
+--- a/sound/soc/samsung/abox/abox.h
++++ b/sound/soc/samsung/abox/abox.h
+@@ -883,6 +883,7 @@ struct abox_platform_data {
+ 	enum abox_buffer_type buf_type;
+ 	/* The RDMA stop timed out: the DSP may still read the ring (ADR-0013 A). */
+ 	bool stop_timed_out;
++	bool test_force_stop_timeout;	/* TEST ONLY: exercise the timed-out path (a50-m12-r131-test) */
+ };
+ 
+ /**
+diff --git a/sound/soc/samsung/abox/abox_rdma.c b/sound/soc/samsung/abox/abox_rdma.c
+index d46857330..b2bbef358 100644
+--- a/sound/soc/samsung/abox/abox_rdma.c
++++ b/sound/soc/samsung/abox/abox_rdma.c
+@@ -1445,7 +1445,9 @@ static int abox_rdma_trigger(struct snd_soc_component *cmpnt,
+ 			break;
+ 		}
+ 
+-		data->stop_timed_out = !abox_rdma_disable_barrier(dev, data);
++		data->stop_timed_out = data->test_force_stop_timeout ||
++				       !abox_rdma_disable_barrier(dev, data);
++		data->test_force_stop_timeout = false;
+ 		if (data->stop_timed_out)
+ 			dev_err_ratelimited(dev, "%s[%d]: RDMA did not stop, its buffer stays mapped\n",
+ 					__func__, id);

@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 12 Dec 2026 00:38:40 +0600
+Subject: [PATCH 137/227] TEST ONLY: dump the bootloader FVMap (CPU
+ rate/voltage tables) at ACPM probe (M14.2 m142n)
+
+The stock energy model needs per-frequency voltages (cal_dfs_get_asv_table -> fvmap_get_voltage_table).
+The FVMap lives in ACPM SRAM at the stock DT's fvmap_offset (0x6000); this logs every header entry and the
+rate/volt pairs so the tables can be decoded host-side without any write.
+
+Change-Id: I1eb8f5009f9f4b3da54ab2aab526463406a2765d
+---
+ drivers/firmware/samsung/exynos-acpm.c | 69 +++++++++++++++++++++++++-
+ 1 file changed, 67 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index 7b2ec64eb..682801573 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -623,7 +623,7 @@ static void acpm_setup_ops(struct acpm_info *acpm)
+  * Layouts: 4.14 drivers/soc/samsung/acpm/fw_header/{framework,common}.h (acpm_framework, ipc_channel, plugin).
+  */
+ #define A50ACPM_PLUGIN_SIZE	48
+-static void a50_acpm_dump_tables(struct acpm_info *acpm)
++static void a50_acpm_dump_tables(struct acpm_info *acpm, size_t sram_size)
+ {
+ 	struct device *dev = acpm->dev;
+ 	void __iomem *fw = (void __iomem *)acpm->shmem;
+@@ -666,6 +666,71 @@ static void a50_acpm_dump_tables(struct acpm_info *acpm)
+ 		dev_info(dev, "A50ACPM plugin[%u] id=%u base=%#x attached=%u stay=%u size=%#x name@%#x='%s'\n",
+ 			 i, readl(e), readl(e + 4), readb(e + 32), readb(e + 40), readl(e + 36), name, buf);
+ 	}
++
++	a50_acpm_dump_fvmap(acpm, sram_size);
++}
++
++/*
++ * M14.2 m142n (TEST ONLY): dump the bootloader FVMap (frequency/voltage map) from SRAM.
++ * Layout from 4.14 drivers/soc/samsung/cal-if/fvmap.h: an array of 24-byte headers indexed by domain, each with
++ * num_of_lv and o_ratevolt (offset to an array of {u32 rate_khz; u32 volt_uv}). Stock gets the CPU tables from here
++ * (cal_dfs_get_asv_table -> fvmap_get_voltage_table), so this is the per-device truth for the energy model.
++ */
++#define A50_FVMAP_SIZE		8192
++#define A50_FVMAP_ENTRIES	64
++
++struct a50_fvmap_header {
++	u8 dvfs_type;
++	u8 num_of_lv;
++	u8 num_of_members;
++	u8 num_of_pll;
++	u8 num_of_mux;
++	u8 num_of_div;
++	u16 gearratio;
++	u8 init_lv;
++	u8 num_of_gate;
++	u8 reserved[2];
++	u16 block_addr[3];
++	u16 o_members;
++	u16 o_ratevolt;
++	u16 o_tables;
++} __packed;
++
++struct a50_rate_volt {
++	u32 rate;
++	u32 volt;
++} __packed;
++
++static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size)
++{
++	struct device *dev = acpm->dev;
++	u32 off = 0x6000;
++	u32 i, j;
++
++	of_property_read_u32(dev->of_node, "fvmap_offset", &off);
++	if (off + A50_FVMAP_SIZE > sram_size) {
++		dev_info(dev, "A50FVMAP not read: offset %#x+%u outside SRAM (%zu)\n",
++			 off, A50_FVMAP_SIZE, sram_size);
++		return;
++	}
++	for (i = 0; i < A50_FVMAP_ENTRIES; i++) {
++		void __iomem *h = acpm->sram_base + off + i * sizeof(struct a50_fvmap_header);
++		u8 type = readb(h + 0), lv = readb(h + 1);
++		u16 o_rv = readw(h + 20), o_tab = readw(h + 22);
++
++		if (!type && !lv && !o_rv)
++			continue;
++		dev_info(dev, "A50FVMAP idx=%u type=%u lv=%u o_ratevolt=%#x o_tables=%#x\n",
++			 i, type, lv, o_rv, o_tab);
++		if (!lv || lv > 24 || o_rv + lv * sizeof(struct a50_rate_volt) > A50_FVMAP_SIZE)
++			continue;
++		for (j = 0; j < lv; j++) {
++			void __iomem *e = acpm->sram_base + off + o_rv + j * sizeof(struct a50_rate_volt);
++
++			dev_info(dev, "A50FVMAP idx=%u lv=%u rate_khz=%u volt_uv=%u\n",
++				 i, j, readl(e), readl(e + 4));
++		}
++	}
+ }
+ 
+ /*
+@@ -814,7 +879,7 @@ static int acpm_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, acpm);
+ 
+-	a50_acpm_dump_tables(acpm);
++	a50_acpm_dump_tables(acpm, size);
+ 	if (match_data->plugin_fw) {
+ 		ret = acpm_init_clock_plugin(acpm, match_data, size);
+ 		if (ret) {

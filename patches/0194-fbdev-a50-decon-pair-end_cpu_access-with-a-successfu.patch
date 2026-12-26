@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Fri, 25 Dec 2026 15:18:27 +0600
+Subject: [PATCH 194/227] fbdev: a50-decon: pair end_cpu_access with a
+ successful begin; refuse I/O-memory maps
+
+Review M7-R1: a50_copy_layer() called dma_buf_end_cpu_access() when
+dma_buf_begin_cpu_access() itself had failed. Begin and vmap failures are
+now separate, and end is called only after a successful begin. The pixel
+loop reads map.vaddr, so an I/O-memory mapping (vaddr_iomem) is skipped
+instead of being read through the wrong union member.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I350cec32a296faccf024d6d8b6262d57e127fe45
+---
+ drivers/video/fbdev/a50-decon.c | 16 +++++++++++++++-
+ 1 file changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/video/fbdev/a50-decon.c b/drivers/video/fbdev/a50-decon.c
+index 21e599416..df6b65dce 100644
+--- a/drivers/video/fbdev/a50-decon.c
++++ b/drivers/video/fbdev/a50-decon.c
+@@ -650,12 +650,26 @@ static void a50_copy_layer(struct a50_decon *d, struct a50_layer *l)
+ 		return;
+ 	}
+ 	WRITE_ONCE(d->g2b_stage, "cpu-access-or-vmap");
+-	if (dma_buf_begin_cpu_access(l->buf, DMA_FROM_DEVICE) || dma_buf_vmap(l->buf, &map)) {
++	/* Pair end_cpu_access only with a successful begin (review M7-R1). */
++	if (dma_buf_begin_cpu_access(l->buf, DMA_FROM_DEVICE)) {
++		dev_info_ratelimited(d->dev, "win_config: buffer CPU access refused\n");
++		d->skipped++;
++		return;
++	}
++	if (dma_buf_vmap(l->buf, &map)) {
+ 		dev_info_ratelimited(d->dev, "win_config: buffer not mappable\n");
+ 		d->skipped++;
+ 		dma_buf_end_cpu_access(l->buf, DMA_FROM_DEVICE);
+ 		return;
+ 	}
++	/* The pixel loop reads through a plain pointer; an I/O-memory mapping (vaddr_iomem) is not bridged. */
++	if (map.is_iomem) {
++		dev_info_ratelimited(d->dev, "win_config: I/O-memory buffer not bridged\n");
++		d->skipped++;
++		dma_buf_vunmap(l->buf, &map);
++		dma_buf_end_cpu_access(l->buf, DMA_FROM_DEVICE);
++		return;
++	}
+ 	WRITE_ONCE(d->g2b_stage, "cpu-pixels");
+ 	src = map.vaddr;
+ 	for (y = 0; y < l->dst.h; y++) {

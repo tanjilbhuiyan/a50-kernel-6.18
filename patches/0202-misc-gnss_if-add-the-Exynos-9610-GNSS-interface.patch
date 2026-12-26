@@ -1,0 +1,1215 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 16:47:44 +0600
+Subject: [PATCH 202/227] misc: gnss_if: add the Exynos 9610 GNSS interface
+
+The GNSS processor (KEPLER) sits inside the SoC and is driven by the vendor
+daemon gpsd through /dev/gnss_ipc. On 6.18 the daemon runs but finds no such
+node, so there is no positioning.
+
+Rewrite the Samsung 4.14 gnss_if driver as one file with the same user ABI:
+the PMU power sequences from the cal-if tables, the TZPC call, the bus
+windows, the boot commands and the message queues in shared memory.
+
+Differences to 4.14: a failed start no longer leaves the control mutex
+locked, a corrupt frame no longer blocks the receive queue, writes wait for
+space instead of dropping the message, the firmware copy checks its range
+without overflow, and the fault interrupts are off unless the GNSS runs.
+
+Add the GNSS mailbox and the device node for the A50.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ib63c4992334febbb95b09eae704a81f2a5c77faf
+---
+ .../boot/dts/exynos/exynos9610-a50-sysmmu.dts |   33 +-
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts |    2 +-
+ drivers/misc/Kconfig                          |    1 +
+ drivers/misc/Makefile                         |    1 +
+ drivers/misc/gnss_if/Kconfig                  |   10 +
+ drivers/misc/gnss_if/Makefile                 |    2 +
+ drivers/misc/gnss_if/exynos9610-gnss.c        | 1065 +++++++++++++++++
+ 7 files changed, 1112 insertions(+), 2 deletions(-)
+ create mode 100644 drivers/misc/gnss_if/Kconfig
+ create mode 100644 drivers/misc/gnss_if/Makefile
+ create mode 100644 drivers/misc/gnss_if/exynos9610-gnss.c
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index 6cbf36056..d791446e7 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -621,7 +621,7 @@ vss {
+ /*
+  * Shannon modem IPC (M11): the AP<->CP mailbox and the CP shared memory, from
+  * stock DTBO 5 (mcu_ipc@11920000, shmem@F0000000). The CP carve-out is the
+- * no-map reserved region modem_if@ed000000; the GNSS mailbox (11a00000) is M13.
++ * no-map reserved region modem_if@ed000000.
+  */
+ / {
+ 	cp_shmem: cp-shmem {
+@@ -645,6 +645,37 @@ mcu_ipc_cp: mailbox@11920000 {
+ 	};
+ };
+ 
++/*
++ * GNSS (KEPLER, M16.3): its AP mailbox, the bus window registers inside the GNSS
++ * block and the interrupts of the stock gnss_pdata node. The stock WAKEUP
++ * interrupt (SPI 80) is not listed: stock keeps it disabled and wakes through
++ * mailbox interrupt 15.
++ */
++/ {
++	soc@0 {
++		mcu_ipc_gnss: mailbox@11a00000 {
++			compatible = "samsung,exynos-shd-ipc-mailbox";
++			reg = <0x11a00000 0x180>;
++			interrupts = <GIC_SPI 43 IRQ_TYPE_LEVEL_HIGH>;
++			mcu,name = "mcu_ipc_gnss";
++			mcu,id = <1>;
++		};
++
++		gnss@13ed0000 {
++			compatible = "samsung,exynos9610-gnss";
++			reg = <0x13ed0000 0x10000>, <0x13ee0000 0x10000>;
++			reg-names = "dbus", "cmgp";
++			interrupts = <GIC_SPI 27 IRQ_TYPE_LEVEL_HIGH>,
++				     <GIC_SPI 81 IRQ_TYPE_LEVEL_HIGH>,
++				     <GIC_SPI 79 IRQ_TYPE_LEVEL_HIGH>;
++			interrupt-names = "active", "watchdog", "req-init";
++			memory-region = <&gnss_reserved>;
++			samsung,mailbox = <&mcu_ipc_gnss>;
++			samsung,pmu-syscon = <&pmu_system_controller>;
++		};
++	};
++};
++
+ /*
+  * Shannon SS310AP modem interface (M11, modem_v1): stock DTBO 5 mif_pdata
+  * (fragment@model) verbatim except the interrupt specifier, the PMU syscon
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 1a8fa1842..8d52c5a3c 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -234,7 +234,7 @@ sec_debug_next@91388000 {
+ 			no-map;
+ 		};
+ 
+-		gnss_if@fb000000 {
++		gnss_reserved: gnss_if@fb000000 {
+ 			reg = <0x0 0xfb000000 0x800000>;
+ 			no-map;
+ 		};
+diff --git a/drivers/misc/Kconfig b/drivers/misc/Kconfig
+index ef59eb44b..098fdef71 100644
+--- a/drivers/misc/Kconfig
++++ b/drivers/misc/Kconfig
+@@ -689,5 +689,6 @@ source "drivers/misc/keba/Kconfig"
+ source "drivers/misc/amd-sbi/Kconfig"
+ source "drivers/misc/rp1/Kconfig"
+ source "drivers/misc/mcu_ipc/Kconfig"
++source "drivers/misc/gnss_if/Kconfig"
+ source "drivers/misc/modem_v1/Kconfig"
+ endmenu
+diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
+index 6d8e39ee2..f834849b0 100644
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -80,4 +80,5 @@ obj-$(CONFIG_PKVM_SMC_FILTER)	+= pkvm-smc/
+ obj-$(CONFIG_PKVM_IOMMU_TEMPLATE)  += pkvm-iommu-temp/
+ obj-$(CONFIG_SCSC_CORE)		+= samsung/
+ obj-y				+= mcu_ipc/
++obj-$(CONFIG_EXYNOS9610_GNSS)	+= gnss_if/
+ obj-$(CONFIG_SEC_SIPC_MODEM_IF)	+= modem_v1/
+diff --git a/drivers/misc/gnss_if/Kconfig b/drivers/misc/gnss_if/Kconfig
+new file mode 100644
+index 000000000..2f0de1c91
+--- /dev/null
++++ b/drivers/misc/gnss_if/Kconfig
+@@ -0,0 +1,10 @@
++# SPDX-License-Identifier: GPL-2.0
++config EXYNOS9610_GNSS
++	bool "Exynos 9610 GNSS (KEPLER) shared memory interface"
++	depends on MCU_IPC && OF && HAVE_ARM_SMCCC
++	select MFD_SYSCON
++	help
++	  Interface to the GNSS processor inside the Exynos 9610. It powers
++	  the block through the PMU, opens its bus windows and exposes the
++	  shared memory link as /dev/gnss_ipc, with the ioctls the vendor GNSS
++	  daemon uses to load the firmware and exchange messages.
+diff --git a/drivers/misc/gnss_if/Makefile b/drivers/misc/gnss_if/Makefile
+new file mode 100644
+index 000000000..4111166e3
+--- /dev/null
++++ b/drivers/misc/gnss_if/Makefile
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: GPL-2.0
++obj-$(CONFIG_EXYNOS9610_GNSS)	+= exynos9610-gnss.o
+diff --git a/drivers/misc/gnss_if/exynos9610-gnss.c b/drivers/misc/gnss_if/exynos9610-gnss.c
+new file mode 100644
+index 000000000..95d3e5cbd
+--- /dev/null
++++ b/drivers/misc/gnss_if/exynos9610-gnss.c
+@@ -0,0 +1,1065 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Exynos 9610 GNSS (KEPLER) shared memory interface.
++ *
++ * The GNSS processor shares a DRAM region, a mailbox and a few PMU registers
++ * with the application processor. The vendor daemon (gpsd) carries the
++ * firmware and speaks its protocol through /dev/gnss_ipc, so this driver only
++ * moves the firmware and the message frames and runs the power sequences.
++ *
++ * Rewritten for 6.18 from the Samsung 4.14 drivers/misc/gnss_if and the
++ * cal-if tables pmucal_gnss_exynos9610.h; the user ABI is unchanged.
++ * Copyright (C) 2010 Samsung Electronics.
++ */
++#include <linux/compat.h>
++#include <linux/completion.h>
++#include <linux/delay.h>
++#include <linux/device.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/mcu_ipc.h>
++#include <linux/mfd/syscon.h>
++#include <linux/miscdevice.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/of_platform.h>
++#include <linux/of_reserved_mem.h>
++#include <linux/platform_device.h>
++#include <linux/pm_wakeup.h>
++#include <linux/poll.h>
++#include <linux/regmap.h>
++#include <linux/skbuff.h>
++#include <linux/slab.h>
++#include <linux/smc.h>
++#include <linux/uaccess.h>
++#include <linux/wait.h>
++#include <linux/workqueue.h>
++
++/* Shared memory layout (stock DT gnss_pdata) */
++#define GNSS_FAULT_OFFSET	0x200000
++#define GNSS_FAULT_SIZE		0x180000
++#define GNSS_IPC_OFFSET		0x380000
++#define GNSS_IPC_SIZE		0x80000
++#define GNSS_IPC_NREGS		32
++#define GNSS_RXQ_SIZE		(GNSS_IPC_SIZE / 2)
++#define GNSS_TXQ_SIZE		(GNSS_IPC_SIZE / 2 - GNSS_IPC_NREGS * sizeof(u32))
++
++/* Words at the end of the IPC area */
++enum gnss_shm_reg {
++	SHM_TX_TAIL,
++	SHM_TX_HEAD,
++	SHM_RX_TAIL,
++	SHM_RX_HEAD,
++	SHM_TX_MSG,
++	SHM_RX_MSG,
++};
++
++/* Mailbox interrupts, AP to GNSS and GNSS to AP */
++#define INT_BCMD		0
++#define INT_REQ_FAULT_INFO	1
++#define INT_IPC_MSG		2
++#define INT_ACK_WAKE_SET	3
++#define IRQ_BCMD		0
++#define IRQ_RSP_FAULT_INFO	1
++#define IRQ_IPC_MSG		2
++#define IRQ_REQ_WAKE_CLR	4
++#define IRQ_WAKE		15
++
++/* Mailbox values 0..3 carry a boot command and its result */
++#define BCMD_CTRL0		0
++#define BCMD_CTRL1		1
++#define BCMD_CTRL2		2
++#define BCMD_CTRL3		3
++#define BCMD_RET_MAGIC		0xff	/* tells our value from one the GNSS wrote */
++#define BCMD_BLC_BRANCH		0x4	/* this command never answers */
++
++#define TX_MSG_DATA		0x82
++
++/* PMU */
++#define PMU_GNSS_CTRL_NS	0x0040
++#define PMU_GNSS_CTRL_S		0x0044
++#define PMU_GNSS_STAT		0x0048
++#define PMU_RESET_SEQ_STATUS	0x0504
++#define GNSS_ACTIVE_REQ_CLR	BIT(6)
++#define GNSS_RESET_REQ_CLR	BIT(8)
++#define GNSS_WAKEUP_REQ_CLR	BIT(15)
++#define GNSS_STAT_PWRDOWN	BIT(8)
++
++/* Bus windows, GNSS address space in 4 KiB pages */
++#define BAAW_ENABLE		0x80000003
++#define GNSS_VIEW_DRAM		0x60000
++#define GNSS_VIEW_DRAM_2ND	0xa0000
++
++/* Message frame: a 12 byte header, the payload, padding to 4 bytes */
++#define FRAME_MAGIC		0xabcd
++#define FRAME_CFG_SINGLE	0xc000
++#define GNSS_MAX_RXQ		2048
++
++struct gnss_frame_hdr {
++	__le16 magic;
++	__le16 frame_seq;
++	__le16 cfg;
++	__le16 len;		/* header and payload, without the padding */
++	u8 ch_id;
++	u8 ch_seq;
++	__le16 reserved;
++} __packed;
++
++/* User ABI of the vendor daemon */
++#define GNSS_IOC_MAGIC			'K'
++#define GNSS_IOCTL_RESET		_IO(GNSS_IOC_MAGIC, 0x00)
++#define GNSS_IOCTL_LOAD_FIRMWARE	_IO(GNSS_IOC_MAGIC, 0x01)
++#define GNSS_IOCTL_REQ_FAULT_INFO	_IO(GNSS_IOC_MAGIC, 0x02)
++#define GNSS_IOCTL_REQ_BCMD		_IO(GNSS_IOC_MAGIC, 0x03)
++#define GNSS_IOCTL_READ_FIRMWARE	_IO(GNSS_IOC_MAGIC, 0x04)
++#define GNSS_IOCTL_CHANGE_SENSOR_GPIO	_IO(GNSS_IOC_MAGIC, 0x05)
++#define GNSS_IOCTL_CHANGE_TCXO_MODE	_IO(GNSS_IOC_MAGIC, 0x06)
++#define GNSS_IOCTL_SET_SENSOR_POWER	_IO(GNSS_IOC_MAGIC, 0x07)
++#define GNSS_IOCTL_PURE_RELEASE		_IO(GNSS_IOC_MAGIC, 0x50)
++
++struct gnss_bcmd_args {
++	u16 flags;
++	u16 cmd_id;
++	u32 param1;
++	u32 param2;
++	u32 ret_val;
++};
++
++struct gnss_firmware_args {
++	u32 size;
++	u32 offset;
++	void __user *data;
++};
++
++struct gnss_firmware_args32 {
++	u32 size;
++	u32 offset;
++	compat_uptr_t data;
++};
++
++enum gnss_state {
++	GNSS_OFFLINE,
++	GNSS_ONLINE,
++	GNSS_HOLD_RESET,
++	GNSS_FAULT,
++};
++
++static const char * const gnss_state_name[] = {
++	[GNSS_OFFLINE]		= "offline",
++	[GNSS_ONLINE]		= "online",
++	[GNSS_HOLD_RESET]	= "in reset",
++	[GNSS_FAULT]		= "fault",
++};
++
++struct gnss {
++	struct device *dev;
++	struct miscdevice misc;
++	struct regmap *pmu;
++	void __iomem *baaw_dbus;
++	void __iomem *baaw_cmgp;
++
++	void *shm;			/* write-combined, shared with the GNSS */
++	phys_addr_t shm_base;
++	size_t shm_size;
++	void *rxq;
++	void *txq;
++	u32 *regs;
++
++	struct mutex ctl_lock;		/* power state and boot commands */
++	enum gnss_state state;
++	int req_init_irq;
++	int fault_irq[2];
++	unsigned long fault_irq_on;	/* bit n: fault_irq[n] is enabled */
++	struct completion req_init;
++	struct completion bcmd_done;
++	struct completion fault_done;
++
++	struct mutex tx_lock;		/* the TX queue and sequence numbers */
++	u16 frame_seq;
++	u8 ch_seq;
++
++	struct work_struct rx_work;
++	struct sk_buff_head rx_skbs;
++	struct mutex read_lock;		/* keeps a partly read message in order */
++	wait_queue_head_t wq;
++	atomic_t opened;
++};
++
++/* ---------------------------------------------------------------- power --- */
++
++struct gnss_seq {
++	const char *name;
++	u32 offset;
++	u32 mask;
++	u32 value;
++	bool wait;
++};
++
++#define SEQ_WRITE(_name, _off, _mask, _val) { _name, _off, _mask, _val, false }
++#define SEQ_WAIT(_name, _off, _mask, _val) { _name, _off, _mask, _val, true }
++
++/* pmucal_gnss_exynos9610.h (A505FDDS9CWA2); every register is in the PMU */
++static const struct gnss_seq gnss_init_seq[] = {
++	SEQ_WRITE("MASK_PWR_REQ", 0x0040, BIT(18), BIT(18)),
++	SEQ_WRITE("GNSS_START", 0x0044, BIT(0), BIT(0)),
++	SEQ_WAIT("RESET_SEQUENCER_STATUS", 0x0504, 0x7 << 4, 0x5 << 4),
++	SEQ_WAIT("SHARED_PWR_REQ_STATUS", 0x800c, BIT(0), BIT(0)),
++	SEQ_WRITE("MASK_TCXO_REQ", 0x0040, BIT(20), 0),
++	SEQ_WRITE("MASK_PWR_REQ", 0x0040, BIT(18), 0),
++};
++
++static const struct gnss_seq gnss_assert_seq[] = {
++	SEQ_WRITE("MASK_TCXO_REQ", 0x0040, BIT(20), BIT(20)),
++	SEQ_WRITE("GNSS_PWRON", 0x0040, BIT(18), BIT(18)),
++	SEQ_WAIT("EXT_REGULATOR_CON_STATUS", 0x3644, BIT(0), BIT(0)),
++	SEQ_WRITE("CENTRAL_SEQ_CONFIGURATION", 0x02c0, BIT(16), 0),
++	SEQ_WRITE("RESET_AHEAD_SYS_PWR_REG", 0x1340, 0x3, 0),
++	SEQ_WRITE("CLEANY_BUS_SYS_PWR_REG", 0x1344, BIT(0), 0),
++	SEQ_WRITE("LOGIC_RESET_SYS_PWR_REG", 0x1348, 0x3, 0),
++	SEQ_WRITE("TCXO_GATE_SYS_PWR_REG", 0x134c, BIT(0), 0),
++	SEQ_WRITE("DISABLE_ISO_SYS_PWR_REG", 0x1350, BIT(0), BIT(0)),
++	SEQ_WRITE("RESET_ISO_SYS_PWR_REG", 0x1354, BIT(0), 0),
++	SEQ_WRITE("GNSS_RESET_SET", 0x0040, BIT(0), BIT(0)),
++	SEQ_WAIT("CENTRAL_SEQ_STATES", 0x02c4, 0xff << 16, 0x80 << 16),
++};
++
++static const struct gnss_seq gnss_release_seq[] = {
++	SEQ_WRITE("GNSS_PWRON", 0x0040, BIT(18), BIT(18)),
++	SEQ_WRITE("MASK_TCXO_REQ", 0x0040, BIT(20), BIT(20)),
++	SEQ_WRITE("SWEEPER_BYPASS_DATA_EN", 0x0040, BIT(16), BIT(16)),
++	SEQ_WRITE("GNSS_RESET_SET", 0x0040, BIT(0), 0),
++	SEQ_WAIT("CENTRAL_SEQ_STATES", 0x02c4, 0xff << 16, 0),
++	SEQ_WAIT("SHARED_PWR_REQ_STATUS", 0x800c, BIT(0), BIT(0)),
++	SEQ_WRITE("CLEANY_BUS_CONFIGURATION", 0x3a20, BIT(0), BIT(0)),
++	SEQ_WAIT("CLEANY_BUS_STATUS", 0x3a24, 0x3 << 16, 0),
++	SEQ_WRITE("SWEEPER_BYPASS_DATA_EN", 0x0040, BIT(16), 0),
++	SEQ_WRITE("MASK_TCXO_REQ", 0x0040, BIT(20), 0),
++	SEQ_WRITE("GNSS_PWRON", 0x0040, BIT(18), 0),
++};
++
++static int gnss_run_seq(struct gnss *gnss, const char *what,
++			const struct gnss_seq *seq, size_t n)
++{
++	u32 val;
++	int ret;
++
++	for (; n; n--, seq++) {
++		if (seq->wait)
++			ret = regmap_read_poll_timeout(gnss->pmu, seq->offset, val,
++						       (val & seq->mask) == seq->value,
++						       10, 5000);
++		else
++			ret = regmap_write_bits(gnss->pmu, seq->offset, seq->mask,
++						seq->value);
++		if (ret) {
++			dev_err(gnss->dev, "%s: %s failed (%d)\n", what, seq->name, ret);
++			return ret;
++		}
++	}
++	return 0;
++}
++
++#define gnss_run(gnss, seq) gnss_run_seq(gnss, #seq, seq, ARRAY_SIZE(seq))
++
++/* Write-to-clear bits: write even when the bit already reads as set. */
++static void gnss_pmu_clear(struct gnss *gnss, u32 bit)
++{
++	regmap_write_bits(gnss->pmu, PMU_GNSS_CTRL_NS, bit, bit);
++}
++
++static void gnss_set_state(struct gnss *gnss, enum gnss_state state)
++{
++	enum gnss_state old = gnss->state;
++
++	WRITE_ONCE(gnss->state, state);
++	if (old != state)
++		dev_info(gnss->dev, "%s -> %s\n", gnss_state_name[old],
++			 gnss_state_name[state]);
++	if (state == GNSS_FAULT)
++		wake_up(&gnss->wq);
++}
++
++struct gnss_window {
++	u32 start;
++	u32 end;
++	u32 target;
++};
++
++static void gnss_baaw_set(void __iomem *base, unsigned int n, u32 start, u32 end,
++			  u32 target)
++{
++	base += n * 0x10;
++	writel(start, base);
++	writel(end, base + 0x4);
++	writel(target, base + 0x8);
++	writel(BAAW_ENABLE, base + 0xc);
++}
++
++/*
++ * What the GNSS may reach: the shared DRAM (twice), the mailboxes, the sensor
++ * hub SRAM and the CMGP peripherals. The window registers are inside the GNSS
++ * block, so they are only accessible while it runs.
++ */
++static void gnss_open_windows(struct gnss *gnss)
++{
++	static const struct gnss_window cmgp[] = {
++		{ 0xb4120, 0xb4130, 0x119f0 },	/* APM mailbox */
++		{ 0xb4150, 0xb4160, 0x11940 },	/* CP mailbox */
++		{ 0xb4160, 0xb4170, 0x11990 },	/* sensor hub mailbox */
++		{ 0xb4170, 0xb4180, 0x119e0 },	/* Wi-Fi mailbox */
++		{ 0xb4190, 0xb41a0, 0x11a00 },	/* AP mailbox */
++		{ 0xb3900, 0xb3a00, 0x11200 },	/* sensor hub SRAM */
++		{ 0xb4200, 0xb4400, 0x11c00 },	/* CMGP peripherals */
++	};
++	u32 pages = gnss->shm_size >> 12;
++	u32 base = gnss->shm_base >> 12;
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(cmgp); i++)
++		gnss_baaw_set(gnss->baaw_cmgp, i, cmgp[i].start, cmgp[i].end,
++			      cmgp[i].target);
++	gnss_baaw_set(gnss->baaw_dbus, 0, GNSS_VIEW_DRAM, GNSS_VIEW_DRAM + pages, base);
++	gnss_baaw_set(gnss->baaw_dbus, 1, GNSS_VIEW_DRAM_2ND, GNSS_VIEW_DRAM_2ND + pages,
++		      base);
++}
++
++/* On only while the GNSS runs; one that fired stays off, see gnss_fault_isr(). */
++static void gnss_disable_fault_irqs(struct gnss *gnss)
++{
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(gnss->fault_irq); i++)
++		if (test_and_clear_bit(i, &gnss->fault_irq_on))
++			disable_irq(gnss->fault_irq[i]);
++}
++
++static void gnss_enable_fault_irqs(struct gnss *gnss)
++{
++	int i;
++
++	/* requests left over from before the reset are not a new fault */
++	gnss_pmu_clear(gnss, GNSS_ACTIVE_REQ_CLR);
++	gnss_pmu_clear(gnss, GNSS_RESET_REQ_CLR);
++	for (i = 0; i < ARRAY_SIZE(gnss->fault_irq); i++)
++		if (!test_and_set_bit(i, &gnss->fault_irq_on))
++			enable_irq(gnss->fault_irq[i]);
++}
++
++/* The GNSS boot ROM raises REQ_INIT when it runs. */
++static int gnss_wait_req_init(struct gnss *gnss)
++{
++	if (wait_for_completion_timeout(&gnss->req_init, msecs_to_jiffies(1000)))
++		return 0;
++
++	disable_irq(gnss->req_init_irq);
++	if (completion_done(&gnss->req_init)) {
++		/* it came in late and the handler disabled the line as well */
++		enable_irq(gnss->req_init_irq);
++		return 0;
++	}
++	dev_err(gnss->dev, "no REQ_INIT from the GNSS\n");
++	return -EIO;
++}
++
++static int gnss_open_bus(struct gnss *gnss)
++{
++	int ret = exynos_smc(SMC_CMD_CONN_IF, 0, 0, 0);	/* GNSS, set the TZPC */
++
++	if (ret) {
++		dev_err(gnss->dev, "TZPC setup failed (%d)\n", ret);
++		return -EIO;
++	}
++	gnss_open_windows(gnss);
++	return 0;
++}
++
++/*
++ * Start the GNSS: the first time through the init sequence, later by releasing
++ * the reset. The state goes to online before the outcome is known, so that the
++ * daemon's RESET ioctl can recover from a failed start.
++ */
++static int gnss_start(struct gnss *gnss, bool open_bus)
++{
++	bool first = gnss->state == GNSS_OFFLINE;
++	u32 ctrl_ns = 0, ctrl_s = 0, seq = 0;
++	int ret;
++
++	regmap_read(gnss->pmu, PMU_GNSS_CTRL_NS, &ctrl_ns);
++	regmap_read(gnss->pmu, PMU_GNSS_CTRL_S, &ctrl_s);
++	regmap_read(gnss->pmu, PMU_RESET_SEQ_STATUS, &seq);
++	dev_info(gnss->dev, "%s, CTRL_NS %08x CTRL_S %08x RESET_SEQ %08x\n",
++		 first ? "power on" : "release reset", ctrl_ns, ctrl_s, seq);
++
++	mcu_ipc_clear_all_interrupt(MCU_GNSS);
++	reinit_completion(&gnss->req_init);
++
++	if (first)
++		ret = gnss_run(gnss, gnss_init_seq);
++	else
++		ret = gnss_run(gnss, gnss_release_seq);
++	gnss_set_state(gnss, GNSS_ONLINE);
++	if (ret)
++		return ret;
++
++	enable_irq(gnss->req_init_irq);
++	ret = gnss_wait_req_init(gnss);
++	if (ret)
++		return ret;
++	if (!first)
++		msleep(100);
++
++	if (open_bus) {
++		ret = gnss_open_bus(gnss);
++		if (ret)
++			return ret;
++	}
++	gnss_enable_fault_irqs(gnss);
++	return 0;
++}
++
++static void gnss_reset_queues(struct gnss *gnss)
++{
++	mutex_lock(&gnss->tx_lock);
++	cancel_work_sync(&gnss->rx_work);
++	memset(gnss->rxq, 0, GNSS_IPC_SIZE);	/* both queues and the pointers */
++	mutex_unlock(&gnss->tx_lock);
++	skb_queue_purge(&gnss->rx_skbs);
++}
++
++static int gnss_hold_reset(struct gnss *gnss)
++{
++	u32 stat = 0;
++	int ret;
++
++	mutex_lock(&gnss->ctl_lock);
++	if (gnss->state == GNSS_OFFLINE) {
++		mutex_unlock(&gnss->ctl_lock);
++		return 0;
++	}
++	gnss_disable_fault_irqs(gnss);
++	gnss_set_state(gnss, GNSS_HOLD_RESET);
++
++	regmap_read(gnss->pmu, PMU_GNSS_STAT, &stat);
++	if (!(stat & GNSS_STAT_PWRDOWN))
++		usleep_range(3000, 3500);
++	ret = gnss_run(gnss, gnss_assert_seq);
++	msleep(50);
++	mbox_sw_reset(MCU_GNSS);
++	skb_queue_purge(&gnss->rx_skbs);
++	mutex_unlock(&gnss->ctl_lock);
++	return ret;
++}
++
++static int gnss_pure_release(struct gnss *gnss)
++{
++	int ret;
++
++	mutex_lock(&gnss->ctl_lock);
++	/* only meaningful in reset; the init sequence is for the first start */
++	ret = gnss->state == GNSS_HOLD_RESET ? gnss_start(gnss, false) : -EINVAL;
++	mutex_unlock(&gnss->ctl_lock);
++	return ret;
++}
++
++static int gnss_req_bcmd(struct gnss *gnss, struct gnss_bcmd_args *args)
++{
++	int ret = 0;
++
++	mutex_lock(&gnss->ctl_lock);
++	if (gnss->state == GNSS_OFFLINE || gnss->state == GNSS_HOLD_RESET) {
++		if (gnss->state == GNSS_HOLD_RESET)
++			gnss_reset_queues(gnss);
++		ret = gnss_start(gnss, true);
++		if (ret)
++			goto out;
++	}
++
++	mbox_set_value(MCU_GNSS, BCMD_CTRL0, (u32)args->flags << 16 | args->cmd_id);
++	mbox_set_value(MCU_GNSS, BCMD_CTRL1, args->param1);
++	mbox_set_value(MCU_GNSS, BCMD_CTRL2, args->param2);
++	mbox_set_value(MCU_GNSS, BCMD_CTRL3, BCMD_RET_MAGIC);
++	reinit_completion(&gnss->bcmd_done);
++	mbox_set_interrupt(MCU_GNSS, INT_BCMD);
++
++	args->ret_val = 0;
++	if (args->cmd_id == BCMD_BLC_BRANCH)
++		goto out;
++
++	if (!wait_for_completion_timeout(&gnss->bcmd_done, msecs_to_jiffies(200))) {
++		dev_err(gnss->dev, "boot command %#x timed out\n", args->cmd_id);
++		ret = -EIO;
++		goto out;
++	}
++	args->ret_val = mbox_get_value(MCU_GNSS, BCMD_CTRL3);
++	dev_dbg(gnss->dev, "boot command %#x returned %#x\n", args->cmd_id, args->ret_val);
++out:
++	mutex_unlock(&gnss->ctl_lock);
++	return ret;
++}
++
++/* Returns the size of the dump the GNSS left in the fault area. */
++static int gnss_req_fault_info(struct gnss *gnss, void __user *dst)
++{
++	u32 size;
++	int ret;
++
++	mutex_lock(&gnss->ctl_lock);
++	if (gnss->state == GNSS_OFFLINE) {
++		ret = -EFAULT;
++		goto out;
++	}
++	reinit_completion(&gnss->fault_done);
++	mbox_set_interrupt(MCU_GNSS, INT_REQ_FAULT_INFO);
++	if (!wait_for_completion_timeout(&gnss->fault_done, msecs_to_jiffies(1000))) {
++		dev_err(gnss->dev, "no fault information from the GNSS\n");
++		ret = -EFAULT;
++		goto out;
++	}
++	size = mbox_get_value(MCU_GNSS, BCMD_CTRL3);
++	if (size > GNSS_FAULT_SIZE ||
++	    copy_to_user(dst, gnss->shm + GNSS_FAULT_OFFSET, size))
++		ret = -EFAULT;
++	else
++		ret = size;
++out:
++	mutex_unlock(&gnss->ctl_lock);
++	return ret;
++}
++
++/* ----------------------------------------------------------- interrupts --- */
++
++static irqreturn_t gnss_req_init_isr(int irq, void *data)
++{
++	struct gnss *gnss = data;
++
++	/* level triggered and high until the next reset */
++	disable_irq_nosync(irq);
++	complete_all(&gnss->req_init);
++	return IRQ_HANDLED;
++}
++
++/*
++ * ACTIVE or watchdog: the GNSS crashed. Only a reset recovers it, so keep the
++ * line off until then instead of relying on the clear bit to lower it.
++ */
++static irqreturn_t gnss_fault_isr(int irq, void *data)
++{
++	struct gnss *gnss = data;
++	int i = irq == gnss->fault_irq[1];
++
++	if (test_and_clear_bit(i, &gnss->fault_irq_on))
++		disable_irq_nosync(irq);
++	gnss_pmu_clear(gnss, i ? GNSS_RESET_REQ_CLR : GNSS_ACTIVE_REQ_CLR);
++	dev_err(gnss->dev, "%s interrupt\n", i ? "watchdog" : "active");
++	pm_wakeup_event(gnss->dev, 1000);
++	gnss_set_state(gnss, GNSS_FAULT);
++	return IRQ_HANDLED;
++}
++
++static void gnss_mbox_bcmd(void *data)
++{
++	struct gnss *gnss = data;
++
++	complete_all(&gnss->bcmd_done);
++}
++
++static void gnss_mbox_fault_info(void *data)
++{
++	struct gnss *gnss = data;
++
++	complete_all(&gnss->fault_done);
++}
++
++static void gnss_mbox_ipc_msg(void *data)
++{
++	struct gnss *gnss = data;
++
++	pm_wakeup_event(gnss->dev, 500);
++	schedule_work(&gnss->rx_work);
++}
++
++static void gnss_mbox_wake(void *data)
++{
++	struct gnss *gnss = data;
++
++	mbox_set_interrupt(MCU_GNSS, INT_ACK_WAKE_SET);
++	gnss_pmu_clear(gnss, GNSS_WAKEUP_REQ_CLR);
++}
++
++/* Not used by this wake protocol, registered so that the line gets cleared. */
++static void gnss_mbox_wake_clr(void *data)
++{
++	struct gnss *gnss = data;
++
++	dev_warn_ratelimited(gnss->dev, "unexpected wake clear request\n");
++}
++
++/* ------------------------------------------------------------- messages --- */
++
++static u32 gnss_reg_read(struct gnss *gnss, enum gnss_shm_reg reg)
++{
++	return READ_ONCE(gnss->regs[reg]);
++}
++
++static void gnss_reg_write(struct gnss *gnss, enum gnss_shm_reg reg, u32 val)
++{
++	WRITE_ONCE(gnss->regs[reg], val);
++}
++
++static void gnss_ring_read(void *dst, const void *ring, u32 size, u32 pos, u32 len)
++{
++	u32 part = min(len, size - pos);
++
++	memcpy(dst, ring + pos, part);
++	memcpy(dst + part, ring, len - part);
++}
++
++static void gnss_ring_write(void *ring, const void *src, u32 size, u32 pos, u32 len)
++{
++	u32 part = min(len, size - pos);
++
++	memcpy(ring + pos, src, part);
++	memcpy(ring, src + part, len - part);
++}
++
++static void gnss_rx_work(struct work_struct *work)
++{
++	struct gnss *gnss = container_of(work, struct gnss, rx_work);
++	u32 head = gnss_reg_read(gnss, SHM_RX_HEAD);
++	u32 tail = gnss_reg_read(gnss, SHM_RX_TAIL);
++	bool queued = false;
++
++	if (head >= GNSS_RXQ_SIZE || tail >= GNSS_RXQ_SIZE) {
++		dev_err_ratelimited(gnss->dev, "bad RX queue, head %#x tail %#x\n", head, tail);
++		return;
++	}
++	dma_rmb();	/* the head before the data it covers */
++
++	while (head != tail) {
++		u32 used = head >= tail ? head - tail : GNSS_RXQ_SIZE - tail + head;
++		struct gnss_frame_hdr hdr;
++		struct sk_buff *skb;
++		u32 len, total, pos;
++
++		if (used < sizeof(hdr))
++			goto drop;
++		gnss_ring_read(&hdr, gnss->rxq, GNSS_RXQ_SIZE, tail, sizeof(hdr));
++		len = le16_to_cpu(hdr.len);
++		total = ALIGN(len, 4);
++		if (le16_to_cpu(hdr.magic) != FRAME_MAGIC || len < sizeof(hdr) || total > used)
++			goto drop;
++
++		pos = (tail + sizeof(hdr)) % GNSS_RXQ_SIZE;
++		len -= sizeof(hdr);
++		if (len && atomic_read(&gnss->opened)) {
++			skb = alloc_skb(len, GFP_KERNEL);
++			if (skb && skb_queue_len(&gnss->rx_skbs) < GNSS_MAX_RXQ) {
++				gnss_ring_read(skb_put(skb, len), gnss->rxq, GNSS_RXQ_SIZE,
++					       pos, len);
++				skb_queue_tail(&gnss->rx_skbs, skb);
++				queued = true;
++			} else {
++				kfree_skb(skb);
++				dev_err_ratelimited(gnss->dev, "RX message dropped\n");
++			}
++		}
++		tail = (tail + total) % GNSS_RXQ_SIZE;
++	}
++	goto done;
++
++drop:
++	/* no way to find the next frame, start over at the head */
++	dev_err_ratelimited(gnss->dev, "bad RX frame at %#x, queue dropped\n", tail);
++	tail = head;
++done:
++	dma_wmb();	/* finish the copies before giving the space back */
++	gnss_reg_write(gnss, SHM_RX_TAIL, tail);
++	if (queued)
++		wake_up(&gnss->wq);
++}
++
++/* Free bytes in the TX queue, 0 when the pointers make no sense. */
++static u32 gnss_tx_space(struct gnss *gnss)
++{
++	u32 head = gnss_reg_read(gnss, SHM_TX_HEAD);
++	u32 tail = gnss_reg_read(gnss, SHM_TX_TAIL);
++
++	if (head >= GNSS_TXQ_SIZE || tail >= GNSS_TXQ_SIZE)
++		return 0;
++	return head < tail ? tail - head - 1 : GNSS_TXQ_SIZE + tail - head - 1;
++}
++
++static ssize_t gnss_write(struct file *file, const char __user *buf, size_t count,
++			  loff_t *ppos)
++{
++	struct gnss *gnss = file->private_data;
++	struct gnss_frame_hdr *hdr;
++	u32 total, space, head;
++	int ret;
++
++	if (!count || count > U16_MAX - sizeof(*hdr))
++		return -EINVAL;
++	total = ALIGN(sizeof(*hdr) + count, 4);
++	hdr = kzalloc(total, GFP_KERNEL);
++	if (!hdr)
++		return -ENOMEM;
++	if (copy_from_user(hdr + 1, buf, count)) {
++		kfree(hdr);
++		return -EFAULT;
++	}
++	hdr->magic = cpu_to_le16(FRAME_MAGIC);
++	hdr->cfg = cpu_to_le16(FRAME_CFG_SINGLE);
++	hdr->len = cpu_to_le16(sizeof(*hdr) + count);
++
++	mutex_lock(&gnss->tx_lock);
++	ret = read_poll_timeout(gnss_tx_space, space, space >= total, 1000, 1000000, false,
++				gnss);
++	if (ret) {
++		dev_err_ratelimited(gnss->dev, "TX queue full (%u of %u bytes free)\n", space,
++				    total);
++		goto out;
++	}
++	hdr->frame_seq = cpu_to_le16(++gnss->frame_seq);
++	hdr->ch_seq = ++gnss->ch_seq;
++
++	head = gnss_reg_read(gnss, SHM_TX_HEAD);
++	gnss_ring_write(gnss->txq, hdr, GNSS_TXQ_SIZE, head, total);
++	dma_wmb();	/* the data before the head that covers it */
++	gnss_reg_write(gnss, SHM_TX_HEAD, (head + total) % GNSS_TXQ_SIZE);
++	gnss_reg_write(gnss, SHM_TX_MSG, TX_MSG_DATA);
++	mbox_set_interrupt(MCU_GNSS, INT_IPC_MSG);
++	ret = count;
++out:
++	mutex_unlock(&gnss->tx_lock);
++	kfree(hdr);
++	return ret;
++}
++
++/* One message per read; returns 0 without data, as the daemon expects. */
++static ssize_t gnss_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
++{
++	struct gnss *gnss = file->private_data;
++	struct sk_buff *skb;
++	ssize_t ret = 0;
++
++	mutex_lock(&gnss->read_lock);
++	skb = skb_dequeue(&gnss->rx_skbs);
++	if (skb) {
++		ret = min_t(size_t, skb->len, count);
++		if (copy_to_user(buf, skb->data, ret)) {
++			ret = -EFAULT;
++		} else if (skb->len > ret) {
++			skb_pull(skb, ret);
++			skb_queue_head(&gnss->rx_skbs, skb);
++			skb = NULL;
++		}
++		kfree_skb(skb);
++	}
++	mutex_unlock(&gnss->read_lock);
++	return ret;
++}
++
++static __poll_t gnss_poll(struct file *file, poll_table *wait)
++{
++	struct gnss *gnss = file->private_data;
++	enum gnss_state state;
++
++	poll_wait(file, &gnss->wq, wait);
++	state = READ_ONCE(gnss->state);
++	if (state != GNSS_OFFLINE && !skb_queue_empty_lockless(&gnss->rx_skbs))
++		return EPOLLIN | EPOLLRDNORM;
++	if (state == GNSS_OFFLINE || state == GNSS_FAULT)
++		return EPOLLHUP;
++	return 0;
++}
++
++/* ---------------------------------------------------------- user interface --- */
++
++static bool gnss_shm_range_ok(struct gnss *gnss, const struct gnss_firmware_args *fw)
++{
++	return fw->offset <= gnss->shm_size && fw->size <= gnss->shm_size - fw->offset;
++}
++
++static int gnss_copy_firmware(struct gnss *gnss, unsigned int cmd, void __user *arg,
++			      bool compat)
++{
++	struct gnss_firmware_args fw;
++
++	if (compat) {
++		struct gnss_firmware_args32 fw32;
++
++		if (copy_from_user(&fw32, arg, sizeof(fw32)))
++			return -EFAULT;
++		fw.size = fw32.size;
++		fw.offset = fw32.offset;
++		fw.data = compat_ptr(fw32.data);
++	} else if (copy_from_user(&fw, arg, sizeof(fw))) {
++		return -EFAULT;
++	}
++
++	if (!gnss_shm_range_ok(gnss, &fw))
++		return -EFAULT;
++	if (cmd == GNSS_IOCTL_READ_FIRMWARE)
++		return copy_to_user(fw.data, gnss->shm + fw.offset, fw.size) ? -EFAULT : 0;
++	dev_info(gnss->dev, "firmware: %u bytes at %#x\n", fw.size, fw.offset);
++	return copy_from_user(gnss->shm + fw.offset, fw.data, fw.size) ? -EFAULT : 0;
++}
++
++static long gnss_do_ioctl(struct gnss *gnss, unsigned int cmd, void __user *arg, bool compat)
++{
++	struct gnss_bcmd_args bcmd;
++	int ret;
++
++	switch (cmd) {
++	case GNSS_IOCTL_RESET:
++		gnss_hold_reset(gnss);
++		return 0;
++	case GNSS_IOCTL_LOAD_FIRMWARE:
++	case GNSS_IOCTL_READ_FIRMWARE:
++		return gnss_copy_firmware(gnss, cmd, arg, compat);
++	case GNSS_IOCTL_REQ_FAULT_INFO:
++		return gnss_req_fault_info(gnss, arg);
++	case GNSS_IOCTL_REQ_BCMD:
++		if (copy_from_user(&bcmd, arg, sizeof(bcmd)))
++			return -EFAULT;
++		ret = gnss_req_bcmd(gnss, &bcmd);
++		if (ret)
++			return ret;
++		return copy_to_user(arg, &bcmd, sizeof(bcmd)) ? -EFAULT : 0;
++	case GNSS_IOCTL_SET_SENSOR_POWER:
++		return 0;	/* no such supply on the A50; stock had a dummy one */
++	case GNSS_IOCTL_CHANGE_SENSOR_GPIO:
++		return -EIO;	/* no pin state on the A50, same result as stock */
++	case GNSS_IOCTL_CHANGE_TCXO_MODE:
++		return -EFAULT;	/* not on this SoC, same result as stock */
++	case GNSS_IOCTL_PURE_RELEASE:
++		gnss_pure_release(gnss);
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static long gnss_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
++{
++	return gnss_do_ioctl(file->private_data, cmd, (void __user *)arg, false);
++}
++
++#ifdef CONFIG_COMPAT
++static long gnss_compat_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
++{
++	return gnss_do_ioctl(file->private_data, cmd, compat_ptr(arg), true);
++}
++#endif
++
++static int gnss_open(struct inode *inode, struct file *file)
++{
++	struct gnss *gnss = container_of(file->private_data, struct gnss, misc);
++
++	file->private_data = gnss;
++	atomic_inc(&gnss->opened);
++	return 0;
++}
++
++static int gnss_release(struct inode *inode, struct file *file)
++{
++	struct gnss *gnss = file->private_data;
++
++	if (atomic_dec_and_test(&gnss->opened))
++		skb_queue_purge(&gnss->rx_skbs);
++	return 0;
++}
++
++static const struct file_operations gnss_fops = {
++	.owner		= THIS_MODULE,
++	.open		= gnss_open,
++	.release	= gnss_release,
++	.read		= gnss_read,
++	.write		= gnss_write,
++	.poll		= gnss_poll,
++	.unlocked_ioctl	= gnss_ioctl,
++#ifdef CONFIG_COMPAT
++	.compat_ioctl	= gnss_compat_ioctl,
++#endif
++};
++
++/* ---------------------------------------------------------------- probe --- */
++
++static int gnss_get_mailbox(struct device *dev)
++{
++	struct device_node *np = of_parse_phandle(dev->of_node, "samsung,mailbox", 0);
++	struct platform_device *mbox;
++	int ret = 0;
++
++	if (!np)
++		return dev_err_probe(dev, -ENODEV, "no samsung,mailbox\n");
++	mbox = of_find_device_by_node(np);
++	of_node_put(np);
++	if (!mbox)
++		return -EPROBE_DEFER;
++	/* the mailbox calls take an id and have no lookup that could defer */
++	if (!device_is_bound(&mbox->dev))
++		ret = -EPROBE_DEFER;
++	put_device(&mbox->dev);
++	return ret;
++}
++
++static int gnss_map_memory(struct gnss *gnss)
++{
++	struct device *dev = gnss->dev;
++	struct device_node *np = of_parse_phandle(dev->of_node, "memory-region", 0);
++	struct reserved_mem *rmem = np ? of_reserved_mem_lookup(np) : NULL;
++
++	of_node_put(np);
++	if (!rmem || rmem->size < GNSS_IPC_OFFSET + GNSS_IPC_SIZE)
++		return dev_err_probe(dev, -EINVAL, "no usable memory-region\n");
++
++	gnss->shm_base = rmem->base;
++	gnss->shm_size = rmem->size;
++	gnss->shm = devm_memremap(dev, rmem->base, rmem->size, MEMREMAP_WC);
++	if (IS_ERR(gnss->shm))
++		return dev_err_probe(dev, PTR_ERR(gnss->shm), "cannot map the shared memory\n");
++
++	gnss->rxq = gnss->shm + GNSS_IPC_OFFSET;
++	gnss->txq = gnss->rxq + GNSS_RXQ_SIZE;
++	gnss->regs = gnss->txq + GNSS_TXQ_SIZE;
++	memset(gnss->rxq, 0, GNSS_IPC_SIZE);
++	return 0;
++}
++
++static int gnss_request_irqs(struct platform_device *pdev, struct gnss *gnss)
++{
++	struct device *dev = &pdev->dev;
++	int ret;
++
++	gnss->fault_irq[0] = platform_get_irq_byname(pdev, "active");
++	if (gnss->fault_irq[0] < 0)
++		return gnss->fault_irq[0];
++	gnss->fault_irq[1] = platform_get_irq_byname(pdev, "watchdog");
++	if (gnss->fault_irq[1] < 0)
++		return gnss->fault_irq[1];
++	gnss->req_init_irq = platform_get_irq_byname(pdev, "req-init");
++	if (gnss->req_init_irq < 0)
++		return gnss->req_init_irq;
++
++	/* all off until the first start */
++	ret = devm_request_irq(dev, gnss->fault_irq[0], gnss_fault_isr, IRQF_NO_AUTOEN,
++			       "gnss-active", gnss);
++	if (!ret)
++		ret = devm_request_irq(dev, gnss->fault_irq[1], gnss_fault_isr, IRQF_NO_AUTOEN,
++				       "gnss-watchdog", gnss);
++	if (!ret)
++		ret = devm_request_irq(dev, gnss->req_init_irq, gnss_req_init_isr,
++				       IRQF_NO_AUTOEN, "gnss-req-init", gnss);
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot request the interrupts\n");
++	return 0;
++}
++
++static int gnss_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct gnss *gnss;
++	int ret;
++
++	ret = gnss_get_mailbox(dev);
++	if (ret)
++		return ret;
++
++	gnss = devm_kzalloc(dev, sizeof(*gnss), GFP_KERNEL);
++	if (!gnss)
++		return -ENOMEM;
++	gnss->dev = dev;
++	gnss->state = GNSS_OFFLINE;
++	mutex_init(&gnss->ctl_lock);
++	mutex_init(&gnss->tx_lock);
++	mutex_init(&gnss->read_lock);
++	init_completion(&gnss->req_init);
++	init_completion(&gnss->bcmd_done);
++	init_completion(&gnss->fault_done);
++	init_waitqueue_head(&gnss->wq);
++	skb_queue_head_init(&gnss->rx_skbs);
++	INIT_WORK(&gnss->rx_work, gnss_rx_work);
++	platform_set_drvdata(pdev, gnss);
++
++	gnss->pmu = syscon_regmap_lookup_by_phandle(dev->of_node, "samsung,pmu-syscon");
++	if (IS_ERR(gnss->pmu))
++		return dev_err_probe(dev, PTR_ERR(gnss->pmu), "no PMU syscon\n");
++	gnss->baaw_dbus = devm_platform_ioremap_resource_byname(pdev, "dbus");
++	if (IS_ERR(gnss->baaw_dbus))
++		return PTR_ERR(gnss->baaw_dbus);
++	gnss->baaw_cmgp = devm_platform_ioremap_resource_byname(pdev, "cmgp");
++	if (IS_ERR(gnss->baaw_cmgp))
++		return PTR_ERR(gnss->baaw_cmgp);
++
++	ret = gnss_map_memory(gnss);
++	if (ret)
++		return ret;
++	ret = gnss_request_irqs(pdev, gnss);
++	if (ret)
++		return ret;
++	ret = devm_device_init_wakeup(dev);
++	if (ret)
++		return ret;
++
++	gnss->misc.minor = MISC_DYNAMIC_MINOR;
++	gnss->misc.name = "gnss_ipc";
++	gnss->misc.fops = &gnss_fops;
++	gnss->misc.parent = dev;
++	ret = misc_register(&gnss->misc);
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot register gnss_ipc\n");
++
++	/* The GNSS is off, so none of these can fire before the first ioctl. */
++	mbox_request_irq(MCU_GNSS, IRQ_BCMD, gnss_mbox_bcmd, gnss);
++	mbox_request_irq(MCU_GNSS, IRQ_RSP_FAULT_INFO, gnss_mbox_fault_info, gnss);
++	mbox_request_irq(MCU_GNSS, IRQ_IPC_MSG, gnss_mbox_ipc_msg, gnss);
++	mbox_request_irq(MCU_GNSS, IRQ_REQ_WAKE_CLR, gnss_mbox_wake_clr, gnss);
++	mbox_request_irq(MCU_GNSS, IRQ_WAKE, gnss_mbox_wake, gnss);
++	return 0;
++}
++
++static int gnss_suspend(struct device *dev)
++{
++	struct gnss *gnss = dev_get_drvdata(dev);
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(gnss->fault_irq); i++)
++		enable_irq_wake(gnss->fault_irq[i]);
++	return 0;
++}
++
++static int gnss_resume(struct device *dev)
++{
++	struct gnss *gnss = dev_get_drvdata(dev);
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(gnss->fault_irq); i++)
++		disable_irq_wake(gnss->fault_irq[i]);
++	gnss_pmu_clear(gnss, GNSS_WAKEUP_REQ_CLR);
++	return 0;
++}
++
++static DEFINE_SIMPLE_DEV_PM_OPS(gnss_pm_ops, gnss_suspend, gnss_resume);
++
++static const struct of_device_id gnss_of_match[] = {
++	{ .compatible = "samsung,exynos9610-gnss" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, gnss_of_match);
++
++static struct platform_driver gnss_driver = {
++	.probe	= gnss_probe,
++	.driver	= {
++		.name			= "exynos9610-gnss",
++		.of_match_table		= gnss_of_match,
++		.pm			= pm_sleep_ptr(&gnss_pm_ops),
++		.suppress_bind_attrs	= true,
++	},
++};
++builtin_platform_driver(gnss_driver);
++
++MODULE_DESCRIPTION("Exynos 9610 GNSS shared memory interface");
++MODULE_LICENSE("GPL");

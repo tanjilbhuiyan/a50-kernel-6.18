@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 17 Dec 2026 16:25:34 +0600
+Subject: [PATCH 191/227] arm64: dts: exynos9610-a50: on_i2c/off_i2c pin states
+ for the grip bus
+
+tc3xxk_pinctrl_init() looks up "on_i2c" and "off_i2c" on the i2c-gpio
+bus node (stock i2c@20 names default/on_i2c/off_i2c) and fails the probe
+with -ENODEV without them (m16k-m16p: 'Failed to get i2c pinctrl state').
+The bus is bit-banged through gpiolib, so both states use the idle
+input/pull-up group.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: If7da102d7f539f0a957ce19f883855d5d274661b
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 75880bff9..1a8fa1842 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -472,8 +472,15 @@ i2c-grip {
+ 		sda-gpios = <&gpp1 2 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+ 		scl-gpios = <&gpp1 3 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+ 		i2c-gpio,delay-us = <5>;
+-		pinctrl-names = "default";
++		/*
++		 * tc3xxk looks up "on_i2c"/"off_i2c" on this node (stock: grip-i2c func 2 / grip-gpio input, both pull-up).
++		 * The bus is bit-banged through gpiolib here, which sets the pin direction itself, so both states are the
++		 * idle input/pull-up group.
++		 */
++		pinctrl-names = "default", "on_i2c", "off_i2c";
+ 		pinctrl-0 = <&grip_i2c_pins>;
++		pinctrl-1 = <&grip_i2c_pins>;
++		pinctrl-2 = <&grip_i2c_pins>;
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
+ 

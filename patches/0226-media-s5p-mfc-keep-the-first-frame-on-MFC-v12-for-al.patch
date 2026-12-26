@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 01:06:17 +0600
+Subject: [PATCH 226/227] media: s5p-mfc: keep the first frame on MFC v12 for
+ all codecs
+
+After parsing the header the driver returns the first buffer, unless the
+codec is H.264 and the buffer holds more than the header. An application
+that sends header and first frame together, as the stateful decoder
+interface allows, loses the key frame with the other codecs. VP8 and VP9
+have no separate header at all.
+
+Do the same check for all codecs on v12, where this was tested.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ie83e8d0ac61453db58cd940ec3a4de6679654b0c
+---
+ drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index f5b030070..95b58292a 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -546,8 +546,8 @@ static void s5p_mfc_handle_seq_done(struct s5p_mfc_ctx *ctx,
+ 			ctx->state = MFCINST_HEAD_PARSED;
+ 
+ 		if ((ctx->codec_mode == S5P_MFC_CODEC_H264_DEC ||
+-			ctx->codec_mode == S5P_MFC_CODEC_H264_MVC_DEC) &&
+-				!list_empty(&ctx->src_queue)) {
++		     ctx->codec_mode == S5P_MFC_CODEC_H264_MVC_DEC ||
++		     IS_MFCV12(dev)) && !list_empty(&ctx->src_queue)) {
+ 			struct s5p_mfc_buf *src_buf;
+ 
+ 			src_buf = list_entry(ctx->src_queue.next,

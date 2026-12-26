@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 15:09:29 +0600
+Subject: [PATCH 173/227] M16.2: rename the SHUB PMU reader to shub_pmu_read
+ (exynos_pmu_read already exists in the kbase compat shim)
+
+Change-Id: I557dc4a24160b5986b39b15d3655048dc97b4b6a
+---
+ drivers/soc/samsung/cal-if/pmucal_shub.c |  4 ++--
+ drivers/soc/samsung/cal-if/pmucal_shub.h |  1 +
+ drivers/staging/nanohub/chub.c           | 12 ++++++------
+ include/linux/soc/samsung/exynos-pmu.h   |  1 -
+ 4 files changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/soc/samsung/cal-if/pmucal_shub.c b/drivers/soc/samsung/cal-if/pmucal_shub.c
+index a3a799b7a..313fc3113 100644
+--- a/drivers/soc/samsung/cal-if/pmucal_shub.c
++++ b/drivers/soc/samsung/cal-if/pmucal_shub.c
+@@ -96,14 +96,14 @@ static int shub_ensure_mapped(void)
+ 	return 0;
+ }
+ 
+-int exynos_pmu_read(unsigned int offset, unsigned int *val)
++int shub_pmu_read(unsigned int offset, unsigned int *val)
+ {
+ 	if (shub_ensure_mapped())
+ 		return -ENODEV;
+ 	*val = readl(shub_pmu_base + offset);
+ 	return 0;
+ }
+-EXPORT_SYMBOL_GPL(exynos_pmu_read);
++EXPORT_SYMBOL_GPL(shub_pmu_read);
+ 
+ static int shub_run(const struct shub_op *seq, unsigned int n)
+ {
+diff --git a/drivers/soc/samsung/cal-if/pmucal_shub.h b/drivers/soc/samsung/cal-if/pmucal_shub.h
+index 1f991b342..b7939b542 100644
+--- a/drivers/soc/samsung/cal-if/pmucal_shub.h
++++ b/drivers/soc/samsung/cal-if/pmucal_shub.h
+@@ -4,6 +4,7 @@
+ #define __PMUCAL_SHUB_H__
+ 
+ int pmucal_shub_init(void);
++int shub_pmu_read(unsigned int offset, unsigned int *val);
+ int pmucal_shub_status(void);
+ int pmucal_shub_reset_assert(void);
+ int pmucal_shub_reset_release_config(void);
+diff --git a/drivers/staging/nanohub/chub.c b/drivers/staging/nanohub/chub.c
+index 6b3f5356f..403f1a1b8 100644
+--- a/drivers/staging/nanohub/chub.c
++++ b/drivers/staging/nanohub/chub.c
+@@ -881,12 +881,12 @@ static int contexthub_download_and_check_image(struct contexthub_ipc_info *ipc,
+ 
+ void contexthub_dump_pmu_sfr(struct contexthub_ipc_info *ipc)
+ {
+-	exynos_pmu_read(TOP_BUS_SHUB_STATUS, &ipc->pmu_shub_status.top_bus_shub);
+-	exynos_pmu_read(TOP_PWR_SHUB_STATUS, &ipc->pmu_shub_status.top_pwr_shub);
+-	exynos_pmu_read(LOGIC_RESET_SHUB_STATUS, &ipc->pmu_shub_status.logic_reset_shub);
+-	exynos_pmu_read(RESET_OTP_SHUB_STATUS, &ipc->pmu_shub_status.reset_otp_shub);
+-	exynos_pmu_read(RESET_CMU_SHUB_STATUS, &ipc->pmu_shub_status.reset_cmu_shub);
+-	exynos_pmu_read(RESET_SUBCPU_SHUB_STATUS, &ipc->pmu_shub_status.reset_subcpu_shub);
++	shub_pmu_read(TOP_BUS_SHUB_STATUS, &ipc->pmu_shub_status.top_bus_shub);
++	shub_pmu_read(TOP_PWR_SHUB_STATUS, &ipc->pmu_shub_status.top_pwr_shub);
++	shub_pmu_read(LOGIC_RESET_SHUB_STATUS, &ipc->pmu_shub_status.logic_reset_shub);
++	shub_pmu_read(RESET_OTP_SHUB_STATUS, &ipc->pmu_shub_status.reset_otp_shub);
++	shub_pmu_read(RESET_CMU_SHUB_STATUS, &ipc->pmu_shub_status.reset_cmu_shub);
++	shub_pmu_read(RESET_SUBCPU_SHUB_STATUS, &ipc->pmu_shub_status.reset_subcpu_shub);
+ 	dev_err(ipc->dev, "================%s: reset fail at %d: ================", __func__,  ipc->pmu_shub_status.reason);
+ 	dev_err(ipc->dev, "TOP_BUS_SHUB_STATUS     : 0x%08x, TOP_PWR_SHUB_STATUS      : 0x%08x",
+ 			ipc->pmu_shub_status.top_bus_shub, ipc->pmu_shub_status.top_pwr_shub);
+diff --git a/include/linux/soc/samsung/exynos-pmu.h b/include/linux/soc/samsung/exynos-pmu.h
+index 81dfbbea8..5891e28cf 100644
+--- a/include/linux/soc/samsung/exynos-pmu.h
++++ b/include/linux/soc/samsung/exynos-pmu.h
+@@ -25,7 +25,6 @@ extern void exynos_sys_powerdown_conf(enum sys_powerdown mode);
+ #ifdef CONFIG_EXYNOS_PMU
+ int exynos9610_idle_suspend(u32 state);
+ struct regmap *exynos_get_pmu_regmap(void);
+-int exynos_pmu_read(unsigned int offset, unsigned int *val);
+ struct regmap *exynos_get_pmu_regmap_by_phandle(struct device_node *np,
+ 						const char *propname);
+ #else

@@ -1,0 +1,80 @@
+--- a/init
++++ b/init
+@@ -326,7 +326,7 @@
+ mknod ${rootmnt}/dev/console c 5 1 2>/dev/null
+ # M5.4: packaged runtime environment, no persistent rootfs edits.
+ mkdir -p "${rootmnt}/run/usb-moded"
+-# M12.5 I10: no usb-moded -f -r override; usb-moded uses the real cable state.
++printf 'USB_MODED_ARGS=-f\n' > "${rootmnt}/run/usb-moded/90-force-pc.conf"
+ busybox chroot "${rootmnt}" /bin/sh -c '#!/bin/sh
+ # Runs inside the new root, started just before Halium switches to systemd.
+ # Output goes straight to kmsg; temporary files live only in /run (tmpfs).
+@@ -378,6 +378,68 @@
+ if [ ! -e "${rootmnt}/run/a50-status-armed" ]; then
+     echo "A50STATUS: observer did not arm before handoff" >"${rootmnt}/dev/kmsg"
+ fi
++# rve: save the kernel log and retry dwc3 when no USB device controller registered.
++mkdir -p "${rootmnt}/run/a50-usb" "${rootmnt}/run/systemd/system/usb-moded.service.d"
++cat > "${rootmnt}/run/a50-usb/check.sh" <<'A50USB_EOF'
++#!/bin/bash
++# A50 diagnostic (rve): runs once before usb-moded.service on 6.18.
++# Healthy boot: one kernel log line. No USB device controller: save the kernel log on userdata, sync, then bind the
++# dwc3 driver once more. The log is saved first because the retry may hang. Always exits 0: usb-moded must still start.
++# bash, not sh: dash prints "I/O error" for every failed write and hides the errno.
++export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
++SYS=${A50_SYS:-/sys} STORE=${A50_STORE:-/userdata/a50-usb} KMSG=${A50_KMSG:-/dev/kmsg}
++say() { echo "<4>A50USB: $*" >> "$KMSG"; }
++udc() { ls "$SYS/class/udc" 2>/dev/null | head -n 1; }
++
++for _ in 1 2 3 4 5 6; do
++    name=$(udc)
++    [ -n "$name" ] && { say "udc=$name present, nothing to do"; exit 0; }
++    sleep 0.5
++done
++say "no UDC after 3 s"
++
++dir=$STORE/$(cat "$SYS/../proc/sys/kernel/random/boot_id" 2>/dev/null || cat /proc/sys/kernel/random/boot_id)
++saved=no
++if [ "$(ls "$STORE" 2>/dev/null | wc -l)" -lt 10 ] && (umask 077; mkdir -p "$dir"); then
++    dmesg > "$dir/dmesg-before.txt" 2>&1
++    {
++        uname -a
++        cat /proc/uptime
++        echo "== deferred"; cat "$SYS/kernel/debug/devices_deferred"
++        for d in dwc3 exynos-dwc3 phy_exynos_usbdrd; do echo "== $d"; ls -l "$SYS/bus/platform/drivers/$d"; done
++        echo "== usb devices"; ls "$SYS/bus/platform/devices" | grep -E '13200000|131d0000'
++    } > "$dir/state-before.txt" 2>&1
++    sync "$dir"/* "$dir" && saved=yes
++fi
++say "log saved=$saved, retrying the dwc3 bind"
++
++result=$( (echo 13200000.usb > "$SYS/bus/platform/drivers/dwc3/bind") 2>&1 ) && result=ok
++sleep 1
++name=$(udc)
++say "retry result: ${result##*: }; udc=${name:-none}"
++if [ "$saved" = yes ]; then
++    dmesg > "$dir/dmesg-after.txt" 2>&1
++    echo "retry: $result; udc=${name:-none}" > "$dir/result.txt"
++    sync "$dir"/* "$dir"
++fi
++exit 0
++A50USB_EOF
++cat > "${rootmnt}/run/systemd/system/a50-usb-udc-check.service" <<'A50USB_EOF'
++[Unit]
++Description=A50 6.18: check that a USB device controller registered
++DefaultDependencies=no
++After=local-fs.target systemd-udev-settle.service
++[Service]
++Type=oneshot
++RemainAfterExit=yes
++TimeoutStartSec=20
++ExecStart=/bin/bash /run/a50-usb/check.sh
++A50USB_EOF
++cat > "${rootmnt}/run/systemd/system/usb-moded.service.d/93-a50-usb-udc-check.conf" <<'A50USB_EOF'
++[Unit]
++Wants=a50-usb-udc-check.service
++After=a50-usb-udc-check.service
++A50USB_EOF
+ # M6.4: runtime-only Android mount and device policy.
+ mkdir -p "${rootmnt}/run/a50-m64" \
+     "${rootmnt}/run/systemd/system/mount-android-partitions.service.d" \

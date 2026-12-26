@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 20:53:12 +0600
+Subject: [PATCH 210/227] mmc: dw_mmc-exynos: use the vendor data timeout on
+ Exynos9610
+
+Long reads from a microSD card failed with -ETIMEDOUT on CMD18 about once
+in 700 requests, three times in a row, and the card was set up again. The
+commands were answered and no CRC error was seen. Successful reads take up
+to 69 ms, so the card pauses now and then; the core allows 100 ms.
+
+TMOUT of this controller has the extended layout that is used for artpec8,
+but the generic code filled it. Use the extended functions, and allow at
+least 200 ms as the 4.14 kernel does ("data-timeout").
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ibc0e3b72d8c95d15a0183ffca522226a75194a6a
+---
+ drivers/mmc/host/dw_mmc-exynos.c | 25 ++++++++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/mmc/host/dw_mmc-exynos.c b/drivers/mmc/host/dw_mmc-exynos.c
+index c912a5e4e..83451fe89 100644
+--- a/drivers/mmc/host/dw_mmc-exynos.c
++++ b/drivers/mmc/host/dw_mmc-exynos.c
+@@ -584,6 +584,16 @@ static u32 dw_mci_exynos_get_drto_clks(struct dw_mci *host)
+ 	return (((drto_clks & 0x7) - 1) * 0xFFFFFF) + ((drto_clks & 0xFFFFF8));
+ }
+ 
++/*
++ * Some microSD cards pause for longer than the 100 ms that the core allows for
++ * a read. Use at least the 200 ms of the vendor kernel ("data-timeout").
++ */
++static void dw_mci_exynos9610_set_data_timeout(struct dw_mci *host,
++					       unsigned int timeout_ns)
++{
++	dw_mci_exynos_set_data_timeout(host, max(timeout_ns, 200000000U));
++}
++
+ /* Common capabilities of Exynos4/Exynos5 SoC */
+ static unsigned long exynos_dwmmc_caps[4] = {
+ 	MMC_CAP_1_8V_DDR | MMC_CAP_8_BIT_DATA,
+@@ -603,6 +613,19 @@ static const struct dw_mci_drv_data exynos_drv_data = {
+ 	.prepare_hs400_tuning	= dw_mci_exynos_prepare_hs400_tuning,
+ };
+ 
++static const struct dw_mci_drv_data exynos9610_drv_data = {
++	.caps			= exynos_dwmmc_caps,
++	.num_caps		= ARRAY_SIZE(exynos_dwmmc_caps),
++	.common_caps		= MMC_CAP_CMD23,
++	.init			= dw_mci_exynos_priv_init,
++	.set_ios		= dw_mci_exynos_set_ios,
++	.parse_dt		= dw_mci_exynos_parse_dt,
++	.execute_tuning		= dw_mci_exynos_execute_tuning,
++	.prepare_hs400_tuning	= dw_mci_exynos_prepare_hs400_tuning,
++	.set_data_timeout	= dw_mci_exynos9610_set_data_timeout,
++	.get_drto_clks		= dw_mci_exynos_get_drto_clks,
++};
++
+ static const struct dw_mci_drv_data artpec_drv_data = {
+ 	.common_caps		= MMC_CAP_CMD23,
+ 	.init			= dw_mci_exynos_priv_init,
+@@ -619,7 +642,7 @@ static const struct of_device_id dw_mci_exynos_match[] = {
+ 	{ .compatible = "samsung,exynos5250-dw-mshc",
+ 			.data = &exynos_drv_data, },
+ 	{ .compatible = "samsung,exynos9610-dw-mshc",
+-			.data = &exynos_drv_data, },
++			.data = &exynos9610_drv_data, },
+ 	{ .compatible = "samsung,exynos5420-dw-mshc",
+ 			.data = &exynos_drv_data, },
+ 	{ .compatible = "samsung,exynos5420-dw-mshc-smu",

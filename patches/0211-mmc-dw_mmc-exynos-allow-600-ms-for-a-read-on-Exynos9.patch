@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 20:58:10 +0600
+Subject: [PATCH 211/227] mmc: dw_mmc-exynos: allow 600 ms for a read on
+ Exynos9610
+
+With 200 ms, 9 of 1959 reads succeeded after 115 to 172 ms and 9 still
+timed out. Use the value that the core has for cards with a long read time.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ic388369be946a92e26b43a90c52db407fb7b9286
+---
+ drivers/mmc/host/dw_mmc-exynos.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/mmc/host/dw_mmc-exynos.c b/drivers/mmc/host/dw_mmc-exynos.c
+index 83451fe89..3d0d0f0ac 100644
+--- a/drivers/mmc/host/dw_mmc-exynos.c
++++ b/drivers/mmc/host/dw_mmc-exynos.c
+@@ -586,12 +586,13 @@ static u32 dw_mci_exynos_get_drto_clks(struct dw_mci *host)
+ 
+ /*
+  * Some microSD cards pause for longer than the 100 ms that the core allows for
+- * a read. Use at least the 200 ms of the vendor kernel ("data-timeout").
++ * a read. The 200 ms of the vendor kernel ("data-timeout") are not enough for
++ * all of them either. Use the 600 ms of MMC_QUIRK_LONG_READ_TIME.
+  */
+ static void dw_mci_exynos9610_set_data_timeout(struct dw_mci *host,
+ 					       unsigned int timeout_ns)
+ {
+-	dw_mci_exynos_set_data_timeout(host, max(timeout_ns, 200000000U));
++	dw_mci_exynos_set_data_timeout(host, max(timeout_ns, 600000000U));
+ }
+ 
+ /* Common capabilities of Exynos4/Exynos5 SoC */

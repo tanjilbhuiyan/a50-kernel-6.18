@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 12 Dec 2026 00:56:47 +0600
+Subject: [PATCH 139/227] TEST ONLY: place the FVMap dump at the DVFS plugin
+ base + fvmap_offset (as stock acpm.c does)
+
+Change-Id: I677dfa07d04c7071a117dbdb87cba53af6938e8a
+---
+ drivers/firmware/samsung/exynos-acpm.c | 42 ++++++++++++++++++++++----
+ 1 file changed, 36 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index 05ebbb113..0db20bd9b 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -703,20 +703,50 @@ struct a50_rate_volt {
+ 	u32 volt;
+ } __packed;
+ 
++/*
++ * Stock places the FVMap at the DVFS plugin's SRAM base plus the DT fvmap_offset
++ * (drivers/soc/samsung/acpm/acpm.c: fvmap_init(dvfs_base_addr + offset)).
++ */
++static u32 a50_acpm_fvmap_base(struct acpm_info *acpm)
++{
++	void __iomem *fw = (void __iomem *)acpm->shmem;
++	u32 plugins = readl(fw + 0), nplug = readl(fw + 4);
++	u32 i, k;
++
++	for (i = 0; i < nplug && i < 32; i++) {
++		void __iomem *e = acpm->sram_base + plugins + i * A50ACPM_PLUGIN_SIZE;
++		u32 name = readl(e + 44);
++		char buf[24] = "";
++
++		if (!name || name >= (u32)(acpm->shmem - acpm->sram_base))
++			continue;
++		for (k = 0; k < sizeof(buf) - 1; k++) {
++			buf[k] = readb(acpm->sram_base + name + k);
++			if (!buf[k])
++				break;
++		}
++		if (strstr(buf, "DVFS") || strstr(buf, "dvfs"))
++			return readl(e + 4) & ~1U;
++	}
++	return 0;
++}
++
+ static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size)
+ {
+ 	struct device *dev = acpm->dev;
+-	u32 off = 0x6000;
++	u32 off = 0x6000, base;
+ 	u32 i, j;
+ 
+ 	of_property_read_u32(dev->of_node, "fvmap_offset", &off);
+-	if (off + A50_FVMAP_SIZE > sram_size) {
+-		dev_info(dev, "A50FVMAP not read: offset %#x+%u outside SRAM (%zu)\n",
+-			 off, A50_FVMAP_SIZE, sram_size);
++	base = a50_acpm_fvmap_base(acpm) + off;
++	dev_info(dev, "A50FVMAP base=%#x (dvfs plugin + offset %#x)\n", base, off);
++	if (base + A50_FVMAP_SIZE > sram_size) {
++		dev_info(dev, "A50FVMAP not read: base %#x+%u outside SRAM (%zu)\n",
++			 base, A50_FVMAP_SIZE, sram_size);
+ 		return;
+ 	}
+ 	for (i = 0; i < A50_FVMAP_ENTRIES; i++) {
+-		void __iomem *h = acpm->sram_base + off + i * sizeof(struct a50_fvmap_header);
++		void __iomem *h = acpm->sram_base + base + i * sizeof(struct a50_fvmap_header);
+ 		u8 type = readb(h + 0), lv = readb(h + 1);
+ 		u16 o_rv = readw(h + 20), o_tab = readw(h + 22);
+ 
+@@ -727,7 +757,7 @@ static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size)
+ 		if (!lv || lv > 24 || o_rv + lv * sizeof(struct a50_rate_volt) > A50_FVMAP_SIZE)
+ 			continue;
+ 		for (j = 0; j < lv; j++) {
+-			void __iomem *e = acpm->sram_base + off + o_rv + j * sizeof(struct a50_rate_volt);
++			void __iomem *e = acpm->sram_base + base + o_rv + j * sizeof(struct a50_rate_volt);
+ 
+ 			dev_info(dev, "A50FVMAP idx=%u lv=%u rate_khz=%u volt_uv=%u\n",
+ 				 i, j, readl(e), readl(e + 4));

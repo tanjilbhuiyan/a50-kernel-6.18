@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 00:56:09 +0600
+Subject: [PATCH 225/227] arm64: dts: exynos: a50: keep codec buffers above the
+ codec firmware
+
+Allocating the firmware area with a 31-bit mask was not enough: the DMA
+API continues below its last address, so the next buffer was again below
+the firmware and got rejected. Reserve the addresses under the firmware
+in the IOMMU space of the codec.
+
+Fixes: a85ba9982 ("media: s5p-mfc: keep the Exynos9610 firmware below its buffers")
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I7dbf564f053b9b4e73bbe1baec9dbae019d179c3
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts | 12 ++++++++++++
+ drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c     |  4 ++--
+ 2 files changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index 986648c62..79de786de 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -77,6 +77,7 @@ mfc: codec@12c30000 {
+ 		clocks = <&cmu_mfc CLK_GOUT_MFC_MFC_ACLK>;
+ 		clock-names = "mfc";
+ 		iommus = <&sysmmu_mfc0>, <&sysmmu_mfc1>;
++		memory-region = <&mfc_iova_low>;
+ 	};
+ 
+ 	/* ABOX private GIC (distributor + CPU interface for the ABOX CA7). */
+@@ -1109,3 +1110,14 @@ io_device_21 {
+ 		};
+ 	};
+ };
++
++/*
++ * The codec firmware rejects buffers below its own address. The driver puts it
++ * right below 2 GiB; keep everything under it free, so that no buffer gets there.
++ * Addresses behind the SysMMU only, no memory is taken.
++ */
++&{/reserved-memory} {
++	mfc_iova_low: mfc-iova-low {
++		iommu-addresses = <&mfc 0x0 0x7f800000>;
++	};
++};
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index 8c96bf016..f5b030070 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -1233,8 +1233,8 @@ static int s5p_mfc_configure_common_memory(struct s5p_mfc_dev *mfc_dev)
+ 
+ 	/*
+ 	 * Some firmware rejects buffers below its own address or more than
+-	 * 3 GiB above it. DMA addresses are given out from the top, so put
+-	 * the firmware below 2 GiB and leave the upper half to the buffers.
++	 * 3 GiB above it. Put the firmware right below 2 GiB. The devicetree
++	 * reserves the addresses under it, so the buffers get the upper half.
+ 	 */
+ 	if (mfc_dev->variant->fw_below_buffers) {
+ 		ret = dma_set_coherent_mask(dev, DMA_BIT_MASK(31));

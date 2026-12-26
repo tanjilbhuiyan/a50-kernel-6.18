@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 17 Dec 2026 14:15:16 +0600
+Subject: [PATCH 187/227] soc: samsung: cal-if: select the CLKCMU_SHUB_BUS
+ clock on the SHUB bus user mux (0x11000100 bit 4)
+
+Stock's chub driver enables chub_bus (UMUX_CLKCMU_SHUB_BUS), and cal_vclk_enable() -> ra_set_div_mux(clk, 1) selects
+parent 1 = CLKCMU_SHUB_BUS (DLL/2 = 104 MHz) on PLL_CON0_MUX_CLKCMU_SHUB_BUS_USER. The 6.18 kernel never wrote this
+user mux, so the SHUB bus ran from the bootloader's selection (OSCCLK_RCO_SHUB__ALV).
+
+Change-Id: Ie80fea50981fa0412ac24a40216dc9303eb5b7a7
+---
+ drivers/soc/samsung/cal-if/pmucal_shub.c | 29 ++++++++++++++++++++++--
+ 1 file changed, 27 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/soc/samsung/cal-if/pmucal_shub.c b/drivers/soc/samsung/cal-if/pmucal_shub.c
+index f8ef4142a..b78f40996 100644
+--- a/drivers/soc/samsung/cal-if/pmucal_shub.c
++++ b/drivers/soc/samsung/cal-if/pmucal_shub.c
+@@ -217,8 +217,8 @@ static int cmu_apm_wait_idle(void __iomem *reg, unsigned int shift)
+ 
+ int cal_dll_apm_enable(void)
+ {
+-	void __iomem *dll, *sysreg, *cmu;
+-	unsigned int timeout = 0;
++	void __iomem *dll, *sysreg, *cmu, *shub;
++	unsigned int timeout = 0, i;
+ 	int ret = -ENOMEM;
+ 
+ 	dll = ioremap(DLL_APM_BASE, SZ_4K);
+@@ -248,6 +248,31 @@ int cal_dll_apm_enable(void)
+ 		goto out;
+ 	writel(readl(cmu + 0x1000) | BIT(0), cmu + 0x1000);	/* MUX_CLKCMU_SHUB_BUS = MUX_DLL_USER */
+ 	ret = cmu_apm_wait_idle(cmu + 0x1000, 16);
++	if (ret)
++		goto out;
++
++	/*
++	 * SHUB block: PLL_CON0_MUX_CLKCMU_SHUB_BUS_USER (0x11000100, select bit 4, busy bit 7). On stock the
++	 * chub driver's clk_prepare_enable(chub_bus = UMUX_CLKCMU_SHUB_BUS) runs cal_vclk_enable() ->
++	 * ra_set_div_mux(clk, 1), which selects parent 1 = CLKCMU_SHUB_BUS (DLL/2 = 104 MHz); without it the SHUB
++	 * bus stays on the bootloader's source (parent 0 = OSCCLK_RCO_SHUB__ALV).
++	 */
++	shub = ioremap(0x11000000UL, 0x2000);
++	if (!shub) {
++		ret = -ENOMEM;
++		goto out;
++	}
++	writel((readl(shub + 0x100) & ~BIT(4)) | BIT(4), shub + 0x100);
++	for (i = 0; i < 100; i++) {
++		if (!(readl(shub + 0x100) & BIT(7)))
++			break;
++		udelay(1);
++	}
++	if (i == 100) {
++		pr_err("%s: MUX_CLKCMU_SHUB_BUS_USER busy timeout\n", __func__);
++		ret = -ETIMEDOUT;
++	}
++	iounmap(shub);
+ out:
+ 	pr_info("%s: %d\n", __func__, ret);
+ 	if (cmu)

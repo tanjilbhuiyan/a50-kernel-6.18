@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 15 Dec 2026 18:39:41 +0600
+Subject: [PATCH 184/227] M16.2: accel_icm42605m: kernel_write instead of
+ set_fs + vfs_write (removed in 5.10+)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I46bb6d8343ea6ac11d7ac9d0bd30509ef5ed9dd5
+---
+ drivers/sensorhub/factory/Accelometer/accel_icm42605m.c | 8 +-------
+ 1 file changed, 1 insertion(+), 7 deletions(-)
+
+diff --git a/drivers/sensorhub/factory/Accelometer/accel_icm42605m.c b/drivers/sensorhub/factory/Accelometer/accel_icm42605m.c
+index 534c1cdd6..c5ca6a670 100644
+--- a/drivers/sensorhub/factory/Accelometer/accel_icm42605m.c
++++ b/drivers/sensorhub/factory/Accelometer/accel_icm42605m.c
+@@ -49,7 +49,6 @@ int accel_icm42605m_do_calibrate(struct ssp_data *data, int enable)
+ 	int iSum[3] = { 0, };
+ 	int ret = 0;
+ 	struct file *cal_filp = NULL;
+-	mm_segment_t old_fs;
+ 	struct sensor_delay backup_delay = data->delay[SENSOR_TYPE_ACCELEROMETER];
+ 	bool change_delay = false;
+ 
+@@ -103,19 +102,15 @@ int accel_icm42605m_do_calibrate(struct ssp_data *data, int enable)
+ 	ssp_info("do accel calibrate %d, %d, %d",
+ 	         data->accelcal.x, data->accelcal.y, data->accelcal.z);
+ 
+-	old_fs = get_fs();
+-	set_fs(KERNEL_DS);
+-
+ 	cal_filp = filp_open(CALIBRATION_FILE_PATH,
+ 	                     O_CREAT | O_TRUNC | O_WRONLY, 0660);
+ 	if (IS_ERR(cal_filp)) {
+ 		pr_err("[SSP]: %s - Can't open calibration file\n", __func__);
+-		set_fs(old_fs);
+ 		ret = PTR_ERR(cal_filp);
+ 		return ret;
+ 	}
+ 
+-	ret = vfs_write(cal_filp, (char *)&data->accelcal, 3 * sizeof(int), &cal_filp->f_pos);
++	ret = kernel_write(cal_filp, (char *)&data->accelcal, 3 * sizeof(int), &cal_filp->f_pos);
+ 	if (ret != 3 * sizeof(int)) {
+ 		pr_err("[SSP]: %s - Can't write the accelcal to file\n",
+ 		       __func__);
+@@ -123,7 +118,6 @@ int accel_icm42605m_do_calibrate(struct ssp_data *data, int enable)
+ 	}
+ 
+ 	filp_close(cal_filp, current->files);
+-	set_fs(old_fs);
+ 	set_accel_cal(data);
+ 	return ret;
+ }

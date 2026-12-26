@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 13 Dec 2026 02:43:30 +0600
+Subject: [PATCH 146/227] arm64: dts: exynos9610-a50: GPU opp-hz needs 64-bit
+ cells (OPP v2 parse failed with -EINVAL)
+
+The OPP core reads opp-hz as a u64 array; a single 32-bit cell made _read_opp_key()
+return -EINVAL ('opp key field not found') and the Mali probe continued without devfreq.
+
+Change-Id: Ie90d375479856be5d6437f695e33db4e5b0116dd
+---
+ .../boot/dts/exynos/exynos9610-a50-gpu.dts    | 22 +++++++++----------
+ 1 file changed, 11 insertions(+), 11 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index c51b0d396..52ed18e61 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -13,47 +13,47 @@ gpu_opp_table: opp-table-gpu {
+ 			opp-shared;
+ 
+ 			opp-1053 {
+-				opp-hz = <1053000000>;
++				opp-hz = /bits/ 64 <1053000000>;
+ 				opp-microvolt = <993750>;
+ 			};
+ 			opp-949 {
+-				opp-hz = <949000000>;
++				opp-hz = /bits/ 64 <949000000>;
+ 				opp-microvolt = <900000>;
+ 			};
+ 			opp-839 {
+-				opp-hz = <839000000>;
++				opp-hz = /bits/ 64 <839000000>;
+ 				opp-microvolt = <818750>;
+ 			};
+ 			opp-764 {
+-				opp-hz = <764000000>;
++				opp-hz = /bits/ 64 <764000000>;
+ 				opp-microvolt = <775000>;
+ 			};
+ 			opp-683 {
+-				opp-hz = <683000000>;
++				opp-hz = /bits/ 64 <683000000>;
+ 				opp-microvolt = <737500>;
+ 			};
+ 			opp-572 {
+-				opp-hz = <572000000>;
++				opp-hz = /bits/ 64 <572000000>;
+ 				opp-microvolt = <687500>;
+ 			};
+ 			opp-546 {
+-				opp-hz = <546000000>;
++				opp-hz = /bits/ 64 <546000000>;
+ 				opp-microvolt = <681250>;
+ 			};
+ 			opp-455 {
+-				opp-hz = <455000000>;
++				opp-hz = /bits/ 64 <455000000>;
+ 				opp-microvolt = <643750>;
+ 			};
+ 			opp-385 {
+-				opp-hz = <385000000>;
++				opp-hz = /bits/ 64 <385000000>;
+ 				opp-microvolt = <618750>;
+ 			};
+ 			opp-338 {
+-				opp-hz = <338000000>;
++				opp-hz = /bits/ 64 <338000000>;
+ 				opp-microvolt = <606250>;
+ 			};
+ 			opp-260 {
+-				opp-hz = <260000000>;
++				opp-hz = /bits/ 64 <260000000>;
+ 				opp-microvolt = <581250>;
+ 			};
+ 		};
