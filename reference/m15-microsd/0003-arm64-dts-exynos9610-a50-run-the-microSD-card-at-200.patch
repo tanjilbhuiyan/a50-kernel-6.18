@@ -1,0 +1,46 @@
+From 7d48db4cd0d38f0635906ffadc489bddc4b05a72 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 21:25:39 +0600
+Subject: [PATCH] arm64: dts: exynos9610-a50: run the microSD card at 200 MHz
+
+The stalls at 200 MHz came from the short read timeout, which is fixed.
+Use the clock tree of the 4.14 kernel: 800 MHz source, ciu-div 3, 200 MHz
+at the controller. This also gives the tuning eight sample phases of 45
+degrees, and the 4.14 drive phase for SDR104.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Id3a449f6b790d3cb4939e04334e7113b84960e04
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts | 13 ++++++-------
+ 1 file changed, 6 insertions(+), 7 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index b5827b4b6..ea2b8d849 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -193,16 +193,15 @@ &mmc_2 {
+ 	vqmmc-supply = <&ldo2_reg>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&sd2_clk &sd2_cmd &sd2_bus1 &sd2_bus4 &sd2_cd>;
+-	samsung,dw-mshc-ciu-div = <1>;
+-	samsung,dw-mshc-sdr-timing = <0 2 1>;
+-	samsung,dw-mshc-ddr-timing = <1 2 1>;
++	samsung,dw-mshc-ciu-div = <3>;
++	samsung,dw-mshc-sdr-timing = <0 2>;
++	samsung,dw-mshc-ddr-timing = <1 2>;
+ 	/*
+ 	 * Card clock: the bootloader leaves the MMC PLL at 826 MHz and the CMU divider at /20 (41.3 MHz), which gave
+ 	 * a 10.3 MHz bus (4.8 MB/s, m15q). ciu-div 0 made the controller unusable at identification (m15t), so run
+-	 * the dedicated MMC PLL at stock's 800 MHz, the divider at /2, and ciu-div 1: bus_hz = 200 MHz.
+-	 * The card runs at 100 MHz. At 200 MHz it resets every few seconds under load with these timings (rvn).
++	 * the dedicated MMC PLL at stock's 800 MHz, the divider at /1, and stock's ciu-div 3: bus_hz = 200 MHz. For
++	 * SDR104 the driver uses ciu-div as the drive phase, which gives stock's <3 0 3 0>.
+ 	 */
+-	max-frequency = <100000000>;
+ 	assigned-clocks = <&cmu_top CLK_FOUT_MMC_PLL>, <&cmu_top CLK_DOUT_CMU_FSYS_MMC_CARD>;
+-	assigned-clock-rates = <800000000>, <400000000>;
++	assigned-clock-rates = <800000000>, <800000000>;
+ };
+-- 
+2.98.0
+

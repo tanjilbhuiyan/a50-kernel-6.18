@@ -162,3 +162,10 @@ BOOT `25cb3956d919ece9…`, DT and cpio identical to rvf.
 - `reference/m12-usb-c/rvs-replug.txt`.
 - Image **rvt**: kernel `0bde09885`, BOOT `ec5f5ec950b2756e…`, DT, config and cpio as rvs. Built and pinned, **not flashed**. **Prediction:** the interrupt count stays
   at a few after the start and grows by one per plug event. **Falsifier:** hundreds a second.
+
+## Result of rvt (21:23:43, owner's go, stayed on 6.18): interrupt quiet, fix not yet exercised
+
+- Boot `ea8a48f2`: 0 faults, sound, Wi-Fi, modem, buffers, USB as before. Interrupt count **0** at 47 s of uptime (rvs: 21000 at 21 s).
+- This does not prove the fix: the FG event was cleared by hand on rvs and the chip keeps its state over the forced restart, so there was nothing to
+  clear. Proof needs a start where the event is pending (first rvs start was the first with this driver after rvr; a start after a power-off may do it).
+- `reference/m12-usb-c/rvt-first-boot.txt`, `rvt-irq.txt`. Replug pending.
