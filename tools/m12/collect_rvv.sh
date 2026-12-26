@@ -1,0 +1,21 @@
+#!/bin/sh
+# rvv (M15.3): rvu with the microSD card as mmcblk2 (alias). Read-only.
+case "$(uname -r)" in 6.18*) ;; *) exit 1;; esac
+echo "M12RVV_START uptime=$(cut -d. -f1 /proc/uptime) boot=$(cut -c1-8 /proc/sys/kernel/random/boot_id)"
+for d in syscon-reboot syscon-poweroff; do echo "$d: $(ls /sys/bus/platform/drivers/$d 2>&1 | grep syscon | tr '\n' ' ')"; done
+dmesg | grep -a -iE 'syscon-(reboot|poweroff)' | head -4
+echo "BUFFERS on: $(cat /sys/bus/iio/devices/iio:device*/buffer/enable | grep -c 1)"
+echo "AUTOBRIGHT $(dbus-send --system --print-reply --dest=com.lomiri.Repowerd /com/lomiri/Repowerd com.lomiri.Repowerd.getBrightnessParams | grep -o 'boolean.*')"
+echo "UDC $(cat /sys/class/udc/*/state) WIFI $(nmcli -t -f DEVICE,STATE dev | grep ^wlan0) SOUND $(grep -c '^ *[0-9]' /proc/asound/cards) GNSS $(ls /dev/gnss_ipc)"
+dmesg | grep -a -E 'regulator_3v3|regulator_1v8|rt5665 5-001b' | head -6
+for r in /sys/class/regulator/regulator.*; do case "$(cat $r/name)" in regulator_3v3|regulator_1v8) echo "RAIL $(cat $r/name) $(cat $r/state) $(cat $r/microvolts) users=$(cat $r/num_users)";; esac; done
+echo "TYPEC driver: $(ls /sys/bus/i2c/drivers/sm5713-typec 2>&1 | grep 0033) / $(dmesg | grep -a 'sm5713-typec' | tail -1 | cut -c1-90)"
+echo "CHARGE battery=$(cat /sys/class/power_supply/battery/status) usb=$(cat /sys/class/power_supply/usb/online)"
+echo "PLL msg=$(dmesg | grep -a -c 'Could not lock PLL') con0=$(busybox devmem 0x12100100 32) con3=$(busybox devmem 0x1210010c 32) rate=$(cat /sys/kernel/debug/clk/fout_mmc_pll/clk_rate)"
+dmesg | grep -a -E 'mmc2: new|Bus speed .*actual 1|initrd: Finished loading|Run /init' | cut -c1-120
+r0=$(dmesg | grep -a -c 'slot req [34]00000Hz')
+echo 1 > /proc/sys/vm/drop_caches; a=$(date +%s%N); n=$(timeout 45 busybox dd if=/dev/mmcblk2 bs=1M count=1000 skip=3000 2>/dev/null | wc -c); b=$(date +%s%N)
+echo "SD read $((n / 1048576)) of 1000 MB, $((n / ((b - a) / 1000))) MB/s, card resets $(( $(dmesg | grep -a -c 'slot req [34]00000Hz') - r0 ))"
+echo "MODEM $(dbus-send --system --print-reply --dest=org.ofono /ril_1 org.ofono.NetworkRegistration.GetProperties 2>/dev/null | grep -A1 '"Status"' | tail -1 | grep -o '"[a-z]*"')"
+echo "FAULTS $(dmesg | grep -a -c -E 'Unable to handle|SError|Internal error|kernel BUG|Oops|blocked for more')"
+echo "M12RVV_DONE"

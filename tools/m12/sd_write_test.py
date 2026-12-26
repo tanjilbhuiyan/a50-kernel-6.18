@@ -6,13 +6,14 @@ Refuses if a partition reaches into the area or if the card is in use (O_EXCL). 
 last partition before and after. Takes 1-3 minutes: run it detached with its output in a file.
 """
 import glob, hashlib, mmap, os, re, sys, time
-DEV, S, MB = "/dev/mmcblk0", "/sys/block/mmcblk0", 1 << 20
+CARD = os.path.basename(glob.glob("/sys/devices/platform/soc@0/13550000.mmc/mmc_host/mmc*/mmc*:*/block/mmcblk*")[0])
+DEV, S, MB = "/dev/" + CARD, "/sys/block/" + CARD, 1 << 20
 off, size = int(sys.argv[1]) * MB, int(sys.argv[2]) * MB
 rd = lambda f: int(open(f).read())
 total = rd(S + "/size") * 512
-end = max([(rd(p + "/start") + rd(p + "/size")) * 512 for p in glob.glob(S + "/mmcblk0p*")], default=0)
+end = max([(rd(p + "/start") + rd(p + "/size")) * 512 for p in glob.glob(f"{S}/{CARD}p*")], default=0)
 print(f"card {total // MB} MB, partitions end at {end // MB} MB, test area {off // MB}-{(off + size) // MB} MB")
-assert "mmcblk0" not in open("/proc/mounts").read(), "card is mounted"
+assert CARD not in open("/proc/mounts").read(), "card is mounted"
 assert end and off >= end + 1024 * MB and off + size <= total - 1024 * MB, "area not clearly free"
 T = "/sys/kernel/tracing/"
 def put(f, v): open(T + f, "w").write(v)
