@@ -16,8 +16,8 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
 - **Phone:** on 6.18 `rvi` since 17:42:40 (rvh plus GNSS); stock restore pending
   at session end. A freeze needs the buttons: there is no timer.
 - **M16.3:** GNSS driver (`a50-m16-gnss` @ `7cf1ef430`), image **rvi** on the phone since 17:42:40 (BOOT
-  `dfdae5825247c760…`). The GNSS chip boots, gpsd and the vendor HAL connect, 0 faults. No satellite data yet: Location is
-  switched off on the phone. Next: owner turns it on, then `tools/m16/gnss_session.sh`. `log/2026-12-26-m16.3-gnss.md`.
+  `dfdae5825247c760…`). The GNSS chip boots, gpsd and the vendor HAL connect, 0 faults. With Location on, GNSS
+  messages flow (13 IRQ/s, NMEA 2/s) but no satellites at a window. Next: outdoor run, recorder active 18:02-20:02. `log/2026-12-26-m16.3-gnss.md`.
 - **M16.2 owner session (rvh):** raw values of all three sensors change and the HAL list hash equals
   stock, but the owner saw no rotation, no automatic brightness, no screen-off. Session is faulty, repeat it slowly. See the M16.2 log.
 - **Kernel branch** `a50-review-fixes` @ `a61568c2d` is local only (its remote is AOSP). Patches on `705a85c9d`:
