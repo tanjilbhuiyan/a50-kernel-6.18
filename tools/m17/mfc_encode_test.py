@@ -3,6 +3,7 @@
 
   PIX=H264|HEVC mfc_encode_test.py FRAMES.nv12 W H BITRATE OUT.es     every frame of the file once
   CTRL=ID:VALUE,...: more V4L2 controls (hexadecimal id)
+  PKT=1: write each buffer with its length in front (VP8 has no start codes)
   REPEAT=N: N frames, the file only fills the buffers at first; for the speed
 Never waits longer than 5 s without progress. The result is judged on the host (decode and compare with FRAMES.nv12).
 """
@@ -82,5 +83,5 @@ while got < total and time.monotonic() - last < 5:
         time.sleep(0.0002)
 secs = time.monotonic() - start
 os.close(fd)
-open(sys.argv[5], "wb").write(b"".join(out))
+open(sys.argv[5], "wb").write(b"".join((struct.pack("<I", len(x)) if os.environ.get("PKT") else b"") + x for x in out))
 print(f"header {len(out[0]) if out else 0} bytes, {got} of {total} frames, {sum(map(len, out))} bytes, error flags {errors}, {secs:.2f} s, {got / secs:.0f} per second")

@@ -1,0 +1,32 @@
+== media service: old 2914
+new 18047 active
+/dev/video0 in ['H264', 'M264', 'H263', 'MPG1', 'MPG2', 'MPG4', 'XVID', 'VC1G', 'VC1L', 'VP80', 'HEVC', 'VP90']
+/dev/video0 out ['NM12', 'NM21', 'YM12', 'YM21']
+/dev/video1 in ['NM12', 'NM21', 'YM12', 'YM21']
+/dev/video1 out ['H264', 'MPG4', 'H263', 'VP80', 'HEVC']
+decode mpeg1_720: frames 60 of 60, identical 0, first different [0, 1, 2, 3, 4], error flags 0, 1.21 s of which checksums 1.18 s FAIL decode 
+decode h263_352: frames 60 of 60, identical 0, first different [0, 1, 2, 3, 4], error flags 0, 0.21 s of which checksums 0.19 s FAIL decode 
+encode VP80: header 32 bytes, 30 of 30 frames, 1533828 bytes, error flags 0, 0.10 s, 300 per second
+encode MPG4: header 30 bytes, 30 of 30 frames, 523693 bytes, error flags 0, 0.14 s, 215 per second
+encode H263: header 0 bytes, 0 of 30 frames, 0 bytes, error flags 0, 0.00 s, 0 per second
+faults 0 boot f7c548f0
+-rw-r--r-- 1 root root        0 Dec 27 02:03 /run/mfc/e_H263.es
+-rw-r--r-- 1 root root   523693 Dec 27 02:03 /run/mfc/e_MPG4.es
+-rw-r--r-- 1 root root  1533828 Dec 27 02:03 /run/mfc/e_VP80.es
+-rw-r--r-- 1 root root  9123840 Dec 27 02:03 /run/mfc/h263_352.nv
+-rw-r--r-- 1 root root 82944000 Dec 27 02:03 /run/mfc/mpeg1_720.nv
+encode H263 352x288: end of stream buffer
+header 0 bytes, 0 of 30 frames, 0 bytes, error flags 0, 0.00 s, 0 per second
+encode VP80 with max QP 127: header 32 bytes, 30 of 30 frames, 1533828 bytes, error flags 0, 0.10 s, 298 per second
+encode MPG4 1.5M: header 30 bytes, 30 of 30 frames, 199156 bytes, error flags 0, 0.14 s, 216 per second
+decode MPEG-1: PSNR y:76.779997 u:73.557339 v:72.003839 average:74.969357 min:73.547048 max:76.302557 frame=   60 
+decode H.263: PSNR y:71.929661 u:69.017902 v:69.683693 average:70.884575 min:69.069707 max:73.156789 frame=   60 
+encode MPEG-4: PSNR y:42.847105 u:40.761468 v:40.375399 average:41.946179 min:40.255686 max:49.150764 frame=   30 
+header 32 bytes, 30 of 30 frames, 1533828 bytes, error flags 0, 0.10 s, 295 per second
+VP8 300 frames 4000000: header 32 bytes, 300 of 300 frames, 14779412 bytes, error flags 0, 0.69 s, 436 per second
+VP8 300 frames 1500000: header 32 bytes, 300 of 300 frames, 14779412 bytes, error flags 0, 0.65 s, 458 per second
+VP8 300 frames 4000000, QP 40/40: header 32 bytes, 300 of 300 frames, 14779412 bytes, error flags 0, 0.69 s, 435 per second
+H264 300 frames 4000000: header 23 bytes, 300 of 300 frames, 4998877 bytes, error flags 0, 0.51 s, 593 per second
+VP8 buffers 31 sizes [32, 110087, 85814, 49234, 46731, 45734, 46488, 48323] first bytes 444b49460000200056503830 fbad01000100000000000000
+encode VP8 quality: rror: Error number -1145393733 occurred rror: Error number -1145393733 occurred frame=    0 
+encode VP8 quality: PSNR y:63.555985 u:60.522416 v:60.505253 average:62.290639 min:61.622340 max:63.289783 frame=   30 
