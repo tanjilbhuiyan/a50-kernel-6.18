@@ -19,6 +19,10 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   `dfdae5825247c760…`). The GNSS chip boots, gpsd and the vendor HAL connect, 0 faults. With Location on, GNSS
   messages flow and **1-2 satellites were received (best SNR 35 dB)** in 38 min at a
   window, no position. Open: 10 min under open sky, or stock at the same window for comparison. USB-C: one plug-in gave no VBUS, cause open. `log/2026-12-26-m16.3-gnss.md`.
+- **M16.2 rotation cause found (2026-12-26):** all sensor IIO buffers stay off on 6.18, so no sensor event reaches user
+  space. Fix in `ssp_iio.c` (`e437c61f7`), image **rvj** built and pinned, **not flashed**. Next: `CHAIN_STAY=1
+  tools/m13/chain.sh test rvj` with the owner's go, `tools/m12/collect_rvj.sh`, `tools/m16/sensorfw_read.py`, then the
+  owner turns the phone. See `log/2026-12-15-m16.2-sensor-hub-port.md`.
 - **M16.2 owner session (rvh):** raw values of all three sensors change and the HAL list hash equals
   stock, but the owner saw no rotation, no automatic brightness, no screen-off. Session is faulty, repeat it slowly. See the M16.2 log.
 - **Kernel branch** `a50-review-fixes` @ `a61568c2d` is local only (its remote is AOSP). Patches on `705a85c9d`:

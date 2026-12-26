@@ -1,0 +1,61 @@
+From e437c61f730cfc3cd456eb49433025083e97e704 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sat, 26 Dec 2026 18:52:29 +0600
+Subject: [PATCH] sensorhub: ssp_iio: let the vendor HAL enable the buffers
+
+The vendor sensor HAL only writes buffer/length and buffer/enable. On 4.14
+the driver preset scan_timestamp and the core accepted a buffer without a
+selected scan element. The port dropped the preset, and the 6.18 core
+returns -EINVAL for an empty scan mask. All 23 buffers stayed off, so no
+sensor event reached user space: no screen rotation, no light readings.
+
+Select the only scan element at probe. Restore the exact record size when
+the buffer is enabled, because the 6.18 core pads it to a wrong size for
+elements that are not a power of two (14 -> 18 bytes).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I50456ef74d98bb52acb52d0c8a9139dc6174273c
+---
+ drivers/sensorhub/ssp_iio.c | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/sensorhub/ssp_iio.c b/drivers/sensorhub/ssp_iio.c
+index 14f81a553..c04fff6cb 100644
+--- a/drivers/sensorhub/ssp_iio.c
++++ b/drivers/sensorhub/ssp_iio.c
+@@ -54,9 +54,18 @@ enum
+ #define RESET_REASON_SYSFS_REQUEST           0x03
+ #define RESET_REASON_HUB_REQUEST             0x04
+ 
++/*
++ * The vendor HAL reads records of exactly report_data_len + 8 bytes. The core rounds the record up to a multiple of its
++ * largest element with ALIGN(), which is only valid for powers of two: 14 bytes become 18. Restore the exact size.
++ */
+ static int ssp_preenable(struct iio_dev *indio_dev)
+ {
+-	return 0;
++	const struct iio_scan_type *st = &indio_dev->channels[0].scan_type;
++	struct iio_buffer *buffer = indio_dev->buffer;
++
++	buffer->access->set_bytes_per_datum(buffer, st->storagebits / BITS_PER_BYTE * st->repeat);
++
++	return buffer->access->request_update(buffer);
+ }
+ 
+ static int ssp_predisable(struct iio_dev *indio_dev)
+@@ -378,6 +387,12 @@ static void *init_indio_device(struct device *dev, struct ssp_data *data,
+ 		goto err_register_device;
+ 	}
+ 
++	/*
++	 * The vendor HAL writes only buffer/length and buffer/enable. Unlike 4.14, the core refuses to enable a buffer
++	 * without a selected scan element. Select the only one. Not scan_timestamp: that would count the element twice.
++	 */
++	set_bit(IIO_SCAN_INDEX, indio_dev->buffer->scan_mask);
++
+ 	return indio_dev;
+ 
+ err_register_device:
+-- 
+2.98.0
+
