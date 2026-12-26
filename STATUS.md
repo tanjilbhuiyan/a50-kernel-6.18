@@ -20,9 +20,9 @@ Updated: 2026-12-26 (rvg passed 5 min on 6.18; stock verified 15:57; owner: cont
   messages flow and **1-2 satellites were received (best SNR 35 dB)** in 38 min at a
   window, no position. Open: 10 min under open sky, or stock at the same window for comparison. USB-C: one plug-in gave no VBUS, cause open. `log/2026-12-26-m16.3-gnss.md`.
 - **M12.11 (new, 2026-12-26):** 6.18 cannot restart or power off: `systemctl reboot` hung until the owner used the
-  buttons. Fix through `syscon-reboot`/`syscon-poweroff` in image **rvk**, not flashed. Until then restart 6.18 only with
-  Volume Down + Power. **No sound since that restart:** the PMIC was reset, LDO42 (rt5665) is off and not switchable;
-  fix in image **rvl** (rvk + LDO42), not flashed. Order: rvk, then rvl. `log/2026-12-26-m12.11-restart-poweroff.md`.
+  buttons. Fix through `syscon-reboot`/`syscon-poweroff` in image **rvk**, on the phone since 19:31:12: **`systemctl reboot` works**,
+  back in 74 s without buttons. Power-off is not tested. **No sound since that restart:** the PMIC was reset, LDO42 (rt5665) is off and not switchable;
+  fix in image **rvl** (rvk + LDO42), not flashed. Next: flash rvl, then the owner's menu tests. `log/2026-12-26-m12.11-restart-poweroff.md`.
 - **M16.2 rotation cause found (2026-12-26):** all sensor IIO buffers stay off on 6.18, so no sensor event reaches user
   space. Fix in `ssp_iio.c` (`e437c61f7`), image **rvj** on the phone since 18:56:31: 21 of 23
   buffers on, sensorfwd delivers correct motion, light and orientation, 0 faults. **Rotation passed
