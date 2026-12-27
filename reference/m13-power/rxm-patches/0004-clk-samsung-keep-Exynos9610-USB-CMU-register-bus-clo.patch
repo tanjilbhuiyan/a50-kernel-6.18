@@ -1,0 +1,35 @@
+From 317c70263a721fa342b9948f4dc0c2282a6117e6 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 7 Dec 2026 01:58:10 +0600
+Subject: [PATCH 04/11] clk: samsung: keep Exynos9610 USB CMU register bus
+ clock enabled
+
+System sleep saves the CMU_USB registers (stock save_sleep, conditional on
+the USB power domain being on). With the USB domain still powered but the
+dwc3 suspend having released the TOP USB bus clock, the first CMU_USB read
+stalled the bus: m13s3's watchdog-preserved checkpoint stopped at 'save
+0x13030000' (PLL_CON0_MUX_CLKCMU_USB_*, offset 0x140). Name the CMU bus
+clock like FSYS and DISPAUD, so the CMU keeps it enabled (mainline
+samsung_cmu_info.clk_name mechanism).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I5c8793c7110c5adae00f3686ac921f4dc39d38d2
+---
+ drivers/clk/samsung/clk-exynos9610.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 9d88bea01..61a3d3bbd 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -4262,6 +4262,7 @@ static const struct samsung_gate_clock usb_gate_clks[] __initconst = {
+ };
+ 
+ static const struct samsung_cmu_info usb_cmu_info __initconst = {
++	.clk_name		= "dout_cmu_usb_bus",
+ 	.mux_clks		= usb_mux_clks,
+ 	.nr_mux_clks		= ARRAY_SIZE(usb_mux_clks),
+ 	.gate_clks		= usb_gate_clks,
+-- 
+2.98.0
+

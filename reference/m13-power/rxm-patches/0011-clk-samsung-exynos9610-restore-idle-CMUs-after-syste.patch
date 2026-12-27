@@ -1,0 +1,55 @@
+From a5be2b1263f5cdad98ef4e7cca01c3afa0baf5c7 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 10:49:22 +0600
+Subject: [PATCH 11/11] clk: samsung: exynos9610: restore idle CMUs after
+ system resume
+
+genpd powers all domains on in the noirq phase of system resume. A CMU
+which was runtime suspended before is not resumed there, so it kept its
+reset values and switching off G2D, ISP and MFC timed out afterwards.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I93771b584c1d85f1f34677fa93bee72926e30f77
+---
+ drivers/clk/samsung/clk-exynos9610.c | 22 +++++++++++++++++++++-
+ 1 file changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 61a3d3bbd..f3b62a296 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -4334,10 +4334,30 @@ static const struct of_device_id exynos9610_cmu_of_match[] = {
+ 	{ }
+ };
+ 
++/*
++ * genpd switches every power domain on during system resume. The registers of a
++ * CMU which was runtime suspended before are then at their reset values, and
++ * with those the domain cannot be switched off again. Restore them.
++ */
++static int exynos9610_cmu_resume_noirq(struct device *dev)
++{
++	int ret;
++
++	ret = pm_runtime_force_resume(dev);
++	if (ret || !dev->pm_domain || !pm_runtime_status_suspended(dev))
++		return ret;
++
++	ret = exynos_arm64_cmu_resume(dev);
++	if (ret)
++		return ret;
++
++	return exynos_arm64_cmu_suspend(dev);
++}
++
+ static const struct dev_pm_ops exynos9610_cmu_pm_ops = {
+ 	RUNTIME_PM_OPS(exynos_arm64_cmu_suspend, exynos_arm64_cmu_resume, NULL)
+ 	NOIRQ_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
+-				  pm_runtime_force_resume)
++				  exynos9610_cmu_resume_noirq)
+ };
+ 
+ static struct platform_driver exynos9610_cmu_driver __refdata = {
+-- 
+2.98.0
+

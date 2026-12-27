@@ -1,0 +1,150 @@
+From 2d5567af277191ffea61da2581cc7ab236f485b0 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 7 Dec 2026 02:38:29 +0600
+Subject: [PATCH 05/11] TEST ONLY: power the Exynos9610 cluster down with its
+ last offline core, as stock (M13.6 m13s7)
+
+m13s5/m13s6: the full syscore path passes, but real SYS_SLEEP never woke, with
+or without the USB cable. Stock offlines the last core of a cluster
+differently: exynos-cpupm runs cal_cluster_disable (EMBEDDED_CMU_CPUCLx
+SYS_PWR low nibble 0, sequencer option bit0 set, bit4 clear) and PSCI CPU_OFF
+passes affinity level 1, so the A73 cluster is powered down before system
+sleep; 6.18 left it powered. exynos-pmu cpuhp callbacks now run stock's
+cluster off/on sequences for the last/first core of a cluster, and
+cpu_psci_cpu_die passes affinity level 1 for the last online core of a cluster
+on the Exynos9610 (PSCI v0.1 firmware reads the CPU_OFF state).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I6e5329371c9a7e84cdc7631f5338f21d7f12730a
+---
+ arch/arm64/kernel/psci.c         | 19 ++++++++++++
+ drivers/soc/samsung/exynos-pmu.c | 50 ++++++++++++++++++++++++++++++++
+ 2 files changed, 69 insertions(+)
+
+diff --git a/arch/arm64/kernel/psci.c b/arch/arm64/kernel/psci.c
+index fabd732d0..fdc665fb5 100644
+--- a/arch/arm64/kernel/psci.c
++++ b/arch/arm64/kernel/psci.c
+@@ -13,6 +13,7 @@
+ #include <linux/smp.h>
+ #include <linux/delay.h>
+ #include <linux/psci.h>
++#include <linux/topology.h>
+ #include <linux/mm.h>
+ 
+ #include <uapi/linux/psci.h>
+@@ -65,6 +66,20 @@ static int cpu_psci_cpu_disable(unsigned int cpu)
+ 	return 0;
+ }
+ 
++/*
++ * TEST ONLY (A50 M13.6): the Exynos9610 PSCI v0.1 firmware does read the CPU_OFF power state.
++ * Stock 4.14 passes affinity level 1 for the last online core of a cluster so the cluster powers
++ * down (exynos_cpuhp_last_cpu); without it the A73 cluster stays powered during system sleep.
++ */
++static bool a50_psci_cluster_off;
++
++static int __init a50_psci_cluster_off_init(void)
++{
++	a50_psci_cluster_off = of_machine_is_compatible("samsung,exynos9610");
++	return 0;
++}
++early_initcall(a50_psci_cluster_off_init);
++
+ static void cpu_psci_cpu_die(unsigned int cpu)
+ {
+ 	/*
+@@ -74,6 +89,10 @@ static void cpu_psci_cpu_die(unsigned int cpu)
+ 	u32 state = PSCI_POWER_STATE_TYPE_POWER_DOWN <<
+ 		    PSCI_0_2_POWER_STATE_TYPE_SHIFT;
+ 
++	if (a50_psci_cluster_off &&
++	    !cpumask_intersects(topology_cluster_cpumask(cpu), cpu_online_mask))
++		state |= 1 << PSCI_0_2_POWER_STATE_AFFL_SHIFT;
++
+ 	psci_ops.cpu_off(state);
+ }
+ 
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index 6a2ae7438..1e89df37c 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -11,6 +11,7 @@
+ #include <linux/cpuidle.h>
+ #include <linux/cpuhotplug.h>
+ #include <linux/cpu_pm.h>
++#include <linux/topology.h>
+ #include <linux/of.h>
+ #include <linux/of_address.h>
+ #include <linux/mfd/core.h>
+@@ -480,11 +481,58 @@ static struct notifier_block exynos9610_cpu_pm_notifier = {
+ 	.priority = INT_MAX,
+ };
+ 
++/*
++ * M13.6 m13s7: stock exynos-cpupm cpuhp_cpupm_offline/online also power the whole cluster down
++ * when its last core goes offline (cal_cluster_disable + PSCI CPU_OFF at affinity level 1) and up
++ * again before its first core returns (cal_cluster_enable). Sequences from the stock
++ * pmucal_cpu_exynos9610.h cluster0/1_off and cluster0/1_on.
++ */
++static bool exynos9610_cluster_has_other_online(unsigned int cpu)
++{
++	unsigned int sib;
++
++	for_each_cpu(sib, topology_cluster_cpumask(cpu))
++		if (sib != cpu && cpu_online(sib))
++			return true;
++	return false;
++}
++
++static void exynos9610_cluster_off(unsigned int cluster)
++{
++	u32 v;
++
++	if (!pmu_base_addr)
++		return;
++	v = readl(pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SYS_PWR(cluster));
++	writel(v & ~0xf, pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SYS_PWR(cluster));
++	v = readl(pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SEQ_OPT(cluster));
++	writel(v | EXYNOS9610_SEQ_OPT_ON, pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SEQ_OPT(cluster));
++	v = readl(pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SEQ_OPT(cluster));
++	writel(v & ~EXYNOS9610_SEQ_OPT_SHORTSTOP, pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SEQ_OPT(cluster));
++}
++
++static void exynos9610_cluster_on(unsigned int cluster)
++{
++	u32 v;
++
++	if (!pmu_base_addr)
++		return;
++	if (cluster && exynos9610_cpucl1_cmu)
++		writel(0xffffffff, exynos9610_cpucl1_cmu + EXYNOS9610_CPUCL1_SHORTSTOP);
++	v = readl(pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SEQ_OPT(cluster));
++	writel(v | EXYNOS9610_SEQ_OPT_SHORTSTOP, pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SEQ_OPT(cluster));
++	v = readl(pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SEQ_OPT(cluster));
++	writel(v & ~EXYNOS9610_SEQ_OPT_ON, pmu_base_addr + EXYNOS9610_PMU_CLUSTER_SEQ_OPT(cluster));
++}
++
+ static int exynos9610_cpuhp_pmu_online(unsigned int cpu)
+ {
+ 	unsigned long flags;
+ 
+ 	raw_spin_lock_irqsave(&pmu_context->cpupm_lock, flags);
++	/* BP_PREPARE: runs on a control CPU before @cpu is started */
++	if (!exynos9610_cluster_has_other_online(cpu))
++		exynos9610_cluster_on(cpu >= 4 ? 1 : 0);
+ 	__exynos9610_cpu_pmu_online(cpu);
+ 	clear_bit(cpu, pmu_context->in_cpuhp);
+ 	raw_spin_unlock_irqrestore(&pmu_context->cpupm_lock, flags);
+@@ -499,6 +547,8 @@ static int exynos9610_cpuhp_pmu_offline(unsigned int cpu)
+ 	raw_spin_lock_irqsave(&pmu_context->cpupm_lock, flags);
+ 	set_bit(cpu, pmu_context->in_cpuhp);
+ 	__exynos9610_cpu_pmu_offline(cpu);
++	if (!exynos9610_cluster_has_other_online(cpu))
++		exynos9610_cluster_off(cpu >= 4 ? 1 : 0);
+ 	raw_spin_unlock_irqrestore(&pmu_context->cpupm_lock, flags);
+ 
+ 	return 0;
+-- 
+2.98.0
+
