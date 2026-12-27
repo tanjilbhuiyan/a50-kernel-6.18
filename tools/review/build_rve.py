@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build rve: image rvd plus the USB controller check (tools/review/usb_udc_check.sh) before usb-moded.service.
 
-  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv
+  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww
 
 Same kernel branch, config and runtime as rvd; only the init script in the initramfs changes. Never flashes.
 rvf: the same runtime with the s2mpu09-acpm fix on the kernel branch (one rail out of range no longer fails the probe).
@@ -41,6 +41,7 @@ rwm: rwl plus file transfer over USB (f_mtp, M12.13).
 rwn to rwt: rwg to rwm again, in this order, with the camera SysMMU gates left alone (rwg crashed on them).
 rwu: rwo with an I2C timeout that grows with the message length (calibration EEPROMs).
 rwv: rwu that accepts the photo buffer of the camera HAL, with SysMMU markers in the panic text (diagnostic).
+rww: rwv that keeps the GDC and VRA clocks of the ISP block on (freeze when the camera closes).
 """
 import json
 import os
@@ -49,8 +50,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"], ["rwf"], ["rwg"], ["rwh"], ["rwi"], ["rwj"], ["rwk"], ["rwl"], ["rwm"], ["rwn"], ["rwo"], ["rwp"], ["rwq"], ["rwr"], ["rws"], ["rwt"], ["rwu"], ["rwv"]):
-    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv")
+if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"], ["rwf"], ["rwg"], ["rwh"], ["rwi"], ["rwj"], ["rwk"], ["rwl"], ["rwm"], ["rwn"], ["rwo"], ["rwp"], ["rwq"], ["rwr"], ["rws"], ["rwt"], ["rwu"], ["rwv"], ["rww"]):
+    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww")
 TAG = sys.argv[1]
 base, stage = ROOT / "src/m12/rvd-runtime", ROOT / f"src/m12/{TAG}-runtime"
 
@@ -89,7 +90,7 @@ assert listing.count(str(base / "halium-init-runtime")) == 1
 runtime = stage / "initramfs.list"
 runtime.write_text(listing.replace(str(base / "halium-init-runtime"), str(updated)))
 
-REBUILD = dict(zip(("rwn", "rwo", "rwp", "rwq", "rwr", "rws", "rwt", "rwu", "rwv"), ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm", "rwh", "rwh")))
+REBUILD = dict(zip(("rwn", "rwo", "rwp", "rwq", "rwr", "rws", "rwt", "rwu", "rwv", "rww"), ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm", "rwh", "rwh", "rwh")))
 LIKE = REBUILD.get(TAG, TAG)  # options and kernel tree of this image
 GNSS = LIKE in ("rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm")
 os.environ["A50_KERNEL"] = "src/m16/gnss-kernel" if GNSS else "src/m14/gpu-ondemand-kernel"
@@ -100,7 +101,7 @@ if LIKE == "rwm":
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/mtp-kernel", "a50-m17-mtp"
 if LIKE == "rwg":
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/infra-kernel", "a50-m17-infra"
-if TAG in ("rwo", "rwu", "rwv"):  # the camera driver without the flash LED commits
+if TAG in ("rwo", "rwu", "rwv", "rww"):  # the camera driver without the flash LED commits
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/camdrv-kernel", "a50-m17-camdrv"
 if LIKE not in ("rwj", "rwk", "rwl", "rwm"):  # no legacy iptables tables
     os.environ["A50_HALIUM_CONTRACT"] = "halium-6.18-contract-nft.tsv"
