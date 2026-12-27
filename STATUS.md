@@ -4,11 +4,11 @@ Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, 
 
 ## NEXT (2026-12-27 morning)
 
-- **Phone:** on `rwv` since 06:11:59. **The camera driver works with the real chips:** main camera revision 0x21, front and wide answer, depth not
+- **Phone:** on `rwx` since 06:37. **JPEG encoder driver works on the phone** (4 of 4 test pictures correct, 5760x4320 in 0.1 s). **The camera driver works with the real chips:** main camera revision 0x21, front and wide answer, depth not
   proven, calibration data of main, front and wide read with correct checksums, 0 kernel faults; Samsung's camera service lists 3 cameras.
   **Live view works in the Camera app.** The photo buffer fix (rwv) works, but no photo is saved: the JPEG encoder and
-  scaler have no driver yet. The kernel froze each time the camera closed: two ISP clocks were cut while the ISP SysMMU was in use. Fix in
-  `rww` (BOOT `6621b3c61d13fa17…`, DT `aa8b72ecd45db951…`, not flashed, not proven). On rwf: **Samsung's camera library starts and stops on the phone, 8 of 8 steps, 0 kernel faults.**
+  scaler have no driver yet. The freeze when the camera closes is fixed (rww: five open/close cycles
+  without a fault): two ISP clocks were cut while the ISP SysMMU was in use. On rwf: **Samsung's camera library starts and stops on the phone, 8 of 8 steps, 0 kernel faults.**
 - **rwg panicked 0.064 s after the start, cause proven and fixed:** Linux may not access the clock gates of the camera SysMMUs. **Never flash
   rwg to rwm.** Replacements: `rwn` (for rwg, passed, BOOT `929836ef16777d92…`, DT `07cde2a3e2efcffd…`) and `rwo` (for rwh, BOOT `5cfb119994774640…`,
   DT `aa8b72ecd45db951…`) (not flashed) are built; `rwp` to `rwt` (for rwi to rwm) follow after these pass. Old images, for reference:
@@ -24,7 +24,7 @@ Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, 
 | rwl | everyday stock options | `3c1b530cc` | `74f3459a51f79509…` | `075bdbe729ad8fcb…` |
 | rwm | file transfer over USB | `c44447086` | `b0141ce499a9a1a5…` | `075bdbe729ad8fcb…` |
 
-- **Next action:** owner's go for `rww`; open and close the Camera app three times. Then the JPEG encoder driver.
+- **Next action:** a photo in the Camera app on `rwx`, then close the app. Owner 2026-12-27: flash test images without asking.
 - M17.2, M17.3 (flash), M17.4 (kernel part) and M12.13 (new) are done as far as the laptop allows. M18 has its scripts (`tools/m18/`), not run on the phone.
 - Decision for the owner: `PREEMPT` and the hardware watchdog (parity row G20).
 - Skills loaded and followed: all four.

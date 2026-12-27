@@ -382,6 +382,11 @@ DoD: hardware video decode in Ubuntu Touch and Waydroid; rear and front camera c
 regression.
 Tickets: M17.1 MFC; M17.2 camera core + rear main sensor; M17.3 remaining cameras, actuator, flash; M17.4 Waydroid.
 
+**Plan change 2026-12-27 (M17.2):** the JPEG encoder ("smfc", `/dev/video12`) is part of M17.2. The camera HAL processes a photo but cannot
+save it without this block (`m_jpegEnc.create() fail`, image `rwv`). Encoder only: photos do not need the decoder, and the header parser of
+the vendor decoder can write out of bounds; JPEG decoding stays open in `docs/11-parity.md`. The scaler (`/dev/video50`, photo thumbnails)
+follows as a later item of M17.2; the HAL saves the photo without a thumbnail when it is missing.
+
 ## M18 — Final parity and project completion
 DoD: S1 (10/10 cold boots on the published clean image), S10 and S11 met: the full `11-parity.md` checklist and the
 `02-baseline.md` checklist pass on one final image set; a multi-day daily-use soak with battery drain equal to or better

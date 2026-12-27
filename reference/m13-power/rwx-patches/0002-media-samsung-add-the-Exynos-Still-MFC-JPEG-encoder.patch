@@ -1,0 +1,1505 @@
+From af49b8a7be4bd6984571a9b56e70695382eef797 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 06:29:11 +0600
+Subject: [PATCH 2/3] media: samsung: add the Exynos Still MFC JPEG encoder
+
+The vendor camera HAL saves photos through libhwjpeg and /dev/video12. Based on
+the vendor driver, with these differences:
+
+- encoder with multi-planar buffers only, which is all libhwjpeg needs for
+  photos; the header parser of the vendor decoder can write out of bounds
+- the data offset of the JPEG buffer is taken in the driver, the vendor kernel
+  changed vb2 for it
+- cache maintenance through the dma-buf, as this SysMMU driver has no shareable
+  mappings and the vendor library expects a coherent device
+- a timeout for every run, not only with hardware flow control
+- plane sizes of YUV422P and the thumbnail address of multi-buffer formats
+
+Also connects the wait function of the camera scaler.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I0fbe4df95e05c52e73d8e87f888c3f0d4f8dca9b
+---
+ drivers/media/platform/samsung/Kconfig        |    1 +
+ drivers/media/platform/samsung/Makefile       |    1 +
+ .../fimc-is-v6_10_0/fimc-is-subdev-mcsp.c     |    1 +
+ drivers/media/platform/samsung/smfc/Kconfig   |   12 +
+ drivers/media/platform/samsung/smfc/Makefile  |    2 +
+ .../media/platform/samsung/smfc/smfc-regs.h   |  169 +++
+ .../media/platform/samsung/smfc/smfc-sync.h   |   12 +
+ drivers/media/platform/samsung/smfc/smfc.c    | 1210 +++++++++++++++++
+ 8 files changed, 1408 insertions(+)
+ create mode 100644 drivers/media/platform/samsung/smfc/Kconfig
+ create mode 100644 drivers/media/platform/samsung/smfc/Makefile
+ create mode 100644 drivers/media/platform/samsung/smfc/smfc-regs.h
+ create mode 100644 drivers/media/platform/samsung/smfc/smfc-sync.h
+ create mode 100644 drivers/media/platform/samsung/smfc/smfc.c
+
+diff --git a/drivers/media/platform/samsung/Kconfig b/drivers/media/platform/samsung/Kconfig
+index 16877d281..d11325c88 100644
+--- a/drivers/media/platform/samsung/Kconfig
++++ b/drivers/media/platform/samsung/Kconfig
+@@ -9,3 +9,4 @@ source "drivers/media/platform/samsung/s3c-camif/Kconfig"
+ source "drivers/media/platform/samsung/s5p-g2d/Kconfig"
+ source "drivers/media/platform/samsung/s5p-jpeg/Kconfig"
+ source "drivers/media/platform/samsung/s5p-mfc/Kconfig"
++source "drivers/media/platform/samsung/smfc/Kconfig"
+diff --git a/drivers/media/platform/samsung/Makefile b/drivers/media/platform/samsung/Makefile
+index 6ab0440d0..bf0f85b3a 100644
+--- a/drivers/media/platform/samsung/Makefile
++++ b/drivers/media/platform/samsung/Makefile
+@@ -6,3 +6,4 @@ obj-y += s3c-camif/
+ obj-y += s5p-g2d/
+ obj-y += s5p-jpeg/
+ obj-y += s5p-mfc/
++obj-y += smfc/
+diff --git a/drivers/media/platform/samsung/fimc-is2/ischain/fimc-is-v6_10_0/fimc-is-subdev-mcsp.c b/drivers/media/platform/samsung/fimc-is2/ischain/fimc-is-v6_10_0/fimc-is-subdev-mcsp.c
+index 248ff30b8..2c5fe65f8 100644
+--- a/drivers/media/platform/samsung/fimc-is2/ischain/fimc-is-v6_10_0/fimc-is-subdev-mcsp.c
++++ b/drivers/media/platform/samsung/fimc-is2/ischain/fimc-is-v6_10_0/fimc-is-subdev-mcsp.c
+@@ -20,6 +20,7 @@
+ #include "fimc-is-core.h"
+ #include "fimc-is-dvfs.h"
+ #include "fimc-is-hw-dvfs.h"
++#include "../../../smfc/smfc-sync.h"
+ 
+ void fimc_is_ischain_mxp_stripe_cfg(struct fimc_is_subdev *subdev,
+ 		struct fimc_is_frame *ldr_frame,
+diff --git a/drivers/media/platform/samsung/smfc/Kconfig b/drivers/media/platform/samsung/smfc/Kconfig
+new file mode 100644
+index 000000000..6459e1968
+--- /dev/null
++++ b/drivers/media/platform/samsung/smfc/Kconfig
+@@ -0,0 +1,12 @@
++# SPDX-License-Identifier: GPL-2.0-only
++config VIDEO_EXYNOS_SMFC
++	bool "Samsung Exynos Still MFC JPEG encoder"
++	depends on V4L_MEM2MEM_DRIVERS
++	depends on VIDEO_DEV
++	depends on ARCH_EXYNOS || COMPILE_TEST
++	select VIDEOBUF2_DMA_CONTIG
++	select V4L2_MEM2MEM_DEV
++	help
++	  V4L2 driver for the JPEG encoder of Exynos9610 and similar SoCs, with
++	  the interface that the vendor JPEG library (libhwjpeg) expects.
++	  Decoding is not supported.
+diff --git a/drivers/media/platform/samsung/smfc/Makefile b/drivers/media/platform/samsung/smfc/Makefile
+new file mode 100644
+index 000000000..bdc5ae58b
+--- /dev/null
++++ b/drivers/media/platform/samsung/smfc/Makefile
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: GPL-2.0-only
++obj-$(CONFIG_VIDEO_EXYNOS_SMFC) += smfc.o
+diff --git a/drivers/media/platform/samsung/smfc/smfc-regs.h b/drivers/media/platform/samsung/smfc/smfc-regs.h
+new file mode 100644
+index 000000000..af4fda9b0
+--- /dev/null
++++ b/drivers/media/platform/samsung/smfc/smfc-regs.h
+@@ -0,0 +1,169 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Registers of the Samsung Exynos "Still MFC" JPEG encoder
++ *
++ * Copyright (c) 2015 Samsung Electronics Co., Ltd.
++ */
++
++#ifndef _MEDIA_EXYNOS_SMFC_REGS_H_
++#define _MEDIA_EXYNOS_SMFC_REGS_H_
++
++/* JPEG STANDARD */
++
++#define SMFC_MCU_SIZE	64
++
++/* H/W RESTRICTIONS */
++#define SMFC_MAX_WIDTH	16368U
++#define SMFC_MAX_HEIGHT	16368U
++#define SMFC_MIN_WIDTH	8U
++#define SMFC_MIN_HEIGHT	8U
++
++/* H/W REGISTERS and DEFAULT VALUES */
++#define REG_MAIN_JPEG_CNTL		0x000
++#  define JPEG_CNTL_CODECON_MASK	3
++#  define JPEG_CNTL_CODECON_COMPRESS	2
++#  define JPEG_CNTL_HUFTBL_EN		BIT(19)	/* Huffman tables from the registers */
++#  define JPEG_CNTL_INT_EN_SHIFT	28
++#  define JPEG_CNTL_RESETN		BIT(29)
++#  define JPEG_CNTL_HWFC_EN_SHIFT	30
++#  define JPEG_CNTL_BTB_EN_SHIFT	31
++#  define JPEG_CNTL_RESET_MASK		\
++	((1 << JPEG_CNTL_HWFC_EN_SHIFT) | (1 << JPEG_CNTL_BTB_EN_SHIFT) | \
++	 JPEG_CNTL_CODECON_MASK)
++
++#define REG_INT_EN			0x004
++#  define INT_EN_TIMER			BIT(5)
++#  define INT_EN_MAX_SIZE		BIT(11)
++#  define INT_EN_HWFC_HURRY		BIT(12)
++#define REG_TIMER_COUNT			0x008
++#define REG_MAIN_INT_STATUS		0x00C
++#  define INT_STATUS_DONE		BIT(1)
++#define REG_MAIN_IMAGE_SIZE		0x014
++#define REG_MAIN_JPEG_BASE		0x010
++#define REG_MAIN_IMAGE_BASE		0x018
++#define REG_MAIN_IMAGE_SO_PLANE1	0x01C
++#define REG_MAIN_IMAGE_PO_PLANE1	0x020
++#define REG_MAIN_IMAGE_SO_PLANE(n)	(REG_MAIN_IMAGE_SO_PLANE1 + (n) * 12)
++#define REG_MAIN_IMAGE_PO_PLANE(n)	(REG_MAIN_IMAGE_PO_PLANE1 + (n) * 12)
++#define REG_SEC_JPEG_CNTL		0x080
++#define REG_SEC_JPEG_BASE		0x088
++#define REG_SEC_IMAGE_BASE		0x090
++#define REG_SEC_IMAGE_FORMAT		0x0B8
++#define REG_SEC_IMAGE_SIZE		0x08C
++#define REG_SEC_INT_STATUS		0x084
++#define REG_IMAGE_BASE(off, n)		((off) + (n) * 12)
++#define REG_MAIN_IMAGE_FORMAT		0x040
++#define REG_MAIN_STREAM_SIZE		0x044
++#define REG_SEC_STREAM_SIZE		0x0BC
++
++#define REG_IP_VERSION_NUMBER		0x064
++
++#define REG_MAIN_TABLE_SELECT		0x03C
++#define REG_SEC_TABLE_SELECT		0x0B4
++/*
++ * Component 0: Q-table 0, AC/DC table 0
++ * Component 1 and 2: Q-table 1, AC/DC table 1
++ */
++#define VAL_MAIN_TABLE_SELECT		0xF14
++/*
++ * Component 0: Q-table 2, AC/DC table 0
++ * Component 1 and 2: Q-table 3, AC/DC table 1
++ */
++#define VAL_SEC_TABLE_SELECT		0xF3E
++#define SMFC_TABLE_READ_REQ_MASK	(1 << 13)
++#define SMFC_TABLE_READ_OK_MASK		(1 << 12)
++
++/* 64 registers for four quantization tables are prepared */
++#define REG_QTBL_BASE			0x100
++/*
++ * Total 112 registers for huffman tables:
++ * 0x200 - 4 DC Luma code lengths registers
++ * 0x210 - 4 DC Luma values registers
++ * 0x220 - 4 DC Chroma code lengths registers
++ * 0x230 - 4 DC Chroma values registers
++ * 0x240 - 4 AC Luma code lengths registers
++ * 0x250 - 44 AC Luma values registers
++ * 0x300 - 4 AC Chroma code lengths registers
++ * 0x310 - 44 ACChroma values registers
++ */
++#define REG_HTBL_BASE			0x200
++#  define REG_HTBL_LUMA_DCLEN	REG_HTBL_BASE
++#  define REG_HTBL_LUMA_DCVAL	(REG_HTBL_LUMA_DCLEN + 4 * sizeof(u32))
++#  define REG_HTBL_CHROMA_DCLEN	(REG_HTBL_LUMA_DCVAL + 4 * sizeof(u32))
++#  define REG_HTBL_CHROMA_DCVAL	(REG_HTBL_CHROMA_DCLEN + 4 * sizeof(u32))
++#  define REG_HTBL_LUMA_ACLEN	(REG_HTBL_CHROMA_DCVAL + 4 * sizeof(u32))
++#  define REG_HTBL_LUMA_ACVAL	(REG_HTBL_LUMA_ACLEN + 4 * sizeof(u32))
++#  define REG_HTBL_CHROMA_ACLEN	(REG_HTBL_LUMA_ACVAL + 44 * sizeof(u32))
++#  define REG_HTBL_CHROMA_ACVAL	(REG_HTBL_CHROMA_ACLEN + 4 * sizeof(u32))
++#define REG_MAIN_DHT_LEN		0x04C
++#define REG_SEC_DHT_LEN			0x0C4
++#define SMFC_DHT_LEN			0x1A2
++
++/* Value definitions of MAIN/SECONDARY_IMAGE_FORMAT */
++enum {
++	IMGSEL_GRAY,
++	IMGSEL_RGB,
++	IMGSEL_444,	/* YUV */
++	IMGSEL_422,	/* YUV */
++	IMGSEL_420,	/* YUV */
++	IMGSEL_422V,	/* YUV */
++	IMGSEL_411	/* YUV */
++};
++#define IMGFMT_RGBSHIFT		6
++enum {
++	RGBSEL_RGB565 = 4,
++	RGBSEL_ARGB32,
++	RGBSEL_RGB24,
++};
++#define IMGFMT_444SHIFT		9
++#define IMGFMT_422SHIFT		12
++#define IMGFMT_420SHIFT		15
++#define IMGFMT_422VSHIFT	18
++#define IMGFMT_411SHIFT		21
++enum {
++	YUVSEL_2P = 4,
++	YUVSEL_3P = 5,
++	YUV422SEL_1P = 4,
++	YUV422SEL_2P = 5,
++	YUV422SEL_3P = 6,
++};
++
++#define IMGFMT_RGBSWAP		(1 << 30)
++#define IMGFMT_UVSWAP		(1 << 27)
++enum {
++	YUVSEL_YUYV = 0,
++	YUVSEL_YVYU = 1 << 28,
++	YUVSEL_UYVY = 2 << 28,
++	YUVSEL_VYUY = 3 << 28,
++};
++
++#define SMFC_IMGFMT_RGB565 (IMGSEL_RGB | (RGBSEL_RGB565 << IMGFMT_RGBSHIFT))
++#define SMFC_IMGFMT_BGR565 (IMGSEL_RGB | (RGBSEL_RGB565 << IMGFMT_RGBSHIFT)\
++				| IMGFMT_RGBSWAP)
++#define SMFC_IMGFMT_RGB24  (IMGSEL_RGB | (RGBSEL_RGB24 << IMGFMT_RGBSHIFT))
++#define SMFC_IMGFMT_BGR24  (IMGSEL_RGB | (RGBSEL_RGB24 << IMGFMT_RGBSHIFT) \
++				| IMGFMT_RGBSWAP)
++#define SMFC_IMGFMT_BGRA32  (IMGSEL_RGB | (RGBSEL_ARGB32 << IMGFMT_RGBSHIFT))
++#define SMFC_IMGFMT_RGBA32  (IMGSEL_RGB | (RGBSEL_ARGB32 << IMGFMT_RGBSHIFT)\
++				| IMGFMT_RGBSWAP)
++#define SMFC_IMGFMT_NV12    (IMGSEL_420 | (YUVSEL_2P << IMGFMT_420SHIFT))
++#define SMFC_IMGFMT_NV21    (IMGSEL_420 | (YUVSEL_2P << IMGFMT_420SHIFT) \
++				| IMGFMT_UVSWAP)
++#define SMFC_IMGFMT_YUV420P (IMGSEL_420 | (YUVSEL_3P << IMGFMT_420SHIFT))
++#define SMFC_IMGFMT_YVU420P (IMGSEL_420 | (YUVSEL_3P << IMGFMT_420SHIFT) \
++				| IMGFMT_UVSWAP)
++#define SMFC_IMGFMT_YUYV    (IMGSEL_422 | (YUV422SEL_1P << IMGFMT_422SHIFT) \
++				| YUVSEL_YUYV)
++#define SMFC_IMGFMT_YVYU    (IMGSEL_422 | (YUV422SEL_1P << IMGFMT_422SHIFT) \
++				| YUVSEL_YVYU)
++#define SMFC_IMGFMT_UYVY    (IMGSEL_422 | (YUV422SEL_1P << IMGFMT_422SHIFT) \
++				| YUVSEL_UYVY)
++#define SMFC_IMGFMT_VYUY    (IMGSEL_422 | (YUV422SEL_1P << IMGFMT_422SHIFT) \
++				| YUVSEL_VYUY)
++#define SMFC_IMGFMT_NV16    (IMGSEL_422 | (YUV422SEL_2P << IMGFMT_422SHIFT))
++#define SMFC_IMGFMT_NV61    (IMGSEL_422 | (YUV422SEL_2P << IMGFMT_422SHIFT) \
++				| IMGFMT_UVSWAP)
++#define SMFC_IMGFMT_YUV422  (IMGSEL_422 | (YUV422SEL_3P << IMGFMT_422SHIFT))
++#define SMFC_IMGFMT_YUV444  (IMGSEL_444 | (YUVSEL_3P << IMGFMT_444SHIFT))
++
++#endif /* _MEDIA_EXYNOS_SMFC_REGS_H_ */
+diff --git a/drivers/media/platform/samsung/smfc/smfc-sync.h b/drivers/media/platform/samsung/smfc/smfc-sync.h
+new file mode 100644
+index 000000000..1128f0e1d
+--- /dev/null
++++ b/drivers/media/platform/samsung/smfc/smfc-sync.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Copyright (c) 2015 Samsung Electronics Co., Ltd.
++ */
++
++#ifndef _MEDIA_EXYNOS_SMFC_SYNC_H_
++#define _MEDIA_EXYNOS_SMFC_SYNC_H_
++
++/* For the camera scaler that feeds the encoder directly (HWFC). */
++int exynos_smfc_wait_done(bool enable_hwfc);
++
++#endif /* _MEDIA_EXYNOS_SMFC_SYNC_H_ */
+diff --git a/drivers/media/platform/samsung/smfc/smfc.c b/drivers/media/platform/samsung/smfc/smfc.c
+new file mode 100644
+index 000000000..348f5c3ed
+--- /dev/null
++++ b/drivers/media/platform/samsung/smfc/smfc.c
+@@ -0,0 +1,1210 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Samsung Exynos "Still MFC" JPEG encoder
++ *
++ * Copyright (c) 2015 Samsung Electronics Co., Ltd.
++ *
++ * Based on the vendor driver by Cho KyongHo <pullip.cho@samsung.com>. Only
++ * the encoder with multi-planar buffers is kept. The interface is the one the
++ * vendor library libhwjpeg uses: private bits in the device capabilities, a
++ * second (thumbnail) image in the upper halves of width and height, and a data
++ * offset for the JPEG buffer.
++ */
++
++#include <linux/clk.h>
++#include <linux/dma-buf.h>
++#include <linux/dma-mapping.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/pm_runtime.h>
++#include <linux/timer.h>
++#include <linux/wait.h>
++
++#include <media/v4l2-ctrls.h>
++#include <media/v4l2-device.h>
++#include <media/v4l2-ioctl.h>
++#include <media/v4l2-mem2mem.h>
++#include <media/videobuf2-dma-contig.h>
++
++#include "smfc-regs.h"
++#include "smfc-sync.h"
++
++#define SMFC_NAME	"exynos-jpeg"
++#define SMFC_VIDEO_NR	12	/* the vendor library opens /dev/video12 */
++#define SMFC_TIMEOUT	(2 * HZ)
++
++/*
++ * Private capability bits of the vendor driver. They reuse the values of
++ * standard bits; the library reads them from device_caps.
++ */
++#define SMFC_CAP_B2B_COMPRESSION	0x00200	/* main image and thumbnail in one run */
++#define SMFC_CAP_HWFC			0x00400	/* starts while the camera still writes */
++#define SMFC_CAP_NO_STREAMBASE_ALIGN	0x02000
++#define SMFC_CAP_NO_IMAGEBASE_ALIGN	0x04000
++#define SMFC_CAP_DMABUF_OFFSET		0x80000	/* data_offset of the JPEG buffer is used */
++
++/* Private controls of the vendor driver */
++#define V4L2_CID_JPEG_SEC_COMP_QUALITY	(V4L2_CID_JPEG_CLASS_BASE + 20)
++#define V4L2_CID_JPEG_QTABLES2		(V4L2_CID_JPEG_CLASS_BASE + 22)
++#define V4L2_CID_JPEG_HWFC_ENABLE	(V4L2_CID_JPEG_CLASS_BASE + 25)
++
++#define SMFC_MAIN_SIZE(val)	((val) & 0xffff)
++#define SMFC_THUMB_SIZE(val)	(((val) >> 16) & 0xffff)
++
++struct smfc_format {
++	u32 fourcc;
++	u32 regcfg;
++	u8 bpp_buf[3];		/* bits per pixel of every buffer */
++	u8 bpp_pix[3];		/* bits per pixel of every colour plane */
++	u8 num_planes;		/* colour planes */
++	u8 num_buffers;		/* memory planes */
++	u8 hfactor;		/* chroma subsampling */
++	u8 vfactor;
++};
++
++struct smfc_dev {
++	struct v4l2_device v4l2_dev;
++	struct video_device *videodev;
++	struct v4l2_m2m_dev *m2m_dev;
++	struct device *dev;
++	void __iomem *reg;
++	struct clk *clk;
++	struct mutex lock;	/* ioctls and queues */
++	spinlock_t job_lock;	/* running, deadline: interrupt against timer */
++	struct timer_list timer;
++	unsigned long deadline;
++	bool running;
++	u32 hwver;
++};
++
++struct smfc_ctx {
++	struct v4l2_fh fh;
++	struct v4l2_ctrl_handler ctrls;
++	struct v4l2_ctrl *qtables;
++	struct smfc_dev *smfc;
++	const struct smfc_format *fmt;
++	u32 width;
++	u32 height;
++	u32 thumb_width;	/* 0: no thumbnail */
++	u32 thumb_height;
++	u8 hfactor;		/* chroma subsampling of the JPEG */
++	u8 vfactor;
++	u8 restart_interval;
++	u8 quality;		/* 0: use the tables of the qtables control */
++	u8 thumb_quality;
++	bool hwfc;
++	bool job_hwfc;
++};
++
++struct smfc_buffer {
++	struct v4l2_m2m_buffer m2m;
++	u32 offset[2];		/* start of the JPEG data in the two capture planes */
++};
++
++static const struct smfc_format smfc_formats[] = {
++	/* fourcc, regcfg, bpp_buf, bpp_pix, planes, buffers, hfactor, vfactor */
++	{ V4L2_PIX_FMT_YUYV, SMFC_IMGFMT_YUYV, {16}, {16}, 1, 1, 2, 1 },
++	{ V4L2_PIX_FMT_YVYU, SMFC_IMGFMT_YVYU, {16}, {16}, 1, 1, 2, 1 },
++	{ V4L2_PIX_FMT_NV16, SMFC_IMGFMT_NV16, {16}, {8, 8}, 2, 1, 2, 1 },
++	{ V4L2_PIX_FMT_NV61, SMFC_IMGFMT_NV61, {16}, {8, 8}, 2, 1, 2, 1 },
++	{ V4L2_PIX_FMT_YUV422P, SMFC_IMGFMT_YUV422, {16}, {8, 4, 4}, 3, 1, 2, 1 },
++	{ V4L2_PIX_FMT_NV12, SMFC_IMGFMT_NV12, {12}, {8, 4}, 2, 1, 2, 2 },
++	{ V4L2_PIX_FMT_NV21, SMFC_IMGFMT_NV21, {12}, {8, 4}, 2, 1, 2, 2 },
++	{ V4L2_PIX_FMT_YUV420, SMFC_IMGFMT_YUV420P, {12}, {8, 2, 2}, 3, 1, 2, 2 },
++	{ V4L2_PIX_FMT_YVU420, SMFC_IMGFMT_YVU420P, {12}, {8, 2, 2}, 3, 1, 2, 2 },
++	{ V4L2_PIX_FMT_YUV444, SMFC_IMGFMT_YUV444, {24}, {8, 8, 8}, 3, 1, 1, 1 },
++	{ V4L2_PIX_FMT_RGB565, SMFC_IMGFMT_RGB565, {16}, {16}, 1, 1, 1, 1 },
++	{ V4L2_PIX_FMT_RGB565X, SMFC_IMGFMT_BGR565, {16}, {16}, 1, 1, 1, 1 },
++	{ V4L2_PIX_FMT_RGB24, SMFC_IMGFMT_RGB24, {24}, {24}, 1, 1, 1, 1 },
++	{ V4L2_PIX_FMT_BGR24, SMFC_IMGFMT_BGR24, {24}, {24}, 1, 1, 1, 1 },
++	{ V4L2_PIX_FMT_RGB32, SMFC_IMGFMT_RGBA32, {32}, {32}, 1, 1, 1, 1 },
++	{ V4L2_PIX_FMT_BGR32, SMFC_IMGFMT_BGRA32, {32}, {32}, 1, 1, 1, 1 },
++	{ V4L2_PIX_FMT_NV12M, SMFC_IMGFMT_NV12, {8, 4}, {8, 4}, 2, 2, 2, 2 },
++	{ V4L2_PIX_FMT_NV21M, SMFC_IMGFMT_NV21, {8, 4}, {8, 4}, 2, 2, 2, 2 },
++	{ V4L2_PIX_FMT_YUV420M, SMFC_IMGFMT_YUV420P, {8, 2, 2}, {8, 2, 2}, 3, 3, 2, 2 },
++	{ V4L2_PIX_FMT_YVU420M, SMFC_IMGFMT_YVU420P, {8, 2, 2}, {8, 2, 2}, 3, 3, 2, 2 },
++};
++
++/* Limits for the JPEG side, which has no layout of its own */
++static const struct smfc_format smfc_jpeg = {
++	.fourcc = V4L2_PIX_FMT_JPEG, .num_buffers = 1, .hfactor = 1, .vfactor = 1,
++};
++
++enum { HWFC_STANDBY, HWFC_RUN, HWFC_WAIT };
++static atomic_t smfc_hwfc_state = ATOMIC_INIT(HWFC_STANDBY);
++static DECLARE_WAIT_QUEUE_HEAD(smfc_hwfc_wq);
++
++/*
++ * Called by the camera driver before its scaler starts the next image, so that
++ * it does not overtake an encoder that still reads the current one.
++ */
++int exynos_smfc_wait_done(bool enable_hwfc)
++{
++	wait_event(smfc_hwfc_wq, atomic_read(&smfc_hwfc_state) < HWFC_WAIT);
++
++	if (enable_hwfc)
++		atomic_cmpxchg(&smfc_hwfc_state, HWFC_RUN, HWFC_WAIT);
++
++	return 0;
++}
++
++static inline struct smfc_ctx *to_smfc_ctx(struct file *file)
++{
++	return container_of(file_to_v4l2_fh(file), struct smfc_ctx, fh);
++}
++
++static inline struct smfc_buffer *to_smfc_buffer(struct vb2_v4l2_buffer *vbuf)
++{
++	return container_of(vbuf, struct smfc_buffer, m2m.vb);
++}
++
++static inline bool smfc_has_thumb(const struct smfc_ctx *ctx)
++{
++	return ctx->thumb_width && ctx->thumb_height;
++}
++
++/* ---- hardware ---- */
++
++/* Tables of ISO/IEC 10918-1 K.1 and K.2, in zig-zag order */
++static const u8 smfc_luma_qtbl[SMFC_MCU_SIZE] = {
++	 16,  11,  12,  14,  12,  10,  16,  14,
++	 13,  14,  18,  17,  16,  19,  24,  40,
++	 26,  24,  22,  22,  24,  49,  35,  37,
++	 29,  40,  58,  51,  61,  60,  57,  51,
++	 56,  55,  64,  72,  92,  78,  64,  68,
++	 87,  69,  55,  56,  80, 109,  81,  87,
++	 95,  98, 103, 104, 103,  62,  77, 113,
++	121, 112, 100, 120,  92, 101, 103,  99,
++};
++
++static const u8 smfc_chroma_qtbl[SMFC_MCU_SIZE] = {
++	17,  18,  18,  24,  21,  24,  47,  26,
++	26,  47,  99,  66,  56,  66,  99,  99,
++	99,  99,  99,  99,  99,  99,  99,  99,
++	99,  99,  99,  99,  99,  99,  99,  99,
++	99,  99,  99,  99,  99,  99,  99,  99,
++	99,  99,  99,  99,  99,  99,  99,  99,
++	99,  99,  99,  99,  99,  99,  99,  99,
++	99,  99,  99,  99,  99,  99,  99,  99,
++};
++
++/* Huffman tables of ISO/IEC 10918-1 K.3, packed for the registers */
++static const u32 smfc_luma_dclen[] = {
++	0x01050100, 0x01010101, 0x00000001, 0x00000000,
++};
++
++static const u32 smfc_luma_dcval[] = {
++	0x03020100, 0x07060504, 0x0b0a0908, 0x00000000,
++};
++
++static const u32 smfc_chroma_dclen[] = {
++	0x01010300, 0x01010101, 0x00010101, 0x00000000,
++};
++
++static const u32 smfc_chroma_dcval[] = {
++	0x03020100, 0x07060504, 0x0b0a0908, 0x00000000,
++};
++
++static const u32 smfc_luma_aclen[] = {
++	0x03010200, 0x03040203, 0x04040505, 0x7d010000,
++};
++
++static const u32 smfc_luma_acval[] = {
++	0x00030201, 0x12051104, 0x06413121, 0x07615113,
++	0x32147122, 0x08a19181, 0xc1b14223, 0xf0d15215,
++	0x72623324, 0x160a0982, 0x1a191817, 0x28272625,
++	0x35342a29, 0x39383736, 0x4544433a, 0x49484746,
++	0x5554534a, 0x59585756, 0x6564635a, 0x69686766,
++	0x7574736a, 0x79787776, 0x8584837a, 0x89888786,
++	0x9493928a, 0x98979695, 0xa3a29a99, 0xa7a6a5a4,
++	0xb2aaa9a8, 0xb6b5b4b3, 0xbab9b8b7, 0xc5c4c3c2,
++	0xc9c8c7c6, 0xd4d3d2ca, 0xd8d7d6d5, 0xe2e1dad9,
++	0xe6e5e4e3, 0xeae9e8e7, 0xf4f3f2f1, 0xf8f7f6f5,
++	0x0000faf9,
++};
++
++static const u32 smfc_chroma_aclen[] = {
++	0x02010200, 0x04030404, 0x04040507, 0x77020100,
++};
++
++static const u32 smfc_chroma_acval[] = {
++	0x03020100, 0x21050411, 0x41120631, 0x71610751,
++	0x81322213, 0x91421408, 0x09c1b1a1, 0xf0523323,
++	0xd1726215, 0x3424160a, 0x17f125e1, 0x261a1918,
++	0x2a292827, 0x38373635, 0x44433a39, 0x48474645,
++	0x54534a49, 0x58575655, 0x64635a59, 0x68676665,
++	0x74736a69, 0x78777675, 0x83827a79, 0x87868584,
++	0x928a8988, 0x96959493, 0x9a999897, 0xa5a4a3a2,
++	0xa9a8a7a6, 0xb4b3b2aa, 0xb8b7b6b5, 0xc3c2bab9,
++	0xc7c6c5c4, 0xd2cac9c8, 0xd6d5d4d3, 0xdad9d8d7,
++	0xe5e4e3e2, 0xe9e8e7e6, 0xf4f3f2ea, 0xf8f7f6f5,
++	0x0000faf9,
++};
++
++static void smfc_write_table(struct smfc_dev *smfc, u32 offset, const u32 *val, size_t num)
++{
++	size_t i;
++
++	for (i = 0; i < num; i++)
++		writel_relaxed(val[i], smfc->reg + offset + i * sizeof(u32));
++}
++
++/* scale: percent */
++static void smfc_write_qtbl(struct smfc_dev *smfc, unsigned int idx, const u8 *tbl,
++			    unsigned int scale)
++{
++	unsigned int i, j;
++
++	for (i = 0; i < SMFC_MCU_SIZE; i += 4) {
++		u32 val = 0;
++
++		for (j = 0; j < 4; j++)
++			val |= clamp((tbl[i + j] * scale + 50) / 100, 1U, 255U) << (j * 8);
++		writel_relaxed(val, smfc->reg + REG_QTBL_BASE + idx * SMFC_MCU_SIZE + i);
++	}
++}
++
++static unsigned int smfc_quality_to_scale(unsigned int quality)
++{
++	return quality < 50 ? 5000 / quality : 200 - quality * 2;
++}
++
++static void smfc_reset(struct smfc_dev *smfc)
++{
++	u32 cfg = readl_relaxed(smfc->reg + REG_MAIN_JPEG_CNTL);
++
++	cfg &= ~(JPEG_CNTL_RESETN | JPEG_CNTL_CODECON_MASK);
++	writel_relaxed(cfg, smfc->reg + REG_MAIN_JPEG_CNTL);
++	writel_relaxed(cfg | JPEG_CNTL_RESETN, smfc->reg + REG_MAIN_JPEG_CNTL);
++}
++
++static void smfc_set_tables(struct smfc_ctx *ctx)
++{
++	struct smfc_dev *smfc = ctx->smfc;
++
++	if (ctx->quality) {
++		unsigned int scale = smfc_quality_to_scale(ctx->quality);
++
++		smfc_write_qtbl(smfc, 0, smfc_luma_qtbl, scale);
++		smfc_write_qtbl(smfc, 1, smfc_chroma_qtbl, scale);
++	} else {
++		const u8 *tbl = ctx->qtables->p_cur.p_u8;
++
++		smfc_write_qtbl(smfc, 0, tbl, 100);
++		smfc_write_qtbl(smfc, 1, tbl + SMFC_MCU_SIZE, 100);
++	}
++
++	smfc_write_table(smfc, REG_HTBL_LUMA_DCLEN, smfc_luma_dclen, ARRAY_SIZE(smfc_luma_dclen));
++	smfc_write_table(smfc, REG_HTBL_LUMA_DCVAL, smfc_luma_dcval, ARRAY_SIZE(smfc_luma_dcval));
++	smfc_write_table(smfc, REG_HTBL_CHROMA_DCLEN, smfc_chroma_dclen,
++			 ARRAY_SIZE(smfc_chroma_dclen));
++	smfc_write_table(smfc, REG_HTBL_CHROMA_DCVAL, smfc_chroma_dcval,
++			 ARRAY_SIZE(smfc_chroma_dcval));
++	smfc_write_table(smfc, REG_HTBL_LUMA_ACLEN, smfc_luma_aclen, ARRAY_SIZE(smfc_luma_aclen));
++	smfc_write_table(smfc, REG_HTBL_LUMA_ACVAL, smfc_luma_acval, ARRAY_SIZE(smfc_luma_acval));
++	smfc_write_table(smfc, REG_HTBL_CHROMA_ACLEN, smfc_chroma_aclen,
++			 ARRAY_SIZE(smfc_chroma_aclen));
++	smfc_write_table(smfc, REG_HTBL_CHROMA_ACVAL, smfc_chroma_acval,
++			 ARRAY_SIZE(smfc_chroma_acval));
++
++	writel_relaxed(VAL_MAIN_TABLE_SELECT, smfc->reg + REG_MAIN_TABLE_SELECT);
++	writel_relaxed(SMFC_DHT_LEN, smfc->reg + REG_MAIN_DHT_LEN);
++
++	if (smfc_has_thumb(ctx)) {
++		unsigned int scale = smfc_quality_to_scale(ctx->thumb_quality);
++
++		smfc_write_qtbl(smfc, 2, smfc_luma_qtbl, scale);
++		smfc_write_qtbl(smfc, 3, smfc_chroma_qtbl, scale);
++		writel_relaxed(VAL_SEC_TABLE_SELECT, smfc->reg + REG_SEC_TABLE_SELECT);
++		writel_relaxed(SMFC_DHT_LEN, smfc->reg + REG_SEC_DHT_LEN);
++	}
++}
++
++static u32 smfc_jpeg_format(unsigned int hfactor, unsigned int vfactor)
++{
++	switch (hfactor << 4 | vfactor) {
++	case 0x00: return 0 << 24;	/* grey */
++	case 0x11: return 1 << 24;	/* 4:4:4 */
++	case 0x22: return 3 << 24;	/* 4:2:0 */
++	case 0x12: return 4 << 24;	/* 4:2:2 vertical */
++	case 0x41: return 5 << 24;	/* 4:1:1 */
++	default:   return 2 << 24;	/* 4:2:2 */
++	}
++}
++
++static void smfc_set_image_base(struct smfc_ctx *ctx, struct vb2_buffer *vb, bool thumb)
++{
++	const struct smfc_format *fmt = ctx->fmt;
++	unsigned int first = thumb ? fmt->num_buffers : 0;
++	u64 pixels = thumb ? ctx->thumb_width * ctx->thumb_height : ctx->width * ctx->height;
++	u32 reg = thumb ? REG_SEC_IMAGE_BASE : REG_MAIN_IMAGE_BASE;
++	dma_addr_t addr = vb2_dma_contig_plane_dma_addr(vb, first);
++	unsigned int i;
++
++	for (i = 0; i < fmt->num_planes; i++) {
++		if (fmt->num_buffers > 1)
++			addr = vb2_dma_contig_plane_dma_addr(vb, first + i);
++		writel_relaxed(lower_32_bits(addr), ctx->smfc->reg + REG_IMAGE_BASE(reg, i));
++		addr += pixels * fmt->bpp_pix[i] / 8;
++	}
++}
++
++static void smfc_set_images(struct smfc_ctx *ctx)
++{
++	struct vb2_v4l2_buffer *src = v4l2_m2m_next_src_buf(ctx->fh.m2m_ctx);
++	struct vb2_v4l2_buffer *dst = v4l2_m2m_next_dst_buf(ctx->fh.m2m_ctx);
++	const u32 *offset = to_smfc_buffer(dst)->offset;
++	const struct smfc_format *fmt = ctx->fmt;
++	void __iomem *reg = ctx->smfc->reg;
++	unsigned int i;
++
++	writel_relaxed(ctx->width | ctx->height << 16, reg + REG_MAIN_IMAGE_SIZE);
++	for (i = 0; i < fmt->num_planes; i++) {
++		writel_relaxed(0, reg + REG_MAIN_IMAGE_PO_PLANE(i));
++		writel_relaxed(0, reg + REG_MAIN_IMAGE_SO_PLANE(i));
++	}
++	smfc_set_image_base(ctx, &src->vb2_buf, false);
++	/* the encoder can reduce the chroma resolution, but not increase it */
++	writel_relaxed(fmt->regcfg | smfc_jpeg_format(max(ctx->hfactor, fmt->hfactor),
++						      max(ctx->vfactor, fmt->vfactor)),
++		       reg + REG_MAIN_IMAGE_FORMAT);
++	writel_relaxed(lower_32_bits(vb2_dma_contig_plane_dma_addr(&dst->vb2_buf, 0)) + offset[0],
++		       reg + REG_MAIN_JPEG_BASE);
++
++	if (!smfc_has_thumb(ctx))
++		return;
++
++	writel_relaxed(ctx->thumb_width | ctx->thumb_height << 16, reg + REG_SEC_IMAGE_SIZE);
++	smfc_set_image_base(ctx, &src->vb2_buf, true);
++	/* 4:2:0 keeps the thumbnail small; with HWFC the subsampling cannot change */
++	writel_relaxed(fmt->regcfg | (ctx->job_hwfc ? smfc_jpeg_format(fmt->hfactor, fmt->vfactor) :
++						      smfc_jpeg_format(2, 2)),
++		       reg + REG_SEC_IMAGE_FORMAT);
++	writel_relaxed(lower_32_bits(vb2_dma_contig_plane_dma_addr(&dst->vb2_buf, 1)) + offset[1],
++		       reg + REG_SEC_JPEG_BASE);
++}
++
++static void smfc_start(struct smfc_ctx *ctx)
++{
++	void __iomem *reg = ctx->smfc->reg;
++	u32 cfg;
++
++	writel_relaxed(smfc_has_thumb(ctx), reg + REG_SEC_JPEG_CNTL);
++
++	cfg = readl_relaxed(reg + REG_INT_EN);
++	if (ctx->job_hwfc) {
++		/* the timer interrupt does not work with HWFC, "hurry" replaces it */
++		cfg &= ~INT_EN_TIMER;
++		cfg |= INT_EN_HWFC_HURRY;
++	}
++	writel_relaxed(cfg | INT_EN_MAX_SIZE, reg + REG_INT_EN);
++
++	cfg = readl_relaxed(reg + REG_MAIN_JPEG_CNTL) & ~JPEG_CNTL_CODECON_MASK;
++	cfg |= JPEG_CNTL_CODECON_COMPRESS | JPEG_CNTL_HUFTBL_EN | JPEG_CNTL_RESETN |
++	       BIT(JPEG_CNTL_INT_EN_SHIFT);
++	if (ctx->job_hwfc)
++		cfg |= BIT(JPEG_CNTL_HWFC_EN_SHIFT);
++	if (ctx->restart_interval)
++		cfg |= ctx->restart_interval << 3 | BIT(2);
++	if (smfc_has_thumb(ctx))
++		cfg |= BIT(JPEG_CNTL_BTB_EN_SHIFT);
++
++	/* after all the settings above */
++	writel(cfg, reg + REG_MAIN_JPEG_CNTL);
++}
++
++/* Reads the result of a finished run and turns the interrupt off. */
++static bool smfc_run_okay(struct smfc_dev *smfc, struct smfc_ctx *ctx)
++{
++	u32 cntl, main, sec;
++
++	cntl = readl_relaxed(smfc->reg + REG_MAIN_JPEG_CNTL) & ~BIT(JPEG_CNTL_INT_EN_SHIFT);
++	writel_relaxed(cntl, smfc->reg + REG_MAIN_JPEG_CNTL);
++
++	main = readl_relaxed(smfc->reg + REG_MAIN_INT_STATUS);
++	sec = readl_relaxed(smfc->reg + REG_SEC_INT_STATUS);
++
++	if ((!main && !sec) || ((main | sec) & ~INT_STATUS_DONE) ||
++	    (smfc_has_thumb(ctx) && !sec)) {
++		dev_err(smfc->dev, "encoding failed, status %#x, thumbnail %#x\n", main, sec);
++		return false;
++	}
++
++	writel_relaxed(cntl & ~JPEG_CNTL_RESET_MASK, smfc->reg + REG_MAIN_JPEG_CNTL);
++
++	return true;
++}
++
++/* ---- jobs ---- */
++
++static void smfc_finish_job(struct smfc_dev *smfc, struct smfc_ctx *ctx,
++			    enum vb2_buffer_state state)
++{
++	if (ctx->job_hwfc) {
++		atomic_set(&smfc_hwfc_state, HWFC_STANDBY);
++		wake_up(&smfc_hwfc_wq);
++	}
++
++	pm_runtime_put(smfc->dev);
++	v4l2_m2m_buf_done_and_job_finish(smfc->m2m_dev, ctx->fh.m2m_ctx, state);
++}
++
++static irqreturn_t smfc_irq(int irq, void *priv)
++{
++	struct smfc_dev *smfc = priv;
++	struct smfc_ctx *ctx;
++	enum vb2_buffer_state state = VB2_BUF_STATE_DONE;
++
++	spin_lock(&smfc->job_lock);
++	if (!smfc->running) {
++		spin_unlock(&smfc->job_lock);
++		return IRQ_NONE;
++	}
++	smfc->running = false;
++	timer_delete(&smfc->timer);
++	spin_unlock(&smfc->job_lock);
++
++	/* streamoff and release wait for the job, so there always is a context */
++	ctx = v4l2_m2m_get_curr_priv(smfc->m2m_dev);
++
++	if (smfc_run_okay(smfc, ctx)) {
++		struct vb2_v4l2_buffer *src = v4l2_m2m_next_src_buf(ctx->fh.m2m_ctx);
++		struct vb2_v4l2_buffer *dst = v4l2_m2m_next_dst_buf(ctx->fh.m2m_ctx);
++
++		vb2_set_plane_payload(&dst->vb2_buf, 0,
++				      readl_relaxed(smfc->reg + REG_MAIN_STREAM_SIZE));
++		if (smfc_has_thumb(ctx))
++			vb2_set_plane_payload(&dst->vb2_buf, 1,
++					      readl_relaxed(smfc->reg + REG_SEC_STREAM_SIZE));
++		v4l2_m2m_buf_copy_metadata(src, dst, true);
++	} else {
++		state = VB2_BUF_STATE_ERROR;
++		smfc_reset(smfc);
++	}
++
++	smfc_finish_job(smfc, ctx, state);
++
++	return IRQ_HANDLED;
++}
++
++static void smfc_timeout(struct timer_list *t)
++{
++	struct smfc_dev *smfc = timer_container_of(smfc, t, timer);
++	unsigned long flags;
++
++	spin_lock_irqsave(&smfc->job_lock, flags);
++	/* the job may just have finished, and the next one may have started */
++	if (!smfc->running || time_before(jiffies, smfc->deadline)) {
++		spin_unlock_irqrestore(&smfc->job_lock, flags);
++		return;
++	}
++	smfc->running = false;
++	dev_err(smfc->dev, "timeout, control %#x, status %#x\n",
++		readl_relaxed(smfc->reg + REG_MAIN_JPEG_CNTL),
++		readl_relaxed(smfc->reg + REG_MAIN_INT_STATUS));
++	smfc_reset(smfc);
++	spin_unlock_irqrestore(&smfc->job_lock, flags);
++
++	smfc_finish_job(smfc, v4l2_m2m_get_curr_priv(smfc->m2m_dev), VB2_BUF_STATE_ERROR);
++}
++
++/* The camera scaler can feed the encoder only with these layouts. */
++static bool smfc_hwfc_possible(const struct smfc_format *fmt)
++{
++	return fmt->hfactor == 2 && fmt->num_planes == fmt->vfactor;
++}
++
++static void smfc_device_run(void *priv)
++{
++	struct smfc_ctx *ctx = priv;
++	struct smfc_dev *smfc = ctx->smfc;
++	unsigned long flags;
++
++	ctx->job_hwfc = false;
++
++	if (pm_runtime_resume_and_get(smfc->dev) < 0) {
++		dev_err(smfc->dev, "power on failed\n");
++		v4l2_m2m_buf_done_and_job_finish(smfc->m2m_dev, ctx->fh.m2m_ctx,
++						 VB2_BUF_STATE_ERROR);
++		return;
++	}
++
++	if (ctx->hwfc && !smfc_hwfc_possible(ctx->fmt)) {
++		dev_err(smfc->dev, "HWFC needs 4:2:0 with 2 planes or 4:2:2 with 1 plane\n");
++		smfc_finish_job(smfc, ctx, VB2_BUF_STATE_ERROR);
++		return;
++	}
++	ctx->job_hwfc = ctx->hwfc;
++
++	smfc_reset(smfc);
++	smfc_set_tables(ctx);
++	smfc_set_images(ctx);
++
++	spin_lock_irqsave(&smfc->job_lock, flags);
++	smfc->running = true;
++	smfc->deadline = jiffies + SMFC_TIMEOUT;
++	mod_timer(&smfc->timer, smfc->deadline);
++	if (ctx->job_hwfc)
++		atomic_set(&smfc_hwfc_state, HWFC_RUN);
++	smfc_start(ctx);
++	spin_unlock_irqrestore(&smfc->job_lock, flags);
++}
++
++static const struct v4l2_m2m_ops smfc_m2m_ops = {
++	.device_run	= smfc_device_run,
++};
++
++/* ---- buffers ---- */
++
++static u32 smfc_plane_size(const struct smfc_format *fmt, unsigned int plane, u32 width, u32 height)
++{
++	return (u64)width * height * fmt->bpp_buf[plane] / 8;
++}
++
++/* size of a memory plane of the source, the thumbnail comes after the main image */
++static u32 smfc_src_size(const struct smfc_ctx *ctx, unsigned int plane)
++{
++	const struct smfc_format *fmt = ctx->fmt;
++
++	if (plane < fmt->num_buffers)
++		return smfc_plane_size(fmt, plane, ctx->width, ctx->height);
++
++	return smfc_plane_size(fmt, plane - fmt->num_buffers, ctx->thumb_width, ctx->thumb_height);
++}
++
++static int smfc_queue_setup(struct vb2_queue *vq, unsigned int *num_buffers,
++			    unsigned int *num_planes, unsigned int sizes[],
++			    struct device *alloc_devs[])
++{
++	struct smfc_ctx *ctx = vb2_get_drv_priv(vq);
++	unsigned int i;
++
++	*num_planes = V4L2_TYPE_IS_OUTPUT(vq->type) ? ctx->fmt->num_buffers : 1;
++	if (smfc_has_thumb(ctx))
++		*num_planes *= 2;
++
++	/* nobody knows the size of a JPEG in advance, user space picks it */
++	for (i = 0; i < *num_planes; i++)
++		sizes[i] = V4L2_TYPE_IS_OUTPUT(vq->type) ? smfc_src_size(ctx, i) : PAGE_SIZE;
++
++	return 0;
++}
++
++static int smfc_buf_prepare(struct vb2_buffer *vb)
++{
++	struct smfc_ctx *ctx = vb2_get_drv_priv(vb->vb2_queue);
++	struct smfc_buffer *buf = to_smfc_buffer(to_vb2_v4l2_buffer(vb));
++	unsigned int i;
++
++	for (i = 0; i < vb->num_planes; i++) {
++		struct dma_buf *dbuf = vb->planes[i].dbuf;
++
++		if (V4L2_TYPE_IS_OUTPUT(vb->type)) {
++			if (vb2_get_plane_payload(vb, i) < smfc_src_size(ctx, i)) {
++				dev_err(ctx->smfc->dev, "plane %u too small: %lu, need %u\n", i,
++					vb2_get_plane_payload(vb, i), smfc_src_size(ctx, i));
++				return -EINVAL;
++			}
++		} else if (dbuf && (buf->offset[i] > dbuf->size ||
++				    vb2_plane_size(vb, i) > dbuf->size - buf->offset[i])) {
++			dev_err(ctx->smfc->dev, "JPEG offset %u outside of the buffer\n",
++				buf->offset[i]);
++			return -EINVAL;
++		}
++
++		/*
++		 * On the vendor kernel this device snoops the CPU caches, so the
++		 * library does no cache maintenance. Write back what the CPU
++		 * wrote, such as the EXIF header in front of the JPEG data.
++		 */
++		if (dbuf) {
++			int ret = dma_buf_end_cpu_access(dbuf, DMA_BIDIRECTIONAL);
++
++			if (ret)
++				return ret;
++		}
++	}
++
++	return 0;
++}
++
++static void smfc_buf_finish(struct vb2_buffer *vb)
++{
++	unsigned int i;
++
++	if (V4L2_TYPE_IS_OUTPUT(vb->type))
++		return;
++
++	for (i = 0; i < vb->num_planes; i++)
++		if (vb->planes[i].dbuf)
++			dma_buf_begin_cpu_access(vb->planes[i].dbuf, DMA_FROM_DEVICE);
++}
++
++static void smfc_buf_queue(struct vb2_buffer *vb)
++{
++	struct smfc_ctx *ctx = vb2_get_drv_priv(vb->vb2_queue);
++
++	v4l2_m2m_buf_queue(ctx->fh.m2m_ctx, to_vb2_v4l2_buffer(vb));
++}
++
++static void smfc_stop_streaming(struct vb2_queue *vq)
++{
++	struct smfc_ctx *ctx = vb2_get_drv_priv(vq);
++	struct vb2_v4l2_buffer *vbuf;
++
++	for (;;) {
++		if (V4L2_TYPE_IS_OUTPUT(vq->type))
++			vbuf = v4l2_m2m_src_buf_remove(ctx->fh.m2m_ctx);
++		else
++			vbuf = v4l2_m2m_dst_buf_remove(ctx->fh.m2m_ctx);
++		if (!vbuf)
++			return;
++		v4l2_m2m_buf_done(vbuf, VB2_BUF_STATE_ERROR);
++	}
++}
++
++static const struct vb2_ops smfc_vb2_ops = {
++	.queue_setup	= smfc_queue_setup,
++	.buf_prepare	= smfc_buf_prepare,
++	.buf_finish	= smfc_buf_finish,
++	.buf_queue	= smfc_buf_queue,
++	.stop_streaming	= smfc_stop_streaming,
++};
++
++static int smfc_queue_init(void *priv, struct vb2_queue *src_vq, struct vb2_queue *dst_vq)
++{
++	struct vb2_queue *vqs[] = { src_vq, dst_vq };
++	struct smfc_ctx *ctx = priv;
++	unsigned int i;
++
++	src_vq->type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
++	dst_vq->type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
++
++	for (i = 0; i < ARRAY_SIZE(vqs); i++) {
++		int ret;
++
++		vqs[i]->io_modes = VB2_MMAP | VB2_USERPTR | VB2_DMABUF;
++		vqs[i]->ops = &smfc_vb2_ops;
++		vqs[i]->mem_ops = &vb2_dma_contig_memops;
++		vqs[i]->drv_priv = ctx;
++		vqs[i]->buf_struct_size = sizeof(struct smfc_buffer);
++		vqs[i]->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_COPY;
++		vqs[i]->lock = &ctx->smfc->lock;
++		vqs[i]->dev = ctx->smfc->dev;
++
++		ret = vb2_queue_init(vqs[i]);
++		if (ret)
++			return ret;
++	}
++
++	return 0;
++}
++
++/* ---- controls ---- */
++
++static int smfc_s_ctrl(struct v4l2_ctrl *ctrl)
++{
++	struct smfc_ctx *ctx = container_of(ctrl->handler, struct smfc_ctx, ctrls);
++
++	switch (ctrl->id) {
++	case V4L2_CID_JPEG_COMPRESSION_QUALITY:
++		ctx->quality = ctrl->val;
++		break;
++	case V4L2_CID_JPEG_SEC_COMP_QUALITY:
++		ctx->thumb_quality = ctrl->val;
++		break;
++	case V4L2_CID_JPEG_HWFC_ENABLE:
++		ctx->hwfc = ctrl->val;
++		break;
++	case V4L2_CID_JPEG_RESTART_INTERVAL:
++		ctx->restart_interval = ctrl->val;
++		break;
++	case V4L2_CID_JPEG_CHROMA_SUBSAMPLING:
++		ctx->hfactor = 2;
++		ctx->vfactor = 1;
++		if (ctrl->val == V4L2_JPEG_CHROMA_SUBSAMPLING_444)
++			ctx->hfactor = 1;
++		else if (ctrl->val == V4L2_JPEG_CHROMA_SUBSAMPLING_420)
++			ctx->vfactor = 2;
++		else if (ctrl->val == V4L2_JPEG_CHROMA_SUBSAMPLING_411)
++			ctx->hfactor = 4;
++		else if (ctrl->val == V4L2_JPEG_CHROMA_SUBSAMPLING_GRAY)
++			ctx->hfactor = ctx->vfactor = 0;
++		break;
++	case V4L2_CID_JPEG_QTABLES2:
++		/* own tables count until the next quality setting */
++		ctx->quality = 0;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	return 0;
++}
++
++static const struct v4l2_ctrl_ops smfc_ctrl_ops = {
++	.s_ctrl = smfc_s_ctrl,
++};
++
++static const struct v4l2_ctrl_config smfc_thumb_quality_ctrl = {
++	.ops = &smfc_ctrl_ops, .id = V4L2_CID_JPEG_SEC_COMP_QUALITY,
++	.name = "Thumbnail Quality", .type = V4L2_CTRL_TYPE_INTEGER,
++	.min = 1, .max = 100, .step = 1, .def = 50,
++};
++
++static const struct v4l2_ctrl_config smfc_hwfc_ctrl = {
++	.ops = &smfc_ctrl_ops, .id = V4L2_CID_JPEG_HWFC_ENABLE,
++	.name = "Hardware Flow Control", .type = V4L2_CTRL_TYPE_BOOLEAN,
++	.min = 0, .max = 1, .step = 1, .def = 0,
++};
++
++static const struct v4l2_ctrl_config smfc_qtables_ctrl = {
++	.ops = &smfc_ctrl_ops, .id = V4L2_CID_JPEG_QTABLES2,
++	.name = "Quantization Tables", .type = V4L2_CTRL_TYPE_U8,
++	.min = 1, .max = 255, .step = 1, .def = 1,
++	.dims = { SMFC_MCU_SIZE, 2 },	/* luma and chroma */
++};
++
++static int smfc_init_controls(struct smfc_ctx *ctx)
++{
++	struct v4l2_ctrl_handler *hdl = &ctx->ctrls;
++
++	v4l2_ctrl_handler_init(hdl, 6);
++	v4l2_ctrl_new_std(hdl, &smfc_ctrl_ops, V4L2_CID_JPEG_COMPRESSION_QUALITY, 1, 100, 1, 96);
++	v4l2_ctrl_new_std(hdl, &smfc_ctrl_ops, V4L2_CID_JPEG_RESTART_INTERVAL, 0, 64, 1, 0);
++	v4l2_ctrl_new_std_menu(hdl, &smfc_ctrl_ops, V4L2_CID_JPEG_CHROMA_SUBSAMPLING,
++			       V4L2_JPEG_CHROMA_SUBSAMPLING_GRAY, 0,
++			       V4L2_JPEG_CHROMA_SUBSAMPLING_422);
++	v4l2_ctrl_new_custom(hdl, &smfc_thumb_quality_ctrl, NULL);
++	v4l2_ctrl_new_custom(hdl, &smfc_hwfc_ctrl, NULL);
++	ctx->qtables = v4l2_ctrl_new_custom(hdl, &smfc_qtables_ctrl, NULL);
++
++	return hdl->error;
++}
++
++/* ---- ioctls ---- */
++
++static int smfc_querycap(struct file *file, void *priv, struct v4l2_capability *cap)
++{
++	struct smfc_dev *smfc = video_drvdata(file);
++
++	strscpy(cap->driver, SMFC_NAME, sizeof(cap->driver));
++	scnprintf(cap->card, sizeof(cap->card), "Still MFC %02x.%02x.%04x",
++		  smfc->hwver >> 24, smfc->hwver >> 16 & 0xff, smfc->hwver & 0xffff);
++
++	return 0;
++}
++
++static int smfc_enum_fmt_cap(struct file *file, void *priv, struct v4l2_fmtdesc *f)
++{
++	if (f->index)
++		return -EINVAL;
++
++	f->pixelformat = V4L2_PIX_FMT_JPEG;
++
++	return 0;
++}
++
++static int smfc_enum_fmt_out(struct file *file, void *priv, struct v4l2_fmtdesc *f)
++{
++	if (f->index >= ARRAY_SIZE(smfc_formats))
++		return -EINVAL;
++
++	f->pixelformat = smfc_formats[f->index].fourcc;
++
++	return 0;
++}
++
++static const struct smfc_format *smfc_find_format(u32 type, u32 fourcc)
++{
++	unsigned int i;
++
++	if (!V4L2_TYPE_IS_OUTPUT(type))
++		return &smfc_jpeg;
++
++	for (i = 0; i < ARRAY_SIZE(smfc_formats); i++)
++		if (smfc_formats[i].fourcc == fourcc)
++			return &smfc_formats[i];
++
++	return NULL;
++}
++
++static bool smfc_size_okay(const struct smfc_format *fmt, u32 width, u32 height)
++{
++	return width >= SMFC_MIN_WIDTH << fmt->hfactor && width <= SMFC_MAX_WIDTH &&
++	       height >= SMFC_MIN_HEIGHT << fmt->vfactor && height <= SMFC_MAX_HEIGHT &&
++	       !(width % fmt->hfactor) && !(height % fmt->vfactor);
++}
++
++static void smfc_fill_planes(const struct smfc_format *fmt, struct v4l2_plane_pix_format *plane,
++			     u32 width, u32 height)
++{
++	unsigned int i;
++
++	/* bpp is 0 for JPEG: size not known */
++	for (i = 0; i < fmt->num_buffers; i++) {
++		plane[i].bytesperline = width * fmt->bpp_buf[i] / 8;
++		plane[i].sizeimage = smfc_plane_size(fmt, i, width, height);
++	}
++}
++
++static int smfc_try_fmt(struct file *file, void *priv, struct v4l2_format *f)
++{
++	struct v4l2_pix_format_mplane *pix = &f->fmt.pix_mp;
++	const struct smfc_format *fmt = smfc_find_format(f->type, pix->pixelformat);
++	u32 twidth = SMFC_THUMB_SIZE(pix->width), theight = SMFC_THUMB_SIZE(pix->height);
++	u32 width = SMFC_MAIN_SIZE(pix->width), height = SMFC_MAIN_SIZE(pix->height);
++
++	if (!fmt || !smfc_size_okay(fmt, width, height))
++		return -EINVAL;
++
++	pix->pixelformat = fmt->fourcc;
++	pix->field = V4L2_FIELD_NONE;
++	pix->num_planes = fmt->num_buffers;
++	smfc_fill_planes(fmt, pix->plane_fmt, width, height);
++
++	if (twidth && theight) {
++		if (!smfc_size_okay(fmt, twidth, theight))
++			return -EINVAL;
++		/* behind the planes that num_planes counts, as the library expects */
++		smfc_fill_planes(fmt, pix->plane_fmt + fmt->num_buffers, twidth, theight);
++	}
++
++	return 0;
++}
++
++static int smfc_s_fmt(struct file *file, void *priv, struct v4l2_format *f)
++{
++	struct smfc_ctx *ctx = to_smfc_ctx(file);
++	struct v4l2_pix_format_mplane *pix = &f->fmt.pix_mp;
++	struct vb2_queue *vq = v4l2_m2m_get_vq(ctx->fh.m2m_ctx, f->type);
++	struct vb2_queue *dst_vq = v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx);
++	u32 twidth, theight;
++	int ret;
++
++	if (vb2_is_busy(vq))
++		return -EBUSY;
++
++	ret = smfc_try_fmt(file, priv, f);
++	if (ret || !V4L2_TYPE_IS_OUTPUT(f->type))
++		return ret;
++
++	twidth = SMFC_THUMB_SIZE(pix->width);
++	theight = SMFC_THUMB_SIZE(pix->height);
++	/* the JPEG buffers have one more plane with a thumbnail */
++	if (vb2_is_busy(dst_vq) && (twidth && theight) != smfc_has_thumb(ctx))
++		return -EBUSY;
++
++	ctx->fmt = smfc_find_format(f->type, pix->pixelformat);
++	ctx->width = SMFC_MAIN_SIZE(pix->width);
++	ctx->height = SMFC_MAIN_SIZE(pix->height);
++	ctx->thumb_width = twidth;
++	ctx->thumb_height = theight;
++
++	return 0;
++}
++
++static int smfc_g_fmt(struct file *file, void *priv, struct v4l2_format *f)
++{
++	struct smfc_ctx *ctx = to_smfc_ctx(file);
++	struct v4l2_pix_format_mplane *pix = &f->fmt.pix_mp;
++	const struct smfc_format *fmt = V4L2_TYPE_IS_OUTPUT(f->type) ? ctx->fmt : &smfc_jpeg;
++
++	pix->width = ctx->width;
++	pix->height = ctx->height;
++	pix->pixelformat = fmt->fourcc;
++	pix->field = V4L2_FIELD_NONE;
++	pix->num_planes = fmt->num_buffers;
++	smfc_fill_planes(fmt, pix->plane_fmt, ctx->width, ctx->height);
++
++	return 0;
++}
++
++/*
++ * vb2 ignores data_offset of capture buffers. The library uses it to leave
++ * room for the EXIF header in front of the JPEG data.
++ */
++static int smfc_qbuf(struct file *file, void *priv, struct v4l2_buffer *b)
++{
++	struct smfc_ctx *ctx = to_smfc_ctx(file);
++
++	if (b->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
++		struct vb2_queue *vq = v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx);
++		struct vb2_buffer *vb = vb2_get_buffer(vq, b->index);
++
++		if (vb && vb->state == VB2_BUF_STATE_DEQUEUED) {
++			u32 *offset = to_smfc_buffer(to_vb2_v4l2_buffer(vb))->offset;
++			unsigned int i;
++
++			for (i = 0; i < 2; i++)
++				offset[i] = b->memory == V4L2_MEMORY_DMABUF && i < b->length ?
++					    b->m.planes[i].data_offset : 0;
++		}
++	}
++
++	return v4l2_m2m_ioctl_qbuf(file, priv, b);
++}
++
++static const struct v4l2_ioctl_ops smfc_ioctl_ops = {
++	.vidioc_querycap		= smfc_querycap,
++	.vidioc_enum_fmt_vid_cap	= smfc_enum_fmt_cap,
++	.vidioc_enum_fmt_vid_out	= smfc_enum_fmt_out,
++	.vidioc_g_fmt_vid_cap_mplane	= smfc_g_fmt,
++	.vidioc_g_fmt_vid_out_mplane	= smfc_g_fmt,
++	.vidioc_try_fmt_vid_cap_mplane	= smfc_try_fmt,
++	.vidioc_try_fmt_vid_out_mplane	= smfc_try_fmt,
++	.vidioc_s_fmt_vid_cap_mplane	= smfc_s_fmt,
++	.vidioc_s_fmt_vid_out_mplane	= smfc_s_fmt,
++	.vidioc_reqbufs			= v4l2_m2m_ioctl_reqbufs,
++	.vidioc_querybuf		= v4l2_m2m_ioctl_querybuf,
++	.vidioc_qbuf			= smfc_qbuf,
++	.vidioc_dqbuf			= v4l2_m2m_ioctl_dqbuf,
++	.vidioc_streamon		= v4l2_m2m_ioctl_streamon,
++	.vidioc_streamoff		= v4l2_m2m_ioctl_streamoff,
++};
++
++/* ---- file operations ---- */
++
++static int smfc_open(struct file *file)
++{
++	struct smfc_dev *smfc = video_drvdata(file);
++	struct smfc_ctx *ctx;
++	int ret;
++
++	ctx = kzalloc(sizeof(*ctx), GFP_KERNEL);
++	if (!ctx)
++		return -ENOMEM;
++
++	ctx->smfc = smfc;
++	ctx->fmt = &smfc_formats[0];
++	ctx->width = SMFC_MIN_WIDTH << ctx->fmt->hfactor;
++	ctx->height = SMFC_MIN_HEIGHT << ctx->fmt->vfactor;
++	ctx->hfactor = 2;
++	ctx->vfactor = 1;
++	ctx->quality = 96;
++	ctx->thumb_quality = 50;
++
++	v4l2_fh_init(&ctx->fh, smfc->videodev);
++
++	ret = smfc_init_controls(ctx);
++	if (ret)
++		goto err_ctrls;
++	ctx->fh.ctrl_handler = &ctx->ctrls;
++
++	ctx->fh.m2m_ctx = v4l2_m2m_ctx_init(smfc->m2m_dev, ctx, smfc_queue_init);
++	if (IS_ERR(ctx->fh.m2m_ctx)) {
++		ret = PTR_ERR(ctx->fh.m2m_ctx);
++		goto err_ctrls;
++	}
++
++	v4l2_fh_add(&ctx->fh, file);
++
++	return 0;
++
++err_ctrls:
++	v4l2_ctrl_handler_free(&ctx->ctrls);
++	v4l2_fh_exit(&ctx->fh);
++	kfree(ctx);
++	return ret;
++}
++
++static int smfc_release(struct file *file)
++{
++	struct smfc_ctx *ctx = to_smfc_ctx(file);
++
++	mutex_lock(&ctx->smfc->lock);
++	v4l2_m2m_ctx_release(ctx->fh.m2m_ctx);
++	mutex_unlock(&ctx->smfc->lock);
++	v4l2_ctrl_handler_free(&ctx->ctrls);
++	v4l2_fh_del(&ctx->fh, file);
++	v4l2_fh_exit(&ctx->fh);
++	kfree(ctx);
++
++	return 0;
++}
++
++static const struct v4l2_file_operations smfc_fops = {
++	.owner		= THIS_MODULE,
++	.open		= smfc_open,
++	.release	= smfc_release,
++	.poll		= v4l2_m2m_fop_poll,
++	.unlocked_ioctl	= video_ioctl2,
++	.mmap		= v4l2_m2m_fop_mmap,
++};
++
++/* ---- driver ---- */
++
++static int smfc_register_video(struct smfc_dev *smfc)
++{
++	struct video_device *vdev = video_device_alloc();
++	int ret;
++
++	if (!vdev)
++		return -ENOMEM;
++
++	strscpy(vdev->name, SMFC_NAME, sizeof(vdev->name));
++	vdev->fops = &smfc_fops;
++	vdev->ioctl_ops = &smfc_ioctl_ops;
++	vdev->release = video_device_release;
++	vdev->lock = &smfc->lock;
++	vdev->vfl_dir = VFL_DIR_M2M;
++	vdev->v4l2_dev = &smfc->v4l2_dev;
++	vdev->device_caps = V4L2_CAP_STREAMING | V4L2_CAP_VIDEO_M2M_MPLANE |
++			    SMFC_CAP_B2B_COMPRESSION | SMFC_CAP_HWFC |
++			    SMFC_CAP_NO_STREAMBASE_ALIGN | SMFC_CAP_NO_IMAGEBASE_ALIGN |
++			    SMFC_CAP_DMABUF_OFFSET;
++	video_set_drvdata(vdev, smfc);
++	smfc->videodev = vdev;
++
++	ret = video_register_device(vdev, VFL_TYPE_VIDEO, SMFC_VIDEO_NR);
++	if (ret)
++		video_device_release(vdev);
++
++	return ret;
++}
++
++static int smfc_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct smfc_dev *smfc;
++	int irq, ret;
++
++	smfc = devm_kzalloc(dev, sizeof(*smfc), GFP_KERNEL);
++	if (!smfc)
++		return -ENOMEM;
++
++	smfc->dev = dev;
++	mutex_init(&smfc->lock);
++	spin_lock_init(&smfc->job_lock);
++	timer_setup(&smfc->timer, smfc_timeout, 0);
++	platform_set_drvdata(pdev, smfc);
++
++	/* the address registers have 32 bits */
++	ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
++	if (ret)
++		return ret;
++	vb2_dma_contig_set_max_seg_size(dev, DMA_BIT_MASK(32));
++
++	smfc->reg = devm_platform_ioremap_resource(pdev, 0);
++	if (IS_ERR(smfc->reg))
++		return PTR_ERR(smfc->reg);
++
++	smfc->clk = devm_clk_get(dev, "gate");
++	if (IS_ERR(smfc->clk))
++		return dev_err_probe(dev, PTR_ERR(smfc->clk), "no clock\n");
++
++	irq = platform_get_irq(pdev, 0);
++	if (irq < 0)
++		return irq;
++
++	ret = devm_pm_runtime_enable(dev);
++	if (ret)
++		return ret;
++
++	ret = pm_runtime_resume_and_get(dev);
++	if (ret)
++		return dev_err_probe(dev, ret, "power on failed\n");
++	smfc->hwver = readl(smfc->reg + REG_IP_VERSION_NUMBER);
++	pm_runtime_put(dev);
++
++	ret = devm_request_irq(dev, irq, smfc_irq, 0, dev_name(dev), smfc);
++	if (ret)
++		return ret;
++
++	ret = v4l2_device_register(dev, &smfc->v4l2_dev);
++	if (ret)
++		return ret;
++
++	smfc->m2m_dev = v4l2_m2m_init(&smfc_m2m_ops);
++	if (IS_ERR(smfc->m2m_dev)) {
++		ret = PTR_ERR(smfc->m2m_dev);
++		goto err_v4l2;
++	}
++
++	ret = smfc_register_video(smfc);
++	if (ret)
++		goto err_m2m;
++
++	dev_info(dev, "JPEG encoder %02x.%02x.%04x, %s\n", smfc->hwver >> 24,
++		 smfc->hwver >> 16 & 0xff, smfc->hwver & 0xffff,
++		 video_device_node_name(smfc->videodev));
++
++	return 0;
++
++err_m2m:
++	v4l2_m2m_release(smfc->m2m_dev);
++err_v4l2:
++	v4l2_device_unregister(&smfc->v4l2_dev);
++	return ret;
++}
++
++static void smfc_shutdown(struct platform_device *pdev)
++{
++	struct smfc_dev *smfc = platform_get_drvdata(pdev);
++
++	v4l2_m2m_suspend(smfc->m2m_dev);
++}
++
++static int smfc_runtime_resume(struct device *dev)
++{
++	struct smfc_dev *smfc = dev_get_drvdata(dev);
++
++	return clk_prepare_enable(smfc->clk);
++}
++
++static int smfc_runtime_suspend(struct device *dev)
++{
++	struct smfc_dev *smfc = dev_get_drvdata(dev);
++
++	clk_disable_unprepare(smfc->clk);
++
++	return 0;
++}
++
++static int smfc_suspend(struct device *dev)
++{
++	struct smfc_dev *smfc = dev_get_drvdata(dev);
++	int ret;
++
++	v4l2_m2m_suspend(smfc->m2m_dev);
++	ret = pm_runtime_force_suspend(dev);
++	if (ret)
++		v4l2_m2m_resume(smfc->m2m_dev);
++
++	return ret;
++}
++
++static int smfc_resume(struct device *dev)
++{
++	struct smfc_dev *smfc = dev_get_drvdata(dev);
++	int ret = pm_runtime_force_resume(dev);
++
++	v4l2_m2m_resume(smfc->m2m_dev);
++
++	return ret;
++}
++
++static const struct dev_pm_ops smfc_pm_ops = {
++	SYSTEM_SLEEP_PM_OPS(smfc_suspend, smfc_resume)
++	RUNTIME_PM_OPS(smfc_runtime_suspend, smfc_runtime_resume, NULL)
++};
++
++static const struct of_device_id smfc_of_match[] = {
++	{ .compatible = "samsung,exynos8890-jpeg" },
++	{ }
++};
++
++static struct platform_driver smfc_driver = {
++	.probe		= smfc_probe,
++	.shutdown	= smfc_shutdown,
++	.driver = {
++		.name			= SMFC_NAME,
++		.pm			= pm_ptr(&smfc_pm_ops),
++		.of_match_table		= smfc_of_match,
++		.suppress_bind_attrs	= true,
++	},
++};
++builtin_platform_driver(smfc_driver);
+-- 
+2.98.0
+
