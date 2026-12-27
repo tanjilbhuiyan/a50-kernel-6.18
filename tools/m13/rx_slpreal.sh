@@ -1,8 +1,8 @@
 #!/bin/sh
-# slpreal.sh MASK: real system sleep once the cable is out (waits up to 30 min); power key wakes. One buzz = goes to sleep, two = awake again
+# slpreal.sh MASK [cable]: with "cable" it does not wait for the cable to be out; real system sleep once the cable is out (waits up to 30 min); power key wakes. One buzz = goes to sleep, two = awake again
 M=${1:-0x20000}; O=/home/phablet/.a50cam/slpreal.txt; S=/sys/power; P=/sys/module/exynos9610_sleep/parameters; V=/sys/class/leds/vibrator
 buzz() { echo 250 > $V/duration 2>/dev/null; echo 1 > $V/activate 2>/dev/null; sleep 1; }
-usb() { cat /sys/class/power_supply/usb/online; }
+C=$2; usb() { [ "$C" = cable ] && echo 0 || cat /sys/class/power_supply/usb/online; }
 echo "== real sleep, mask $M, armed at up $(cut -d. -f1 /proc/uptime)" > $O; sync
 for i in $(seq 1 900); do [ "$(usb)" = 0 ] && break; sleep 2; done
 [ "$(usb)" = 0 ] || { echo "cable was not unplugged, nothing done" >> $O; echo "== end" >> $O; exit 0; }
@@ -20,4 +20,4 @@ for t in 1 2 3; do
 done
 echo N > $P/wdt_through_sleep; echo 0 > $P/extra_wake_mask
 buzz; buzz
-{ dmesg | grep -E "exynos9610-sleep: (PSCI|woke|early|wakeup|entering|wait)|PM: suspend|A50SLP" | cut -c1-200; dmesg | grep -cE "Power domain .* failed"; echo "cpus $(cat /sys/devices/system/cpu/online) wlan0 $(cat /sys/class/net/wlan0/operstate)"; echo "== end"; } >> $O 2>&1; dmesg > /home/phablet/.a50cam/slpreal-dmesg.txt; sync
+{ dmesg | grep -E "exynos9610-sleep: (PSCI|woke|early|wakeup|entering|wait|entry|before|after)|PM: suspend|A50SLP" | cut -c1-200; dmesg | grep -cE "Power domain .* failed"; echo "cpus $(cat /sys/devices/system/cpu/online) wlan0 $(cat /sys/class/net/wlan0/operstate)"; echo "== end"; } >> $O 2>&1; dmesg > /home/phablet/.a50cam/slpreal-dmesg.txt; sync
