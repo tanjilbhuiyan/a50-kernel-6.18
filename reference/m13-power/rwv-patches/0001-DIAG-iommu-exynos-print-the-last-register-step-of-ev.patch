@@ -1,0 +1,134 @@
+From 0418e7cc8fe6205477e243629398db018baf32a9 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 06:03:08 +0600
+Subject: [PATCH 1/2] DIAG: iommu/exynos: print the last register step of every
+ CPU on a panic
+
+Not for merging. Finds where the CPU stops when the camera service dies (M17.2).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I139b89df9aaea83b0205bbb273a8c6d8eebd2183
+---
+ drivers/iommu/exynos-iommu.c | 52 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 52 insertions(+)
+
+diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
+index 32308f017..93d725e95 100644
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -22,6 +22,9 @@
+ #include <linux/pm_runtime.h>
+ #include <linux/slab.h>
+ 
++#include <linux/panic_notifier.h>
++#include <linux/sched/clock.h>
++
+ #include "dma-iommu.h"
+ #include "iommu-pages.h"
+ 
+@@ -443,6 +446,42 @@ static struct exynos_iommu_domain *to_exynos_domain(struct iommu_domain *dom)
+ 	return container_of(dom, struct exynos_iommu_domain, domain);
+ }
+ 
++/* DIAG (M17.2, not for merging): the last register step of every CPU, printed on a panic */
++struct diag_step {
++	u64 ns;
++	const char *step;
++	const char *dev;
++	u32 iova;
++	u32 count;
++};
++static struct diag_step diag_steps[NR_CPUS];
++
++static void diag_step(struct sysmmu_drvdata *data, const char *step, u32 iova)
++{
++	struct diag_step *d = &diag_steps[raw_smp_processor_id()];
++
++	d->ns = local_clock();
++	d->dev = dev_name(data->sysmmu);
++	d->iova = iova;
++	d->count++;
++	WRITE_ONCE(d->step, step);
++}
++
++static int diag_panic(struct notifier_block *nb, unsigned long ev, void *p)
++{
++	int cpu;
++
++	for_each_possible_cpu(cpu) {
++		struct diag_step *d = &diag_steps[cpu];
++
++		if (d->step)
++			pr_emerg("DIAG sysmmu cpu%d %s step '%s' iova %#x at %llu us, %u steps\n",
++				 cpu, d->dev, d->step, d->iova, d->ns / 1000, d->count);
++	}
++	return NOTIFY_DONE;
++}
++static struct notifier_block diag_panic_nb = { .notifier_call = diag_panic };
++
+ static void sysmmu_unblock(struct sysmmu_drvdata *data)
+ {
+ 	writel(CTRL_ENABLE, data->sfrbase + REG_MMU_CTRL);
+@@ -452,7 +491,9 @@ static bool sysmmu_block(struct sysmmu_drvdata *data)
+ {
+ 	int i = 120;
+ 
++	diag_step(data, "block write", 0);
+ 	writel(CTRL_BLOCK, data->sfrbase + REG_MMU_CTRL);
++	diag_step(data, "block status read", 0);
+ 	while ((i > 0) && !(readl(data->sfrbase + REG_MMU_STATUS) & 1))
+ 		--i;
+ 
+@@ -657,12 +698,16 @@ static void __sysmmu_disable(struct sysmmu_drvdata *data)
+ 	clk_enable(data->clk_master);
+ 
+ 	spin_lock_irqsave(&data->lock, flags);
++	diag_step(data, "disable ctrl", 0);
+ 	writel(CTRL_DISABLE, data->sfrbase + REG_MMU_CTRL);
++	diag_step(data, "disable cfg", 0);
+ 	writel(0, data->sfrbase + REG_MMU_CFG);
+ 	data->active = false;
++	diag_step(data, "disable written", 0);
+ 	spin_unlock_irqrestore(&data->lock, flags);
+ 
+ 	__sysmmu_disable_clocks(data);
++	diag_step(data, "disable clocks off", 0);
+ }
+ 
+ static void __sysmmu_init_config(struct sysmmu_drvdata *data)
+@@ -755,7 +800,9 @@ static void sysmmu_tlb_invalidate_entry(struct sysmmu_drvdata *data,
+ {
+ 	unsigned long flags;
+ 
++	diag_step(data, "inv lock", iova);
+ 	spin_lock_irqsave(&data->lock, flags);
++	diag_step(data, data->active ? "inv active" : "inv skipped", iova);
+ 	if (data->active) {
+ 		unsigned int num_inv = 1;
+ 
+@@ -775,10 +822,13 @@ static void sysmmu_tlb_invalidate_entry(struct sysmmu_drvdata *data,
+ 			num_inv = min_t(unsigned int, size / SPAGE_SIZE, 64);
+ 
+ 		if (sysmmu_block(data)) {
++			diag_step(data, "inv flush", iova);
+ 			__sysmmu_tlb_invalidate_entry(data, iova, num_inv);
++			diag_step(data, "inv unblock", iova);
+ 			sysmmu_unblock(data);
+ 		}
+ 		clk_disable(data->clk_master);
++		diag_step(data, "inv done", iova);
+ 	}
+ 	spin_unlock_irqrestore(&data->lock, flags);
+ }
+@@ -1600,6 +1650,8 @@ static int __init exynos_iommu_init(void)
+ 		goto err_reg_driver;
+ 	}
+ 
++	atomic_notifier_chain_register(&panic_notifier_list, &diag_panic_nb);
++
+ 	return 0;
+ err_reg_driver:
+ 	kmem_cache_free(lv2table_kmem_cache, zero_lv2_table);
+-- 
+2.98.0
+

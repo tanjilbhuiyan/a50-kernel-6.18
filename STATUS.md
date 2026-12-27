@@ -1,12 +1,13 @@
 # STATUS
 
-Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, calibration read, no picture yet; stock restore pending)
+Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, live view works, photo crashes and freezes; stock restore pending)
 
 ## NEXT (2026-12-27 morning)
 
 - **Phone:** on `rwu` since 05:52:56. **The camera driver works with the real chips:** main camera revision 0x21, front and wide answer, depth not
-  proven, calibration data of main, front and wide read with correct checksums, 0 kernel faults; Samsung's camera service lists 3 cameras. No
-  picture yet. On rwf: **Samsung's camera library starts and stops on the phone, 8 of 8 steps, 0 kernel faults.**
+  proven, calibration data of main, front and wide read with correct checksums, 0 kernel faults; Samsung's camera service lists 3 cameras.
+  **Live view works in the Camera app.** Taking a photo crashes the camera service (ION flag, fixed in `rwv`), then the kernel freezes while
+  closing the camera (cause open, `rwv` has markers). JPEG encoder and scaler have no driver yet. USB silent at 06:01, then Download mode, no crash text; up again on `rwu` since 06:07:16. `rwv`: BOOT `9107a26ca26b12d0…`, DT `aa8b72ecd45db951…`. On rwf: **Samsung's camera library starts and stops on the phone, 8 of 8 steps, 0 kernel faults.**
 - **rwg panicked 0.064 s after the start, cause proven and fixed:** Linux may not access the clock gates of the camera SysMMUs. **Never flash
   rwg to rwm.** Replacements: `rwn` (for rwg, passed, BOOT `929836ef16777d92…`, DT `07cde2a3e2efcffd…`) and `rwo` (for rwh, BOOT `5cfb119994774640…`,
   DT `aa8b72ecd45db951…`) (not flashed) are built; `rwp` to `rwt` (for rwi to rwm) follow after these pass. Old images, for reference:
@@ -22,7 +23,7 @@ Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, 
 | rwl | everyday stock options | `3c1b530cc` | `74f3459a51f79509…` | `075bdbe729ad8fcb…` |
 | rwm | file transfer over USB | `c44447086` | `b0141ce499a9a1a5…` | `075bdbe729ad8fcb…` |
 
-- **Next action:** owner opens the Camera app and takes one photo, with `tools/m17/camera_watch.sh` running (no video: freezes on stock too). Order, results and limits: `log/2026-12-27-m17-m18-night.md`.
+- **Next action:** owner's go for `rwv`; open the Camera app, one photo, read the panic text if it freezes. Then the JPEG encoder driver. Order, results and limits: `log/2026-12-27-m17-m18-night.md`.
 - M17.2, M17.3 (flash), M17.4 (kernel part) and M12.13 (new) are done as far as the laptop allows. M18 has its scripts (`tools/m18/`), not run on the phone.
 - Decision for the owner: `PREEMPT` and the hardware watchdog (parity row G20).
 - Skills loaded and followed: all four.
