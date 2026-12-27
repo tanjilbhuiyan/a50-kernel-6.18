@@ -387,6 +387,11 @@ save it without this block (`m_jpegEnc.create() fail`, image `rwv`). Encoder onl
 the vendor decoder can write out of bounds; JPEG decoding stays open in `docs/11-parity.md`. The scaler (`/dev/video50`, photo thumbnails)
 follows as a later item of M17.2; the HAL saves the photo without a thumbnail when it is missing.
 
+**Work order 2026-12-27 (owner: "do them, follow your suggested order. dont ask before flash. complete all of them"):** Waydroid, then wide and
+depth cameras; compressed swap (`rwr`); stock options (`rws`); file transfer over USB (`rwt`); scaler driver; power-off of idle camera, video and
+JPEG blocks (G21) and the screen-off drain; deep sleep (M13.6 to M13.8). Then ACK `android17-6.18` to its newest patch level, then the Ubuntu
+Touch 26.04 daily on the phone to its newest build. Loose ends last, then M18.
+
 ## M18 — Final parity and project completion
 DoD: S1 (10/10 cold boots on the published clean image), S10 and S11 met: the full `11-parity.md` checklist and the
 `02-baseline.md` checklist pass on one final image set; a multi-day daily-use soak with battery drain equal to or better

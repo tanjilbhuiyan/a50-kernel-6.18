@@ -1,0 +1,246 @@
+From 13bc20400531a706662fd0c6a3c3a6ff784a31b1 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 08:06:58 +0600
+Subject: [PATCH] clk: samsung: exynos9610: support clock controllers in a
+ power domain
+
+Register a CMU inside a power domain with runtime PM, so its registers
+are saved and restored around a power cycle. Add the clock request (QCH)
+registers that the vendor kernel saves for CAM, G2D and MFC; it saves
+none for ISP.
+
+The secure firmware accesses these blocks while the power is switched,
+after Linux has released all clocks. Keep the four source clocks on.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I2d4f09a57f896645df41f1de0eced16c20b02eaf
+---
+ drivers/clk/samsung/clk-exynos9610.c | 125 ++++++++++++++++++++++++++-
+ 1 file changed, 121 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 0a27d79e3..976ab7995 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -9,6 +9,7 @@
+ #include <linux/clk-provider.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
++#include <linux/pm_runtime.h>
+ 
+ #include <dt-bindings/clock/samsung,exynos9610-cmu.h>
+ 
+@@ -722,8 +723,13 @@ static const struct samsung_gate_clock top_gate_clks[] __initconst = {
+ 	/* APM firmware shares this bus with Linux clock consumers. */
+ 	GATE(CLK_GOUT_CMU_APM_BUS, "gout_cmu_apm_bus", "mout_cmu_apm_bus",
+ 	     CLK_CON_GAT_GATE_CLKCMU_APM_BUS, 21, CLK_IS_CRITICAL, 0),
++	/*
++	 * CAM_BUS, G2D_MSCL, ISP_BUS and MFC_MFC feed the register buses of blocks with a
++	 * power domain. The secure firmware reads and writes registers there while Linux
++	 * switches the power, when all clock users of the block are suspended already.
++	 */
+ 	GATE(CLK_GOUT_CMU_CAM_BUS, "gout_cmu_cam_bus", "mout_cmu_cam_bus",
+-	     CLK_CON_GAT_GATE_CLKCMU_CAM_BUS, 21, 0, 0),
++	     CLK_CON_GAT_GATE_CLKCMU_CAM_BUS, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_CIS_CLK0, "gout_cmu_cis_clk0", "mout_cmu_cis_clk0",
+ 	     CLK_CON_GAT_GATE_CLKCMU_CIS_CLK0, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_CIS_CLK1, "gout_cmu_cis_clk1", "mout_cmu_cis_clk1",
+@@ -762,13 +768,13 @@ static const struct samsung_gate_clock top_gate_clks[] __initconst = {
+ 	GATE(CLK_GOUT_CMU_G2D_G2D, "gout_cmu_g2d_g2d", "mout_cmu_g2d_g2d",
+ 	     CLK_CON_GAT_GATE_CLKCMU_G2D_G2D, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_G2D_MSCL, "gout_cmu_g2d_mscl", "mout_cmu_g2d_mscl",
+-	     CLK_CON_GAT_GATE_CLKCMU_G2D_MSCL, 21, 0, 0),
++	     CLK_CON_GAT_GATE_CLKCMU_G2D_MSCL, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_G3D_SWITCH, "gout_cmu_g3d_switch", "mout_cmu_g3d_switch",
+ 	     CLK_CON_GAT_GATE_CLKCMU_G3D_SWITCH, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_HPM, "gout_cmu_hpm", "mout_cmu_hpm",
+ 	     CLK_CON_GAT_GATE_CLKCMU_HPM, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_ISP_BUS, "gout_cmu_isp_bus", "mout_cmu_isp_bus",
+-	     CLK_CON_GAT_GATE_CLKCMU_ISP_BUS, 21, 0, 0),
++	     CLK_CON_GAT_GATE_CLKCMU_ISP_BUS, 21, CLK_IS_CRITICAL, 0),
+ 	/*
+ 	 * Without these two the CPU hangs on the registers of the ISP0 SysMMU,
+ 	 * which serves the ISP, GDC and VRA. The unused parts below them are gated
+@@ -779,7 +785,7 @@ static const struct samsung_gate_clock top_gate_clks[] __initconst = {
+ 	GATE(CLK_GOUT_CMU_ISP_VRA, "gout_cmu_isp_vra", "mout_cmu_isp_vra",
+ 	     CLK_CON_GAT_GATE_CLKCMU_ISP_VRA, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_MFC_MFC, "gout_cmu_mfc_mfc", "mout_cmu_mfc_mfc",
+-	     CLK_CON_GAT_GATE_CLKCMU_MFC_MFC, 21, 0, 0),
++	     CLK_CON_GAT_GATE_CLKCMU_MFC_MFC, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_MFC_WFD, "gout_cmu_mfc_wfd", "mout_cmu_mfc_wfd",
+ 	     CLK_CON_GAT_GATE_CLKCMU_MFC_WFD, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_MIF_BUSP, "gout_cmu_mif_busp", "mout_cmu_mif_busp",
+@@ -1686,6 +1692,25 @@ CLK_OF_DECLARE(exynos9610_cmu_apm, "samsung,exynos9610-cmu-apm",
+  * The gate of the SysMMU is not listed: the secure firmware does not let Linux
+  * access its registers, neither gate, status nor Q-channel (external abort).
+  */
++/* Block clock requests (QCH), only saved and restored around a power-off */
++#define QCH_CON_BTM_CAM_QCH                                     0x300c
++#define QCH_CON_CAM_CMU_CAM_QCH                                 0x3010
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM0_PGEN_LITE               0x3014
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM1_PGEN_LITE               0x3018
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM_3AA                      0x301c
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM_CSIS0                    0x3020
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM_CSIS1                    0x3024
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM_CSIS2                    0x3028
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM_CSIS3                    0x302c
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM_PDP_CORE                 0x3030
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM_PDP_DMA                  0x3034
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM_PPMU                     0x3038
++#define QCH_CON_IS6P10P0_CAM_QCH_S_CAM_RDMA                     0x303c
++#define QCH_CON_LHM_AXI_P_CAM_QCH                               0x3044
++#define QCH_CON_LHS_ACEL_D_CAM_QCH                              0x3048
++#define QCH_CON_LHS_ATB_CAMISP_QCH                              0x304c
++#define QCH_CON_SYSREG_CAM_QCH                                  0x3050
++
+ static const unsigned long cam_clk_regs[] __initconst = {
+ 	PLL_CON0_MUX_CLKCMU_CAM_BUS_USER,
+ 	PLL_CON2_MUX_CLKCMU_CAM_BUS_USER,
+@@ -1717,6 +1742,23 @@ static const unsigned long cam_clk_regs[] __initconst = {
+ 	CLK_CON_GAT_GOUT_CAM_BUSD_CLK,
+ 	CLK_CON_GAT_GOUT_CAM_BUSP_CLK,
+ 	CLK_CON_GAT_GOUT_CAM_SYSREG_PCLK,
++	QCH_CON_BTM_CAM_QCH,
++	QCH_CON_CAM_CMU_CAM_QCH,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM0_PGEN_LITE,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM1_PGEN_LITE,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM_3AA,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM_CSIS0,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM_CSIS1,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM_CSIS2,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM_CSIS3,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM_PDP_CORE,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM_PDP_DMA,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM_PPMU,
++	QCH_CON_IS6P10P0_CAM_QCH_S_CAM_RDMA,
++	QCH_CON_LHM_AXI_P_CAM_QCH,
++	QCH_CON_LHS_ACEL_D_CAM_QCH,
++	QCH_CON_LHS_ATB_CAMISP_QCH,
++	QCH_CON_SYSREG_CAM_QCH,
+ };
+ 
+ PNAME(mout_pll_cam_bus_user_p) = { "oscclk", "dout_cmu_cam_bus" };
+@@ -3300,6 +3342,18 @@ static const struct samsung_cmu_info fsys_cmu_info __initconst = {
+  * The gate of the SysMMU is not listed: the vendor power sequence leaves its
+  * Q-channel out, as for CAM and ISP, where the secure firmware refuses access.
+  */
++/* Block clock requests (QCH), only saved and restored around a power-off */
++#define QCH_CON_BTM_G2D_QCH                                     0x3008
++#define QCH_CON_G2D_CMU_G2D_QCH                                 0x300c
++#define QCH_CON_G2D_QCH                                         0x3010
++#define QCH_CON_JPEG_QCH                                        0x3014
++#define QCH_CON_LHM_AXI_P_G2D_QCH                               0x3018
++#define QCH_CON_LHS_ACEL_D_G2D_QCH                              0x301c
++#define QCH_CON_MSCL_QCH                                        0x3020
++#define QCH_CON_PGEN100_LITE_G2D_QCH                            0x3024
++#define QCH_CON_PPMU_G2D_QCH                                    0x3028
++#define QCH_CON_SYSREG_G2D_QCH                                  0x3030
++
+ static const unsigned long g2d_clk_regs[] __initconst = {
+ 	PLL_CON0_MUX_CLKCMU_G2D_G2D_USER,
+ 	PLL_CON2_MUX_CLKCMU_G2D_G2D_USER,
+@@ -3330,6 +3384,16 @@ static const unsigned long g2d_clk_regs[] __initconst = {
+ 	CLK_CON_GAT_GOUT_G2D_MSCL_CLK,
+ 	CLK_CON_GAT_GOUT_G2D_SYSREG_PCLK,
+ 	CLK_CON_GAT_GOUT_G2D_XIU_D_MSCL_ACLK,
++	QCH_CON_BTM_G2D_QCH,
++	QCH_CON_G2D_CMU_G2D_QCH,
++	QCH_CON_G2D_QCH,
++	QCH_CON_JPEG_QCH,
++	QCH_CON_LHM_AXI_P_G2D_QCH,
++	QCH_CON_LHS_ACEL_D_G2D_QCH,
++	QCH_CON_MSCL_QCH,
++	QCH_CON_PGEN100_LITE_G2D_QCH,
++	QCH_CON_PPMU_G2D_QCH,
++	QCH_CON_SYSREG_G2D_QCH,
+ };
+ 
+ PNAME(mout_pll_g2d_g2d_user_p) = { "oscclk", "dout_cmu_g2d_g2d" };
+@@ -3831,6 +3895,28 @@ static const struct samsung_cmu_info isp_cmu_info __initconst = {
+ #define CLK_CON_GAT_GOUT_MFC_WFD_ACLK			0x207c
+ #define CLK_CON_GAT_GOUT_MFC_XIU_D_MFC_ACLK		0x2080
+ 
++/* Block clock requests (QCH), only saved and restored around a power-off */
++#define QCH_CON_BTM_MFCD0_QCH                                   0x300c
++#define QCH_CON_BTM_MFCD1_QCH                                   0x3010
++#define QCH_CON_LHM_AXI_P_MFC_QCH                               0x3014
++#define QCH_CON_LHS_ACEL_D0_MFC_QCH                             0x3018
++#define QCH_CON_LHS_ACEL_D1_MFC_QCH                             0x301c
++#define QCH_CON_LH_ATB_MFC_QCH_S_MI                             0x3020
++#define QCH_CON_LH_ATB_MFC_QCH_S_SI                             0x3024
++#define QCH_CON_MFC_CMU_MFC_QCH                                 0x3028
++#define QCH_CON_MFC_QCH                                         0x302c
++#define QCH_CON_PGEN100_LITE_MFC_QCH                            0x3030
++#define QCH_CON_PPMU_MFCD0_QCH                                  0x3034
++#define QCH_CON_PPMU_MFCD1_QCH                                  0x3038
++#define QCH_CON_RSTNSYNC_CLK_MFC_LH_ATB_MFC_MI_SW_RESET_QCH     0x303c
++#define QCH_CON_RSTNSYNC_CLK_MFC_LH_ATB_MFC_SI_SW_RESET_QCH     0x3040
++#define QCH_CON_RSTNSYNC_CLK_MFC_MFC_SW_RESET_QCH               0x3044
++#define QCH_CON_RSTNSYNC_CLK_MFC_WFD_SW_RESET_QCH               0x3048
++#define QCH_CON_SYSMMU_MFCD0_QCH                                0x304c
++#define QCH_CON_SYSMMU_MFCD1_QCH                                0x3050
++#define QCH_CON_SYSREG_MFC_QCH                                  0x3054
++#define QCH_CON_WFD_QCH                                         0x3058
++
+ static const unsigned long mfc_clk_regs[] __initconst = {
+ 	PLL_CON0_MUX_CLKCMU_MFC_MFC_USER,
+ 	PLL_CON2_MUX_CLKCMU_MFC_MFC_USER,
+@@ -3871,6 +3957,26 @@ static const unsigned long mfc_clk_regs[] __initconst = {
+ 	CLK_CON_GAT_GOUT_MFC_SYSREG_MFC_PCLK,
+ 	CLK_CON_GAT_GOUT_MFC_WFD_ACLK,
+ 	CLK_CON_GAT_GOUT_MFC_XIU_D_MFC_ACLK,
++	QCH_CON_BTM_MFCD0_QCH,
++	QCH_CON_BTM_MFCD1_QCH,
++	QCH_CON_LHM_AXI_P_MFC_QCH,
++	QCH_CON_LHS_ACEL_D0_MFC_QCH,
++	QCH_CON_LHS_ACEL_D1_MFC_QCH,
++	QCH_CON_LH_ATB_MFC_QCH_S_MI,
++	QCH_CON_LH_ATB_MFC_QCH_S_SI,
++	QCH_CON_MFC_CMU_MFC_QCH,
++	QCH_CON_MFC_QCH,
++	QCH_CON_PGEN100_LITE_MFC_QCH,
++	QCH_CON_PPMU_MFCD0_QCH,
++	QCH_CON_PPMU_MFCD1_QCH,
++	QCH_CON_RSTNSYNC_CLK_MFC_LH_ATB_MFC_MI_SW_RESET_QCH,
++	QCH_CON_RSTNSYNC_CLK_MFC_LH_ATB_MFC_SI_SW_RESET_QCH,
++	QCH_CON_RSTNSYNC_CLK_MFC_MFC_SW_RESET_QCH,
++	QCH_CON_RSTNSYNC_CLK_MFC_WFD_SW_RESET_QCH,
++	QCH_CON_SYSMMU_MFCD0_QCH,
++	QCH_CON_SYSMMU_MFCD1_QCH,
++	QCH_CON_SYSREG_MFC_QCH,
++	QCH_CON_WFD_QCH,
+ };
+ 
+ PNAME(mout_pll_mfc_mfc_user_p) = { "oscclk", "dout_cmu_mfc_mfc" };
+@@ -4140,6 +4246,10 @@ static int __init exynos9610_cmu_probe(struct platform_device *pdev)
+ 	const struct samsung_cmu_info *info;
+ 	struct device *dev = &pdev->dev;
+ 
++	/* A CMU inside a power domain loses its registers with the power. */
++	if (dev->pm_domain)
++		return exynos_arm64_register_cmu_pm(pdev, true);
++
+ 	info = of_device_get_match_data(dev);
+ 	exynos_arm64_register_cmu(dev, dev->of_node, info);
+ 
+@@ -4190,10 +4300,17 @@ static const struct of_device_id exynos9610_cmu_of_match[] = {
+ 	{ }
+ };
+ 
++static const struct dev_pm_ops exynos9610_cmu_pm_ops = {
++	RUNTIME_PM_OPS(exynos_arm64_cmu_suspend, exynos_arm64_cmu_resume, NULL)
++	NOIRQ_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
++				  pm_runtime_force_resume)
++};
++
+ static struct platform_driver exynos9610_cmu_driver __refdata = {
+ 	.driver = {
+ 		.name = "exynos9610-cmu",
+ 		.of_match_table = exynos9610_cmu_of_match,
++		.pm = pm_ptr(&exynos9610_cmu_pm_ops),
+ 		.suppress_bind_attrs = true,
+ 	},
+ 	.probe = exynos9610_cmu_probe,
+-- 
+2.98.0
+

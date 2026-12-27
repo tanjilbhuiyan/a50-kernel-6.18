@@ -1,0 +1,43 @@
+From 824e781be773e37cd5e9fe303e1bcebe14580867 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 06:56:19 +0600
+Subject: [PATCH] media: samsung: fimc-is2: set up the pafstat work once at
+ probe
+
+Stopping a stream that never had the statistics on flushed a work item that was
+never initialised: two warnings in the log for every start and stop.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I7875fef1dda47eb0127c924a0ba20dc75569091b
+---
+ .../sensor/module_framework/pafstat/fimc-is-pafstat.c       | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/pafstat/fimc-is-pafstat.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/pafstat/fimc-is-pafstat.c
+index 96a2cbb2e..2f41787bb 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/pafstat/fimc-is-pafstat.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/pafstat/fimc-is-pafstat.c
+@@ -693,9 +693,7 @@ static int pafstat_s_stream(struct v4l2_subdev *subdev, int enable)
+ 	WARN_ON(!cis_data);
+ 
+ 	if (cis_data->is_data.paf_stat_enable && enable) {
+-		tasklet_init(&pafstat->tasklet_fwin_stat, pafstat_tasklet_fwin_stat, (unsigned long)pafstat);
+ 		atomic_set(&pafstat->frameptr_fwin_stat, 0);
+-		INIT_WORK(&pafstat->work_fwin_stat, pafstat_worker_fwin_stat);
+ 		pafstat_hw_s_enable(pafstat->regs, enable);
+ 	} else {
+ 		pafstat_hw_s_enable(pafstat->regs, enable);
+@@ -944,6 +942,10 @@ static int pafstat_probe(struct platform_device *pdev)
+ 		goto err_irq;
+ 	}
+ 
++	/* stream off uses both, also when the statistics were never on */
++	tasklet_init(&pafstat->tasklet_fwin_stat, pafstat_tasklet_fwin_stat, (unsigned long)pafstat);
++	INIT_WORK(&pafstat->work_fwin_stat, pafstat_worker_fwin_stat);
++
+ 	ret = devm_request_irq(dev, pafstat->irq,
+ 			fimc_is_isr_pafstat,
+ 			FIMC_IS_HW_IRQ_FLAG | IRQF_SHARED,
+-- 
+2.98.0
+

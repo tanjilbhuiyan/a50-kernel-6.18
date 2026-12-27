@@ -1,0 +1,134 @@
+From 8606c2c0bb240513791a45ad105df21da75f66ba Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 08:06:57 +0600
+Subject: [PATCH] pmdomain: samsung: save and restore the DTZPC settings of a
+ domain
+
+On Exynos9610 the access control registers (DTZPC) of a block lose their
+contents with the power. Only the secure firmware may write them. Without
+the restore every access from Linux after a power cycle faults.
+
+Ask the firmware to save them before power off and to restore them after
+power on, for domains with the new samsung,dtzpc property. If the save
+fails, the domain stays on.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I9f6c3777155bd784b00468fa0a5d4644f446f423
+---
+ .../devicetree/bindings/power/pd-samsung.yaml |  7 +++
+ drivers/pmdomain/samsung/exynos-pm-domains.c  | 47 ++++++++++++++++++-
+ 2 files changed, 53 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/power/pd-samsung.yaml b/Documentation/devicetree/bindings/power/pd-samsung.yaml
+index 9c2c51133..554a24b08 100644
+--- a/Documentation/devicetree/bindings/power/pd-samsung.yaml
++++ b/Documentation/devicetree/bindings/power/pd-samsung.yaml
+@@ -44,6 +44,13 @@ properties:
+   power-domains:
+     maxItems: 1
+ 
++  samsung,dtzpc:
++    $ref: /schemas/types.yaml#/definitions/uint32
++    description:
++      Address of the access control register block (DTZPC) of the domain. Its
++      settings are lost with the power. If present, the secure firmware is
++      asked to save them before power off and to restore them after power on.
++
+ required:
+   - compatible
+   - "#power-domain-cells"
+diff --git a/drivers/pmdomain/samsung/exynos-pm-domains.c b/drivers/pmdomain/samsung/exynos-pm-domains.c
+index 5c3aa8983..2d97826c3 100644
+--- a/drivers/pmdomain/samsung/exynos-pm-domains.c
++++ b/drivers/pmdomain/samsung/exynos-pm-domains.c
+@@ -9,6 +9,7 @@
+ // conjunction with runtime-pm. Support for both device-tree and non-device-tree
+ // based power domain support is included.
+ 
++#include <linux/arm-smccc.h>
+ #include <linux/io.h>
+ #include <linux/err.h>
+ #include <linux/platform_device.h>
+@@ -19,6 +20,16 @@
+ #include <linux/of_address.h>
+ #include <linux/pm_runtime.h>
+ 
++/*
++ * Secure monitor call that saves (before power off) or restores (after power on)
++ * the access control registers (DTZPC) of a power domain, which are lost with
++ * the power. Without the restore every access from Linux to the domain faults.
++ */
++#define SMC_CMD_PREPARE_PD_ONOFF	0x82000410
++#define SMC_PD_SAVE			0
++#define SMC_PD_RESTORE			1
++#define SMC_PD_RUNTIME_PM		0
++
+ struct exynos_pm_domain_config {
+ 	/* Value for LOCAL_PWR_CFG and STATUS fields for each domain */
+ 	u32 local_pwr_cfg;
+@@ -31,8 +42,27 @@ struct exynos_pm_domain {
+ 	void __iomem *base;
+ 	struct generic_pm_domain pd;
+ 	u32 local_pwr_cfg;
++	u32 dtzpc;
+ };
+ 
++static int exynos_pd_dtzpc(struct exynos_pm_domain *pd, unsigned long op)
++{
++	struct arm_smccc_res res;
++
++	if (!pd->dtzpc)
++		return 0;
++
++	arm_smccc_smc(SMC_CMD_PREPARE_PD_ONOFF, op, pd->dtzpc,
++		      SMC_PD_RUNTIME_PM, 0, 0, 0, 0, &res);
++	if (res.a0) {
++		pr_err("Power domain %s: DTZPC %s failed: %ld\n", pd->pd.name,
++		       op == SMC_PD_SAVE ? "save" : "restore", (long)res.a0);
++		return -EIO;
++	}
++
++	return 0;
++}
++
+ static int exynos_pd_power(struct generic_pm_domain *domain, bool power_on)
+ {
+ 	struct exynos_pm_domain *pd;
+@@ -65,11 +95,25 @@ static int exynos_pd_power(struct generic_pm_domain *domain, bool power_on)
+ 
+ static int exynos_pd_power_on(struct generic_pm_domain *domain)
+ {
+-	return exynos_pd_power(domain, true);
++	struct exynos_pm_domain *pd = container_of(domain, struct exynos_pm_domain, pd);
++	int ret;
++
++	ret = exynos_pd_power(domain, true);
++	if (ret)
++		return ret;
++
++	return exynos_pd_dtzpc(pd, SMC_PD_RESTORE);
+ }
+ 
+ static int exynos_pd_power_off(struct generic_pm_domain *domain)
+ {
++	struct exynos_pm_domain *pd = container_of(domain, struct exynos_pm_domain, pd);
++	int ret;
++
++	ret = exynos_pd_dtzpc(pd, SMC_PD_SAVE);
++	if (ret)
++		return ret;
++
+ 	return exynos_pd_power(domain, false);
+ }
+ 
+@@ -127,6 +171,7 @@ static int exynos_pd_probe(struct platform_device *pdev)
+ 	pd->pd.power_off = exynos_pd_power_off;
+ 	pd->pd.power_on = exynos_pd_power_on;
+ 	pd->local_pwr_cfg = pm_domain_cfg->local_pwr_cfg;
++	of_property_read_u32(np, "samsung,dtzpc", &pd->dtzpc);
+ 
+ 	/*
+ 	 * Some Samsung platforms with bootloaders turning on the splash-screen
+-- 
+2.98.0
+

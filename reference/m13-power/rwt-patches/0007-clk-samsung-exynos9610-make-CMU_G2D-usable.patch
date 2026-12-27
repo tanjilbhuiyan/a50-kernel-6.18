@@ -1,0 +1,80 @@
+From 248f3737f08a5496a6a57047063986cda8ea3482 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 06:29:11 +0600
+Subject: [PATCH] clk: samsung: exynos9610: make CMU_G2D usable
+
+Hold the source of its register clock, keep the clock of the SysMMU on, keep
+the clock gating of the boot loader (ADR-0014) and leave the SysMMU gate alone.
+These are the settings that CMU_CAM and CMU_ISP needed on the phone; the vendor
+power sequence leaves out the SysMMU Q-channel in all three blocks.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Id92368179208b7cc6e7c89a371d555473c6fb9ef
+---
+ drivers/clk/samsung/clk-exynos9610.c | 15 ++++++++++-----
+ 1 file changed, 10 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 1f112733d..0a27d79e3 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -758,8 +758,9 @@ static const struct samsung_gate_clock top_gate_clks[] __initconst = {
+ 	     CLK_CON_GAT_GATE_CLKCMU_FSYS_MMC_EMBD, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_FSYS_UFS_EMBD, "gout_cmu_fsys_ufs_embd", "mout_cmu_fsys_ufs_embd",
+ 	     CLK_CON_GAT_GATE_CLKCMU_FSYS_UFS_EMBD, 21, 0, 0),
++	/* clocks the SysMMU of the block; without it the CPU hangs on its registers */
+ 	GATE(CLK_GOUT_CMU_G2D_G2D, "gout_cmu_g2d_g2d", "mout_cmu_g2d_g2d",
+-	     CLK_CON_GAT_GATE_CLKCMU_G2D_G2D, 21, 0, 0),
++	     CLK_CON_GAT_GATE_CLKCMU_G2D_G2D, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_G2D_MSCL, "gout_cmu_g2d_mscl", "mout_cmu_g2d_mscl",
+ 	     CLK_CON_GAT_GATE_CLKCMU_G2D_MSCL, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_G3D_SWITCH, "gout_cmu_g3d_switch", "mout_cmu_g3d_switch",
+@@ -3292,10 +3293,13 @@ static const struct samsung_cmu_info fsys_cmu_info __initconst = {
+ #define CLK_CON_GAT_GOUT_G2D_BUSP_CLK		0x2048
+ #define CLK_CON_GAT_GOUT_G2D_G2D_CLK		0x204c
+ #define CLK_CON_GAT_GOUT_G2D_MSCL_CLK		0x2050
+-#define CLK_CON_GAT_GOUT_G2D_SYSMMU_CLK		0x2054
+ #define CLK_CON_GAT_GOUT_G2D_SYSREG_PCLK	0x2058
+ #define CLK_CON_GAT_GOUT_G2D_XIU_D_MSCL_ACLK	0x205c
+ 
++/*
++ * The gate of the SysMMU is not listed: the vendor power sequence leaves its
++ * Q-channel out, as for CAM and ISP, where the secure firmware refuses access.
++ */
+ static const unsigned long g2d_clk_regs[] __initconst = {
+ 	PLL_CON0_MUX_CLKCMU_G2D_G2D_USER,
+ 	PLL_CON2_MUX_CLKCMU_G2D_G2D_USER,
+@@ -3324,7 +3328,6 @@ static const unsigned long g2d_clk_regs[] __initconst = {
+ 	CLK_CON_GAT_GOUT_G2D_BUSP_CLK,
+ 	CLK_CON_GAT_GOUT_G2D_G2D_CLK,
+ 	CLK_CON_GAT_GOUT_G2D_MSCL_CLK,
+-	CLK_CON_GAT_GOUT_G2D_SYSMMU_CLK,
+ 	CLK_CON_GAT_GOUT_G2D_SYSREG_PCLK,
+ 	CLK_CON_GAT_GOUT_G2D_XIU_D_MSCL_ACLK,
+ };
+@@ -3387,8 +3390,6 @@ static const struct samsung_gate_clock g2d_gate_clks[] __initconst = {
+ 	     CLK_CON_GAT_GOUT_G2D_PPMU_PCLK, 21, 0, 0),
+ 	GATE(CLK_GOUT_G2D_BUSP_CLK, "gout_g2d_busp_clk", "dout_clk_g2d_busp",
+ 	     CLK_CON_GAT_GOUT_G2D_BUSP_CLK, 21, 0, 0),
+-	GATE(CLK_GOUT_G2D_SYSMMU_CLK, "gout_g2d_sysmmu_clk", "mout_pll_g2d_g2d_user",
+-	     CLK_CON_GAT_GOUT_G2D_SYSMMU_CLK, 21, CLK_IGNORE_UNUSED, 0),
+ 	GATE(CLK_GOUT_G2D_SYSREG_PCLK, "gout_g2d_sysreg_pclk", "dout_clk_g2d_busp",
+ 	     CLK_CON_GAT_GOUT_G2D_SYSREG_PCLK, 21, 0, 0),
+ 	GATE(CLK_GOUT_G2D_XIU_D_MSCL_ACLK, "gout_g2d_xiu_d_mscl_aclk", "mout_pll_g2d_g2d_user",
+@@ -3405,9 +3406,13 @@ static const struct samsung_cmu_info g2d_cmu_info __initconst = {
+ 	.clk_regs		= g2d_clk_regs,
+ 	.nr_clk_regs		= ARRAY_SIZE(g2d_clk_regs),
+ 	.nr_clk_ids		= CLKS_NR_G2D,
++	/* source of the register clock: without it any access hangs the bus */
++	.clk_name		= "dout_cmu_g2d_mscl",
+ 	.sysreg_clk_regs	= drcg_memclk_sysreg,
+ 	.nr_sysreg_clk_regs	= ARRAY_SIZE(drcg_memclk_sysreg),
+ 	.auto_clock_gate	= true,
++	/* ADR-0014 */
++	.trust_bootloader_gating = true,
+ 	.gate_dbg_offset	= EXYNOS9610_GATE_DBG_OFFSET,
+ 	.drcg_offset		= EXYNOS9610_DRCG_EN_OFFSET,
+ 	.memclk_offset		= EXYNOS9610_MEMCLK_OFFSET,
+-- 
+2.98.0
+

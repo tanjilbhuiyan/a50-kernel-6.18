@@ -1,0 +1,102 @@
+From 7603fbb8353d20196b97246a075498d09aca7726 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 06:55:55 +0600
+Subject: [PATCH] leds: sm5713-torch: end a flash after 1.5 s in any case
+
+The flash current is 1350 mA. The camera driver ends a flash after 1 s at most,
+but nothing did if that failed.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I7e7329bd2c9746b578da270918ca6980cef81cdd
+---
+ drivers/leds/flash/leds-sm5713-torch.c | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/drivers/leds/flash/leds-sm5713-torch.c b/drivers/leds/flash/leds-sm5713-torch.c
+index 59758adfe..e85e8c2f4 100644
+--- a/drivers/leds/flash/leds-sm5713-torch.c
++++ b/drivers/leds/flash/leds-sm5713-torch.c
+@@ -19,6 +19,7 @@
+ #include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
++#include <linux/workqueue.h>
+ 
+ #define SM5713_CHG_REG_STATUS1		0x0d	/* [0] VBUS present */
+ #define SM5713_CHG_REG_CNTL2		0x14	/* [3:0] charger operation mode */
+@@ -40,6 +41,7 @@
+ #define SM5713_OP_MODE_MASK		0xf
+ 
+ #define SM5713_BOOST_DELAY_MS		10	/* the switch to boost mode takes about 7 ms */
++#define SM5713_FLASH_LIMIT_MS		1500	/* the camera driver ends a flash after 1 s at most */
+ 
+ int sm5713_chg_update_bits(u8 reg, u8 mask, u8 val);
+ int sm5713_chg_read(u8 reg);
+@@ -49,6 +51,8 @@ struct sm5713_fled {
+ 	struct gpio_desc	*torch_en;
+ 	struct gpio_desc	*flash_en;
+ 	struct mutex		lock;
++	struct delayed_work	flash_limit;
++	bool			flash_lit;
+ 	u32			torch_step;
+ 	u32			flash_step;
+ };
+@@ -62,6 +66,7 @@ static int sm5713_fled_off(struct sm5713_fled *fled)
+ 
+ 	gpiod_set_value_cansleep(fled->flash_en, 0);
+ 	gpiod_set_value_cansleep(fled->torch_en, 0);
++	fled->flash_lit = false;
+ 
+ 	ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL1, SM5713_FLED_MODE_MASK,
+ 				     SM5713_FLED_MODE_OFF);
+@@ -111,6 +116,19 @@ static int sm5713_fled_on(struct sm5713_fled *fled, bool flash, u8 step)
+ 	return 0;
+ }
+ 
++/* The flash current is only good for short pulses: do not rely on the caller alone. */
++static void sm5713_fled_flash_limit(struct work_struct *work)
++{
++	struct sm5713_fled *fled = container_of(to_delayed_work(work), struct sm5713_fled, flash_limit);
++
++	guard(mutex)(&fled->lock);
++
++	if (fled->flash_lit) {
++		pr_warn("sm5713-torch: flash left on, turned off\n");
++		sm5713_fled_off(fled);
++	}
++}
++
+ static int sm5713_fled_apply(struct sm5713_fled *fled, enum sm5713_fled_state state, int step)
+ {
+ 	bool flash = state == SM5713_FLED_FLASH;
+@@ -128,6 +146,10 @@ static int sm5713_fled_apply(struct sm5713_fled *fled, enum sm5713_fled_state st
+ 		step = flash ? fled->flash_step : fled->torch_step;
+ 	step = min(step, flash ? SM5713_FLASH_STEP_MAX : SM5713_TORCH_STEP_MAX);
+ 
++	fled->flash_lit = flash;
++	if (flash)
++		mod_delayed_work(system_wq, &fled->flash_limit, msecs_to_jiffies(SM5713_FLASH_LIMIT_MS));
++
+ 	ret = sm5713_fled_on(fled, flash, step);
+ 	if (ret)
+ 		sm5713_fled_off(fled);
+@@ -168,6 +190,8 @@ static int sm5713_torch_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 
++	INIT_DELAYED_WORK(&fled->flash_limit, sm5713_fled_flash_limit);
++
+ 	fled->torch_en = devm_gpiod_get(dev, "torch-en", GPIOD_OUT_LOW);
+ 	if (IS_ERR(fled->torch_en))
+ 		return dev_err_probe(dev, PTR_ERR(fled->torch_en), "no torch-en GPIO\n");
+@@ -213,6 +237,7 @@ static void sm5713_torch_remove(struct platform_device *pdev)
+ 		sm5713_fled = NULL;
+ 
+ 	sm5713_fled_apply(fled, SM5713_FLED_OFF, 0);
++	cancel_delayed_work_sync(&fled->flash_limit);
+ }
+ 
+ static const struct of_device_id sm5713_torch_of_match[] = {
+-- 
+2.98.0
+

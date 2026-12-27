@@ -1,10 +1,14 @@
 # STATUS
 
-Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, live view works, photo crashes and freezes; stock restore pending)
+Updated: 2026-12-27 (rwq on the phone; Waydroid blocked by one kernel option, fixed in rwr; stock restore pending)
 
 ## NEXT (2026-12-27 morning)
 
-- **Phone:** on `rwp` since 07:00. **Camera flash works** (67 ms pulse, `log/2026-12-27-m17.3-flash-led.md`). **JPEG encoder driver works on the phone** (4 of 4 test pictures correct, 5760x4320 in 0.1 s), **photos from the Camera app are saved**, closing after a photo is fine. **The camera driver works with the real chips:** main camera revision 0x21, front and wide answer, depth not
+- **2026-12-27 08:45:** the phone froze in `rwz` (power domains, never flash it again) and waits in the owner's hands for Download mode. Last good image:
+  **`rwy`** (scaler, MTP, Waydroid by itself; BOOT `6f76cd5246ff486b`). Next: `rxa`, blocks switched off step by step
+  (`log/2026-12-27-m17.2-scaler-and-power.md`), then deep sleep (branch `a50-m13-sleep`, not compiled), then 6.18 update, then the UT daily.
+- **Before that:** on `rwq` since 07:16. Waydroid: Android restarted forever, cause found (`CONFIG_CROSS_MEMORY_ATTACH` off), see `log/2026-12-27-m17.4-waydroid.md`.
+  Work order of the owner: `docs/05-plan.md`, end of M17. **Camera flash works** (67 ms pulse, `log/2026-12-27-m17.3-flash-led.md`). **JPEG encoder driver works on the phone** (4 of 4 test pictures correct, 5760x4320 in 0.1 s), **photos from the Camera app are saved**, closing after a photo is fine. **The camera driver works with the real chips:** main camera revision 0x21, front and wide answer, depth not
   proven, calibration data of main, front and wide read with correct checksums, 0 kernel faults; Samsung's camera service lists 3 cameras.
   **Live view works in the Camera app.** The photo buffer fix (rwv) works, but no photo is saved: the JPEG encoder and
   scaler have no driver yet. The freeze when the camera closes is fixed (rww: five open/close cycles
@@ -24,7 +28,8 @@ Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, 
 | rwl | everyday stock options | `3c1b530cc` | `74f3459a51f79509…` | `075bdbe729ad8fcb…` |
 | rwm | file transfer over USB | `c44447086` | `b0141ce499a9a1a5…` | `075bdbe729ad8fcb…` |
 
-- **Next action:** Waydroid image (rwq, M17.4), then wide and depth cameras. Photos checked, no picture fault; quality tuning later (owner). First photo of 06:40 vanished, cause open, recorder runs. Front camera works (rwx). Then scaler driver for photo thumbnails; pafstat warning; drop the DIAG commit. Owner 2026-12-27: flash test images without asking.
+- **Next action:** flash `rwr` (swap, Waydroid fixes), start Waydroid, test wide and depth cameras there, then `rws`, `rwt`. The scaler driver is
+  written (`a50-m17-scaler`), emulator test running. Then G21, deep sleep, newest 6.18, newest UT daily, loose ends. Flash test images without asking.
 - M17.2, M17.3 (flash), M17.4 (kernel part) and M12.13 (new) are done as far as the laptop allows. M18 has its scripts (`tools/m18/`), not run on the phone.
 - Decision for the owner: `PREEMPT` and the hardware watchdog (parity row G20).
 - Skills loaded and followed: all four.

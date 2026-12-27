@@ -1,0 +1,175 @@
+From f6c105ddd401e1b7d3ef62ff661bcd0fa4e707c7 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 08:06:42 +0600
+Subject: [PATCH] iommu/exynos: support several devices behind one SysMMU
+
+On Exynos9610 the JPEG encoder, the scaler and the 2D engine share one
+SysMMU. The driver kept one owner per master, so a second master added
+the same SysMMU to a second list and corrupted the domain lists on the
+next mapping.
+
+Let all masters of a SysMMU share its owner and one IOMMU group. The
+device links are made per master, and the domain is detached when the
+last master leaves.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I6880739b562562c34b573a725eee5176cea9b5c9
+---
+ drivers/iommu/exynos-iommu.c | 69 ++++++++++++++++++++++++------------
+ 1 file changed, 47 insertions(+), 22 deletions(-)
+
+diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
+index 32308f017..b5cfabf68 100644
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -237,6 +237,8 @@ static const char * const sysmmu_v7_fault_names[] = {
+ struct exynos_iommu_owner {
+ 	struct list_head controllers;	/* list of sysmmu_drvdata.owner_node */
+ 	struct iommu_domain *domain;	/* domain this device is attached */
++	struct iommu_group *group;	/* of all devices behind the controllers */
++	unsigned int num_devices;	/* devices that share this owner */
+ 	struct mutex rpm_lock;		/* for runtime pm of all sysmmus */
+ };
+ 
+@@ -286,8 +288,8 @@ struct sysmmu_variant {
+  */
+ struct sysmmu_drvdata {
+ 	struct device *sysmmu;		/* SYSMMU controller device */
+-	struct device *master;		/* master device (owner) */
+-	struct device_link *link;	/* runtime PM link to master */
++	struct device *master;		/* first master device */
++	struct exynos_iommu_owner *owner; /* shared by all masters */
+ 	void __iomem *sfrbase;		/* our registers */
+ 	struct clk *clk;		/* SYSMMU's clock */
+ 	struct clk *aclk;		/* SYSMMU's aclk clock */
+@@ -1106,6 +1108,10 @@ static int exynos_iommu_attach_device(struct iommu_domain *iommu_domain,
+ 	unsigned long flags;
+ 	int err;
+ 
++	/* another device of the group was first */
++	if (owner->domain == iommu_domain)
++		return 0;
++
+ 	err = exynos_iommu_identity_attach(&exynos_identity_domain, dev);
+ 	if (err)
+ 		return err;
+@@ -1474,10 +1480,8 @@ static struct iommu_device *exynos_iommu_probe_device(struct device *dev)
+ 		 * (dependency) to its master device, so there are no
+ 		 * direct calls to pm_runtime_get/put in this driver.
+ 		 */
+-		data->link = device_link_add(dev, data->sysmmu,
+-					     DL_FLAG_STATELESS |
+-					     DL_FLAG_PM_RUNTIME);
+-		if (!data->link) {
++		if (!device_link_add(dev, data->sysmmu, DL_FLAG_STATELESS |
++				     DL_FLAG_PM_RUNTIME)) {
+ 			/*
+ 			 * Without the link the SYSMMU is never runtime-resumed with its master,
+ 			 * so translation would run on an unpowered SYSMMU. Undo and fail.
+@@ -1487,6 +1491,8 @@ static struct iommu_device *exynos_iommu_probe_device(struct device *dev)
+ 		}
+ 	}
+ 
++	owner->num_devices++;
++
+ 	/* There is always at least one entry, see exynos_iommu_of_xlate() */
+ 	data = list_first_entry(&owner->controllers,
+ 				struct sysmmu_drvdata, owner_node);
+@@ -1494,10 +1500,8 @@ static struct iommu_device *exynos_iommu_probe_device(struct device *dev)
+ 	return &data->iommu;
+ 
+ err_unlink:
+-	list_for_each_entry_continue_reverse(data, &owner->controllers, owner_node) {
+-		device_link_del(data->link);
+-		data->link = NULL;
+-	}
++	list_for_each_entry_continue_reverse(data, &owner->controllers, owner_node)
++		device_link_remove(dev, data->sysmmu);
+ 	return ERR_PTR(-ENODEV);
+ }
+ 
+@@ -1506,13 +1510,29 @@ static void exynos_iommu_release_device(struct device *dev)
+ 	struct exynos_iommu_owner *owner = dev_iommu_priv_get(dev);
+ 	struct sysmmu_drvdata *data;
+ 
+-	WARN_ON(exynos_iommu_identity_attach(&exynos_identity_domain, dev));
+-
+-	list_for_each_entry(data, &owner->controllers, owner_node) {
+-		if (data->link)
+-			device_link_del(data->link);
+-		data->link = NULL;
++	if (!--owner->num_devices) {
++		WARN_ON(exynos_iommu_identity_attach(&exynos_identity_domain, dev));
++		owner->group = NULL;
+ 	}
++
++	list_for_each_entry(data, &owner->controllers, owner_node)
++		device_link_remove(dev, data->sysmmu);
++}
++
++/* Devices behind the same SYSMMU cannot have different page tables. */
++static struct iommu_group *exynos_iommu_device_group(struct device *dev)
++{
++	struct exynos_iommu_owner *owner = dev_iommu_priv_get(dev);
++	struct iommu_group *group;
++
++	if (owner->group)
++		return iommu_group_ref_get(owner->group);
++
++	group = generic_device_group(dev);
++	if (!IS_ERR(group))
++		owner->group = group;
++
++	return group;
+ }
+ 
+ static int exynos_iommu_of_xlate(struct device *dev,
+@@ -1520,7 +1540,7 @@ static int exynos_iommu_of_xlate(struct device *dev,
+ {
+ 	struct platform_device *sysmmu = of_find_device_by_node(spec->np);
+ 	struct exynos_iommu_owner *owner = dev_iommu_priv_get(dev);
+-	struct sysmmu_drvdata *data, *entry;
++	struct sysmmu_drvdata *data;
+ 
+ 	if (!sysmmu)
+ 		return -ENODEV;
+@@ -1530,6 +1550,14 @@ static int exynos_iommu_of_xlate(struct device *dev,
+ 	if (!data)
+ 		return -ENODEV;
+ 
++	/* another device uses this SYSMMU already */
++	if (data->owner) {
++		if (owner && owner != data->owner)
++			return -EINVAL;
++		dev_iommu_priv_set(dev, data->owner);
++		return 0;
++	}
++
+ 	if (!owner) {
+ 		owner = kzalloc(sizeof(*owner), GFP_KERNEL);
+ 		if (!owner)
+@@ -1541,11 +1569,8 @@ static int exynos_iommu_of_xlate(struct device *dev,
+ 		dev_iommu_priv_set(dev, owner);
+ 	}
+ 
+-	list_for_each_entry(entry, &owner->controllers, owner_node)
+-		if (entry == data)
+-			return 0;
+-
+ 	list_add_tail(&data->owner_node, &owner->controllers);
++	data->owner = owner;
+ 	data->master = dev;
+ 
+ 	return 0;
+@@ -1554,7 +1579,7 @@ static int exynos_iommu_of_xlate(struct device *dev,
+ static const struct iommu_ops exynos_iommu_ops = {
+ 	.identity_domain = &exynos_identity_domain,
+ 	.domain_alloc_paging = exynos_iommu_domain_alloc_paging,
+-	.device_group = generic_device_group,
++	.device_group = exynos_iommu_device_group,
+ 	.probe_device = exynos_iommu_probe_device,
+ 	.release_device = exynos_iommu_release_device,
+ 	.get_resv_regions = iommu_dma_get_resv_regions,
+-- 
+2.98.0
+

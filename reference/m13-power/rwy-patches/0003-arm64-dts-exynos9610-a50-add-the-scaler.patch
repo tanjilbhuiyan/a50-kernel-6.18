@@ -1,0 +1,36 @@
+From 73b8be612be2fd9c0e7150fff76ab424ab414cb5 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 08:06:43 +0600
+Subject: [PATCH] arm64: dts: exynos9610-a50: add the scaler
+
+It shares the clock controller and the SysMMU with the JPEG encoder.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I1891be9db9687d6cb51eddea49f2e4c8d4ffd444
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+index 807f7d2fb..0af9e794d 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+@@ -90,6 +90,15 @@ smfc: jpeg@12e30000 {
+ 		iommus = <&sysmmu_g2d>;
+ 	};
+ 
++	scaler: scaler@12e60000 {
++		compatible = "samsung,exynos9610-scaler";
++		reg = <0x12e60000 0x3000>;
++		interrupts = <GIC_SPI 164 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_g2d CLK_GOUT_G2D_MSCL_ACLK>;
++		clock-names = "gate";
++		iommus = <&sysmmu_g2d>;
++	};
++
+ 	sysreg_cam_csis: system-controller@14510800 {
+ 		compatible = "samsung,exynos9610-cam-sysreg", "syscon";
+ 		reg = <0x14510800 0x4>;
+-- 
+2.98.0
+

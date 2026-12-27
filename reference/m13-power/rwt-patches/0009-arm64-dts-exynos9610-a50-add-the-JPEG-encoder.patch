@@ -1,0 +1,58 @@
+From 8ee2d9d2a19fd2c59d4abe034def1bb42f541c16 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 06:29:11 +0600
+Subject: [PATCH] arm64: dts: exynos9610-a50: add the JPEG encoder
+
+With the G2D clock controller and the SysMMU that JPEG, scaler and G2D share.
+Addresses and interrupts from the vendor device tree. No dma-coherent: see the
+driver.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: If2c1b03a43c299a023779e7acfeb94eff3b63940
+---
+ .../dts/exynos/exynos9610-a50-camera.dtsi     | 29 +++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+index 09c16a393..807f7d2fb 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+@@ -61,6 +61,35 @@ sysmmu_isp1: iommu@14770000 {
+ 	};
+ 
+ 	/* Only the CSI PHY reset register of the CAM system registers. */
++	/* The bootloader leaves the G2D power domain on, too. JPEG, scaler and G2D share the SysMMU. */
++	cmu_g2d: clock-controller@12e00000 {
++		compatible = "samsung,exynos9610-cmu-g2d";
++		reg = <0x12e00000 0x10000>;
++		#clock-cells = <1>;
++		clocks = <&oscclk>,
++			 <&cmu_top CLK_DOUT_CMU_G2D_G2D>,
++			 <&cmu_top CLK_DOUT_CMU_G2D_MSCL>;
++		clock-names = "oscclk", "dout_cmu_g2d_g2d", "dout_cmu_g2d_mscl";
++	};
++
++	sysmmu_g2d: iommu@12e70000 {
++		compatible = "samsung,exynos-sysmmu";
++		reg = <0x12e70000 0x9000>;
++		interrupts = <GIC_SPI 168 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_g2d CLK_MOUT_PLL_G2D_G2D_USER>;
++		clock-names = "sysmmu";
++		#iommu-cells = <0>;
++	};
++
++	smfc: jpeg@12e30000 {
++		compatible = "samsung,exynos8890-jpeg";
++		reg = <0x12e30000 0x1000>;
++		interrupts = <GIC_SPI 163 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_g2d CLK_GOUT_G2D_JPEG_FIMP_CLK>;
++		clock-names = "gate";
++		iommus = <&sysmmu_g2d>;
++	};
++
+ 	sysreg_cam_csis: system-controller@14510800 {
+ 		compatible = "samsung,exynos9610-cam-sysreg", "syscon";
+ 		reg = <0x14510800 0x4>;
+-- 
+2.98.0
+

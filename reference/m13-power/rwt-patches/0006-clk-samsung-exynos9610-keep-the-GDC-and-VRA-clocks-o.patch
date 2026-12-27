@@ -1,0 +1,45 @@
+From 31ec3df971ac94027ad3e48746d50e11bc086229 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 06:12:44 +0600
+Subject: [PATCH] clk: samsung: exynos9610: keep the GDC and VRA clocks of the
+ ISP block on
+
+When the camera closed, the last user of the two clocks went away and their
+gates in CMU_TOP were closed. The ISP0 SysMMU was still active, and the next
+write to its registers stalled the CPU: hard lockup, panic. Seen twice on the
+phone, the second time with the last register step recorded.
+
+The vendor kernel leaves these gates to the hardware. Keep them open, as the
+boot loader does.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ic76ce1bfb94b698472ad432f31cdafec7a7f7e8e
+---
+ drivers/clk/samsung/clk-exynos9610.c | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 412383943..1f112733d 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -768,10 +768,15 @@ static const struct samsung_gate_clock top_gate_clks[] __initconst = {
+ 	     CLK_CON_GAT_GATE_CLKCMU_HPM, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_ISP_BUS, "gout_cmu_isp_bus", "mout_cmu_isp_bus",
+ 	     CLK_CON_GAT_GATE_CLKCMU_ISP_BUS, 21, 0, 0),
++	/*
++	 * Without these two the CPU hangs on the registers of the ISP0 SysMMU,
++	 * which serves the ISP, GDC and VRA. The unused parts below them are gated
++	 * by the hardware.
++	 */
+ 	GATE(CLK_GOUT_CMU_ISP_GDC, "gout_cmu_isp_gdc", "mout_cmu_isp_gdc",
+-	     CLK_CON_GAT_GATE_CLKCMU_ISP_GDC, 21, 0, 0),
++	     CLK_CON_GAT_GATE_CLKCMU_ISP_GDC, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_ISP_VRA, "gout_cmu_isp_vra", "mout_cmu_isp_vra",
+-	     CLK_CON_GAT_GATE_CLKCMU_ISP_VRA, 21, 0, 0),
++	     CLK_CON_GAT_GATE_CLKCMU_ISP_VRA, 21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMU_MFC_MFC, "gout_cmu_mfc_mfc", "mout_cmu_mfc_mfc",
+ 	     CLK_CON_GAT_GATE_CLKCMU_MFC_MFC, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMU_MFC_WFD, "gout_cmu_mfc_wfd", "mout_cmu_mfc_wfd",
+-- 
+2.98.0
+
