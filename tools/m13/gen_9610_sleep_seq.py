@@ -16,7 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src/samsung-a50-4.14-aa17rf2/drivers/soc/samsung/cal-if/exynos9610/pmucal_system_exynos9610.h'
-ARRAYS = {'enter_sleep': 'enter', 'save_sleep': 'save', 'exit_sleep': 'exit', 'earlywkup_sleep': 'early_wakeup'}
+ARRAYS = {'enter_sleep': 'enter', 'save_sleep': 'save', 'exit_sleep': 'exit', 'earlywkup_sleep': 'early_wakeup',
+          'enter_sicd': 'sicd_enter', 'exit_sicd': 'sicd_exit', 'earlywkup_sicd': 'sicd_early_wakeup'}
 TYPES = {'PMUCAL_READ': 'E9610_SEQ_READ', 'PMUCAL_WRITE': 'E9610_SEQ_WRITE',
          'PMUCAL_SAVE_RESTORE': 'E9610_SEQ_SAVE_RESTORE', 'PMUCAL_COND_SAVE_RESTORE': 'E9610_SEQ_COND_SAVE_RESTORE',
          'PMUCAL_COND_CHECK_SKIP': 'E9610_SEQ_COND_CHECK_SKIP', 'PMUCAL_CHECK_SKIP': 'E9610_SEQ_CHECK_SKIP',

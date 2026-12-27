@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 17:08:27 +0600
+Subject: [PATCH 13/30] TEST ONLY: exynos9610-sleep: arm the watchdog first
+ after the sleep call
+
+A hang between the return of the CPU and the next checkpoint looked like a
+sleep without a wakeup. Arm the watchdog before anything else and record
+WAKEUP_STAT, then list the pending interrupts.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I6514f26cb52c0d3d88df178282e01bb33e668198
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 1a851ad51..81d8815c6 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -720,8 +720,13 @@ static int e9610_suspend_enter(suspend_state_t state)
+ 	e9610_show_pending("before call");
+ 	e9610_ckpt("pending-listed", 0);
+ 	ret = cpu_suspend(E9610_PSCI_SYSTEM_SLEEP, e9610_sleep_finisher);
+-	e9610_show_pending("after call");
++	/*
++	 * TEST ONLY: first of all. The sleep may have reset the watchdog, so a hang from here on would
++	 * stay dark like a sleep without a wakeup. Now it ends in a warm reset, which keeps the log.
++	 */
+ 	e9610_wdt_arm();
++	e9610_ckpt("cpu-return-stat", __raw_readl(e9610_pmu(E9610_WAKEUP_STAT)));
++	e9610_show_pending("after call");
+ 	/*
+ 	 * M13.6 m13s16 (TEST ONLY): record the PSCI result. 0 = resumed through cpu_resume (real sleep);
+ 	 * -EOPNOTSUPP = the firmware call returned PSCI_SUCCESS without powering down (early wakeup);

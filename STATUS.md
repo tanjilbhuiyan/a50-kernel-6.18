@@ -1,8 +1,33 @@
 # STATUS
 
-Updated: 2026-12-27 15:10 (rxx on the phone, sleep test image; stock restore pending)
+Updated: 2026-12-28 03:38 (ryn on the phone, sleep test image, normal checks pass; stock restore pending)
+
+## M13.6 now, 2026-12-28 02:24: `rym` on the phone, full deep sleep does not return
+
+**03:28 update:** phone on `ryn` (82a4a9ec5), healthy. Full sleep still does not wake. Not solved by the A51 mainline projects either. In the light tests with the external
+regulator signals off the power processor stops in its DVFS plug-in at memory-up; those runs lacked stock's DVFS tables. Repeated with stock waiting times and
+`dvfs_steps=15` (now fixed in `stk.sh`): same hang in 3 of 3 runs, once only at the second memory-up. With the CMU_TOP reset of stock added: same hang (1 run). **Stopped for the day.** Next: find the exact spot inside the DVFS plug-in (test only, from RAM). Details: end of `log/2026-12-27-m13.6-sleep-restart.md`.
+
+- Light sleep returns, also with the media blocks, the pads, the cores, the oscillator or the crystal supply off; wake by clock alarm and timer works.
+- Fixed since ryh: DTZPC restore (G3D crash, ryi), stuck APM mailbox wake source (ryj).
+- Full SYS_SLEEP with every step of stock (02:21): still dark, restart by hand. The APM event log now survives a restart and shows where the wake stops.
+- NEXT: read that log of the 02:21 run, fix what it shows, then power key wake, M13.7, M13.8.
+- [Log](log/2026-12-27-m13.6-sleep-restart.md)
+
+## M13.6 latest — rxx Power trial, 2026-12-27
+
+Owner forced restart after darkness. USB SSH confirmed diagnostic 6.18
+with both automatic sleep guards masked. One try at uptime 2418, damaged
+pending-listed checkpoint recovered. Stock recovery pending owner go.
+[Log](log/2026-12-27-m13.6-sleep-restart.md#rxx-single-power-attempt-after-offline-review).
 
 ## NEXT (2026-12-27 afternoon)
+
+- M13.6 offline review, owner hold on flashing and sleep. Loaded karpathy-guidelines,
+  caveman-compress, linux-phone-porting and reverse-engineer-anything. Outer
+  main ahead five, sleep tree clean at 997b4fa80. Last owner report rxx,
+  stock recovery pending. [Diagnostic patch](reference/m13-power/m13-test-patches/rxy-cpu-return-stat.patch)
+  passed git apply --check only. [Evidence and test](log/2026-12-27-m13.6-sleep-restart.md#offline-review-of-wake-evidence).
 
 - **2026-12-27 15:10: deep sleep (M13.6) in work, `rxx` on the phone** (kernel `997b4fa80`, branch `a50-m13-sleep`). The phone enters deep sleep since `rxu`
   but does not wake (rxv, rxx: dark until a forced restart). Next: compare the wakeup masks with stock before another attempt. Everyday image: `rxj`.

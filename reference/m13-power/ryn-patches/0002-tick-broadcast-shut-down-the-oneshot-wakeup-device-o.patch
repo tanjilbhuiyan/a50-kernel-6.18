@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 11:47:50 +0600
+Subject: [PATCH 02/30] tick/broadcast: shut down the oneshot wakeup device on
+ suspend
+
+tick_oneshot_wakeup_control() leaves the per-CPU wakeup device armed when
+the CPU leaves idle before it expires. tick_suspend() stops the tick and
+the broadcast device only, so the wakeup device can expire during system
+suspend. On Exynos9610 its pending interrupt makes the firmware return
+from the sleep call at once.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ieb8ecdb442b59248fada6aab375f65041728b237
+---
+ kernel/time/tick-broadcast.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/kernel/time/tick-broadcast.c b/kernel/time/tick-broadcast.c
+index 0207868c8..af2230c45 100644
+--- a/kernel/time/tick-broadcast.c
++++ b/kernel/time/tick-broadcast.c
+@@ -548,9 +548,14 @@ void tick_broadcast_offline(unsigned int cpu)
+ 
+ void tick_suspend_broadcast(void)
+ {
+-	struct clock_event_device *bc;
++	struct clock_event_device *bc, *wd;
+ 	unsigned long flags;
+ 
++	/* The last idle exit may have left the wakeup device of this CPU armed. */
++	wd = tick_get_oneshot_wakeup_device(smp_processor_id());
++	if (wd)
++		clockevents_shutdown(wd);
++
+ 	raw_spin_lock_irqsave(&tick_broadcast_lock, flags);
+ 
+ 	bc = tick_broadcast_device.evtdev;

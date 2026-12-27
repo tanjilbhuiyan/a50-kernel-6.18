@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 11:33:54 +0600
+Subject: [PATCH 01/30] TEST ONLY: exynos9610-sleep: list the interrupts
+ pending at the sleep call
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ifd02142e9ad65545af769de5cf4e2692b628d064
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 36 ++++++++++++++++++++++++++
+ 1 file changed, 36 insertions(+)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 197f2c8f3..5a20f8845 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -388,6 +388,37 @@ static void a50_slp_dump(const char *tag)
+ 	}
+ }
+ 
++/*
++ * TEST ONLY: enabled interrupts which are pending at the GIC distributor (read only). One of them
++ * makes the last core leave WFI, so the firmware returns without sleeping.
++ */
++#define E9610_GICD_BASE		0x12301000
++#define E9610_GICD_ENABLE	0x100
++#define E9610_GICD_PENDING	0x200
++static void __iomem *e9610_gicd;
++
++static void e9610_show_pending(const char *when)
++{
++	unsigned int lines, i, bit, n = 0;
++	u32 pend[32], on[32];
++
++	if (!e9610_gicd)
++		return;
++	lines = (__raw_readl(e9610_gicd + 0x4) & 0x1f) + 1;
++	for (i = 0; i < lines; i++) {
++		pend[i] = __raw_readl(e9610_gicd + E9610_GICD_PENDING + i * 4);
++		on[i] = __raw_readl(e9610_gicd + E9610_GICD_ENABLE + i * 4);
++	}
++	for (i = 0; i < lines; i++)
++		for (bit = 0; bit < 32; bit++)
++			if (pend[i] & BIT(bit)) {
++				pr_info("exynos9610-sleep: %s: hwirq %u pending, %s\n", when,
++					i * 32 + bit, on[i] & BIT(bit) ? "ENABLED" : "masked");
++				n++;
++			}
++	pr_info("exynos9610-sleep: %s: %u interrupts pending\n", when, n);
++}
++
+ static int e9610_syscore_suspend(void)
+ {
+ 	unsigned int i;
+@@ -418,6 +449,7 @@ static int e9610_syscore_suspend(void)
+ 		e9610_wdt_disarm();
+ 		return ret;
+ 	}
++	e9610_show_pending("entry");
+ 	e9610_entered = true;
+ 	e9610_woke_early = true;	/* until PSCI really slept; pm_test=core never calls .enter */
+ 	pr_info("exynos9610-sleep: entering SYS_SLEEP (eint_mask=%#010x wakeup_mask=%#010x)\n",
+@@ -484,7 +516,10 @@ static int e9610_suspend_enter(suspend_state_t state)
+ 		e9610_ckpt("psci-call (wdt off)", E9610_PSCI_SYSTEM_SLEEP);
+ 		e9610_wdt_disarm();
+ 	}
++	e9610_show_pending("before call");
++	e9610_ckpt("pending-listed", 0);
+ 	ret = cpu_suspend(E9610_PSCI_SYSTEM_SLEEP, e9610_sleep_finisher);
++	e9610_show_pending("after call");
+ 	e9610_wdt_arm();
+ 	/*
+ 	 * M13.6 m13s16 (TEST ONLY): record the PSCI result. 0 = resumed through cpu_resume (real sleep);
+@@ -525,6 +560,7 @@ static int __init e9610_sleep_init(void)
+ 	e9610_wdt = ioremap(E9610_WDT_BASE, SZ_4K);
+ 	if (!e9610_wdt)
+ 		pr_warn("exynos9610-sleep: watchdog not mapped, syscore hangs stay undetected\n");
++	e9610_gicd = ioremap(E9610_GICD_BASE, SZ_4K);
+ 	register_syscore_ops(&e9610_syscore_ops);
+ 	suspend_set_ops(&e9610_suspend_ops);
+ 	pr_info("exynos9610-sleep: SYS_SLEEP registered (enter %zu, save %zu, exit %zu, early %zu, PSCI %#x)\n",

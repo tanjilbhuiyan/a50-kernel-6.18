@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 01:11:21 +0600
+Subject: [PATCH 26/30] soc: samsung: exynos9610-sleep: CPU0 keeps its power
+ setting in the group test
+
+TEST ONLY code: stock clears the power configuration of a core only for
+cpuidle. For SYS_SLEEP the PMU itself has to start CPU0 again.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ifa9d027a8636bb6d78a6a503ca97e23cad365b2e
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 703de0636..3af091029 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -1088,7 +1088,12 @@ static int e9610_light_enter(void)
+ 	e9610_wdt_arm();
+ 	e9610_mct_wake(e9610_light_ms);
+ 	t = arch_timer_read_counter();
+-	cal_cpu_disable(0);	/* stock exynos_cpu_pm_enter() */
++	/*
++	 * Stock clears the power configuration of the core only for cpuidle (exynos_cpu_pm_enter()). For
++	 * SYS_SLEEP it stays on (exynos_pm_enter()): there the PMU itself has to start CPU0 again.
++	 */
++	if (!(e9610_light_deep() && (e9610_light_groups & E9610_GRP_CPU)))
++		cal_cpu_disable(0);
+ 	ret = cpu_suspend(e9610_light == 3 ? E9610_PSCI_SYSTEM_SLEEP :
+ 			  e9610_light == 2 ? E9610_PSCI_SYSTEM_IDLE : E9610_PSCI_CPU_DOWN,
+ 			  e9610_sleep_finisher);

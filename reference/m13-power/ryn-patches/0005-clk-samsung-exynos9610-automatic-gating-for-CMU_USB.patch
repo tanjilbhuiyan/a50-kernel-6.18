@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 12:12:16 +0600
+Subject: [PATCH 05/30] clk: samsung: exynos9610: automatic gating for CMU_USB
+
+Same as for CMU_DISPAUD: with manual gating the USB power domain refuses
+to switch off, which blocks the entry into system sleep.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ie11f7320a7c2dfe6a447ed2f26515bb7ff8ec25a
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts | 2 +-
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi           | 2 +-
+ drivers/clk/samsung/clk-exynos9610.c                 | 1 +
+ 3 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index b669d6014..50cb9b711 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -3,7 +3,7 @@
+ #include "exynos9610-a50.dts"
+ 
+ &soc {
+-	/* Samsung cmucal-sfr.c DISPAUD block, manual CMU mode as in M3.3. */
++	/* Samsung cmucal-sfr.c DISPAUD block */
+ 	cmu_dispaud: clock-controller@14980000 {
+ 		compatible = "samsung,exynos9610-cmu-dispaud";
+ 		reg = <0x14980000 0x10000>;
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index a55113a6c..76dcf521a 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -903,7 +903,7 @@ gic: interrupt-controller@12301000 {
+ 
+ 		cmu_usb: clock-controller@13030000 {
+ 			compatible = "samsung,exynos9610-cmu-usb";
+-			reg = <0x13030000 0x8000>;
++			reg = <0x13030000 0x10000>;
+ 			#clock-cells = <1>;
+ 			clocks = <&oscclk>,
+ 				 <&cmu_top CLK_DOUT_CMU_USB_BUS>,
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 9db271321..bc1d80dd2 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -4272,6 +4272,7 @@ static const struct samsung_cmu_info usb_cmu_info __initconst = {
+ 	.nr_clk_regs		= ARRAY_SIZE(usb_clk_regs),
+ 	.nr_clk_ids		= CLKS_NR_USB,
+ 	.auto_clock_gate	= true,
++	.trust_bootloader_gating = true,
+ 	.gate_dbg_offset	= EXYNOS9610_GATE_DBG_OFFSET,
+ 	.option_offset		= CMU_CMU_USB_CONTROLLER_OPTION,
+ };

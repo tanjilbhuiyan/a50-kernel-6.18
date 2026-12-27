@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 18:37:59 +0600
+Subject: [PATCH 18/30] soc: samsung: exynos9610-sleep: the deep sleep call
+ with the light registers
+
+TEST ONLY. light=3 separates the firmware path of SYS_SLEEP from the
+hardware power-down: the PMU lists are those of SYS_SICD, the PSCI state is
+the one of SYS_SLEEP. The MCT ends it after 3 s.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Id615e0ad2121addf5a781bd756a5073b7b8780f2
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 14ce208a2..2a48c0b5b 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -614,7 +614,9 @@ static void e9610_pd_resume(void)
+ /*
+  * TEST ONLY: a lighter sleep in the place of SYS_SLEEP, to find the step which does not wake up.
+  * 1 = only the power-down of CPU0 which cpuidle uses, 2 = stock SYS_SICD (the state of stock's cpuidle when
+- * all processors are idle: the memory goes down, the SoC stays on). The MCT wakes it after E9610_LIGHT_MS.
++ * all processors are idle: the SoC stays on), 3 = the registers of 2 with the firmware call of SYS_SLEEP:
++ * does the firmware path of the deep sleep come back while the hardware stays on? The MCT wakes all of them
++ * after E9610_LIGHT_MS.
+  * /sys/module/exynos9610_sleep/parameters/light
+  */
+ #define E9610_PSCI_CPU_DOWN		0x00010000	/* arm,psci-suspend-param of cpu-sleep-0 */
+@@ -633,7 +635,7 @@ static int e9610_light_suspend(void)
+ 
+ 	e9610_wdt_arm();
+ 	e9610_ckpt("light-suspend", e9610_light);
+-	if (e9610_light == 2) {
++	if (e9610_light >= 2) {
+ 		/* stock exynos-powermode wakeup masks, column SICD (index 0) */
+ 		__raw_writel(0x40000000, e9610_pmu(0x0610));
+ 		__raw_writel(0, e9610_pmu(0x0614));
+@@ -655,7 +657,7 @@ static int e9610_light_suspend(void)
+ static void e9610_light_resume(void)
+ {
+ 	e9610_show_wakeup();
+-	if (e9610_light == 2) {
++	if (e9610_light >= 2) {
+ 		if (e9610_woke_early)
+ 			e9610_handle(e9610_sicd_early_wakeup, ARRAY_SIZE(e9610_sicd_early_wakeup));
+ 		else
+@@ -919,7 +921,9 @@ static int e9610_light_enter(void)
+ 	e9610_mct_wake(E9610_LIGHT_MS);
+ 	t = arch_timer_read_counter();
+ 	cal_cpu_disable(0);	/* stock exynos_cpu_pm_enter() */
+-	ret = cpu_suspend(e9610_light == 2 ? E9610_PSCI_SYSTEM_IDLE : E9610_PSCI_CPU_DOWN, e9610_sleep_finisher);
++	ret = cpu_suspend(e9610_light == 3 ? E9610_PSCI_SYSTEM_SLEEP :
++			  e9610_light == 2 ? E9610_PSCI_SYSTEM_IDLE : E9610_PSCI_CPU_DOWN,
++			  e9610_sleep_finisher);
+ 	cal_cpu_enable(0);
+ 	t = arch_timer_read_counter() - t;
+ 	e9610_wdt_arm();

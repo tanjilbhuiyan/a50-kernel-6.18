@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 13:16:02 +0600
+Subject: [PATCH 12/30] soc: samsung: exynos9610-sleep: look the DVFS clocks up
+ at their provider
+
+of_clk_get() reads the clocks property of a consumer, the ACPM node has
+none, so the memory and bus steps failed with -ENOENT.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I499e9f98c2a1f2bf80a8c83bd54359c9c1eea485
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 9a0d6c6b3..1a851ad51 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -768,9 +768,12 @@ static int e9610_dvfs_get(void)
+ 	if (!np)
+ 		return -ENODEV;
+ 	for (i = 0; i < ARRAY_SIZE(e9610_dvfs) && !ret; i++) {
++		struct of_phandle_args spec = { .np = np, .args_count = 1, .args = { e9610_dvfs[i].id } };
++
+ 		if (e9610_dvfs[i].clk)
+ 			continue;
+-		e9610_dvfs[i].clk = of_clk_get(np, e9610_dvfs[i].id);
++		/* np is the provider of the clocks, not a consumer */
++		e9610_dvfs[i].clk = of_clk_get_from_provider(&spec);
+ 		if (IS_ERR(e9610_dvfs[i].clk)) {
+ 			ret = PTR_ERR(e9610_dvfs[i].clk);
+ 			e9610_dvfs[i].clk = NULL;

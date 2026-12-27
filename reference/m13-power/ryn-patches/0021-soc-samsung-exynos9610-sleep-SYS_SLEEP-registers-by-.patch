@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 19:07:07 +0600
+Subject: [PATCH 21/30] soc: samsung: exynos9610-sleep: SYS_SLEEP registers by
+ group for light=3
+
+TEST ONLY. light=3 makes the SYS_SLEEP call with the SICD registers and
+wakes up; the full SYS_SLEEP list stays dark. light_groups selects which
+groups of the 67 differing registers get their SYS_SLEEP value.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ic6ffc35d5b42912b19e4f8bf8a5ca2774f09a81a
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 108 ++++++++++++++++++++++++-
+ 1 file changed, 105 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 2a48c0b5b..5b01e262d 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -629,6 +629,94 @@ module_param_named(light, e9610_light, uint, 0644);
+ static void __iomem *e9610_mct, *e9610_mifdn;
+ static void e9610_show_wakeup(void);
+ 
++/*
++ * TEST ONLY: with light=3, use the values of SYS_SLEEP instead of SICD for these groups of registers. Every
++ * group which is not set keeps its SICD value. The entries of e9610_enter and e9610_sicd_enter have the same
++ * order; e9610_enter has two more at its end.
++ */
++#define E9610_GRP_CPU	BIT(0)	/* cores and clusters */
++#define E9610_GRP_BLK	BIT(1)	/* DISPAUD, CAM, G2D, G3D, ISP, MFC, USB, VIPX1 */
++#define E9610_GRP_PAD	BIT(2)	/* pad retention and GPIO modes */
++#define E9610_GRP_MIF	BIT(3)	/* memory interface */
++#define E9610_GRP_TOP	BIT(4)	/* bus, CMU_TOP, resets, everything else */
++#define E9610_GRP_OSC	BIT(5)	/* oscillator and external regulators */
++static unsigned int e9610_light_groups;
++module_param_named(light_groups, e9610_light_groups, uint, 0644);
++
++static unsigned int e9610_enter_group(const struct e9610_seq *s)
++{
++	if (s->base != E9610_PMU_BASE)
++		return s->base == 0x120f0000 ? E9610_GRP_CPU : E9610_GRP_TOP;
++	switch (s->off) {
++	case 0x1000 ... 0x1084:
++	case 0x146c:
++	case 0x152c:
++	case 0x15ac:
++	case 0x162c:
++		return E9610_GRP_CPU;
++	case 0x1400 ... 0x141c:
++		return E9610_GRP_BLK;
++	case 0x1208 ... 0x123c:
++	case 0x1300:
++	case 0x1308:
++		return E9610_GRP_PAD;
++	case 0x0248:
++	case 0x1124:
++	case 0x1144:
++	case 0x1154:
++	case 0x11a8:
++	case 0x11f0:
++	case 0x1200:
++	case 0x1204:
++	case 0x1304:
++	case 0x2c28:
++		return E9610_GRP_MIF;
++	case 0x11d4:
++	case 0x11d8:
++	case 0x12c0:
++	case 0x12c4:
++	case 0x12e0:
++		return E9610_GRP_OSC;
++	default:
++		return E9610_GRP_TOP;
++	}
++}
++
++static int e9610_handle_groups(void)
++{
++	unsigned int i, changed = 0;
++	int ret;
++
++	for (i = 0; i < ARRAY_SIZE(e9610_enter); i++) {
++		const struct e9610_seq *s = &e9610_enter[i];
++		bool use = e9610_light_groups & e9610_enter_group(s);
++
++		if (i >= ARRAY_SIZE(e9610_sicd_enter)) {
++			if (!use)
++				continue;
++			changed++;
++		} else if (s->base != e9610_sicd_enter[i].base || s->off != e9610_sicd_enter[i].off ||
++			   s->mask != e9610_sicd_enter[i].mask) {
++			return -EINVAL;
++		} else if (s->val != e9610_sicd_enter[i].val) {
++			if (use)
++				changed++;
++			else
++				s = &e9610_sicd_enter[i];
++		}
++		ret = e9610_handle(s, 1);
++		if (ret)
++			return ret;
++	}
++	pr_info("exynos9610-sleep: groups %#x, %u registers with their SYS_SLEEP value\n", e9610_light_groups, changed);
++	return 0;
++}
++
++static bool e9610_light_deep(void)
++{
++	return e9610_light == 3 && e9610_light_groups;
++}
++
+ static int e9610_light_suspend(void)
+ {
+ 	int ret = 0;
+@@ -641,9 +729,17 @@ static int e9610_light_suspend(void)
+ 		__raw_writel(0, e9610_pmu(0x0614));
+ 		__raw_writel(0, e9610_pmu(0x0618));
+ 		__raw_writel(0, e9610_pmu(0x061c));
+-		ret = e9610_handle(e9610_sicd_enter, ARRAY_SIZE(e9610_sicd_enter));
++		if (e9610_light_deep()) {
++			e9610_save_regs();
++			ret = e9610_handle_groups();
++		} else {
++			ret = e9610_handle(e9610_sicd_enter, ARRAY_SIZE(e9610_sicd_enter));
++		}
+ 		if (ret) {
+-			e9610_handle(e9610_sicd_early_wakeup, ARRAY_SIZE(e9610_sicd_early_wakeup));
++			if (e9610_light_deep())
++				e9610_handle(e9610_early_wakeup, ARRAY_SIZE(e9610_early_wakeup));
++			else
++				e9610_handle(e9610_sicd_early_wakeup, ARRAY_SIZE(e9610_sicd_early_wakeup));
+ 			e9610_wdt_disarm();
+ 			return ret;
+ 		}
+@@ -657,7 +753,13 @@ static int e9610_light_suspend(void)
+ static void e9610_light_resume(void)
+ {
+ 	e9610_show_wakeup();
+-	if (e9610_light >= 2) {
++	if (e9610_light_deep()) {
++		if (e9610_woke_early)
++			e9610_handle(e9610_early_wakeup, ARRAY_SIZE(e9610_early_wakeup));
++		else
++			e9610_handle(e9610_exit, ARRAY_SIZE(e9610_exit));
++		e9610_restore_regs();
++	} else if (e9610_light >= 2) {
+ 		if (e9610_woke_early)
+ 			e9610_handle(e9610_sicd_early_wakeup, ARRAY_SIZE(e9610_sicd_early_wakeup));
+ 		else

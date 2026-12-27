@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 12:29:42 +0600
+Subject: [PATCH 07/30] soc: samsung: exynos9610-sleep: add stock
+ SYS_SLEEP_USB_ON
+
+Stock uses this mode while the phone is USB host. It differs from
+SYS_SLEEP in three PMU settings which keep the USB block powered. Off by
+default, selected with the usb_on parameter.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ief87bfb225e20cc973e62166a9ccf8a6d740985d
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index b9c913545..30af90224 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -106,6 +106,20 @@ module_param_named(stage, e9610_stage, int, 0644);
+ static unsigned int e9610_extra_wake_mask;
+ module_param_named(extra_wake_mask, e9610_extra_wake_mask, uint, 0644);
+ 
++/*
++ * Stock SYS_SLEEP_USB_ON (mode 12): the same sleep, but the USB block stays powered. The wakeup masks and
++ * all other registers are those of SYS_SLEEP. Stock uses it while the phone is USB host (otg_connection).
++ * /sys/module/exynos9610_sleep/parameters/usb_on
++ */
++static bool e9610_usb_on;
++module_param_named(usb_on, e9610_usb_on, bool, 0644);
++
++static const struct e9610_seq e9610_enter_usb_on[] = {
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x1518, 0x00000003, 0x00000003 },	/* RESET_LOGIC_USB */
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x1598, 0x00000003, 0x00000003 },	/* RESET_CMU_USB */
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x40c8, 0x40000000, 0x40000000 },	/* USB_OPTION */
++};
++
+ #ifdef CONFIG_A50_DIAG_DUMP_DSS
+ void a50_diag_checkpoint(const char *tag);
+ #else
+@@ -480,6 +494,11 @@ static int e9610_syscore_suspend(void)
+ 	if (e9610_stage == 3)
+ 		e9610_probe_domains();
+ 	ret = e9610_handle(e9610_enter, ARRAY_SIZE(e9610_enter));
++	if (!ret && e9610_usb_on) {
++		ret = e9610_handle(e9610_enter_usb_on, ARRAY_SIZE(e9610_enter_usb_on));
++		pr_info("exynos9610-sleep: USB stays on: %#x %#x %#x\n", __raw_readl(e9610_pmu(0x1518)),
++			__raw_readl(e9610_pmu(0x1598)), __raw_readl(e9610_pmu(0x40c8)));
++	}
+ 	e9610_ckpt("enter-seq-done", 0);
+ 	a50_slp_dump("enter");
+ 	if (ret) {

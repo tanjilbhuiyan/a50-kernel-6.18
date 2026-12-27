@@ -1,0 +1,187 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 18:10:39 +0600
+Subject: [PATCH 16/30] soc: samsung: exynos9610-sleep: mark the first
+ instructions after the firmware
+
+TEST ONLY. After a deep sleep nothing shows whether a processor came back
+to the kernel at all. The entry point now fills a page in DRAM, starts the
+watchdog and then runs cpu_resume. entry_test=1 proves the entry with the
+CPU power-down of cpuidle.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Iabce480b54461733781f6dc70151e631981b78c4
+---
+ drivers/firmware/psci/psci.c           |   6 ++
+ drivers/soc/samsung/exynos9610-sleep.c | 118 ++++++++++++++++++++++++-
+ 2 files changed, 122 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/firmware/psci/psci.c b/drivers/firmware/psci/psci.c
+index ff1db984d..7e729d201 100644
+--- a/drivers/firmware/psci/psci.c
++++ b/drivers/firmware/psci/psci.c
+@@ -500,6 +500,9 @@ late_initcall(psci_debugfs_init)
+ #endif
+ 
+ #ifdef CONFIG_CPU_IDLE
++/* TEST ONLY (M13.6): another entry point, which ends in cpu_resume; 0 = cpu_resume itself */
++phys_addr_t psci_test_resume_pa;
++
+ static noinstr int psci_suspend_finisher(unsigned long state)
+ {
+ 	u32 power_state = state;
+@@ -507,6 +510,9 @@ static noinstr int psci_suspend_finisher(unsigned long state)
+ 
+ 	pa_cpu_resume = __pa_symbol_nodebug((unsigned long)cpu_resume);
+ 
++	if (unlikely(psci_test_resume_pa))
++		pa_cpu_resume = psci_test_resume_pa;
++
+ 	return psci_ops.cpu_suspend(power_state, pa_cpu_resume);
+ }
+ 
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 77cff23cd..c298996b9 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -696,9 +696,122 @@ static struct syscore_ops e9610_syscore_ops = {
+ 	.resume = e9610_syscore_resume,
+ };
+ 
++/*
++ * TEST ONLY: did a processor come back from the firmware at all? The first instructions after the
++ * firmware (MMU off, so the writes go straight to DRAM) fill a page with a mark, start the CL0
++ * watchdog and fill a second page; then cpu_resume runs as usual. The pages lie behind the log in
++ * the debug-snapshot area. Page 0 is written before the call and shows whether DRAM kept its
++ * contents over the restart. Read them after the next boot at E9610_MARK_PHYS.
++ */
++#define E9610_MARK_PHYS			0xf9400000
++#define E9610_MARK_PAGES		4	/* before the call, entry, watchdog started, switch + count */
++#define E9610_MARK_BEFORE		0xb4b4b4b4
++#define E9610_MARK_ARM			0x41524d31
++static u32 __iomem *e9610_mark;
++extern phys_addr_t psci_test_resume_pa;
++asmlinkage void e9610_resume_entry(void);
++
++asm(
++"	.pushsection .text\n"
++"	.balign 64\n"
++"	.global e9610_resume_entry\n"
++"	.type e9610_resume_entry, %function\n"
++"e9610_resume_entry:\n"
++"	movz	x1, #0xf940, lsl #16\n"
++"	add	x6, x1, #0x3000\n"		/* switch page */
++"	add	x1, x1, #0x1000\n"
++"	movz	w2, #0xe1e1\n"
++"	movk	w2, #0xe1e1, lsl #16\n"
++"	mov	x3, #1024\n"
++"1:	str	w2, [x1], #4\n"
++"	subs	x3, x3, #1\n"
++"	b.ne	1b\n"
++"	dsb	sy\n"
++"	ldr	w5, [x6, #4]\n"
++"	add	w5, w5, #1\n"
++"	str	w5, [x6, #4]\n"
++"	ldr	w5, [x6]\n"
++"	movz	w4, #0x4d31\n"
++"	movk	w4, #0x4152, lsl #16\n"
++"	cmp	w5, w4\n"
++"	b.ne	3f\n"
++"	movz	x4, #0x1186, lsl #16\n"	/* PMU: watchdog enabled, reset not masked */
++"	ldr	w5, [x4, #0x408]\n"
++"	bic	w5, w5, #0x800000\n"
++"	str	w5, [x4, #0x408]\n"
++"	ldr	w5, [x4, #0x40c]\n"
++"	bic	w5, w5, #0x800000\n"
++"	str	w5, [x4, #0x40c]\n"
++"	movz	x4, #0x1005, lsl #16\n"	/* CL0 watchdog, values of e9610_wdt_arm() */
++"	str	wzr, [x4]\n"
++"	movz	w5, #40000\n"
++"	str	w5, [x4, #4]\n"
++"	str	w5, [x4, #8]\n"
++"	movz	w5, #0xff39\n"
++"	str	w5, [x4]\n"
++"	dsb	sy\n"
++"	movz	w2, #0xe2e2\n"
++"	movk	w2, #0xe2e2, lsl #16\n"
++"	mov	x3, #1024\n"
++"2:	str	w2, [x1], #4\n"
++"	subs	x3, x3, #1\n"
++"	b.ne	2b\n"
++"	dsb	sy\n"
++"3:	b	cpu_resume\n"
++"	.size e9610_resume_entry, . - e9610_resume_entry\n"
++"	.popsection\n");
++
++static int e9610_mark_prepare(bool arm)
++{
++	unsigned int i;
++
++	BUILD_BUG_ON(E9610_WTCON_ARM != 0xff39 || E9610_WDT_COUNT != 40000);
++	if (!e9610_mark)
++		return -ENOMEM;
++	for (i = 0; i < E9610_MARK_PAGES * 1024; i++)
++		__raw_writel(i < 1024 ? E9610_MARK_BEFORE : 0, e9610_mark + i);
++	__raw_writel(arm ? E9610_MARK_ARM : 0, e9610_mark + 3 * 1024);
++	mb();	/* in DRAM before the firmware call */
++	return 0;
++}
++
++/* echo 1: use the entry for the CPU power-down of cpuidle for a second, with the watchdog, and show the marks */
++static int e9610_entry_test_set(const char *arg, const struct kernel_param *kp)
++{
++	u32 cnt;
++	int ret;
++
++	if (!e9610_wdt || e9610_wdt_armed)
++		return -EBUSY;
++	ret = e9610_mark_prepare(true);
++	if (ret)
++		return ret;
++	e9610_wdt_arm_count(0xffff);	/* saves the PMU values for e9610_wdt_disarm() */
++	__raw_writel(0, e9610_wdt + E9610_WTCON);
++	__raw_writel(e9610_wdt_pmu_saved[0], e9610_pmu(E9610_WDT_PMU_DISABLE));
++	__raw_writel(e9610_wdt_pmu_saved[1], e9610_pmu(E9610_WDT_PMU_MASK_RESET));
++	WRITE_ONCE(psci_test_resume_pa, __pa_symbol(e9610_resume_entry));
++	msleep(1000);
++	WRITE_ONCE(psci_test_resume_pa, 0);
++	__raw_writel(0, e9610_mark + 3 * 1024);
++	msleep(200);
++	cnt = __raw_readl(e9610_wdt + E9610_WTCNT);
++	msleep(50);
++	pr_info("exynos9610-sleep: entry test: before %08x entry %08x watchdog %08x wakeups %u, WTCON %08x WTCNT %u -> %u, PMU %08x %08x\n",
++		__raw_readl(e9610_mark), __raw_readl(e9610_mark + 1024 + 1023),
++		__raw_readl(e9610_mark + 2 * 1024 + 1023), __raw_readl(e9610_mark + 3 * 1024 + 1),
++		__raw_readl(e9610_wdt + E9610_WTCON), cnt, __raw_readl(e9610_wdt + E9610_WTCNT),
++		__raw_readl(e9610_pmu(E9610_WDT_PMU_DISABLE)), __raw_readl(e9610_pmu(E9610_WDT_PMU_MASK_RESET)));
++	e9610_wdt_disarm();
++	return 0;
++}
++
++static const struct kernel_param_ops e9610_entry_test_ops = { .set = e9610_entry_test_set };
++module_param_cb(entry_test, &e9610_entry_test_ops, NULL, 0200);
++
+ static int e9610_sleep_finisher(unsigned long state)
+ {
+-	return psci_ops.cpu_suspend(state, __pa_symbol(cpu_resume));
++	return psci_ops.cpu_suspend(state, e9610_mark ? __pa_symbol(e9610_resume_entry) : __pa_symbol(cpu_resume));
+ }
+ 
+ static int e9610_suspend_enter(suspend_state_t state)
+@@ -718,7 +831,7 @@ static int e9610_suspend_enter(suspend_state_t state)
+ 		e9610_wdt_disarm();
+ 	}
+ 	e9610_show_pending("before call");
+-	e9610_ckpt("pending-listed", 0);
++	e9610_ckpt("pending-listed", e9610_mark_prepare(true));
+ 	ret = cpu_suspend(E9610_PSCI_SYSTEM_SLEEP, e9610_sleep_finisher);
+ 	/*
+ 	 * TEST ONLY: first of all. The sleep may have reset the watchdog, so a hang from here on would
+@@ -1077,6 +1190,7 @@ static int __init e9610_sleep_init(void)
+ 	if (!e9610_wdt)
+ 		pr_warn("exynos9610-sleep: watchdog not mapped, syscore hangs stay undetected\n");
+ 	e9610_gicd = ioremap(E9610_GICD_BASE, SZ_4K);
++	e9610_mark = ioremap_wc(E9610_MARK_PHYS, E9610_MARK_PAGES * SZ_4K);
+ 	e9610_g3d_sysreg = ioremap(0x11410000, SZ_4K);
+ 	e9610_g3d_cmu = ioremap(0x11430000, SZ_16K);
+ 	register_syscore_ops(&e9610_syscore_ops);

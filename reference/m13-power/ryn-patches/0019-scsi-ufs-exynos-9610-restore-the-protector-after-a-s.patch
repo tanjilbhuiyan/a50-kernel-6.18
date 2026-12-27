@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 18:49:59 +0600
+Subject: [PATCH 19/30] scsi: ufs: exynos: 9610: restore the protector after a
+ system sleep
+
+After the firmware path of SYS_SLEEP the UFS answers no command any more.
+Stock asks the secure firmware to restore the protector at each resume, the
+FMP code which does it here is not built without inline encryption. The
+register log is TEST ONLY.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Id9743965012cc073beca2bfa22e53ff997af2e17
+---
+ drivers/ufs/host/ufs-exynos.c | 40 +++++++++++++++++++++++++++++++++++
+ drivers/ufs/host/ufs-exynos.h |  1 +
+ 2 files changed, 41 insertions(+)
+
+diff --git a/drivers/ufs/host/ufs-exynos.c b/drivers/ufs/host/ufs-exynos.c
+index 2d9dd3940..40e40921a 100644
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -1734,6 +1734,8 @@ static int exynos_ufs_resume(struct ufs_hba *hba, enum ufs_pm_op pm_op)
+ 
+ 	exynos_ufs_config_smu(ufs);
+ 	exynos_ufs_fmp_resume(hba);
++	if (pm_op == UFS_SYSTEM_PM && ufs->drv_data->system_resume)
++		return ufs->drv_data->system_resume(ufs);
+ 	return 0;
+ }
+ 
+@@ -2266,6 +2268,43 @@ static int exynos9610_ufs_pre_pwr_change(struct exynos_ufs *ufs,
+ 	return 0;
+ }
+ 
++#define EXYNOS9610_SMC_FMP_SMU_RESUME	0xc2001860
++#define EXYNOS9610_SMC_FMP_SMU_DUMP	0xc2001870
++
++/* TEST ONLY (M13.6): the protector registers, which only the secure firmware can read */
++static void exynos9610_ufs_smu_log(struct exynos_ufs *ufs, const char *when)
++{
++	/* UFSPRCTRL, RSTAT, RSECURITY, WCTRL, WSTAT, then BEGIN, END, LUN and CTRL of the entries 0 and 1 */
++	static const u16 off[] = { 0x000, 0x008, 0x010, 0x100, 0x108, 0x200, 0x204, 0x208, 0x20c,
++				   0x210, 0x214, 0x218, 0x21c };
++	struct arm_smccc_res res;
++	char buf[sizeof("000=0123456789abcdef ") * ARRAY_SIZE(off)];
++	unsigned int i, n = 0;
++
++	for (i = 0; i < ARRAY_SIZE(off); i++) {
++		arm_smccc_smc(EXYNOS9610_SMC_FMP_SMU_DUMP, 0, 0, off[i], 0, 0, 0, 0, &res);
++		n += scnprintf(buf + n, sizeof(buf) - n, "%03x=%lx ", off[i], res.a0);
++	}
++	dev_info(ufs->hba->dev, "protector %s: %s\n", when, buf);
++}
++
++/*
++ * The firmware path of the system sleep drops the setup of the UFS protector, stock restores it at each
++ * resume (exynos_ufs_smu_resume()). Stock also selects its descriptor with inline encryption fields
++ * (SMC_CMD_FMP_SECURITY, type 3). This driver uses the standard PRDT, so that call must not be made here.
++ */
++static int exynos9610_ufs_system_resume(struct exynos_ufs *ufs)
++{
++	struct arm_smccc_res res;
++
++	exynos9610_ufs_smu_log(ufs, "before");
++	arm_smccc_smc(EXYNOS9610_SMC_FMP_SMU_RESUME, 0, 0, 0, 0, 0, 0, 0, &res);
++	if (res.a0)
++		dev_err(ufs->hba->dev, "restoring the protector failed: %ld\n", (long)res.a0);
++	exynos9610_ufs_smu_log(ufs, "after");
++	return 0;
++}
++
+ static const struct exynos_ufs_drv_data exynos9610_ufs_drvs = {
+ 	.uic_attr		= &exynos9610_uic_attr,
+ 	.quirks			= UFSHCD_QUIRK_PRDT_BYTE_GRAN |
+@@ -2288,6 +2327,7 @@ static const struct exynos_ufs_drv_data exynos9610_ufs_drvs = {
+ 	.pre_link		= exynos9610_ufs_pre_link,
+ 	.post_link		= fsd_ufs_post_link,
+ 	.pre_pwr_change		= exynos9610_ufs_pre_pwr_change,
++	.system_resume		= exynos9610_ufs_system_resume,
+ };
+ 
+ static const struct exynos_ufs_drv_data fsd_ufs_drvs = {
+diff --git a/drivers/ufs/host/ufs-exynos.h b/drivers/ufs/host/ufs-exynos.h
+index abe7e4727..5b8f365b5 100644
+--- a/drivers/ufs/host/ufs-exynos.h
++++ b/drivers/ufs/host/ufs-exynos.h
+@@ -193,6 +193,7 @@ struct exynos_ufs_drv_data {
+ 	int (*pre_hce_enable)(struct exynos_ufs *ufs);
+ 	int (*post_hce_enable)(struct exynos_ufs *ufs);
+ 	int (*suspend)(struct exynos_ufs *ufs);
++	int (*system_resume)(struct exynos_ufs *ufs);
+ };
+ 
+ struct ufs_phy_time_cfg {

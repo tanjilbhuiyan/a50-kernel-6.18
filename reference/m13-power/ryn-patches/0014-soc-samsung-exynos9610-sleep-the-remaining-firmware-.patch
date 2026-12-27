@@ -1,0 +1,245 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 17:39:58 +0600
+Subject: [PATCH 14/30] soc: samsung: exynos9610-sleep: the remaining firmware
+ messages of stock
+
+Stock sends the MIF table, the initial rates and the highest rates of MIF
+and INT to the ACPM firmware at boot, and the suspend rates as the highest
+rates before a sleep. 6.18 sent none of them. dvfs_steps bit 3 does it, off
+by default. Values from the MINMAX and DVFS tables of the ECT.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I1501370719c64dd9f5c56f604e28068401977372
+---
+ drivers/firmware/samsung/exynos-acpm-dvfs.c   | 32 ++++++++
+ drivers/firmware/samsung/exynos-acpm-dvfs.h   |  4 +
+ drivers/firmware/samsung/exynos-acpm.c        |  2 +
+ drivers/soc/samsung/exynos9610-sleep.c        | 82 ++++++++++++++++++-
+ .../firmware/samsung/exynos-acpm-protocol.h   |  4 +
+ 5 files changed, 123 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/firmware/samsung/exynos-acpm-dvfs.c b/drivers/firmware/samsung/exynos-acpm-dvfs.c
+index e632e4806..f33d7b86b 100644
+--- a/drivers/firmware/samsung/exynos-acpm-dvfs.c
++++ b/drivers/firmware/samsung/exynos-acpm-dvfs.c
+@@ -25,6 +25,7 @@
+ 
+ #define ACPM_DVFS_FREQ_REQ		0
+ #define ACPM_DVFS_FREQ_GET		1
++#define ACPM_DVFS_POLICY_REQ		4
+ #define ACPM_DVFS_DATA_INIT		5
+ #define ACPM_DVFS_RELEASE		2
+ 
+@@ -71,6 +72,37 @@ int acpm_dvfs_set_running(struct acpm_handle *handle,
+ 	return acpm_do_xfer(handle, &xfer);
+ }
+ 
++/* Stock exynos-devfreq/acpm_dvfs: one entry of the tables which the firmware gets at boot, rate in kHz. */
++int acpm_dvfs_data_init(struct acpm_handle *handle, unsigned int acpm_chan_id,
++			unsigned int idx, unsigned int khz, unsigned int what)
++{
++	struct acpm_xfer xfer = {};
++	u32 cmd[4] = {};
++
++	cmd[0] = FIELD_PREP(ACPM_DVFS_ID, idx);
++	cmd[1] = khz;
++	cmd[2] = FIELD_PREP(ACPM_DVFS_REQ_TYPE, ACPM_DVFS_DATA_INIT);
++	cmd[3] = what;
++	acpm_dvfs_set_xfer(&xfer, cmd, sizeof(cmd), acpm_chan_id);
++
++	return acpm_do_xfer(handle, &xfer);
++}
++
++/* Stock exynos-dm: the highest rate which the firmware may choose for this domain. */
++int acpm_dvfs_set_max(struct acpm_handle *handle, unsigned int acpm_chan_id,
++		      unsigned int clk_id, unsigned int khz)
++{
++	struct acpm_xfer xfer = {};
++	u32 cmd[4] = {};
++
++	cmd[0] = FIELD_PREP(ACPM_DVFS_ID, clk_id);
++	cmd[1] = khz;
++	cmd[2] = FIELD_PREP(ACPM_DVFS_REQ_TYPE, ACPM_DVFS_POLICY_REQ);
++	acpm_dvfs_set_xfer(&xfer, cmd, sizeof(cmd), acpm_chan_id);
++
++	return acpm_do_xfer(handle, &xfer);
++}
++
+ unsigned long acpm_dvfs_get_rate(struct acpm_handle *handle,
+ 				 unsigned int acpm_chan_id, unsigned int clk_id)
+ {
+diff --git a/drivers/firmware/samsung/exynos-acpm-dvfs.h b/drivers/firmware/samsung/exynos-acpm-dvfs.h
+index eee785e31..6549faff5 100644
+--- a/drivers/firmware/samsung/exynos-acpm-dvfs.h
++++ b/drivers/firmware/samsung/exynos-acpm-dvfs.h
+@@ -17,6 +17,10 @@ int acpm_dvfs_set_rate(struct acpm_handle *handle,
+ int acpm_dvfs_set_running(struct acpm_handle *handle,
+ 			  unsigned int acpm_chan_id, unsigned int clk_id,
+ 			  bool running);
++int acpm_dvfs_data_init(struct acpm_handle *handle, unsigned int acpm_chan_id,
++			unsigned int idx, unsigned int khz, unsigned int what);
++int acpm_dvfs_set_max(struct acpm_handle *handle, unsigned int acpm_chan_id,
++		      unsigned int clk_id, unsigned int khz);
+ unsigned long acpm_dvfs_get_rate(struct acpm_handle *handle,
+ 				 unsigned int acpm_chan_id,
+ 				 unsigned int clk_id);
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index 378009a0a..0dbb42ffa 100644
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -614,6 +614,8 @@ static void acpm_setup_ops(struct acpm_info *acpm)
+ 	dvfs_ops->set_rate = acpm_dvfs_set_rate;
+ 	dvfs_ops->get_rate = acpm_dvfs_get_rate;
+ 	dvfs_ops->set_running = acpm_dvfs_set_running;
++	dvfs_ops->data_init = acpm_dvfs_data_init;
++	dvfs_ops->set_max = acpm_dvfs_set_max;
+ 
+ 	pmic_ops->read_reg = acpm_pmic_read_reg;
+ 	pmic_ops->bulk_read = acpm_pmic_bulk_read;
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 81d8815c6..6181e25d6 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -742,9 +742,19 @@ static int e9610_suspend_enter(suspend_state_t state)
+ /*
+  * Stock exynos_devfreq_suspend()/_resume() for the memory (MIF) and bus (INT) speeds. Bits:
+  * 1 = MIF to its suspend_freq, 2 = INT to its suspend_freq, 4 = tell the firmware that the AP goes to sleep.
++ * 8 = the other messages of stock: once the MIF table, the initial rates and the highest rates
++ * (exynos_devfreq_update_fvp() without a constraint, exynos_acpm_set_init_freq(), exynos-dm POLICY_REQ),
++ * and around each sleep the suspend_freq as the highest rate.
+  * /sys/module/exynos9610_sleep/parameters/dvfs_steps
+  */
+ #define E9610_DVFS_CHAN_DEVFREQ		1	/* stock DT acpm-ipc-channel of devfreq_0 and devfreq_1 */
++#define E9610_DVFS_CHAN_DVFS		0	/* stock DT acpm-ipc-channel of the clock controller */
++#define E9610_DVFS_SET_INIT_FREQ	3
++/* available_frequencies of devfreq_mif on stock, highest first as in the ECT */
++static const unsigned int e9610_mif_khz[] = {
++	2093000, 2002000, 1794000, 1539000, 1352000, 1014000, 845000, 676000, 546000, 419000,
++};
++static bool e9610_dvfs_tables_sent;
+ static unsigned int e9610_dvfs_steps;
+ module_param_named(dvfs_steps, e9610_dvfs_steps, uint, 0644);
+ 
+@@ -753,7 +763,7 @@ static struct {
+ 	unsigned int id;
+ 	unsigned long sleep_rate, boot_rate, old_rate;
+ 	struct clk *clk;
+-	bool lowered, released;
++	bool lowered, released, capped;
+ } e9610_dvfs[] = {
+ 	{ "MIF", 0, 419000000, 2093000000 },
+ 	{ "INT", 1, 100000000, 667000000 },
+@@ -803,6 +813,53 @@ static int e9610_dvfs_get(void)
+ 	return ret;
+ }
+ 
++static int e9610_dvfs_send_tables(void)
++{
++	const struct acpm_dvfs_ops *ops = &e9610_acpm->ops.dvfs_ops;
++	unsigned long old[ARRAY_SIZE(e9610_dvfs)];
++	unsigned int i;
++	int ret;
++
++	/* stock sends these at boot, when the rates still are the initial ones: make that true first */
++	for (i = 0; i < ARRAY_SIZE(e9610_dvfs); i++) {
++		old[i] = clk_get_rate(e9610_dvfs[i].clk);
++		if (old[i] < e9610_dvfs[i].sleep_rate)
++			old[i] = e9610_dvfs[i].boot_rate;
++		ret = clk_set_rate(e9610_dvfs[i].clk, e9610_dvfs[i].boot_rate);
++		if (ret)
++			return ret;
++	}
++	for (i = 0; i < ARRAY_SIZE(e9610_mif_khz); i++) {
++		ret = ops->data_init(e9610_acpm, E9610_DVFS_CHAN_DEVFREQ, i, e9610_mif_khz[i], 0);
++		if (ret) {
++			pr_err("exynos9610-sleep: MIF table entry %u: %d\n", i, ret);
++			return ret;
++		}
++	}
++	pr_info("exynos9610-sleep: MIF table sent, %u entries\n", i);
++	for (i = 0; i < ARRAY_SIZE(e9610_dvfs); i++) {
++		ret = ops->data_init(e9610_acpm, E9610_DVFS_CHAN_DVFS, e9610_dvfs[i].id,
++				     e9610_dvfs[i].boot_rate / 1000, E9610_DVFS_SET_INIT_FREQ);
++		pr_info("exynos9610-sleep: %s initial rate %lu: %d\n", e9610_dvfs[i].name,
++			e9610_dvfs[i].boot_rate, ret);
++		if (ret)
++			return ret;
++	}
++	for (i = 0; i < ARRAY_SIZE(e9610_dvfs); i++) {
++		ret = ops->set_max(e9610_acpm, E9610_DVFS_CHAN_DEVFREQ, e9610_dvfs[i].id,
++				   e9610_dvfs[i].boot_rate / 1000);
++		pr_info("exynos9610-sleep: %s highest rate %lu: %d\n", e9610_dvfs[i].name,
++			e9610_dvfs[i].boot_rate, ret);
++		if (ret)
++			return ret;
++		ret = clk_set_rate(e9610_dvfs[i].clk, old[i]);
++		if (ret)
++			return ret;
++	}
++	e9610_dvfs_tables_sent = true;
++	return 0;
++}
++
+ /* after all devices are suspended, before the late phase; interrupts are on */
+ static int e9610_suspend_prepare(void)
+ {
+@@ -816,6 +873,11 @@ static int e9610_suspend_prepare(void)
+ 		pr_err("exynos9610-sleep: no access to the memory and bus speeds: %d\n", ret);
+ 		return ret;
+ 	}
++	if ((e9610_dvfs_steps & 8) && !e9610_dvfs_tables_sent) {
++		ret = e9610_dvfs_send_tables();
++		if (ret)
++			return ret;
++	}
+ 	for (i = 0; i < ARRAY_SIZE(e9610_dvfs); i++) {
+ 		if (e9610_dvfs_steps & 4) {
+ 			ret = e9610_acpm->ops.dvfs_ops.set_running(e9610_acpm, E9610_DVFS_CHAN_DEVFREQ,
+@@ -825,6 +887,16 @@ static int e9610_suspend_prepare(void)
+ 				return ret;
+ 			e9610_dvfs[i].released = true;
+ 		}
++		if (e9610_dvfs_steps & 8) {
++			ret = e9610_acpm->ops.dvfs_ops.set_max(e9610_acpm, E9610_DVFS_CHAN_DEVFREQ,
++							       e9610_dvfs[i].id,
++							       e9610_dvfs[i].sleep_rate / 1000);
++			pr_info("exynos9610-sleep: %s highest rate %lu: %d\n", e9610_dvfs[i].name,
++				e9610_dvfs[i].sleep_rate, ret);
++			if (ret)
++				return ret;
++			e9610_dvfs[i].capped = true;
++		}
+ 		if (e9610_dvfs_steps & BIT(i)) {
+ 			/* no request so far reads as 1 kHz: then go back to the rate of the bootloader */
+ 			e9610_dvfs[i].old_rate = clk_get_rate(e9610_dvfs[i].clk);
+@@ -854,6 +926,14 @@ static void e9610_suspend_finish(void)
+ 			pr_info("exynos9610-sleep: %s wake message: %d\n", e9610_dvfs[i].name, ret);
+ 			e9610_dvfs[i].released = false;
+ 		}
++		if (e9610_dvfs[i].capped) {
++			ret = e9610_acpm->ops.dvfs_ops.set_max(e9610_acpm, E9610_DVFS_CHAN_DEVFREQ,
++							       e9610_dvfs[i].id,
++							       e9610_dvfs[i].boot_rate / 1000);
++			pr_info("exynos9610-sleep: %s highest rate %lu: %d\n", e9610_dvfs[i].name,
++				e9610_dvfs[i].boot_rate, ret);
++			e9610_dvfs[i].capped = false;
++		}
+ 		if (e9610_dvfs[i].lowered) {
+ 			ret = clk_set_rate(e9610_dvfs[i].clk, e9610_dvfs[i].old_rate);
+ 			pr_info("exynos9610-sleep: %s back to %lu: %d\n", e9610_dvfs[i].name,
+diff --git a/include/linux/firmware/samsung/exynos-acpm-protocol.h b/include/linux/firmware/samsung/exynos-acpm-protocol.h
+index 376295b25..5f93cb5da 100644
+--- a/include/linux/firmware/samsung/exynos-acpm-protocol.h
++++ b/include/linux/firmware/samsung/exynos-acpm-protocol.h
+@@ -34,6 +34,10 @@ struct acpm_dvfs_ops {
+ 				  unsigned int clk_id);
+ 	int (*set_running)(struct acpm_handle *handle, unsigned int acpm_chan_id,
+ 			   unsigned int clk_id, bool running);
++	int (*data_init)(struct acpm_handle *handle, unsigned int acpm_chan_id,
++			 unsigned int idx, unsigned int khz, unsigned int what);
++	int (*set_max)(struct acpm_handle *handle, unsigned int acpm_chan_id,
++		       unsigned int clk_id, unsigned int khz);
+ };
+ 
+ struct acpm_ops {

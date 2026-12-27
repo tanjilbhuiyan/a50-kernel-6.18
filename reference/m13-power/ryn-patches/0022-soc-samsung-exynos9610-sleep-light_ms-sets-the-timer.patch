@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 19:18:51 +0600
+Subject: [PATCH 22/30] soc: samsung: exynos9610-sleep: light_ms sets the timer
+ of the light sleep
+
+TEST ONLY. A long time leaves room for another wake source to be first.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I8954e2e094eb039d3af63fdd6ff0cb2b82b55e28
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 5b01e262d..0b42feba0 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -616,15 +616,16 @@ static void e9610_pd_resume(void)
+  * 1 = only the power-down of CPU0 which cpuidle uses, 2 = stock SYS_SICD (the state of stock's cpuidle when
+  * all processors are idle: the SoC stays on), 3 = the registers of 2 with the firmware call of SYS_SLEEP:
+  * does the firmware path of the deep sleep come back while the hardware stays on? The MCT wakes all of them
+- * after E9610_LIGHT_MS.
++ * after light_ms.
+  * /sys/module/exynos9610_sleep/parameters/light
+  */
+ #define E9610_PSCI_CPU_DOWN		0x00010000	/* arm,psci-suspend-param of cpu-sleep-0 */
+ #define E9610_PSCI_SYSTEM_IDLE		0x00000001	/* stock PSCI_SYSTEM_IDLE: id 1, level 0 */
+-#define E9610_LIGHT_MS			3000
+ #define E9610_MIFDN_COUNT		0x0203ff98	/* mifdn_count in struct acpm_framework, APM SRAM */
+ #define E9610_MCT_BASE			0x10040000
+ static unsigned int e9610_light;
++static unsigned int e9610_light_ms = 3000;	/* longer: the time in which another source has to wake it */
++module_param_named(light_ms, e9610_light_ms, uint, 0644);
+ module_param_named(light, e9610_light, uint, 0644);
+ static void __iomem *e9610_mct, *e9610_mifdn;
+ static void e9610_show_wakeup(void);
+@@ -1020,7 +1021,7 @@ static int e9610_light_enter(void)
+ 	e9610_show_pending("before light call");
+ 	e9610_ckpt("light-call", e9610_light);
+ 	e9610_wdt_arm();
+-	e9610_mct_wake(E9610_LIGHT_MS);
++	e9610_mct_wake(e9610_light_ms);
+ 	t = arch_timer_read_counter();
+ 	cal_cpu_disable(0);	/* stock exynos_cpu_pm_enter() */
+ 	ret = cpu_suspend(e9610_light == 3 ? E9610_PSCI_SYSTEM_SLEEP :
