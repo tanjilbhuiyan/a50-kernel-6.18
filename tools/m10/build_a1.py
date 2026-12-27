@@ -53,7 +53,7 @@ def main():
     OUT.mkdir(parents=True)
     (OUT / '.config').write_text(seed)
     ack = ROOT / 'src/ack-6.18'
-    clang = ack / 'prebuilts/clang/host/linux-x86/clang-r584948c'
+    clang = ack / 'prebuilts/clang/host/linux-x86' / os.environ.get('A50_CLANG', 'clang-r584948c')
     shim = OUT / 'shim'
     shim.mkdir()
     (shim / 'bc').symlink_to(ack / 'prebuilts/build-tools/linux-x86/bin/gavinhoward-bc')
@@ -68,7 +68,7 @@ def main():
         KBUILD_BUILD_USER='a50', KBUILD_BUILD_HOST='firstlight',
         KBUILD_BUILD_VERSION='1', SOURCE_DATE_EPOCH='1793750400')
     make = ['make', '-C', KERNEL, '-j16', 'ARCH=arm64', 'LLVM=1', f'O={OUT}',
-            f'RUSTC={ack / "prebuilts/rust-toolchain/linux-x86/1.91.1.p3/bin/rustc"}',
+            f'RUSTC={os.environ.get("A50_RUSTC") or ack / "prebuilts/rust-toolchain/linux-x86/1.91.1.p3/bin/rustc"}',
             f'BINDGEN={ack / "prebuilts/clang-tools/linux-x86/bin/bindgen"}']
     run(*make, 'olddefconfig', env=env)
     old, new = values(base), values((OUT / '.config').read_text())

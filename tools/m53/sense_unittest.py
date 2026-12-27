@@ -17,6 +17,9 @@ ufs = (tree / 'drivers/ufs/core/ufshcd.c').read_text()
 scsi = (tree / 'drivers/scsi/scsi_lib.c').read_text()
 sd = (tree / 'drivers/scsi/sd.c').read_text()
 proto = (tree / 'include/scsi/scsi_proto.h').read_text()
+sense = tree / 'include/scsi/scsi_sense.h'  # the sense keys live here since 6.18.70
+if sense.exists():
+    proto += re.sub(r'^\s*(\w+)\s*=\s*(0x[\da-fA-F]+),', r'#define \1 \2', sense.read_text(), flags=re.M)
 query = (tree / 'include/ufs/ufs.h').read_text()
 
 decisions = ufs[ufs.index('/* A50-GUARD-BEGIN'):ufs.index('/* A50-GUARD-END */')]

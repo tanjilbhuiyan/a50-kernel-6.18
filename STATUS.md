@@ -1,9 +1,12 @@
 # STATUS
 
-Updated: 2026-12-27 (rwq on the phone; Waydroid blocked by one kernel option, fixed in rwr; stock restore pending)
+Updated: 2026-12-27 (rxj on the phone; stock restore pending)
 
 ## NEXT (2026-12-27 morning)
 
+- **2026-12-27 10:20: `rxj` is on the phone and is the last good image** (kernel `be6f51542`, BOOT `94c678d0b7fe7334`, DT `1fff7a2cf1b28e5a`): unused camera, ISP,
+  JPEG/scaler and video blocks are switched off (G21). **Never flash rwz, rxe, rxf, rxg.** rxa, rxc, rxd, rxh and rxi are test images. One change per image from now on
+  (owner, 2026-12-27). Next: battery drain with the screen off, deep sleep (`a50-m13-sleep`), 6.18.70 (`a50-6.18.70`, Rust 1.91.1.p5 is downloaded), UT daily, loose ends.
 - **2026-12-27 08:45:** the phone froze in `rwz` (power domains, never flash it again) and waits in the owner's hands for Download mode. Last good image:
   **`rwy`** (scaler, MTP, Waydroid by itself; BOOT `6f76cd5246ff486b`). Next: `rxa`, blocks switched off step by step
   (`log/2026-12-27-m17.2-scaler-and-power.md`), then deep sleep (branch `a50-m13-sleep`, not compiled), then 6.18 update, then the UT daily.

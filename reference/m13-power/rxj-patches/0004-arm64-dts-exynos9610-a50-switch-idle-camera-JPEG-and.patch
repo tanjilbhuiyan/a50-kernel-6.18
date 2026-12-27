@@ -1,0 +1,202 @@
+From c9f8db033478373ffb7f5a3f64e392578fb7ad87 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 08:06:59 +0600
+Subject: [PATCH 4/8] arm64: dts: exynos9610-a50: switch idle camera, JPEG and
+ video blocks off
+
+Add the power domains CAM, ISP, G2D and MFC. The bootloader leaves them
+on and nothing switched them off so far.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I856a713502c6e332add305bdf8fd082ed3a75ff2
+---
+ .../dts/exynos/exynos9610-a50-camera.dtsi     | 45 ++++++++++++++++---
+ .../boot/dts/exynos/exynos9610-a50-sysmmu.dts | 17 +++++--
+ 2 files changed, 52 insertions(+), 10 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+index 0af9e794d..e459ea069 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+@@ -8,13 +8,37 @@
+ #include <dt-bindings/camera/fimc_is.h>
+ 
+ &soc {
+-	/*
+-	 * The bootloader leaves the CAM and ISP power domains on; they stay powered here, as MFC does.
+-	 * 0x10000 windows: clock gating stays automatic, as the bootloader set it up (ADR-0014).
+-	 */
++	/* Off while the camera and the JPEG block are idle. The secure firmware keeps the DTZPC settings. */
++	pd_cam: power-domain@11864020 {
++		compatible = "samsung,exynos5433-pd";
++		reg = <0x11864020 0x20>;
++		#power-domain-cells = <0>;
++		label = "CAM";
++		samsung,dtzpc = <0x14510204>;
++	};
++
++	pd_isp: power-domain@11864080 {
++		compatible = "samsung,exynos5433-pd";
++		reg = <0x11864080 0x20>;
++		#power-domain-cells = <0>;
++		power-domains = <&pd_cam>;
++		label = "ISP";
++		samsung,dtzpc = <0x14710204>;
++	};
++
++	pd_g2d: power-domain@11864040 {
++		compatible = "samsung,exynos5433-pd";
++		reg = <0x11864040 0x20>;
++		#power-domain-cells = <0>;
++		label = "G2D";
++		samsung,dtzpc = <0x12e10204>;
++	};
++
++	/* 0x10000 windows: clock gating stays automatic, as the bootloader set it up (ADR-0014). */
+ 	cmu_cam: clock-controller@14500000 {
+ 		compatible = "samsung,exynos9610-cmu-cam";
+ 		reg = <0x14500000 0x10000>;
++		power-domains = <&pd_cam>;
+ 		#clock-cells = <1>;
+ 		clocks = <&oscclk>, <&cmu_top CLK_DOUT_CMU_CAM_BUS>;
+ 		clock-names = "oscclk", "dout_cmu_cam_bus";
+@@ -23,6 +47,7 @@ cmu_cam: clock-controller@14500000 {
+ 	cmu_isp: clock-controller@14700000 {
+ 		compatible = "samsung,exynos9610-cmu-isp";
+ 		reg = <0x14700000 0x10000>;
++		power-domains = <&pd_isp>;
+ 		#clock-cells = <1>;
+ 		clocks = <&oscclk>,
+ 			 <&cmu_top CLK_DOUT_CMU_ISP_BUS>,
+@@ -36,6 +61,7 @@ cmu_isp: clock-controller@14700000 {
+ 	sysmmu_cam: iommu@14550000 {
+ 		compatible = "samsung,exynos-sysmmu";
+ 		reg = <0x14550000 0x9000>;
++		power-domains = <&pd_cam>;
+ 		interrupts = <GIC_SPI 341 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cmu_cam CLK_MOUT_PLL_CAM_BUS_USER>;
+ 		clock-names = "sysmmu";
+@@ -45,6 +71,7 @@ sysmmu_cam: iommu@14550000 {
+ 	sysmmu_isp0: iommu@14740000 {
+ 		compatible = "samsung,exynos-sysmmu";
+ 		reg = <0x14740000 0x9000>;
++		power-domains = <&pd_isp>;
+ 		interrupts = <GIC_SPI 351 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cmu_isp CLK_MOUT_PLL_ISP_BUS_USER>;
+ 		clock-names = "sysmmu";
+@@ -54,6 +81,7 @@ sysmmu_isp0: iommu@14740000 {
+ 	sysmmu_isp1: iommu@14770000 {
+ 		compatible = "samsung,exynos-sysmmu";
+ 		reg = <0x14770000 0x9000>;
++		power-domains = <&pd_isp>;
+ 		interrupts = <GIC_SPI 355 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cmu_isp CLK_MOUT_PLL_ISP_BUS_USER>;
+ 		clock-names = "sysmmu";
+@@ -61,10 +89,11 @@ sysmmu_isp1: iommu@14770000 {
+ 	};
+ 
+ 	/* Only the CSI PHY reset register of the CAM system registers. */
+-	/* The bootloader leaves the G2D power domain on, too. JPEG, scaler and G2D share the SysMMU. */
++	/* JPEG, scaler and G2D share the SysMMU. */
+ 	cmu_g2d: clock-controller@12e00000 {
+ 		compatible = "samsung,exynos9610-cmu-g2d";
+ 		reg = <0x12e00000 0x10000>;
++		power-domains = <&pd_g2d>;
+ 		#clock-cells = <1>;
+ 		clocks = <&oscclk>,
+ 			 <&cmu_top CLK_DOUT_CMU_G2D_G2D>,
+@@ -75,6 +104,7 @@ cmu_g2d: clock-controller@12e00000 {
+ 	sysmmu_g2d: iommu@12e70000 {
+ 		compatible = "samsung,exynos-sysmmu";
+ 		reg = <0x12e70000 0x9000>;
++		power-domains = <&pd_g2d>;
+ 		interrupts = <GIC_SPI 168 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cmu_g2d CLK_MOUT_PLL_G2D_G2D_USER>;
+ 		clock-names = "sysmmu";
+@@ -84,6 +114,7 @@ sysmmu_g2d: iommu@12e70000 {
+ 	smfc: jpeg@12e30000 {
+ 		compatible = "samsung,exynos8890-jpeg";
+ 		reg = <0x12e30000 0x1000>;
++		power-domains = <&pd_g2d>;
+ 		interrupts = <GIC_SPI 163 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cmu_g2d CLK_GOUT_G2D_JPEG_FIMP_CLK>;
+ 		clock-names = "gate";
+@@ -93,6 +124,7 @@ smfc: jpeg@12e30000 {
+ 	scaler: scaler@12e60000 {
+ 		compatible = "samsung,exynos9610-scaler";
+ 		reg = <0x12e60000 0x3000>;
++		power-domains = <&pd_g2d>;
+ 		interrupts = <GIC_SPI 164 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cmu_g2d CLK_GOUT_G2D_MSCL_ACLK>;
+ 		clock-names = "gate";
+@@ -102,13 +134,14 @@ scaler: scaler@12e60000 {
+ 	sysreg_cam_csis: system-controller@14510800 {
+ 		compatible = "samsung,exynos9610-cam-sysreg", "syscon";
+ 		reg = <0x14510800 0x4>;
+-		clocks = <&cmu_cam CLK_GOUT_CAM_SYSREG_PCLK>;
+ 	};
+ 
+ 	mipi_phy_csis: phy {
+ 		compatible = "samsung,exynos9610-mipi-video-phy";
+ 		samsung,pmu-syscon = <&pmu_system_controller>;
+ 		samsung,cam0-sysreg = <&sysreg_cam_csis>;
++		clocks = <&cmu_cam CLK_GOUT_CAM_SYSREG_PCLK>;
++		clock-names = "sysreg";
+ 		#phy-cells = <1>;
+ 	};
+ 
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index aef1d7071..b9e0bdb9a 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -36,13 +36,19 @@ sysmmu_abox: iommu@14920000 {
+ 		#iommu-cells = <0>;
+ 	};
+ 
+-	/*
+-	 * Video codec block. The bootloader leaves its power domain on
+-	 * (PMU 0x118640a0 = 0xf); it stays powered here, as DISPAUD does.
+-	 */
++	/* Video codec block, off while no video is played or recorded. */
++	pd_mfc: power-domain@118640a0 {
++		compatible = "samsung,exynos5433-pd";
++		reg = <0x118640a0 0x20>;
++		#power-domain-cells = <0>;
++		label = "MFC";
++		samsung,dtzpc = <0x12c10204>;
++	};
++
+ 	cmu_mfc: clock-controller@12c00000 {
+ 		compatible = "samsung,exynos9610-cmu-mfc";
+ 		reg = <0x12c00000 0x8000>;
++		power-domains = <&pd_mfc>;
+ 		#clock-cells = <1>;
+ 		clocks = <&oscclk>,
+ 			 <&cmu_top CLK_DOUT_CMU_MFD_MFC>,
+@@ -54,6 +60,7 @@ cmu_mfc: clock-controller@12c00000 {
+ 	sysmmu_mfc0: iommu@12c70000 {
+ 		compatible = "samsung,exynos-sysmmu";
+ 		reg = <0x12c70000 0x9000>;
++		power-domains = <&pd_mfc>;
+ 		interrupts = <GIC_SPI 181 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cmu_mfc CLK_GOUT_MFC_SYSMMU_MFCD0_CLK>;
+ 		clock-names = "sysmmu";
+@@ -63,6 +70,7 @@ sysmmu_mfc0: iommu@12c70000 {
+ 	sysmmu_mfc1: iommu@12c90000 {
+ 		compatible = "samsung,exynos-sysmmu";
+ 		reg = <0x12c90000 0x9000>;
++		power-domains = <&pd_mfc>;
+ 		interrupts = <GIC_SPI 183 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cmu_mfc CLK_GOUT_MFC_SYSMMU_MFCD1_CLK>;
+ 		clock-names = "sysmmu";
+@@ -73,6 +81,7 @@ sysmmu_mfc1: iommu@12c90000 {
+ 	mfc: codec@12c30000 {
+ 		compatible = "samsung,exynos9610-mfc";
+ 		reg = <0x12c30000 0x10000>;
++		power-domains = <&pd_mfc>;
+ 		interrupts = <GIC_SPI 175 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cmu_mfc CLK_GOUT_MFC_MFC_ACLK>;
+ 		clock-names = "mfc";
+-- 
+2.98.0
+

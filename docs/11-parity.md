@@ -54,7 +54,7 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | G18 | Compressed swap (zram) | ✅ config on, Ubuntu Touch swaps to `/dev/zram0` | ⚠️ works (rwr, 2026-12-27: 469 MB swapped, no wrong data), but needs its size set by the UT image | M18.2 |
 | G19 | File transfer over USB (MTP) | ⚠️ function present, but with Samsung's ioctls, which `mtp-server` does not use (from the code, not tested) | ⚠️ driver runs (rwt, 2026-12-27), computer talks to the phone; copy test needs an unlocked phone | M12.13 |
 | G20 | Preemptible kernel, hardware watchdog | ✅ `PREEMPT`, `S3C2410_WATCHDOG` on | ❌ both off; decision open | M18.2 |
-| G21 | Camera, ISP and codec power domains switched off when idle | ✅ | ❌ code done, image rwz freezes at start (2026-12-27); step by step test image rxa | M13.5, M17.2 |
+| G21 | Camera, ISP and codec power domains switched off when idle | ✅ | ✅ all four blocks (camera, ISP, JPEG/scaler, video) off when idle and back on use, image rxj (2026-12-27); drain on battery not measured yet | M13.5, M17.2 |
 
 ## C. Not yet proven on 6.18 (could still be a gap)
 

@@ -1,0 +1,49 @@
+From 907f2f319434a636fe5aa44ad7c4d2d5bfd6d5e4 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 09:24:39 +0600
+Subject: [PATCH 6/8] clk: samsung, arm64: dts: exynos9610: automatic clock
+ gating for CMU_MFC
+
+The register window of CMU_MFC was given as 0x8000, so the clock driver
+put its gates into manual mode. Without a user the bus clock of the
+codec and the clocks of both SysMMUs are then off, and the block cannot
+complete the handshake of its power switch: the system hangs when the
+domain is switched off. Use the full window and keep the gating mode of
+the bootloader, as the other blocks do (ADR-0014).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ia3920f59158739e3c314f759c8c7fa441d7815dc
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts | 2 +-
+ drivers/clk/samsung/clk-exynos9610.c                 | 2 ++
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index b9e0bdb9a..90cd9f923 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -47,7 +47,7 @@ pd_mfc: power-domain@118640a0 {
+ 
+ 	cmu_mfc: clock-controller@12c00000 {
+ 		compatible = "samsung,exynos9610-cmu-mfc";
+-		reg = <0x12c00000 0x8000>;
++		reg = <0x12c00000 0x10000>;
+ 		power-domains = <&pd_mfc>;
+ 		#clock-cells = <1>;
+ 		clocks = <&oscclk>,
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 976ab7995..83497f08f 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -4111,6 +4111,8 @@ static const struct samsung_cmu_info mfc_cmu_info __initconst = {
+ 	.sysreg_clk_regs	= drcg_memclk_sysreg,
+ 	.nr_sysreg_clk_regs	= ARRAY_SIZE(drcg_memclk_sysreg),
+ 	.auto_clock_gate	= true,
++	/* ADR-0014 */
++	.trust_bootloader_gating = true,
+ 	.gate_dbg_offset	= EXYNOS9610_GATE_DBG_OFFSET,
+ 	.drcg_offset		= EXYNOS9610_DRCG_EN_OFFSET,
+ 	.memclk_offset		= EXYNOS9610_MEMCLK_OFFSET,
+-- 
+2.98.0
+
