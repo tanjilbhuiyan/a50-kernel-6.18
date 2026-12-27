@@ -24,7 +24,7 @@ Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, 
 | rwl | everyday stock options | `3c1b530cc` | `74f3459a51f79509…` | `075bdbe729ad8fcb…` |
 | rwm | file transfer over USB | `c44447086` | `b0141ce499a9a1a5…` | `075bdbe729ad8fcb…` |
 
-- **Next action:** photo in good light to judge quality (first photos were taken in the dark at maximum gain); first photo of 06:40 vanished, cause open, recorder runs. Front camera works (rwx). Then scaler driver for photo thumbnails; pafstat warning; drop the DIAG commit. Owner 2026-12-27: flash test images without asking.
+- **Next action:** flash LED image (rwp). Photos checked, no picture fault; quality tuning later (owner). First photo of 06:40 vanished, cause open, recorder runs. Front camera works (rwx). Then scaler driver for photo thumbnails; pafstat warning; drop the DIAG commit. Owner 2026-12-27: flash test images without asking.
 - M17.2, M17.3 (flash), M17.4 (kernel part) and M12.13 (new) are done as far as the laptop allows. M18 has its scripts (`tools/m18/`), not run on the phone.
 - Decision for the owner: `PREEMPT` and the hardware watchdog (parity row G20).
 - Skills loaded and followed: all four.
