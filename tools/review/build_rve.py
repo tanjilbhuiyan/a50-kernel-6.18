@@ -43,6 +43,8 @@ rwu: rwo with an I2C timeout that grows with the message length (calibration EEP
 rwv: rwu that accepts the photo buffer of the camera HAL, with SysMMU markers in the panic text (diagnostic).
 rww: rwv that keeps the GDC and VRA clocks of the ISP block on (freeze when the camera closes).
 rwx: rww with the driver of the JPEG encoder, for saving photos.
+rwp (rebuilt after rwx): rwx with the camera flash, without the debug commit in the SysMMU driver.
+rwq (rebuilt after rwp): rwp with the options for Waydroid; also sets up the pafstat work once (two warnings less).
 """
 import json
 import os
@@ -146,7 +148,7 @@ if LIKE in ("rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
 if LIKE in ("rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_VIDEO_EXYNOS9610_FIMC_IS2"] = "y"
     build_a1.AUDIO["CONFIG_VIDEO_V4L2_SUBDEV_API"] = "y"
-if TAG == "rwx":
+if TAG in ("rwx", "rwp", "rwq", "rwr", "rws", "rwt"):
     build_a1.AUDIO["CONFIG_VIDEO_EXYNOS_SMFC"] = "y"
     build_a1.AUDIO["CONFIG_V4L2_MEM2MEM_DEV"] = "y"  # selected by it
 if LIKE in ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):

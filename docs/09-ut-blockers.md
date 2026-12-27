@@ -50,6 +50,7 @@ still be verified); **H** = 6.18 helps but does not finish it; **—** = indepen
 | UD6 | **Suspend ~20% failures** (214 ok / 52 fail at one reading) | kernel session, 2026-11-02 | H | Re-measure on 6.18 (M12) |
 | UD7 | Laptop USB-C seen as charger (PD) on 4.14 | `02-baseline.md` known issue 1; `08-open-questions.md` #5 | H | M12 USB modes |
 | UD8 | Untested: Bluetooth HFP, wired headset, earpiece, VoLTE, NFC, factory reset, VPN, Libertine, notifications | fork `README.md`, `docs/release-validation-backlog.md` | — | Validation phase |
+| UD9 | **No torch switch in the menu.** The indicator needs `FlashlightSysfsPath` (or an LED name it knows) and write access for `phablet` | `log/2026-12-27-m17.3-flash-led.md` | L | UT image: deviceinfo key + udev rule; kernel side done |
 
 ## C. Independence from the upstream author
 
