@@ -4,7 +4,7 @@ Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, 
 
 ## NEXT (2026-12-27 morning)
 
-- **Phone:** on `rwx` since 06:37. **JPEG encoder driver works on the phone** (4 of 4 test pictures correct, 5760x4320 in 0.1 s). **The camera driver works with the real chips:** main camera revision 0x21, front and wide answer, depth not
+- **Phone:** on `rwx` since 06:37. **JPEG encoder driver works on the phone** (4 of 4 test pictures correct, 5760x4320 in 0.1 s), **photos from the Camera app are saved**, closing after a photo is fine. **The camera driver works with the real chips:** main camera revision 0x21, front and wide answer, depth not
   proven, calibration data of main, front and wide read with correct checksums, 0 kernel faults; Samsung's camera service lists 3 cameras.
   **Live view works in the Camera app.** The photo buffer fix (rwv) works, but no photo is saved: the JPEG encoder and
   scaler have no driver yet. The freeze when the camera closes is fixed (rww: five open/close cycles
@@ -24,7 +24,7 @@ Updated: 2026-12-27 (rwu on the phone, camera driver works with the real chips, 
 | rwl | everyday stock options | `3c1b530cc` | `74f3459a51f79509…` | `075bdbe729ad8fcb…` |
 | rwm | file transfer over USB | `c44447086` | `b0141ce499a9a1a5…` | `075bdbe729ad8fcb…` |
 
-- **Next action:** a photo in the Camera app on `rwx`, then close the app. Owner 2026-12-27: flash test images without asking.
+- **Next action:** front camera test on `rwx` (M17.3); scaler driver for photo thumbnails; pafstat warning; drop the DIAG commit. Owner 2026-12-27: flash test images without asking.
 - M17.2, M17.3 (flash), M17.4 (kernel part) and M12.13 (new) are done as far as the laptop allows. M18 has its scripts (`tools/m18/`), not run on the phone.
 - Decision for the owner: `PREEMPT` and the hardware watchdog (parity row G20).
 - Skills loaded and followed: all four.
