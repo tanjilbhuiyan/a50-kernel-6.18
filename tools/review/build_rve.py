@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build rve: image rvd plus the USB controller check (tools/review/usb_udc_check.sh) before usb-moded.service.
 
-  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww|rwx|rwy|rwz|rxa|rxb|rxc|rxd|rxe|rxf|rxg|rxh|rxi|rxj|rxk|rxl|rxm|rxn|rxo
+  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww|rwx|rwy|rwz|rxa|rxb|rxc|rxd|rxe|rxf|rxg|rxh|rxi|rxj|rxk|rxl|rxm|rxn|rxo|rxp|rxq|rxr|rxs
 
 Same kernel branch, config and runtime as rvd; only the init script in the initramfs changes. Never flashes.
 rvf: the same runtime with the s2mpu09-acpm fix on the kernel branch (one rail out of range no longer fails the probe).
@@ -63,6 +63,10 @@ rxl: rxk, the sound DSP is stopped in order before system sleep.
 rxm: rxl, the clock settings of idle blocks are restored after system sleep.
 rxn: rxm, prints the interrupts which are pending at the sleep call.
 rxo: rxn, the wakeup timer of the last CPU is stopped before system sleep.
+rxp: rxo with a test stage which asks the power domains that are still on to switch off.
+rxq: rxp, automatic clock gating of the display and sound block.
+rxr: rxq, automatic clock gating of the USB block.
+rxs: rxr, automatic clock gating of the storage block FSYS.
 """
 import json
 import os
@@ -71,8 +75,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"], ["rwf"], ["rwg"], ["rwh"], ["rwi"], ["rwj"], ["rwk"], ["rwl"], ["rwm"], ["rwn"], ["rwo"], ["rwp"], ["rwq"], ["rwr"], ["rws"], ["rwt"], ["rwu"], ["rwv"], ["rww"], ["rwx"], ["rwy"], ["rwz"], ["rxa"], ["rxb"], ["rxc"], ["rxd"], ["rxe"], ["rxf"], ["rxg"], ["rxh"], ["rxi"], ["rxj"], ["rxk"], ["rxl"], ["rxm"], ["rxn"], ["rxo"]):
-    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww|rwx|rwy|rwz|rxa|rxb|rxc|rxd|rxe|rxf|rxg|rxh|rxi|rxj|rxk|rxl|rxm|rxn|rxo")
+if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"], ["rwf"], ["rwg"], ["rwh"], ["rwi"], ["rwj"], ["rwk"], ["rwl"], ["rwm"], ["rwn"], ["rwo"], ["rwp"], ["rwq"], ["rwr"], ["rws"], ["rwt"], ["rwu"], ["rwv"], ["rww"], ["rwx"], ["rwy"], ["rwz"], ["rxa"], ["rxb"], ["rxc"], ["rxd"], ["rxe"], ["rxf"], ["rxg"], ["rxh"], ["rxi"], ["rxj"], ["rxk"], ["rxl"], ["rxm"], ["rxn"], ["rxo"], ["rxp"], ["rxq"], ["rxr"], ["rxs"]):
+    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww|rwx|rwy|rwz|rxa|rxb|rxc|rxd|rxe|rxf|rxg|rxh|rxi|rxj|rxk|rxl|rxm|rxn|rxo|rxp|rxq|rxr|rxs")
 TAG = sys.argv[1]
 base, stage = ROOT / "src/m12/rvd-runtime", ROOT / f"src/m12/{TAG}-runtime"
 
@@ -110,7 +114,7 @@ listing = (base / "initramfs.list").read_text()
 assert listing.count(str(base / "halium-init-runtime")) == 1
 runtime = stage / "initramfs.list"
 listing = listing.replace(str(base / "halium-init-runtime"), str(updated))
-if TAG in ("rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo"):  # Waydroid opens /dev/anbox-*; Ubuntu Touch's own mount script links every binder node
+if TAG in ("rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs"):  # Waydroid opens /dev/anbox-*; Ubuntu Touch's own mount script links every binder node
     mounts = ROOT / "src/reproduce-checkout/reference/m64-runtime/runtime7-scripts/mount_android_safe.sh"
     loop = "for name in binder hwbinder vndbinder; do\n"
     text = mounts.read_text()
@@ -121,7 +125,7 @@ if TAG in ("rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg",
     listing = listing.replace(str(mounts), str(linked))
 runtime.write_text(listing)
 
-REBUILD = dict(zip(("rwn", "rwo", "rwp", "rwq", "rwr", "rws", "rwt", "rwu", "rwv", "rww", "rwx", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo"), ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm", "rwh", "rwh", "rwh", "rwh", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm")))
+REBUILD = dict(zip(("rwn", "rwo", "rwp", "rwq", "rwr", "rws", "rwt", "rwu", "rwv", "rww", "rwx", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs"), ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm", "rwh", "rwh", "rwh", "rwh", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm")))
 LIKE = REBUILD.get(TAG, TAG)  # options and kernel tree of this image
 GNSS = LIKE in ("rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm")
 os.environ["A50_KERNEL"] = "src/m16/gnss-kernel" if GNSS else "src/m14/gpu-ondemand-kernel"
@@ -130,11 +134,11 @@ if LIKE in ("rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/camera-kernel", "a50-m17-camera"
 if LIKE == "rwm":
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/mtp-kernel", "a50-m17-mtp"
-if TAG in ("rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo"):
+if TAG in ("rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs"):
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = (
         ("src/m17/scaler-kernel", "a50-m17-scaler") if TAG == "rwy" else
         ("src/m17/lts-kernel", "a50-6.18.70") if TAG == "rxb" else
-        ("src/m13/sleep-kernel", "a50-m13-sleep") if TAG in ("rxk", "rxl", "rxm", "rxn", "rxo") else ("src/m17/pd-kernel", "a50-m17-pd"))
+        ("src/m13/sleep-kernel", "a50-m13-sleep") if TAG in ("rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs") else ("src/m17/pd-kernel", "a50-m17-pd"))
 if TAG == "rxb":  # the compiler of this kernel version; the older one cannot protect the stack of each task
     os.environ["A50_CLANG"] = "clang-r596125"
     # from https://android.googlesource.com/platform/prebuilts/rust-toolchain/linux-x86, branch main-kernel-2026
@@ -189,7 +193,7 @@ if LIKE in ("rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
 if LIKE in ("rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_VIDEO_EXYNOS9610_FIMC_IS2"] = "y"
     build_a1.AUDIO["CONFIG_VIDEO_V4L2_SUBDEV_API"] = "y"
-if TAG in ("rwx", "rwp", "rwq", "rwr", "rws", "rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo"):
+if TAG in ("rwx", "rwp", "rwq", "rwr", "rws", "rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs"):
     build_a1.AUDIO["CONFIG_VIDEO_EXYNOS_SMFC"] = "y"
     build_a1.AUDIO["CONFIG_V4L2_MEM2MEM_DEV"] = "y"  # selected by it
 if LIKE in ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
@@ -207,11 +211,11 @@ if LIKE in ("rwj", "rwk", "rwl", "rwm"):  # Waydroid; waydroid-net.sh prefers ip
         NF_CT_NETLINK OVERLAY_FS OVERLAY_FS_REDIRECT_ALWAYS_FOLLOW STP TUN UHID VETH
     """.split():
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
-if TAG in ("rwr", "rws", "rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo"):  # Waydroid runs its own Android next to the vendor's
+if TAG in ("rwr", "rws", "rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs"):  # Waydroid runs its own Android next to the vendor's
     build_a1.AUDIO["CONFIG_ANDROID_BINDER_DEVICES"] = '"binder,hwbinder,vndbinder,anbox-binder,anbox-hwbinder,anbox-vndbinder"'
     # Android's runtime checks null accesses with process_vm_readv; without it Waydroid's Android restarts forever
     build_a1.AUDIO["CONFIG_CROSS_MEMORY_ATTACH"] = "y"
-if TAG in ("rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo"):  # preview images inside photos
+if TAG in ("rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs"):  # preview images inside photos
     build_a1.AUDIO["CONFIG_VIDEO_EXYNOS_SCALER"] = "y"
 if LIKE in ("rwk", "rwl", "rwm"):  # the vendor fstab sets up /dev/zram0
     for name in """
@@ -240,7 +244,7 @@ if LIKE in ("rwl", "rwm"):  # on in the stock config
 if LIKE == "rwm":
     build_a1.AUDIO["CONFIG_USB_CONFIGFS_F_MTP"] = "y"
     build_a1.AUDIO["CONFIG_USB_F_MTP"] = "y"
-if TAG in ("rxk", "rxl", "rxm", "rxn", "rxo"):
+if TAG in ("rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs"):
     for name in ("PM_DEBUG", "PM_ADVANCED_DEBUG", "PM_SLEEP_DEBUG"):
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
 build_a1.OUT = ROOT / f"src/m10/{TAG}-out"
