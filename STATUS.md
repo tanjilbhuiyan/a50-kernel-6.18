@@ -1,9 +1,12 @@
 # STATUS
 
-Updated: 2026-12-27 (rxj on the phone; stock restore pending)
+Updated: 2026-12-27 15:10 (rxx on the phone, sleep test image; stock restore pending)
 
-## NEXT (2026-12-27 morning)
+## NEXT (2026-12-27 afternoon)
 
+- **2026-12-27 15:10: deep sleep (M13.6) in work, `rxx` on the phone** (kernel `997b4fa80`, branch `a50-m13-sleep`). The phone enters deep sleep since `rxu`
+  but does not wake (rxv, rxx: dark until a forced restart). Next: compare the wakeup masks with stock before another attempt. Everyday image: `rxj`.
+  Then: 6.18.70 (prepared, not built with the new toolchain), UT daily, wired headset and Bluetooth headset calls (M15.4, not ported or tested), loose ends, M18.
 - **2026-12-27 10:20: `rxj` is on the phone and is the last good image** (kernel `be6f51542`, BOOT `94c678d0b7fe7334`, DT `1fff7a2cf1b28e5a`): unused camera, ISP,
   JPEG/scaler and video blocks are switched off (G21). **Never flash rwz, rxe, rxf, rxg.** rxa, rxc, rxd, rxh and rxi are test images. One change per image from now on
   (owner, 2026-12-27). Next: battery drain with the screen off, deep sleep (`a50-m13-sleep`), 6.18.70 (`a50-6.18.70`, Rust 1.91.1.p5 is downloaded), UT daily, loose ends.

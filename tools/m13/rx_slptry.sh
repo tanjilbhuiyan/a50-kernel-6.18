@@ -1,0 +1,7 @@
+#!/bin/bash
+# slptry.sh NAME: one real sleep attempt with the cable in; says back, RESTARTED, CRASHED (Download mode, restarted by heimdall) or gone
+SP=/tmp/claude-1001/s/794689561103/scratchpad; timeout 10 bash $SP/p.sh -n 'mv /home/phablet/.a50cam/slpreal.txt /home/phablet/.a50cam/slpreal-old.txt 2>/dev/null; sync; systemctl reset-failed a50-slpreal 2>/dev/null; systemd-run --quiet --unit=a50-slpreal sh /home/phablet/.a50cam/slpreal.sh 0 cable; echo started up $(cut -d. -f1 /proc/uptime) vipx $(busybox devmem 0x118640e4)' 2>/dev/null
+sleep 12; st=gone; dl=0; for i in $(seq 1 55); do
+if lsusb | grep -q "04e8:685d"; then dl=$((dl+1)); [ $dl = 2 ] && { st=CRASHED; echo "Download mode, restart it"; timeout 25 heimdall close-pc-screen > /dev/null 2>&1; for k in $(seq 1 30); do timeout 5 bash $SP/p.sh -n true 2>/dev/null && break; sleep 2; done; R=$(timeout 8 bash $SP/p.sh -n 'cat /home/phablet/.a50cam/slpreal.txt' 2>/dev/null); break; }; sleep 3; continue; fi
+R=$(timeout 6 bash $SP/p.sh -n 'echo "up $(cut -d. -f1 /proc/uptime)"; cat /home/phablet/.a50cam/slpreal.txt' 2>/dev/null); echo "$R" | grep -q "^== end" && { st=back; break; }; u=$(echo "$R" | sed -n 's/^up //p'); [ -n "$u" ] && [ "$u" -lt 60 ] && { st=RESTARTED; break; }; sleep 3; done
+echo "$R" | tee $SP/pd/try-$1.txt | grep -E "clock on the chip|ENABLED|returned|WAKEUP_STAT|source|^cpus" | tail -9 | cut -c1-170; echo "attempt $1: $st"
