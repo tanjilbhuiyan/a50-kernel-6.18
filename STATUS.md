@@ -1,12 +1,13 @@
 # STATUS
 
-Updated: 2026-12-28 12:10 (`rys` + Ubuntu Touch daily of 23 December on the phone)
+Updated: 2026-12-28 12:35 (`ryt` + Ubuntu Touch daily of 23 December on the phone)
 
 ## Now, 2026-12-28
 
-- **`rys` runs on the phone** (= `ryr` + no `p2p0` device, kernel c8ae6a21f), normal checks pass. Networks were saved on `p2p0`, which cannot connect
+- **`ryt` runs on the phone** (= `ryr` + no `p2p0` device + the Wi-Fi driver owns its channel rules, kernel f00816f38), normal checks pass. Networks were saved on `p2p0`, which cannot connect
   ("right password, does not connect"); now they go to `wlan0`. Log: `log/2026-12-28-loose-ends-swap-wifi.md`.
-- Hotspot works on channels 1, 6, 11, 36, not on 12 and 13: the channel marks are lost, open.
+- Hotspot starts on 2.4 and 5 GHz. No device joined it yet.
+- Now: battery drain with the screen off. `ryu` lets the memory go down to 419 MHz like stock; measurement needs the cable out for about 8 minutes.
 - `ryr` (= `ryp` + headset jack detection + restart into Download mode by command, kernel 2ca09b903), normal checks pass.
   Flashing no longer needs keys: `tools/m13/sleep-tests/flyk.sh TAG`. Jack plugging is untested, the owner has no wired headset now
   (`tools/m15/jack_watch.py`). Log: `log/2026-12-28-m15.4-headset-jack.md`.

@@ -1,4 +1,4 @@
-# 2026-12-28: loose ends: swap, networks joined on the wrong Wi-Fi device (`rys`)
+# 2026-12-28: loose ends: swap, networks joined on the wrong Wi-Fi device (`rys`, `ryt`)
 
 ## Swap
 
@@ -30,6 +30,22 @@
 - The driver's own rules forbid starting a network on 12 and 13 and mark 52-144 as radar channels, but the kernel's channel list shows neither mark. Open.
 - Not compared with `ryr` or stock.
 
+### Cause and fix (`ryt`)
+
+- cfg80211 asks the old CRDA helper, which the phone does not have, waits 3 s and then returns all channels to their original marks. Proven on `rys`:
+  18 marks, `iw reg set US`, 6 s later 0. The kernel repeats such a request at the start, which fits the marks being gone after a normal start.
+- Fix: the driver owns its channel rules (`REGULATORY_WIPHY_SELF_MANAGED`), f00816f38. Our old work item for the locking problem of M9.3 is gone.
+- `ryt` (BOOT 2a006ca64a1dcdf5, DT a82369196921262b): normal checks pass, 0 faults. 18 marks after the start and after a country request. Hotspot starts
+  with no channel given, on 2.4 GHz and on 5 GHz; Wi-Fi reconnects afterwards. Test: `tools/m15/wifi_channel_rules.sh`. No device joined the hotspot yet.
+
 ## Memory card message at every start
 
 Not a kernel fault. `ciborium` lists all storage when the desktop starts and reports the card as new. The kernel finds it once at 2.1 s. For the Ubuntu Touch list.
+
+## Battery drain with the screen off, first look (`ryt`)
+
+- 25 s with the screen off, charger connected: CPUs more than 99 % idle, camera, video and scaler blocks off. Software is not the main user.
+- The memory clock never goes below 1014 MHz, because our table ends there. Stock goes to 419 MHz with the GPU at its lowest speed. INT, DISP and AUD stay
+  at the bootloader's speed; stock's INT goes to 100 MHz.
+- `ryu` = `ryt` + stock's low memory levels, used only with the panel off (bfcfd790b). Test in one unplugged session: `tools/m13/drain_phases.sh`.
+- Open: stock also raises the memory speed with the CPU speed, and on request of the modem. Neither is connected; the modem has not asked so far.
