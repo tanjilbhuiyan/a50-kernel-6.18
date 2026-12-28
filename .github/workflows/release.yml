@@ -1,0 +1,29 @@
+# Pre-release for a version tag that we push by hand after the test on the phone. Source, configuration and checksums only:
+# no boot.img and no device-tree images, they contain or are based on Samsung's files.
+name: release
+on:
+  push:
+    tags: ['v*-a50-*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -I tools/check_repo.py --source
+      - name: Text and files
+        run: |
+          awk -v tag="$GITHUB_REF_NAME" '/^## /{on = ($2 == tag); next} on' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
+          sed -i -E "s#\]\(((docs|log|reproduce)/[^)]*)\)#](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/\1)#g" notes.md
+          mkdir files
+          tar czf "files/a50-patches-$GITHUB_REF_NAME.tar.gz" patches
+          cp reproduce/current/config "files/config-$GITHUB_REF_NAME"
+          cp reproduce/current/sources.lock.json files/
+          (cd files && sha256sum -- * > SHA256SUMS)
+      - name: Pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" files/* --verify-tag --prerelease --title "$GITHUB_REF_NAME" --notes-file notes.md

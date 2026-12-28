@@ -46,6 +46,16 @@ between. `tools/m13/chain.sh stock WIFI_IP` restores stock DT/DTBO + baseline BO
 mode first). Each flash still needs the owner's go right before it. The chain starts from stock (it refreshes the private
 SSID redaction list there).
 
+## Publishing a version
+
+1. The image passed the flash checks and the tests of its change on the phone.
+2. `tools/export_patches.sh`, `tools/refresh_current.py TAG DATE`, build from a fresh clone with `tools/reproduce_a50.py`.
+3. Add the version on top of `CHANGELOG.md`: works, changes, known problems, not tested.
+4. `python3 -I tools/check_repo.py --source`, commit, push; the `check` workflow on GitHub must pass.
+5. `git tag -a VERSION` on that commit and push the tag. The `release` workflow makes the pre-release from the changelog. No Samsung files, no `boot.img`.
+
+`betaN` until the final tests start, `rcN` after 10 cold starts and the multi-day test, the final version after M18.
+
 ## Getting logs from a failed boot
 
 - pstore/ramoops (once M1.5 verified): boot baseline or TWRP, read

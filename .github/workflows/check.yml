@@ -1,0 +1,20 @@
+# Quick check of every push: locked inputs, private data, links, scripts, and that all patches give the tested source.
+# It does not build the kernel. A release still needs our test on the phone (docs/06-workflow.md).
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -I tools/check_repo.py --source

@@ -73,7 +73,8 @@ Full plan with each milestone's Definition of Done: [docs/05-plan.md](docs/05-pl
   `patches/` from it and checks that the series reproduces the branch exactly. Diagnostic and one-off test patches stay
   with their evidence under [reference/](reference/README.md).
 
-No prebuilt images are published.
+Versions and what changed: [CHANGELOG.md](CHANGELOG.md) and the [releases](https://github.com/tanjilbhuiyan/a50-kernel-6.18/releases). They contain
+source only; no prebuilt images are published.
 
 ## Repository layout
 
