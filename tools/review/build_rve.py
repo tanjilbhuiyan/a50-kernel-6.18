@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build rve: image rvd plus the USB controller check (tools/review/usb_udc_check.sh) before usb-moded.service.
 
-  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww|rwx|rwy|rwz|rxa|rxb|rxc|rxd|rxe|rxf|rxg|rxh|rxi|rxj|rxk|rxl|rxm|rxn|rxo|rxp|rxq|rxr|rxs|rxt|rxu|rxv|rxw|rxx|rxy|rxz|rya|ryb|ryc|ryd|rye|ryf|ryg|ryh|ryi|ryj|ryk|ryl|rym|ryn|ryo|ryp|ryq|ryr|rys|ryt|ryu|ryv|ryw|ryx|ryy|ryz|rza|rzb|rzc|rzd|rze|rzf|rzg|rzh|rzi|rzj|rzk|rzl
+  python3 -I tools/review/build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww|rwx|rwy|rwz|rxa|rxb|rxc|rxd|rxe|rxf|rxg|rxh|rxi|rxj|rxk|rxl|rxm|rxn|rxo|rxp|rxq|rxr|rxs|rxt|rxu|rxv|rxw|rxx|rxy|rxz|rya|ryb|ryc|ryd|rye|ryf|ryg|ryh|ryi|ryj|ryk|ryl|rym|ryn|ryo|ryp|ryq|ryr|rys|ryt|ryu|ryv|ryw|ryx|ryy|ryz|rza|rzb|rzc|rzd|rze|rzf|rzg|rzh|rzi|rzj|rzk|rzl|rzq|rzr
 
 Same kernel branch, config and runtime as rvd; only the init script in the initramfs changes. Never flashes.
 rvf: the same runtime with the s2mpu09-acpm fix on the kernel branch (one rail out of range no longer fails the probe).
@@ -112,6 +112,8 @@ rzi: rzh + reference clock of the USB controller.
 rzj: rzi + touchscreen interrupt flood slowed down.
 rzk: rzj + discards inside userdata, USB PHY rails always on.
 rzl: rzk + clock nodes in the SoC file, scaler binding (same drivers).
+rzq: rzl + H.264 interface for Samsung's encoder library.
+rzr: rzq + frame tags for Samsung's encoder library.
 """
 import json
 import os
@@ -120,8 +122,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"], ["rwf"], ["rwg"], ["rwh"], ["rwi"], ["rwj"], ["rwk"], ["rwl"], ["rwm"], ["rwn"], ["rwo"], ["rwp"], ["rwq"], ["rwr"], ["rws"], ["rwt"], ["rwu"], ["rwv"], ["rww"], ["rwx"], ["rwy"], ["rwz"], ["rxa"], ["rxb"], ["rxc"], ["rxd"], ["rxe"], ["rxf"], ["rxg"], ["rxh"], ["rxi"], ["rxj"], ["rxk"], ["rxl"], ["rxm"], ["rxn"], ["rxo"], ["rxp"], ["rxq"], ["rxr"], ["rxs"], ["rxt"], ["rxu"], ["rxv"], ["rxw"], ["rxx"], ["rxy"], ["rxz"], ["rya"], ["ryb"], ["ryc"], ["ryd"], ["rye"], ["ryf"], ["ryg"], ["ryh"], ["ryi"], ["ryj"], ["ryk"], ["ryl"], ["rym"], ["ryn"], ["ryo"], ["ryp"], ["ryq"], ["ryr"], ["rys"], ["ryt"], ["ryu"], ["ryv"], ["ryw"], ["ryx"], ["ryy"], ["ryz"], ["rza"], ["rzb"], ["rzc"], ["rzd"], ["rze"], ["rzf"], ["rzg"], ["rzh"], ["rzi"], ["rzj"], ["rzk"], ["rzl"]):
-    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww|rwx|rwy|rwz|rxa|rxb|rxc|rxd|rxe|rxf|rxg|rxh|rxi|rxj|rxk|rxl|rxm|rxn|rxo|rxp|rxq|rxr|rxs|rxt|rxu|rxv|rxw|rxx|rxy|rxz|rya|ryb|ryc|ryd|rye|ryf|ryg|ryh|ryi|ryj|ryk|ryl|rym|ryn|ryo|ryp|ryq|ryr|rys|ryt|ryu|ryv|ryw|ryx|ryy|ryz|rza|rzb|rzc|rzd|rze|rzf|rzg|rzh|rzi|rzj|rzk|rzl")
+if sys.argv[1:] not in (["rve"], ["rvf"], ["rvg"], ["rvh"], ["rvi"], ["rvj"], ["rvk"], ["rvl"], ["rvm"], ["rvn"], ["rvo"], ["rvp"], ["rvq"], ["rvr"], ["rvs"], ["rvt"], ["rvu"], ["rvv"], ["rvw"], ["rvx"], ["rvy"], ["rvz"], ["rwa"], ["rwb"], ["rwc"], ["rwd"], ["rwe"], ["rwf"], ["rwg"], ["rwh"], ["rwi"], ["rwj"], ["rwk"], ["rwl"], ["rwm"], ["rwn"], ["rwo"], ["rwp"], ["rwq"], ["rwr"], ["rws"], ["rwt"], ["rwu"], ["rwv"], ["rww"], ["rwx"], ["rwy"], ["rwz"], ["rxa"], ["rxb"], ["rxc"], ["rxd"], ["rxe"], ["rxf"], ["rxg"], ["rxh"], ["rxi"], ["rxj"], ["rxk"], ["rxl"], ["rxm"], ["rxn"], ["rxo"], ["rxp"], ["rxq"], ["rxr"], ["rxs"], ["rxt"], ["rxu"], ["rxv"], ["rxw"], ["rxx"], ["rxy"], ["rxz"], ["rya"], ["ryb"], ["ryc"], ["ryd"], ["rye"], ["ryf"], ["ryg"], ["ryh"], ["ryi"], ["ryj"], ["ryk"], ["ryl"], ["rym"], ["ryn"], ["ryo"], ["ryp"], ["ryq"], ["ryr"], ["rys"], ["ryt"], ["ryu"], ["ryv"], ["ryw"], ["ryx"], ["ryy"], ["ryz"], ["rza"], ["rzb"], ["rzc"], ["rzd"], ["rze"], ["rzf"], ["rzg"], ["rzh"], ["rzi"], ["rzj"], ["rzk"], ["rzl"], ["rzq"], ["rzr"]):
+    raise SystemExit("usage: build_rve.py rve|rvf|rvg|rvh|rvi|rvj|rvk|rvl|rvm|rvn|rvo|rvp|rvq|rvr|rvs|rvt|rvu|rvv|rvw|rvx|rvy|rvz|rwa|rwb|rwc|rwd|rwe|rwf|rwg|rwh|rwi|rwj|rwk|rwl|rwm|rwn|rwo|rwp|rwq|rwr|rws|rwt|rwu|rwv|rww|rwx|rwy|rwz|rxa|rxb|rxc|rxd|rxe|rxf|rxg|rxh|rxi|rxj|rxk|rxl|rxm|rxn|rxo|rxp|rxq|rxr|rxs|rxt|rxu|rxv|rxw|rxx|rxy|rxz|rya|ryb|ryc|ryd|rye|ryf|ryg|ryh|ryi|ryj|ryk|ryl|rym|ryn|ryo|ryp|ryq|ryr|rys|ryt|ryu|ryv|ryw|ryx|ryy|ryz|rza|rzb|rzc|rzd|rze|rzf|rzg|rzh|rzi|rzj|rzk|rzl|rzq|rzr")
 TAG = sys.argv[1]
 base, stage = ROOT / "src/m12/rvd-runtime", ROOT / f"src/m12/{TAG}-runtime"
 
@@ -159,7 +161,7 @@ listing = (base / "initramfs.list").read_text()
 assert listing.count(str(base / "halium-init-runtime")) == 1
 runtime = stage / "initramfs.list"
 listing = listing.replace(str(base / "halium-init-runtime"), str(updated))
-if TAG in ("rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):  # Waydroid opens /dev/anbox-*; Ubuntu Touch's own mount script links every binder node
+if TAG in ("rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):  # Waydroid opens /dev/anbox-*; Ubuntu Touch's own mount script links every binder node
     mounts = ROOT / "src/reproduce-checkout/reference/m64-runtime/runtime7-scripts/mount_android_safe.sh"
     loop = "for name in binder hwbinder vndbinder; do\n"
     text = mounts.read_text()
@@ -170,7 +172,7 @@ if TAG in ("rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg",
     listing = listing.replace(str(mounts), str(linked))
 runtime.write_text(listing)
 
-REBUILD = dict(zip(("rwn", "rwo", "rwp", "rwq", "rwr", "rws", "rwt", "rwu", "rwv", "rww", "rwx", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"), ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm", "rwh", "rwh", "rwh", "rwh", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm")))
+REBUILD = dict(zip(("rwn", "rwo", "rwp", "rwq", "rwr", "rws", "rwt", "rwu", "rwv", "rww", "rwx", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"), ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm", "rwh", "rwh", "rwh", "rwh", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm", "rwm")))
 LIKE = REBUILD.get(TAG, TAG)  # options and kernel tree of this image
 GNSS = LIKE in ("rvi", "rvj", "rvk", "rvl", "rvm", "rvn", "rvo", "rvp", "rvq", "rvr", "rvs", "rvt", "rvu", "rvv", "rvw", "rvx", "rvy", "rvz", "rwa", "rwb", "rwc", "rwd", "rwe", "rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm")
 os.environ["A50_KERNEL"] = "src/m16/gnss-kernel" if GNSS else "src/m14/gpu-ondemand-kernel"
@@ -179,13 +181,13 @@ if LIKE in ("rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/camera-kernel", "a50-m17-camera"
 if LIKE == "rwm":
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = "src/m17/mtp-kernel", "a50-m17-mtp"
-if TAG in ("rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):
+if TAG in ("rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):
     os.environ["A50_KERNEL"], os.environ["A50_BRANCH"] = (
         ("src/m17/scaler-kernel", "a50-m17-scaler") if TAG == "rwy" else
         ("src/m17/lts-kernel", "a50-6.18.70-idletest") if TAG == "ryx" else
-        ("src/m17/lts-kernel", "a50-6.18.70") if TAG in ("rxb", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl") else
-        ("src/m13/sleep-kernel", "a50-m13-sleep") if TAG in ("rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl") else ("src/m17/pd-kernel", "a50-m17-pd"))
-if TAG in ("rxb", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):  # the compiler of this kernel version; the older one cannot protect the stack of each task
+        ("src/m17/lts-kernel", "a50-6.18.70") if TAG in ("rxb", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr") else
+        ("src/m13/sleep-kernel", "a50-m13-sleep") if TAG in ("rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr") else ("src/m17/pd-kernel", "a50-m17-pd"))
+if TAG in ("rxb", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):  # the compiler of this kernel version; the older one cannot protect the stack of each task
     os.environ["A50_CLANG"] = "clang-r596125"
     # from https://android.googlesource.com/platform/prebuilts/rust-toolchain/linux-x86, branch main-kernel-2026
     os.environ["A50_RUSTC"] = str(ROOT / "src/m17/rust-toolchain/1.91.1.p5/bin/rustc")
@@ -201,7 +203,7 @@ import build_a1  # noqa: E402  (reads the tag from argv)
 import build_m16  # noqa: E402
 
 build_m16.configure(build_a1, "q")
-if TAG in ("rxb", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):  # new in 6.18.70, without a prompt of their own
+if TAG in ("rxb", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):  # new in 6.18.70, without a prompt of their own
     build_a1.DERIVED = tuple(build_a1.DERIVED) + tuple(
         f"CONFIG_{n}" for n in ("AS_VERSION", "CC_VERSION_TEXT", "CLANG_VERSION", "LLD_VERSION", "RUSTC_VERSION_TEXT"))
     build_a1.AUDIO["CONFIG_ARCH_HAS_PTSHARE_TLB_INVALIDATION"] = build_a1.AUDIO["CONFIG_HAVE_EXIT_THREAD"] = "y"
@@ -239,7 +241,7 @@ if LIKE in ("rwf", "rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
 if LIKE in ("rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
     build_a1.AUDIO["CONFIG_VIDEO_EXYNOS9610_FIMC_IS2"] = "y"
     build_a1.AUDIO["CONFIG_VIDEO_V4L2_SUBDEV_API"] = "y"
-if TAG in ("rwx", "rwp", "rwq", "rwr", "rws", "rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):
+if TAG in ("rwx", "rwp", "rwq", "rwr", "rws", "rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):
     build_a1.AUDIO["CONFIG_VIDEO_EXYNOS_SMFC"] = "y"
     build_a1.AUDIO["CONFIG_V4L2_MEM2MEM_DEV"] = "y"  # selected by it
 if LIKE in ("rwg", "rwh", "rwi", "rwj", "rwk", "rwl", "rwm"):
@@ -257,11 +259,11 @@ if LIKE in ("rwj", "rwk", "rwl", "rwm"):  # Waydroid; waydroid-net.sh prefers ip
         NF_CT_NETLINK OVERLAY_FS OVERLAY_FS_REDIRECT_ALWAYS_FOLLOW STP TUN UHID VETH
     """.split():
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
-if TAG in ("rwr", "rws", "rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):  # Waydroid runs its own Android next to the vendor's
+if TAG in ("rwr", "rws", "rwt", "rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):  # Waydroid runs its own Android next to the vendor's
     build_a1.AUDIO["CONFIG_ANDROID_BINDER_DEVICES"] = '"binder,hwbinder,vndbinder,anbox-binder,anbox-hwbinder,anbox-vndbinder"'
     # Android's runtime checks null accesses with process_vm_readv; without it Waydroid's Android restarts forever
     build_a1.AUDIO["CONFIG_CROSS_MEMORY_ATTACH"] = "y"
-if TAG in ("rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):  # preview images inside photos
+if TAG in ("rwy", "rwz", "rxa", "rxb", "rxc", "rxd", "rxe", "rxf", "rxg", "rxh", "rxi", "rxj", "rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):  # preview images inside photos
     build_a1.AUDIO["CONFIG_VIDEO_EXYNOS_SCALER"] = "y"
 if LIKE in ("rwk", "rwl", "rwm"):  # the vendor fstab sets up /dev/zram0
     for name in """
@@ -290,18 +292,18 @@ if LIKE in ("rwl", "rwm"):  # on in the stock config
 if LIKE == "rwm":
     build_a1.AUDIO["CONFIG_USB_CONFIGFS_F_MTP"] = "y"
     build_a1.AUDIO["CONFIG_USB_F_MTP"] = "y"
-if TAG in ("rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):
+if TAG in ("rxk", "rxl", "rxm", "rxn", "rxo", "rxp", "rxq", "rxr", "rxs", "rxt", "rxu", "rxv", "rxw", "rxx", "rxy", "rxz", "rya", "ryb", "ryc", "ryd", "rye", "ryf", "ryg", "ryh", "ryi", "ryj", "ryk", "ryl", "rym", "ryn", "ryo", "ryp", "ryq", "ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):
     for name in ("PM_DEBUG", "PM_ADVANCED_DEBUG", "PM_SLEEP_DEBUG"):
         build_a1.AUDIO[f"CONFIG_{name}"] = "y"
-if TAG in ("ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):  # restart into Download mode by command
+if TAG in ("ryr", "rys", "ryt", "ryu", "ryv", "ryw", "ryx", "ryy", "ryz", "rza", "rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):  # restart into Download mode by command
     build_a1.AUDIO["CONFIG_SYSCON_REBOOT_MODE"] = build_a1.AUDIO["CONFIG_REBOOT_MODE"] = "y"
-if TAG in ("rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):  # threads can preempt the kernel, as on stock
+if TAG in ("rzb", "rzc", "rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):  # threads can preempt the kernel, as on stock
     build_a1.AUDIO["CONFIG_PREEMPT"] = "y"
     build_a1.DERIVED += tuple(f"CONFIG_{p}{k}_{o}" for p in ("ARCH_INLINE", "INLINE") for k in ("_READ", "_SPIN", "_WRITE") for o in ("LOCK", "UNLOCK", "TRYLOCK")) + (
         "CONFIG_PREEMPT", "CONFIG_TASKS_RCU", "CONFIG_UNINLINE_SPIN_UNLOCK")
-if TAG in ("rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):  # the camera driver replaced its test
+if TAG in ("rzd", "rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):  # the camera driver replaced its test
     build_a1.AUDIO["CONFIG_A50_CAMLIB_TEST"] = "n"
-if TAG in ("rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl"):  # USB accessories, the classes of the stock kernel
+if TAG in ("rze", "rzf", "rzg", "rzh", "rzi", "rzj", "rzk", "rzl", "rzq", "rzr"):  # USB accessories, the classes of the stock kernel
     for name in ("USB", "USB_ROLE_SWITCH", "USB_DWC3_DUAL_ROLE", "USB_XHCI_HCD", "USB_XHCI_PLATFORM", "USB_STORAGE", "USB_HID", "USB_HIDDEV", "USB_PRINTER",
                  "USB_ANNOUNCE_NEW_DEVICES", "SND_USB", "SND_USB_AUDIO", "USB_NET_DRIVERS", "USB_USBNET", "USB_RTL8152", "USB_NET_AX8817X", "USB_NET_AX88179_178A",
                  "USB_NET_CDCETHER", "USB_NET_CDC_NCM", "USB_NET_SMSC75XX", "USB_NET_SMSC95XX", "USB_SERIAL", "USB_SERIAL_FTDI_SIO", "USB_SERIAL_PL2303"):

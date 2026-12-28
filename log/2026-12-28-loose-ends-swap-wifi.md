@@ -297,3 +297,23 @@ three firmware files (ACPM voltage plugin, two for the sensor hub), other firmwa
   not in mainline's encoder. How many H.264 recording really sets is not known.
 - So it is a kernel gap: Samsung's library needs Samsung's V4L2 interface. Recording in the app was also reported frozen on stock; whether the app works
   with a complete driver is open.
+
+### Way A (owner's decision): the vendor library's V4L2 interface in the mainline driver, `rzq` and `rzr`
+
+- Samsung's encoder library source is public (LineageOS `android_hardware_samsung_slsi-linaro_openmax`); it fits the calls found in the phone's library.
+- Hands-free test: `tools/m17/vidrec.c` (camera -> encoder surface -> MP4, through Android's own services). On `rzp` it fails with the app's error (0x80001000);
+  with Android's software encoder it passes (720p, 30.0 pictures/s). So it tests the right thing.
+- `rzq` (381e611f6): plain capture/output capabilities, the missing controls (only "off" for features the driver lacks), end of stream from the
+  source flag control, chroma size as Android allocates it (1088 -> 1080 lines at 4K), H.264 level up to 5.1. Only on Exynos9610.
+  Result: pictures arrive (107 at 1080p, 76 at 4K), but wrong timestamps and no end of stream: the library's frame tag was missing.
+- `rzr` (a8569c58f, BOOT cab5b957e731b3ea): frame tag through the firmware's picture tag registers. Normal checks pass, 0 faults.
+
+| Test on `rzr` | Result |
+|---|---|
+| 1080p, 4 s | 107 pictures, 30.0/s, 17.3 Mbit/s, end seen, PASS |
+| 4K, 4 s | 106 pictures, 29.7/s, 35.3 Mbit/s, end seen, PASS |
+| 10 recordings in a row, both cameras | all end cleanly, 0 faults, MFC off afterwards (test said FAIL: its limit was too high for 1 s, corrected) |
+| Decode a 1080p recording in software | 106 of 106 pictures, 0 errors |
+| Plain V4L2 encoder, 720p | H.264 43.5 dB, HEVC 42.2 dB, 30 of 30 pictures |
+
+- Not covered: bit rate and frame rate changes during a recording (accepted, without effect), encoders other than H.264 in the library, the Camera app itself.
