@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 05:27:26 +0600
+Subject: [PATCH 246/284] arm64: dts: exynos9610-a50: clock the camera SysMMUs
+ from their parents
+
+The gates are not accessible, see the clock driver.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I23db6586e5443c80fa0df8ea36394cab92dca1c8
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+index 348e0f67c..09c16a393 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-camera.dtsi
+@@ -346,7 +346,7 @@ fimc_is: fimc_is@14490000 {
+ 			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_PAFSTAT_CORE>,
+ 			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_DMA>,
+ 			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_RDMA>,
+-			 <&cmu_cam CLK_GOUT_CAM_IS6P10P0_ACLK_SMMU_CAM>,
++			 <&cmu_cam CLK_MOUT_PLL_CAM_BUS_USER>,
+ 			 <&cmu_top CLK_GOUT_CMU_CIS_CLK0>,
+ 			 <&cmu_top CLK_GOUT_CMU_CIS_CLK1>,
+ 			 <&cmu_top CLK_GOUT_CMU_CIS_CLK2>,
+@@ -362,8 +362,8 @@ fimc_is: fimc_is@14490000 {
+ 			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_MCSC>,
+ 			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_VRA>,
+ 			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_GDC>,
+-			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP0>,
+-			 <&cmu_isp CLK_GOUT_ISP_IS6P10P0_ACLK_SMMU_ISP1>,
++			 <&cmu_isp CLK_MOUT_PLL_ISP_BUS_USER>,
++			 <&cmu_isp CLK_MOUT_PLL_ISP_BUS_USER>,
+ 			 <&acpm_ipc 5>,
+ 			 <&acpm_ipc 6>;
+ 		clock-names = "UMUX_CLKCMU_CAM_BUS",

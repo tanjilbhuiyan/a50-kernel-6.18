@@ -1,0 +1,643 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 02:51:12 +0600
+Subject: [PATCH 235/284] media: samsung: fimc-is2: allow deferred probing,
+ connect clocks and SysMMU
+
+Normal driver registration instead of one-shot probes; the camera clock requests are set up; sensors use the address space of the core device and keep its SysMMU on; device tree lookups stay inside the own node.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I6dc60befba50ed898b94e2bcbb30f9dbea3befa2
+---
+ .../samsung/fimc-is2/compat/fimc-is-compat.c  | 25 +++++++++++++++++++
+ .../samsung/fimc-is2/compat/fimc-is-compat.h  |  3 +++
+ .../platform/samsung/fimc-is2/fimc-is-core.c  | 12 +++++++--
+ .../fimc-is2/fimc-is-device-sensor_v2.c       | 15 +++++++----
+ .../platform/samsung/fimc-is2/fimc-is-dt.c    | 22 ++++++++--------
+ .../actuator/fimc-is-actuator-dw9808.c        |  3 ++-
+ .../module_framework/cis/fimc-is-cis-2x5.c    |  3 ++-
+ .../module_framework/cis/fimc-is-cis-4ha.c    |  3 ++-
+ .../module_framework/cis/fimc-is-cis-gc5035.c |  3 ++-
+ .../module_framework/cis/fimc-is-cis-imx576.c |  3 ++-
+ .../flash/fimc-is-flash-sm5713.c              | 11 ++++----
+ .../modules/fimc-is-device-module-2x5.c       |  7 ++++--
+ .../modules/fimc-is-device-module-4ha.c       |  9 ++++---
+ .../modules/fimc-is-device-module-gc5035.c    |  9 ++++---
+ .../modules/fimc-is-device-module-imx576.c    | 11 +++++---
+ .../pafstat/fimc-is-pafstat.c                 |  8 +++---
+ .../fimc-is2/vendor/mcd_v2/fimc-is-vender.c   |  2 +-
+ 17 files changed, 105 insertions(+), 44 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.c b/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.c
+index 4b21d1d3b..e69b04dd4 100644
+--- a/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.c
++++ b/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.c
+@@ -3,6 +3,9 @@
+  * What the FIMC-IS2 driver of the 4.14 vendor kernel expects and 6.18 does not
+  * have.
+  */
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/of_platform.h>
+ #include <linux/clk.h>
+ #include <linux/cpufreq.h>
+ #include <linux/namei.h>
+@@ -184,3 +187,25 @@ int fimc_is_qos_init(struct device *dev)
+ 
+ 	return 0;
+ }
++
++int fimc_is_link_sysmmu(struct device *dev)
++{
++	struct platform_device *sysmmu;
++	struct device_node *np;
++	struct device_link *link;
++
++	np = of_parse_phandle(dev->of_node, "samsung,sysmmu", 0);
++	if (!np)
++		return dev_err_probe(dev, -EINVAL, "no samsung,sysmmu\n");
++
++	sysmmu = of_find_device_by_node(np);
++	of_node_put(np);
++	if (!sysmmu)
++		return -EPROBE_DEFER;
++
++	link = device_link_add(dev, &sysmmu->dev,
++			       DL_FLAG_STATELESS | DL_FLAG_PM_RUNTIME);
++	put_device(&sysmmu->dev);
++
++	return link ? 0 : -EINVAL;
++}
+diff --git a/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.h b/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.h
+index 2b6119d87..028e3cb40 100644
+--- a/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.h
++++ b/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.h
+@@ -179,6 +179,9 @@ void fimc_is_qos_remove(struct fimc_is_qos_request *req);
+ int fimc_is_qos_active(struct fimc_is_qos_request *req);
+ int fimc_is_qos_init(struct device *dev);
+ 
++/* A sensor streams through the SysMMU of the core device: keep it on meanwhile. */
++int fimc_is_link_sysmmu(struct device *dev);
++
+ #define pm_qos_request		fimc_is_qos_request
+ #define pm_qos_add_request	fimc_is_qos_add
+ #define pm_qos_update_request	fimc_is_qos_update
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-core.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-core.c
+index 1b4557259..4382099c3 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-core.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-core.c
+@@ -1174,7 +1174,7 @@ static struct attribute_group fimc_is_debug_attr_group = {
+ 	.attrs	= fimc_is_debug_entries,
+ };
+ 
+-static int __init fimc_is_probe(struct platform_device *pdev)
++static int fimc_is_probe(struct platform_device *pdev)
+ {
+ 	struct exynos_platform_fimc_is *pdata;
+ #if defined (ENABLE_IS_CORE) || defined (USE_MCUCTL)
+@@ -1195,6 +1195,11 @@ static int __init fimc_is_probe(struct platform_device *pdev)
+ 	ulong mem_info_addr, mem_info_size;
+ #endif
+ 
++	/* First, as these can defer the probe. */
++	ret = fimc_is_qos_init(&pdev->dev);
++	if (ret)
++		return ret;
++
+ 	probe_info("%s:start(%ld, %ld)\n", __func__,
+ 		sizeof(struct fimc_is_core), sizeof(struct fimc_is_video_ctx));
+ 
+@@ -1672,6 +1677,7 @@ static int __init fimc_is_probe(struct platform_device *pdev)
+ 	release_mem_region(regs_res->start, resource_size(regs_res));
+ #endif
+ p_err1:
++	fimc_is_dev = NULL;
+ 	kfree(core);
+ 	return ret;
+ }
+@@ -1774,6 +1780,7 @@ static const struct of_device_id exynos_fimc_is_match[] = {
+ MODULE_DEVICE_TABLE(of, exynos_fimc_is_match);
+ 
+ static struct platform_driver fimc_is_driver = {
++	.probe	= fimc_is_probe,
+ 	.shutdown	= fimc_is_shutdown,
+ 	.driver = {
+ 		.name	= FIMC_IS_DRV_NAME,
+@@ -1785,6 +1792,7 @@ static struct platform_driver fimc_is_driver = {
+ 
+ #else
+ static struct platform_driver fimc_is_driver = {
++	.probe	= fimc_is_probe,
+ 	.driver = {
+ 		.name	= FIMC_IS_DRV_NAME,
+ 		.owner	= THIS_MODULE,
+@@ -1792,7 +1800,7 @@ static struct platform_driver fimc_is_driver = {
+ 	}
+ };
+ #endif
+-builtin_platform_driver_probe(fimc_is_driver, fimc_is_probe);
++builtin_platform_driver(fimc_is_driver);
+ 
+ MODULE_AUTHOR("Gilyeon im<kilyeon.im@samsung.com>");
+ MODULE_DESCRIPTION("Exynos FIMC_IS2 driver");
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-device-sensor_v2.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-device-sensor_v2.c
+index 9bca2c6e1..c246bf8ac 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-device-sensor_v2.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-device-sensor_v2.c
+@@ -1487,7 +1487,7 @@ static void fimc_is_sensor_instanton(struct work_struct *data)
+ 	device->instant_ret = ret;
+ }
+ 
+-static int __init fimc_is_sensor_probe(struct platform_device *pdev)
++static int fimc_is_sensor_probe(struct platform_device *pdev)
+ {
+ 	int ret = 0;
+ 	u32 instance = -1;
+@@ -1501,7 +1501,6 @@ static int __init fimc_is_sensor_probe(struct platform_device *pdev)
+ 
+ 	if (fimc_is_dev == NULL) {
+ 		warn("fimc_is_dev is not yet probed(sensor)");
+-		pdev->dev.init_name = FIMC_IS_SENSOR_DEV_NAME;
+ 		return -EPROBE_DEFER;
+ 	}
+ 
+@@ -1564,12 +1563,17 @@ static int __init fimc_is_sensor_probe(struct platform_device *pdev)
+ 	device->dtp_check = false;
+ #endif
+ 
+-	ret = fimc_is_mem_init(&device->mem, device->pdev);
++	/* All camera buffers are mapped in the address space of the core device. */
++	ret = fimc_is_mem_init(&device->mem, core->pdev);
+ 	if (ret) {
+ 		merr("fimc_is_mem_probe is fail(%d)", device, ret);
+ 		goto p_err;
+ 	}
+ 
++	ret = fimc_is_link_sysmmu(&pdev->dev);
++	if (ret)
++		goto p_err;
++
+ #if defined(CONFIG_PM)
+ 	pm_runtime_enable(&pdev->dev);
+ #endif
+@@ -3856,6 +3860,7 @@ static const struct of_device_id exynos_fimc_is_sensor_match[] = {
+ MODULE_DEVICE_TABLE(of, exynos_fimc_is_sensor_match);
+ 
+ static struct platform_driver fimc_is_sensor_driver = {
++	.probe	= fimc_is_sensor_probe,
+ 	.driver = {
+ 		.name	= FIMC_IS_SENSOR_DEV_NAME,
+ 		.owner	= THIS_MODULE,
+@@ -3875,6 +3880,7 @@ static struct platform_device_id fimc_is_sensor_driver_ids[] = {
+ MODULE_DEVICE_TABLE(platform, fimc_is_sensor_driver_ids);
+ 
+ static struct platform_driver fimc_is_sensor_driver = {
++	.probe	= fimc_is_sensor_probe,
+ 	.id_table	= fimc_is_sensor_driver_ids,
+ 	.driver	  = {
+ 		.name	= FIMC_IS_SENSOR_DEV_NAME,
+@@ -3888,8 +3894,7 @@ static int __init fimc_is_sensor_init(void)
+ {
+ 	int ret;
+ 
+-	ret = platform_driver_probe(&fimc_is_sensor_driver,
+-		fimc_is_sensor_probe);
++	ret = platform_driver_register(&fimc_is_sensor_driver);
+ 	if (ret)
+ 		err("failed to probe %s driver: %d\n",
+ 			FIMC_IS_SENSOR_DEV_NAME, ret);
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-dt.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-dt.c
+index 82e727cd6..7e56d37a8 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-dt.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-dt.c
+@@ -87,7 +87,7 @@ static int parse_gate_info(struct exynos_platform_fimc_is *pdata, struct device_
+ 	}
+ 
+ 	/* gate info */
+-	gate_info_np = of_find_node_by_name(np, "clk_gate_ctrl");
++	gate_info_np = of_get_child_by_name(np, "clk_gate_ctrl");
+ 	if (!gate_info_np) {
+ 		ret = -ENOENT;
+ 		goto p_err;
+@@ -273,7 +273,7 @@ int fimc_is_parse_dt(struct platform_device *pdev)
+ 	probe_info("ret(%d) non_secure_mem_info(%#08lx, %#08lx)", ret,
+ 		core->non_secure_mem_info[0], core->non_secure_mem_info[1]);
+ 
+-	vender_np = of_find_node_by_name(np, "vender");
++	vender_np = of_get_child_by_name(np, "vender");
+ 	if (vender_np) {
+ 		ret = fimc_is_vender_dt(vender_np);
+ 		if (ret)
+@@ -286,7 +286,7 @@ int fimc_is_parse_dt(struct platform_device *pdev)
+ 		goto p_err;
+ 	}
+ 
+-	dvfs_np = of_find_node_by_name(np, "fimc_is_dvfs");
++	dvfs_np = of_get_child_by_name(np, "fimc_is_dvfs");
+ 	if (dvfs_np) {
+ 		ret = parse_dvfs_table(dvfs, pdata, dvfs_np);
+ 		if (ret)
+@@ -745,42 +745,42 @@ int fimc_is_module_parse_dt(struct device *dev,
+ 		goto p_err;
+ 	}
+ 
+-	af_np = of_find_node_by_name(dnode, "af");
++	af_np = of_get_child_by_name(dnode, "af");
+ 	if (!af_np) {
+ 		pdata->af_product_name = ACTUATOR_NAME_NOTHING;
+ 	} else {
+ 		parse_af_data(pdata, af_np);
+ 	}
+ 
+-	flash_np = of_find_node_by_name(dnode, "flash");
++	flash_np = of_get_child_by_name(dnode, "flash");
+ 	if (!flash_np) {
+ 		pdata->flash_product_name = FLADRV_NAME_NOTHING;
+ 	} else {
+ 		parse_flash_data(pdata, flash_np);
+ 	}
+ 
+-	preprocessor_np = of_find_node_by_name(dnode, "preprocessor");
++	preprocessor_np = of_get_child_by_name(dnode, "preprocessor");
+ 	if (!preprocessor_np) {
+ 		pdata->preprocessor_product_name = PREPROCESSOR_NAME_NOTHING;
+ 	} else {
+ 		parse_preprocessor_data(pdata, preprocessor_np);
+ 	}
+ 
+-	ois_np = of_find_node_by_name(dnode, "ois");
++	ois_np = of_get_child_by_name(dnode, "ois");
+ 	if (!ois_np) {
+ 		pdata->ois_product_name = OIS_NAME_NOTHING;
+ 	} else {
+ 		parse_ois_data(pdata, ois_np);
+ 	}
+ 
+-	mcu_np = of_find_node_by_name(dnode, "mcu");
++	mcu_np = of_get_child_by_name(dnode, "mcu");
+ 	if (!mcu_np) {
+ 		pdata->mcu_product_name = MCU_NAME_NOTHING;
+ 	} else {
+ 		parse_mcu_data(pdata, mcu_np);
+ 	}
+ 
+-	aperture_np = of_find_node_by_name(dnode, "aperture");
++	aperture_np = of_get_child_by_name(dnode, "aperture");
+ 	if (!aperture_np) {
+ 		pdata->aperture_product_name = APERTURE_NAME_NOTHING;
+ 	} else {
+@@ -789,7 +789,7 @@ int fimc_is_module_parse_dt(struct device *dev,
+ 
+ 	pdata->power_seq_dt = of_property_read_bool(dnode, "use_power_seq");
+ 	if(pdata->power_seq_dt == true) {
+-		power_np = of_find_node_by_name(dnode, "power_seq");
++		power_np = of_get_child_by_name(dnode, "power_seq");
+ 		if (!power_np) {
+ 			probe_err("power sequence is not declared to DT");
+ 			goto p_err;
+@@ -816,7 +816,7 @@ int fimc_is_module_parse_dt(struct device *dev,
+ 		goto p_err;
+ 	}
+ 
+-	internal_vc_np = of_find_node_by_name(dnode, "internal_vc");
++	internal_vc_np = of_get_child_by_name(dnode, "internal_vc");
+ 	if (internal_vc_np)
+ 		parse_internal_vc_data(pdata, internal_vc_np);
+ 
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/actuator/fimc-is-actuator-dw9808.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/actuator/fimc-is-actuator-dw9808.c
+index f37b199d6..314073b73 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/actuator/fimc-is-actuator-dw9808.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/actuator/fimc-is-actuator-dw9808.c
+@@ -685,7 +685,8 @@ int sensor_dw9808_actuator_probe(struct i2c_client *client)
+ 	u32 sensor_id_len;
+ 	int i = 0;
+ 
+-	BUG_ON(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 	BUG_ON(!client);
+ 
+ 	core = (struct fimc_is_core *)dev_get_drvdata(fimc_is_dev);
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-2x5.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-2x5.c
+index e266a3086..4df7b2229 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-2x5.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-2x5.c
+@@ -2575,7 +2575,8 @@ int cis_2x5_probe(struct i2c_client *client)
+ 	struct device_node *dnode;
+ 
+ 	BUG_ON(!client);
+-	BUG_ON(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 
+ 	core = (struct fimc_is_core *)dev_get_drvdata(fimc_is_dev);
+ 	if (!core) {
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-4ha.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-4ha.c
+index 0a5516fd9..7ee251fc7 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-4ha.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-4ha.c
+@@ -1755,7 +1755,8 @@ int cis_4ha_probe(struct i2c_client *client)
+ 	struct device_node *dnode;
+ 
+ 	FIMC_BUG(!client);
+-	FIMC_BUG(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 
+ 	core = (struct fimc_is_core *)dev_get_drvdata(fimc_is_dev);
+ 	if (!core) {
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-gc5035.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-gc5035.c
+index d3e03d567..b24cdc27e 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-gc5035.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-gc5035.c
+@@ -2084,7 +2084,8 @@ int cis_gc5035_probe(struct i2c_client *client)
+ #endif
+ 
+ 	FIMC_BUG(!client);
+-	FIMC_BUG(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 
+ 	core = (struct fimc_is_core *)dev_get_drvdata(fimc_is_dev);
+ 	if (!core) {
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-imx576.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-imx576.c
+index bbba6b75a..3140e867b 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-imx576.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/cis/fimc-is-cis-imx576.c
+@@ -2557,7 +2557,8 @@ int cis_imx576_probe(struct i2c_client *client)
+ 	int i;
+ 
+ 	FIMC_BUG(!client);
+-	FIMC_BUG(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 
+ 	core = (struct fimc_is_core *)dev_get_drvdata(fimc_is_dev);
+ 	if (!core) {
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/flash/fimc-is-flash-sm5713.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/flash/fimc-is-flash-sm5713.c
+index af4b8143f..9dc27eaa3 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/flash/fimc-is-flash-sm5713.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/flash/fimc-is-flash-sm5713.c
+@@ -174,7 +174,7 @@ static const struct fimc_is_sd_ops subdev_ops = {
+ 	.s_ctrl = flash_sm5713_s_ctrl,
+ };
+ 
+-static int __init flash_sm5713_probe(struct device *dev, struct i2c_client *client)
++static int flash_sm5713_probe(struct device *dev, struct i2c_client *client)
+ {
+ 	int ret = 0;
+ 	struct fimc_is_core *core;
+@@ -187,7 +187,8 @@ static int __init flash_sm5713_probe(struct device *dev, struct i2c_client *clie
+ 	u32 sensor_id[FIMC_IS_SENSOR_COUNT];
+ 	int i;
+ 
+-	FIMC_BUG(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 	FIMC_BUG(!dev);
+ 
+ 	dnode = dev->of_node;
+@@ -290,7 +291,7 @@ static int __init flash_sm5713_probe(struct device *dev, struct i2c_client *clie
+ 	return ret;
+ }
+ 
+-static int __init flash_sm5713_platform_probe(struct platform_device *pdev)
++static int flash_sm5713_platform_probe(struct platform_device *pdev)
+ {
+ 	int ret = 0;
+ 	struct device *dev;
+@@ -321,6 +322,7 @@ MODULE_DEVICE_TABLE(of, exynos_fimc_is_sensor_flash_sm5713_match);
+ 
+ /* register platform driver */
+ static struct platform_driver sensor_flash_sm5713_platform_driver = {
++	.probe	= flash_sm5713_platform_probe,
+ 	.driver = {
+ 		.name   = "FIMC-IS-SENSOR-FLASH-SM5713-PLATFORM",
+ 		.owner  = THIS_MODULE,
+@@ -332,8 +334,7 @@ static int __init sensor_flash_sm5713_init(void)
+ {
+ 	int ret;
+ 
+-	ret = platform_driver_probe(&sensor_flash_sm5713_platform_driver,
+-				flash_sm5713_platform_probe);
++	ret = platform_driver_register(&sensor_flash_sm5713_platform_driver);
+ 	if (ret)
+ 		err("failed to probe %s driver: %d\n",
+ 			sensor_flash_sm5713_platform_driver.driver.name, ret);
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-2x5.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-2x5.c
+index fa7772dfc..0d96490f0 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-2x5.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-2x5.c
+@@ -680,7 +680,8 @@ int sensor_module_2x5_probe(struct platform_device *pdev)
+ 	struct device_node *af_np;
+ 	struct pinctrl_state *s;
+ 
+-	BUG_ON(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 
+ 	core = (struct fimc_is_core *)dev_get_drvdata(fimc_is_dev);
+ 	if (!core) {
+@@ -696,7 +697,7 @@ int sensor_module_2x5_probe(struct platform_device *pdev)
+ 
+ 	probe_info("%s use_pdaf(%d)\n", __func__, use_pdaf);
+ 
+-	af_np = of_find_node_by_name(dev->of_node, "af");
++	af_np = of_get_child_by_name(dev->of_node, "af");
+ 	if (!af_np)
+ 		exist_actuator = SENSOR_MODULE_2X5_WITHOUT_ACTUATOR;
+ 	else
+@@ -708,6 +709,8 @@ int sensor_module_2x5_probe(struct platform_device *pdev)
+ 
+ 	pdata = dev_get_platdata(dev);
+ 	device = &core->sensor[pdata->id];
++	if (!device->pdev)
++		return -EPROBE_DEFER;
+ 
+ 	subdev_module = kzalloc(sizeof(struct v4l2_subdev), GFP_KERNEL);
+ 	if (!subdev_module) {
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-4ha.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-4ha.c
+index 5e2b0ad82..5013ce429 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-4ha.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-4ha.c
+@@ -201,7 +201,8 @@ int sensor_module_4ha_probe(struct platform_device *pdev)
+ 	struct exynos_platform_fimc_is_module *pdata;
+ 	struct device *dev;
+ 
+-	FIMC_BUG(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 
+ 	core = (struct fimc_is_core *)dev_get_drvdata(fimc_is_dev);
+ 	if (!core) {
+@@ -215,6 +216,8 @@ int sensor_module_4ha_probe(struct platform_device *pdev)
+ 
+ 	pdata = dev_get_platdata(dev);
+ 	device = &core->sensor[pdata->id];
++	if (!device->pdev)
++		return -EPROBE_DEFER;
+ 
+ 	subdev_module = kzalloc(sizeof(struct v4l2_subdev), GFP_KERNEL);
+ 	if (!subdev_module) {
+@@ -332,6 +335,7 @@ static const struct of_device_id exynos_fimc_is_sensor_module_4ha_match[] = {
+ MODULE_DEVICE_TABLE(of, exynos_fimc_is_sensor_module_4ha_match);
+ 
+ static struct platform_driver sensor_module_4ha_driver = {
++	.probe	= sensor_module_4ha_probe,
+ 	.driver = {
+ 		.name   = "FIMC-IS-SENSOR-MODULE-4HA",
+ 		.owner  = THIS_MODULE,
+@@ -343,8 +347,7 @@ static int __init fimc_is_sensor_module_4ha_init(void)
+ {
+ 	int ret;
+ 
+-	ret = platform_driver_probe(&sensor_module_4ha_driver,
+-				sensor_module_4ha_probe);
++	ret = platform_driver_register(&sensor_module_4ha_driver);
+ 	if (ret)
+ 		err("failed to probe %s driver: %d\n",
+ 			sensor_module_4ha_driver.driver.name, ret);
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-gc5035.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-gc5035.c
+index 74c6611f9..17b2818b1 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-gc5035.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-gc5035.c
+@@ -199,7 +199,8 @@ int sensor_module_gc5035_probe(struct platform_device *pdev)
+ 	struct device *dev;
+ 	struct pinctrl_state *s;
+ 
+-	FIMC_BUG(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 
+ 	core = (struct fimc_is_core *)dev_get_drvdata(fimc_is_dev);
+ 	if (!core) {
+@@ -213,6 +214,8 @@ int sensor_module_gc5035_probe(struct platform_device *pdev)
+ 
+ 	pdata = dev_get_platdata(dev);
+ 	device = &core->sensor[pdata->id];
++	if (!device->pdev)
++		return -EPROBE_DEFER;
+ 
+ 	subdev_module = kzalloc(sizeof(struct v4l2_subdev), GFP_KERNEL);
+ 	if (!subdev_module) {
+@@ -344,6 +347,7 @@ static const struct of_device_id exynos_fimc_is_sensor_module_gc5035_match[] = {
+ MODULE_DEVICE_TABLE(of, exynos_fimc_is_sensor_module_gc5035_match);
+ 
+ static struct platform_driver sensor_module_gc5035_driver = {
++	.probe	= sensor_module_gc5035_probe,
+ 	.driver = {
+ 		.name   = "FIMC-IS-SENSOR-MODULE-GC5035",
+ 		.owner  = THIS_MODULE,
+@@ -356,8 +360,7 @@ static int __init fimc_is_sensor_module_gc5035_init(void)
+ {
+ 	int ret;
+ 
+-	ret = platform_driver_probe(&sensor_module_gc5035_driver,
+-				sensor_module_gc5035_probe);
++	ret = platform_driver_register(&sensor_module_gc5035_driver);
+ 	if (ret)
+ 		err("failed to probe %s driver: %d\n",
+ 			sensor_module_gc5035_driver.driver.name, ret);
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-imx576.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-imx576.c
+index bc26142a5..1b39fff82 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-imx576.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/modules/fimc-is-device-module-imx576.c
+@@ -265,7 +265,7 @@ static int sensor_imx576_power_setpin(struct device *dev,
+ 	return 0;
+ }
+ 
+-static int __init sensor_module_imx576_probe(struct platform_device *pdev)
++static int sensor_module_imx576_probe(struct platform_device *pdev)
+ {
+ 	int ret = 0;
+ 	bool use_pdaf = false;
+@@ -279,7 +279,8 @@ static int __init sensor_module_imx576_probe(struct platform_device *pdev)
+ 	int ch, t;
+ 	struct pinctrl_state *s;
+ 
+-	FIMC_BUG(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 
+ 	core = (struct fimc_is_core *)dev_get_drvdata(fimc_is_dev);
+ 	if (!core) {
+@@ -299,6 +300,8 @@ static int __init sensor_module_imx576_probe(struct platform_device *pdev)
+ 
+ 	pdata = dev_get_platdata(dev);
+ 	device = &core->sensor[pdata->id];
++	if (!device->pdev)
++		return -EPROBE_DEFER;
+ 
+ 	subdev_module = kzalloc(sizeof(struct v4l2_subdev), GFP_KERNEL);
+ 	if (!subdev_module) {
+@@ -462,6 +465,7 @@ static const struct of_device_id exynos_fimc_is_sensor_module_imx576_match[] = {
+ MODULE_DEVICE_TABLE(of, exynos_fimc_is_sensor_module_imx576_match);
+ 
+ static struct platform_driver sensor_module_imx576_driver = {
++	.probe	= sensor_module_imx576_probe,
+ 	.driver = {
+ 		.name   = "FIMC-IS-SENSOR-MODULE-IMX576",
+ 		.owner  = THIS_MODULE,
+@@ -473,8 +477,7 @@ static int __init fimc_is_sensor_module_imx576_init(void)
+ {
+ 	int ret;
+ 
+-	ret = platform_driver_probe(&sensor_module_imx576_driver,
+-				sensor_module_imx576_probe);
++	ret = platform_driver_register(&sensor_module_imx576_driver);
+ 	if (ret)
+ 		err("failed to probe %s driver: %d\n",
+ 			sensor_module_imx576_driver.driver.name, ret);
+diff --git a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/pafstat/fimc-is-pafstat.c b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/pafstat/fimc-is-pafstat.c
+index 556c85c49..96a2cbb2e 100644
+--- a/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/pafstat/fimc-is-pafstat.c
++++ b/drivers/media/platform/samsung/fimc-is2/sensor/module_framework/pafstat/fimc-is-pafstat.c
+@@ -870,7 +870,7 @@ struct fimc_is_pafstat_ops pafstat_ops = {
+ 	.set_num_buffers = pafstat_set_num_buffers,
+ };
+ 
+-static int __init pafstat_probe(struct platform_device *pdev)
++static int pafstat_probe(struct platform_device *pdev)
+ {
+ 	int ret = 0;
+ 	int id = -1;
+@@ -879,7 +879,8 @@ static int __init pafstat_probe(struct platform_device *pdev)
+ 	struct device *dev = &pdev->dev;
+ 	u32 reg_cnt = 0;
+ 
+-	WARN_ON(!fimc_is_dev);
++	if (!fimc_is_dev)
++		return -EPROBE_DEFER;
+ 	WARN_ON(!pdev);
+ 	WARN_ON(!pdev->dev.of_node);
+ 
+@@ -1007,6 +1008,7 @@ static const struct of_device_id sensor_paf_pafstat_match[] = {
+ MODULE_DEVICE_TABLE(of, sensor_paf_pafstat_match);
+ 
+ static struct platform_driver sensor_paf_pafstat_platform_driver = {
++	.probe	= pafstat_probe,
+ 	.driver = {
+ 		.name   = "Sensor-PAF-PAFSTAT",
+ 		.owner  = THIS_MODULE,
+@@ -1018,7 +1020,7 @@ static int __init sensor_paf_pafstat_init(void)
+ {
+ 	int ret;
+ 
+-	ret = platform_driver_probe(&sensor_paf_pafstat_platform_driver, pafstat_probe);
++	ret = platform_driver_register(&sensor_paf_pafstat_platform_driver);
+ 	if (ret)
+ 		err("failed to probe %s driver: %d\n",
+ 			sensor_paf_pafstat_platform_driver.driver.name, ret);
+diff --git a/drivers/media/platform/samsung/fimc-is2/vendor/mcd_v2/fimc-is-vender.c b/drivers/media/platform/samsung/fimc-is2/vendor/mcd_v2/fimc-is-vender.c
+index 12b47a606..fb9a702b1 100644
+--- a/drivers/media/platform/samsung/fimc-is2/vendor/mcd_v2/fimc-is-vender.c
++++ b/drivers/media/platform/samsung/fimc-is2/vendor/mcd_v2/fimc-is-vender.c
+@@ -432,7 +432,7 @@ int fimc_is_vender_dt(struct device_node *np)
+ 	for (camera_num = 0; camera_num < max_camera_num; camera_num++) {
+ 		sprintf(camInfo_string, "%s%d", "camera_info", camera_num);
+ 
+-		camInfo_np = of_find_node_by_name(np, camInfo_string);
++		camInfo_np = of_get_child_by_name(np, camInfo_string);
+ 		if (!camInfo_np) {
+ 			info("%s: camera_num = %d can't find camInfo_string node\n", __func__, camera_num);
+ 			continue;

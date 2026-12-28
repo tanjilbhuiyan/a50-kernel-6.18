@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 03:49:49 +0600
+Subject: [PATCH 258/284] phy: exynos5-usbdrd: 9610: phy_init returns an error
+ code
+
+struct exynos5_usbdrd_phy_config::phy_init returns int since 6.18.70.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Iab436f7c3f7ff620dcd6b8d06b13597b593dba42
+---
+ drivers/phy/samsung/phy-exynos5-usbdrd.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/phy/samsung/phy-exynos5-usbdrd.c b/drivers/phy/samsung/phy-exynos5-usbdrd.c
+index 20081b9cf..e0b09710a 100644
+--- a/drivers/phy/samsung/phy-exynos5-usbdrd.c
++++ b/drivers/phy/samsung/phy-exynos5-usbdrd.c
+@@ -1612,7 +1612,7 @@ static int exynos850_usbdrd_utmi_init(struct exynos5_usbdrd_phy *phy_drd)
+ 	 FIELD_PREP(HSPPARACON_SQRX, 7) | FIELD_PREP(HSPPARACON_OTG, 2) | \
+ 	 FIELD_PREP(HSPPARACON_COMPDIS, 7))
+ 
+-static void exynos9610_usbdrd_utmi_init(struct exynos5_usbdrd_phy *phy_drd)
++static int exynos9610_usbdrd_utmi_init(struct exynos5_usbdrd_phy *phy_drd)
+ {
+ 	void __iomem *regs_base = phy_drd->reg_phy;
+ 	u32 reg;
+@@ -1703,6 +1703,8 @@ static void exynos9610_usbdrd_utmi_init(struct exynos5_usbdrd_phy *phy_drd)
+ 	reg |= LINKCTRL_FORCE_PIPE_EN | LINKCTRL_FORCE_RXELECIDLE;
+ 	reg &= ~LINKCTRL_FORCE_PHYSTATUS;
+ 	writel(reg, regs_base + EXYNOS850_DRD_LINKCTRL);
++
++	return 0;
+ }
+ 
+ static int exynos850_usbdrd_phy_init(struct phy *phy)

@@ -392,6 +392,8 @@ depth cameras; compressed swap (`rwr`); stock options (`rws`); file transfer ove
 JPEG blocks (G21) and the screen-off drain; deep sleep (M13.6 to M13.8). Then ACK `android17-6.18` to its newest patch level, then the Ubuntu
 Touch 26.04 daily on the phone to its newest build. Loose ends last, then M18.
 
+Plan change 2026-12-28 (owner): M13.6 to M13.8 are parked as known issue KI-01 (`docs/13-known-issues.md`); the work goes on with 6.18.70.
+
 ## M18 — Final parity and project completion
 DoD: S1 (10/10 cold boots on the published clean image), S10 and S11 met: the full `11-parity.md` checklist and the
 `02-baseline.md` checklist pass on one final image set; a multi-day daily-use soak with battery drain equal to or better

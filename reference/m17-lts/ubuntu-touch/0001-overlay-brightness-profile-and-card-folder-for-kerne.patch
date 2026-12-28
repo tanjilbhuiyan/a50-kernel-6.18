@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 08:52:38 +0600
+Subject: [PATCH] overlay: brightness profile and card folder for kernel 6.18
+
+config-a50.xml gives repowerd the automatic brightness curve of the A50.
+a50-media.conf creates the folders udisks2 and File Manager use for cards.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ overlay/system/etc/tmpfiles.d/a50-media.conf  |  6 ++++
+ .../repowerd/device-configs/config-a50.xml    | 32 +++++++++++++++++++
+ 2 files changed, 38 insertions(+)
+ create mode 100644 overlay/system/etc/tmpfiles.d/a50-media.conf
+ create mode 100644 overlay/system/usr/share/repowerd/device-configs/config-a50.xml
+
+diff --git a/overlay/system/etc/tmpfiles.d/a50-media.conf b/overlay/system/etc/tmpfiles.d/a50-media.conf
+new file mode 100644
+index 0000000..ee4df7c
+--- /dev/null
++++ b/overlay/system/etc/tmpfiles.d/a50-media.conf
+@@ -0,0 +1,6 @@
++# /etc/tmpfiles.d/a50-media.conf: udisks2 mounts cards in /run/media/USER, File Manager looks in /media/USER.
++# Create both before the bind mount; the ACL is the one udisks2 sets itself.
++d /run/media 0755 root root -
++d /run/media/phablet 0750 root root -
++a+ /run/media/phablet - - - - u:phablet:r-x
++d /media/phablet 0755 root root -
+diff --git a/overlay/system/usr/share/repowerd/device-configs/config-a50.xml b/overlay/system/usr/share/repowerd/device-configs/config-a50.xml
+new file mode 100644
+index 0000000..9f0ed6e
+--- /dev/null
++++ b/overlay/system/usr/share/repowerd/device-configs/config-a50.xml
+@@ -0,0 +1,32 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- repowerd profile for the Samsung Galaxy A50 (deviceinfo name "a50"); read after config-default.xml, only the
++     differences are listed. Source: stock A505FDDS9CWA2 framework-res.apk, config_autoBrightnessLevels and
++     config_autoBrightnessLcdBacklightValues, with two changes: values below 10 are raised to 10 (the minimum of stock
++     and Ubuntu Touch), and the doubled points at 1, 4999 and 19999 lux are dropped, because repowerd's spline dips
++     between them. -->
++<resources>
++    <bool name="config_automatic_brightness_available">true</bool>
++    <integer-array name="config_autoBrightnessLevels">
++        <item>5</item>
++        <item>6</item>
++        <item>50</item>
++        <item>100</item>
++        <item>500</item>
++        <item>1500</item>
++        <item>3000</item>
++        <item>5000</item>
++        <item>20000</item>
++    </integer-array>
++    <integer-array name="config_autoBrightnessLcdBacklightValues">
++        <item>10</item>
++        <item>10</item>
++        <item>11</item>
++        <item>79</item>
++        <item>95</item>
++        <item>141</item>
++        <item>183</item>
++        <item>200</item>
++        <item>255</item>
++        <item>255</item>
++    </integer-array>
++</resources>

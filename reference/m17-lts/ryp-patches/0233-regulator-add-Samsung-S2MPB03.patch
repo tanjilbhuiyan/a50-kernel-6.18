@@ -1,0 +1,267 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 02:46:17 +0600
+Subject: [PATCH 233/284] regulator: add Samsung S2MPB03
+
+Camera PMIC of the Galaxy A50. The focus motor supply LDO37 of the main PMIC may now be written too.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I2f96664803b128a63d467fb4c4b3713bd7389aea
+---
+ .../bindings/regulator/samsung,s2mpb03.yaml   |  58 +++++++++
+ drivers/regulator/Kconfig                     |   8 ++
+ drivers/regulator/Makefile                    |   1 +
+ drivers/regulator/s2mpb03-regulator.c         | 112 ++++++++++++++++++
+ drivers/regulator/s2mpu09-acpm.c              |  10 +-
+ 5 files changed, 185 insertions(+), 4 deletions(-)
+ create mode 100644 Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml
+ create mode 100644 drivers/regulator/s2mpb03-regulator.c
+
+diff --git a/Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml b/Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml
+new file mode 100644
+index 000000000..4d458ba16
+--- /dev/null
++++ b/Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml
+@@ -0,0 +1,58 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/regulator/samsung,s2mpb03.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Samsung S2MPB03 camera PMIC
++
++maintainers:
++  - Krzysztof Kozlowski <krzk@kernel.org>
++
++description:
++  The S2MPB03 supplies camera sensors from seven LDOs and is controlled over
++  I2C.
++
++properties:
++  compatible:
++    const: samsung,s2mpb03
++
++  reg:
++    maxItems: 1
++
++  regulators:
++    type: object
++    additionalProperties: false
++
++    patternProperties:
++      "^ldo[1-7]$":
++        type: object
++        $ref: regulator.yaml#
++        unevaluatedProperties: false
++
++required:
++  - compatible
++  - reg
++  - regulators
++
++additionalProperties: false
++
++examples:
++  - |
++    i2c {
++        #address-cells = <1>;
++        #size-cells = <0>;
++
++        pmic@56 {
++            compatible = "samsung,s2mpb03";
++            reg = <0x56>;
++
++            regulators {
++                ldo1 {
++                    regulator-name = "RCAM1_DVDD_1P05";
++                    regulator-min-microvolt = <1050000>;
++                    regulator-max-microvolt = <1050000>;
++                };
++            };
++        };
++    };
+diff --git a/drivers/regulator/Kconfig b/drivers/regulator/Kconfig
+index 2f93a4b11..2b0594846 100644
+--- a/drivers/regulator/Kconfig
++++ b/drivers/regulator/Kconfig
+@@ -1409,6 +1409,14 @@ config REGULATOR_S2MPA01
+ 	 This driver controls Samsung S2MPA01 voltage output regulator
+ 	 via I2C bus. S2MPA01 has 10 Bucks and 26 LDO outputs.
+ 
++config REGULATOR_S2MPB03
++	tristate "Samsung S2MPB03 voltage regulator"
++	depends on I2C
++	select REGMAP_I2C
++	help
++	  This driver controls the seven LDOs of the Samsung S2MPB03 PMIC,
++	  which supplies the camera sensors of some Exynos phones.
++
+ config REGULATOR_S2MPU09_ACPM
+ 	tristate "Samsung S2MPU09 regulators over ACPM (read-only)"
+ 	depends on EXYNOS_ACPM_PROTOCOL
+diff --git a/drivers/regulator/Makefile b/drivers/regulator/Makefile
+index 743a0bcd3..2d3074cde 100644
+--- a/drivers/regulator/Makefile
++++ b/drivers/regulator/Makefile
+@@ -164,6 +164,7 @@ obj-$(CONFIG_REGULATOR_RTQ2208) += rtq2208-regulator.o
+ obj-$(CONFIG_REGULATOR_S2DOS05) += s2dos05-regulator.o
+ obj-$(CONFIG_REGULATOR_S2MPA01) += s2mpa01.o
+ obj-$(CONFIG_REGULATOR_S2MPS11) += s2mps11.o
++obj-$(CONFIG_REGULATOR_S2MPB03) += s2mpb03-regulator.o
+ obj-$(CONFIG_REGULATOR_S2MPU09_ACPM) += s2mpu09-acpm.o
+ obj-$(CONFIG_REGULATOR_S5M8767) += s5m8767.o
+ obj-$(CONFIG_REGULATOR_SC2731) += sc2731-regulator.o
+diff --git a/drivers/regulator/s2mpb03-regulator.c b/drivers/regulator/s2mpb03-regulator.c
+new file mode 100644
+index 000000000..96acec2bd
+--- /dev/null
++++ b/drivers/regulator/s2mpb03-regulator.c
+@@ -0,0 +1,112 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Samsung S2MPB03 camera PMIC: seven LDOs on I2C.
++ *
++ * Register layout from the Samsung Galaxy A50 4.14 kernel, drivers/regulator/s2mpb03.c,
++ * Copyright (c) 2016 Samsung Electronics Co., Ltd.
++ */
++
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/regmap.h>
++#include <linux/regulator/driver.h>
++#include <linux/regulator/of_regulator.h>
++
++#define S2MPB03_REG_LDO1_CTRL	0x03
++#define S2MPB03_REG_MAX		0x0b
++
++#define S2MPB03_LDO_VSEL_MASK	GENMASK(5, 0)
++#define S2MPB03_LDO_ENABLE_MASK	BIT(7)
++
++static const struct regulator_ops s2mpb03_ldo_ops = {
++	.list_voltage		= regulator_list_voltage_linear,
++	.map_voltage		= regulator_map_voltage_linear,
++	.is_enabled		= regulator_is_enabled_regmap,
++	.enable			= regulator_enable_regmap,
++	.disable		= regulator_disable_regmap,
++	.get_voltage_sel	= regulator_get_voltage_sel_regmap,
++	.set_voltage_sel	= regulator_set_voltage_sel_regmap,
++	.set_voltage_time_sel	= regulator_set_voltage_time_sel,
++};
++
++#define S2MPB03_LDO(_n, _min_uV, _step) {				\
++	.name		= "ldo" #_n,					\
++	.of_match	= of_match_ptr("ldo" #_n),			\
++	.regulators_node = of_match_ptr("regulators"),			\
++	.id		= (_n) - 1,					\
++	.ops		= &s2mpb03_ldo_ops,				\
++	.type		= REGULATOR_VOLTAGE,				\
++	.owner		= THIS_MODULE,					\
++	.min_uV		= (_min_uV),					\
++	.uV_step	= (_step),					\
++	.n_voltages	= S2MPB03_LDO_VSEL_MASK + 1,			\
++	.vsel_reg	= S2MPB03_REG_LDO1_CTRL + (_n) - 1,		\
++	.vsel_mask	= S2MPB03_LDO_VSEL_MASK,			\
++	.enable_reg	= S2MPB03_REG_LDO1_CTRL + (_n) - 1,		\
++	.enable_mask	= S2MPB03_LDO_ENABLE_MASK,			\
++	.enable_time	= 150,						\
++	.ramp_delay	= 12000,					\
++}
++
++static const struct regulator_desc s2mpb03_ldos[] = {
++	S2MPB03_LDO(1, 700000, 12500),
++	S2MPB03_LDO(2, 700000, 12500),
++	S2MPB03_LDO(3, 700000, 25000),
++	S2MPB03_LDO(4, 700000, 12500),
++	S2MPB03_LDO(5, 1800000, 25000),
++	S2MPB03_LDO(6, 1800000, 25000),
++	S2MPB03_LDO(7, 1800000, 25000),
++};
++
++static const struct regmap_config s2mpb03_regmap_config = {
++	.reg_bits	= 8,
++	.val_bits	= 8,
++	.max_register	= S2MPB03_REG_MAX,
++};
++
++static int s2mpb03_probe(struct i2c_client *i2c)
++{
++	struct regulator_config config = { .dev = &i2c->dev };
++	struct regulator_dev *rdev;
++	unsigned int id;
++	int i, ret;
++
++	config.regmap = devm_regmap_init_i2c(i2c, &s2mpb03_regmap_config);
++	if (IS_ERR(config.regmap))
++		return PTR_ERR(config.regmap);
++
++	/* The PMIC ID is only read to see that the chip answers. */
++	ret = regmap_read(config.regmap, 0, &id);
++	if (ret)
++		return dev_err_probe(&i2c->dev, ret, "no answer\n");
++	dev_info(&i2c->dev, "PMIC ID 0x%02x\n", id);
++
++	for (i = 0; i < ARRAY_SIZE(s2mpb03_ldos); i++) {
++		rdev = devm_regulator_register(&i2c->dev, &s2mpb03_ldos[i], &config);
++		if (IS_ERR(rdev))
++			return dev_err_probe(&i2c->dev, PTR_ERR(rdev), "%s\n",
++					     s2mpb03_ldos[i].name);
++	}
++
++	return 0;
++}
++
++static const struct of_device_id s2mpb03_of_match[] = {
++	{ .compatible = "samsung,s2mpb03" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, s2mpb03_of_match);
++
++static struct i2c_driver s2mpb03_driver = {
++	.driver = {
++		.name = "s2mpb03-regulator",
++		.of_match_table = s2mpb03_of_match,
++		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
++	},
++	.probe = s2mpb03_probe,
++};
++module_i2c_driver(s2mpb03_driver);
++
++MODULE_DESCRIPTION("Samsung S2MPB03 regulator driver");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/regulator/s2mpu09-acpm.c b/drivers/regulator/s2mpu09-acpm.c
+index a4351daa2..21f07e346 100644
+--- a/drivers/regulator/s2mpu09-acpm.c
++++ b/drivers/regulator/s2mpu09-acpm.c
+@@ -70,7 +70,8 @@ static int s2mpu09_acpm_update(struct s2mpu09_acpm *pmic, u8 reg, u8 mask, u8 va
+ 
+ /*
+  * Only the microSD rails, LDO35 (vmmc) and LDO2 (vqmmc), and the rt5665
+- * supplies LDO40 (MICVDD) and LDO42 (AVDD) may be written. After a PMIC reset
++ * supplies LDO40 (MICVDD) and LDO42 (AVDD) and the camera focus motor supply
++ * LDO37 may be written. After a PMIC reset
+  * (seen after a forced restart) LDO40 is at 2.8 V and LDO42 is off. The DT
+  * marks many other rails always-on with voltage ranges, so a generic
+  * enable/set_voltage would be called for them at registration time - and a
+@@ -80,7 +81,8 @@ static int s2mpu09_acpm_update(struct s2mpu09_acpm *pmic, u8 reg, u8 mask, u8 va
+ static bool s2mpu09_acpm_writable(const struct regulator_desc *desc)
+ {
+ 	return !strcmp(desc->name, "LDO35") || !strcmp(desc->name, "LDO2") ||
+-	       !strcmp(desc->name, "LDO40") || !strcmp(desc->name, "LDO42");
++	       !strcmp(desc->name, "LDO37") || !strcmp(desc->name, "LDO40") ||
++	       !strcmp(desc->name, "LDO42");
+ }
+ 
+ static int s2mpu09_acpm_enable(struct regulator_dev *rdev)
+@@ -267,8 +269,8 @@ static int s2mpu09_acpm_probe(struct platform_device *pdev)
+ 			return dev_err_probe(dev, -EPROBE_DEFER, "%s\n", r->name);
+ 		/*
+ 		 * Most rails are read-only here, so the core cannot correct one
+-		 * that is outside its DT range (on some boots LDO37 is at 3.3 V
+-		 * instead of 2.8 V). Skip that rail: failing the probe would also
++		 * that is outside its DT range.
++		 * Skip that rail: failing the probe would also
+ 		 * take away the supplies of USB, microSD and audio.
+ 		 */
+ 		if (IS_ERR(rdev))

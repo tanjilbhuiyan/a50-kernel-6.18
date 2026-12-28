@@ -1,0 +1,26 @@
+# Known issues
+
+## KI-01 Deep sleep (`mem`): the phone does not wake
+
+Decision of the owner, 2026-12-28: **parked for later R&D**; the port goes on without it. Affects M13.6, M13.7, M13.8 and parity G2 and G4.
+
+**For the user:** the phone never enters deep sleep, so the battery drains faster with the screen off than on stock (164 mA on `rxj`). Everything else is not affected.
+Automatic sleep stays masked. `echo mem > /sys/power/state` on an image with `exynos9610-sleep` makes the phone dark until Volume down + Power.
+
+**State**
+
+| Step | Result |
+|---|---|
+| Light sleep (SICD registers with the SYS_SLEEP call), wake by timer or clock alarm | works, also with oscillator or TCXO off |
+| Full SYS_SLEEP register list | dark; the APM watchdog does not restart the phone; no log, because the key restart cuts the power |
+| Light sleep with EXT_REGULATOR_SUB/MAIN (PMU 0x12c0/0x12c4) = 0 | APM does not return from its DVFS plug-in at memory-up, 6 of 6 runs which reached it |
+
+Not a cure: stock's regulator durations, DVFS tables with the sleep message, CMU_TOP reset (one run). It is **not proven** that the full sleep stops at the same place.
+
+**Lead, not proven:** the plug-in (APM 0xd7ac) programs the PLLs 0x12100100/120/140 again and waits for their lock without a time limit (0xc6d6, 0xc6e2, 0xc6ee).
+
+**Where to go on**
+- Kernel branch `a50-m13-sleep`, 82a4a9ec5 (`reference/m13-power/ryn-patches`), image `ryn`; tests: `tools/m13/sleep-tests/`, start with `stk.sh`.
+- Log: end of `log/2026-12-27-m13.6-sleep-restart.md`. Firmware analysis files: `src/m13/apm-firmware-private/` on the laptop only, never in git.
+- First step: mark the exact spot inside the plug-in (function pointers in the APM SRAM, test only), then find what the full sleep does there.
+- An option for later: the light sleep as the normal sleep mode. Its power use and the wake by keys, calls and Wi-Fi are not measured.

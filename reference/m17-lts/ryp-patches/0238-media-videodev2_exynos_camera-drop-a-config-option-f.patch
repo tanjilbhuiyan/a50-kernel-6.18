@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 03:01:35 +0600
+Subject: [PATCH 238/284] media: videodev2_exynos_camera: drop a config option
+ from the public header
+
+CONFIG_ARIES_NTT does not exist and broke headers_install.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ieedb90db39c3cd031a78644c5a323d756973606a
+---
+ include/uapi/linux/videodev2_exynos_camera.h | 4 ----
+ 1 file changed, 4 deletions(-)
+
+diff --git a/include/uapi/linux/videodev2_exynos_camera.h b/include/uapi/linux/videodev2_exynos_camera.h
+index bf256b3ac..b78822122 100644
+--- a/include/uapi/linux/videodev2_exynos_camera.h
++++ b/include/uapi/linux/videodev2_exynos_camera.h
+@@ -664,10 +664,6 @@ enum v4l2_slow_ae_mode {
+ 
+ #endif
+ 
+-/* Modify NTTS1 */
+-#if defined(CONFIG_ARIES_NTT)
+-#define V4L2_CID_CAMERA_AE_AWB_DISABLE_LOCK	(V4L2_CID_PRIVATE_BASE+114)
+-#endif
+ #define V4L2_CID_CAMERA_THUMBNAIL_NULL		(V4L2_CID_PRIVATE_BASE+115)
+ #define V4L2_CID_CAMERA_SENSOR_MODE		(V4L2_CID_PRIVATE_BASE+116)
+ enum v4l2_sensor_mode {

@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 01:11:20 +0600
+Subject: [PATCH 284/284] mailbox: exynos: mask and clear the AP interrupts on
+ Exynos9610
+
+The two directions of the mailbox are swapped on Exynos9610, so the
+interrupts to the AP are masked in INTMR1, and nothing masked them. The
+first answer of the ACPM firmware then left the interrupt pending for
+good. Nobody handles it, but the PMU takes it as a wakeup source
+(INT_MBOX_APM2AP, WAKEUP_STAT bit 19), so the SoC never powered down
+completely. Mask and clear the interrupts at probe.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I03098b75905121847dcab2be185a657d3572a966
+---
+ drivers/mailbox/exynos-mailbox.c | 24 +++++++++++++++++-------
+ 1 file changed, 17 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/mailbox/exynos-mailbox.c b/drivers/mailbox/exynos-mailbox.c
+index 18b99caf3..7f5176337 100644
+--- a/drivers/mailbox/exynos-mailbox.c
++++ b/drivers/mailbox/exynos-mailbox.c
+@@ -32,18 +32,22 @@
+ #define EXYNOS_MBOX_CHAN_COUNT		HWEIGHT32(EXYNOS_MBOX_INTGR1_MASK)
+ 
+ #define EXYNOS9610_MBOX_INTGR0		0x08	/* Interrupt Generation Register 0 */
++#define EXYNOS9610_MBOX_INTCR1		0x20	/* Interrupt Clear Register 1 */
++#define EXYNOS9610_MBOX_INTMR1		0x24	/* Interrupt Mask Register 1 */
+ 
+ /**
+  * struct exynos_mbox_data - SoC specific data.
+  * @intgr:	offset of the interrupt generation register.
+  * @intgr_shift: position of the channel bits in @intgr.
+- * @mask_irqs:	the AP interrupts are masked at probe.
++ * @intmr:	offset of the mask register of the AP interrupts.
++ * @intcr:	offset of the clear register of the AP interrupts, 0 if they need no clearing at probe.
+  * @no_pclk:	the SoC has no separately controlled mailbox clock in the DT.
+  */
+ struct exynos_mbox_data {
+ 	u32 intgr;
+ 	u8 intgr_shift;
+-	bool mask_irqs;
++	u32 intmr;
++	u32 intcr;
+ 	bool no_pclk;
+ };
+ 
+@@ -109,12 +113,14 @@ static struct mbox_chan *exynos_mbox_of_xlate(struct mbox_controller *mbox,
+ 
+ static const struct exynos_mbox_data exynos_mbox_gs101 = {
+ 	.intgr = EXYNOS_MBOX_INTGR1,
+-	.mask_irqs = true,
++	.intmr = EXYNOS_MBOX_INTMR0,
+ };
+ 
+ static const struct exynos_mbox_data exynos_mbox_exynos9610 = {
+ 	.intgr = EXYNOS9610_MBOX_INTGR0,
+ 	.intgr_shift = 16,
++	.intmr = EXYNOS9610_MBOX_INTMR1,
++	.intcr = EXYNOS9610_MBOX_INTCR1,
+ 	.no_pclk = true,
+ };
+ 
+@@ -174,10 +180,14 @@ static int exynos_mbox_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, exynos_mbox);
+ 
+-	/* Mask out all interrupts. We support just polling channels for now. */
+-	if (exynos_mbox->data->mask_irqs)
+-		writel(EXYNOS_MBOX_INTMR0_MASK,
+-		       exynos_mbox->regs + EXYNOS_MBOX_INTMR0);
++	/*
++	 * Mask out all interrupts. We support just polling channels for now.
++	 * On Exynos9610 the interrupt is also a wakeup source of the PMU: left
++	 * open, the first answer of the firmware keeps the PMU awake for good.
++	 */
++	writel(EXYNOS_MBOX_INTMR0_MASK, exynos_mbox->regs + exynos_mbox->data->intmr);
++	if (exynos_mbox->data->intcr)
++		writel(EXYNOS_MBOX_INTMR0_MASK, exynos_mbox->regs + exynos_mbox->data->intcr);
+ 
+ 	return devm_mbox_controller_register(dev, mbox);
+ }

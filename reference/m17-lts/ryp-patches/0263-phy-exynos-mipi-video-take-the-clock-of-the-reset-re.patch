@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 08:06:58 +0600
+Subject: [PATCH 263/284] phy: exynos-mipi-video: take the clock of the reset
+ register
+
+A clock in the syscon node stays prepared for good and, with runtime PM
+in the clock driver, keeps the camera block powered. Let the PHY driver
+hold it around the access only.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I9dd6c3fcd81c03d69ef17bb4fcc9dc94c9c3ef91
+---
+ .../bindings/phy/samsung,mipi-video-phy.yaml      |  7 +++++++
+ drivers/phy/samsung/phy-exynos-mipi-video.c       | 15 +++++++++++++++
+ 2 files changed, 22 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/phy/samsung,mipi-video-phy.yaml b/Documentation/devicetree/bindings/phy/samsung,mipi-video-phy.yaml
+index 2c498b85f..8ea543c1b 100644
+--- a/Documentation/devicetree/bindings/phy/samsung,mipi-video-phy.yaml
++++ b/Documentation/devicetree/bindings/phy/samsung,mipi-video-phy.yaml
+@@ -35,6 +35,13 @@ properties:
+   "#phy-cells":
+     const: 1
+ 
++  clocks:
++    maxItems: 1
++
++  clock-names:
++    items:
++      - const: sysreg
++
+   syscon:
+     $ref: /schemas/types.yaml#/definitions/phandle
+     deprecated: true
+diff --git a/drivers/phy/samsung/phy-exynos-mipi-video.c b/drivers/phy/samsung/phy-exynos-mipi-video.c
+index ff30d799e..bbbfd063d 100644
+--- a/drivers/phy/samsung/phy-exynos-mipi-video.c
++++ b/drivers/phy/samsung/phy-exynos-mipi-video.c
+@@ -6,6 +6,7 @@
+  * Author: Sylwester Nawrocki <s.nawrocki@samsung.com>
+  */
+ 
++#include <linux/clk.h>
+ #include <linux/err.h>
+ #include <linux/io.h>
+ #include <linux/kernel.h>
+@@ -299,6 +300,7 @@ struct exynos_mipi_video_phy {
+ 	struct regmap *regmaps[EXYNOS_MIPI_REGMAPS_NUM];
+ 	int num_phys;
+ 	bool reset_pulse;
++	struct clk *sysreg_clk;
+ 	struct video_phy_desc {
+ 		struct phy *phy;
+ 		unsigned int index;
+@@ -312,6 +314,12 @@ static int __set_phy_state(const struct exynos_mipi_phy_desc *data,
+ {
+ 	struct regmap *enable_map = state->regmaps[data->enable_map];
+ 	struct regmap *resetn_map = state->regmaps[data->resetn_map];
++	int ret;
++
++	/* Also powers the block of the reset register while it is accessed. */
++	ret = clk_prepare_enable(state->sysreg_clk);
++	if (ret)
++		return ret;
+ 
+ 	spin_lock(&state->slock);
+ 
+@@ -341,6 +349,8 @@ static int __set_phy_state(const struct exynos_mipi_phy_desc *data,
+ 
+ 	spin_unlock(&state->slock);
+ 
++	clk_disable_unprepare(state->sysreg_clk);
++
+ 	return 0;
+ }
+ 
+@@ -408,6 +418,11 @@ static int exynos_mipi_video_phy_probe(struct platform_device *pdev)
+ 		if (IS_ERR(state->regmaps[i]))
+ 			return PTR_ERR(state->regmaps[i]);
+ 	}
++	state->sysreg_clk = devm_clk_get_optional(dev, "sysreg");
++	if (IS_ERR(state->sysreg_clk))
++		return dev_err_probe(dev, PTR_ERR(state->sysreg_clk),
++				     "failed to get the sysreg clock\n");
++
+ 	state->num_phys = phy_dev->num_phys;
+ 	state->reset_pulse = phy_dev->reset_pulse;
+ 	spin_lock_init(&state->slock);

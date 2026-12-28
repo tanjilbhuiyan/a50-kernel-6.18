@@ -2,6 +2,17 @@
 
 Updated: 2026-12-28 03:38 (ryn on the phone, sleep test image, normal checks pass; stock restore pending)
 
+## Now, 2026-12-28
+
+- **09:05: Ubuntu Touch daily of 23 December runs on `ryp`**, automatic checks pass; the owner's own check is open. The daily of
+  26 December is broken (Lomiri does not start). Way back: `/userdata/a50-switch-back.sh`. Log: `log/2026-12-28-ut-daily-20261223.md`.
+- **08:46: `ryp` = Linux 6.18.70 + the 24 finished non-sleep fixes is on the phone, all normal checks pass**, idle camera and video
+  blocks switch off. Best image now; fallbacks `ryo`, `ryn`. Next: M15.4 (needs a wired headset), then loose ends (new: zram swap).
+  Log: `log/2026-12-28-m17.2-linux-6.18.70.md`.
+
+- **Deep sleep is parked as known issue KI-01** (owner decision, `docs/13-known-issues.md`). M13.7 and M13.8 are blocked by it.
+- Next: ACK 6.18.70 without the sleep driver, then the Ubuntu Touch 26.04 daily, M15.4 (jack, headset calls), loose ends, M18.
+
 ## M13.6 now, 2026-12-28 02:24: `rym` on the phone, full deep sleep does not return
 
 **03:28 update:** phone on `ryn` (82a4a9ec5), healthy. Full sleep still does not wake. Not solved by the A51 mainline projects either. In the light tests with the external

@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 02:46:17 +0600
+Subject: [PATCH 232/284] i2c: exynos5: support 1 MHz on Exynos9610
+
+Fast mode plus timing as in the vendor driver; it does not use the high-speed master code.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I205afbfc10e2bbe12a0e420f4bcabac305b8b3e6
+---
+ drivers/i2c/busses/i2c-exynos5.c | 18 +++++++++++++-----
+ 1 file changed, 13 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/i2c/busses/i2c-exynos5.c b/drivers/i2c/busses/i2c-exynos5.c
+index d58f1bde6..06c960512 100644
+--- a/drivers/i2c/busses/i2c-exynos5.c
++++ b/drivers/i2c/busses/i2c-exynos5.c
+@@ -284,6 +284,13 @@ static void exynos5_i2c_clr_pend_irq(struct exynos5_i2c *i2c)
+ 				i2c->regs + HSI2C_INT_STATUS);
+ }
+ 
++/* Exynos9610 runs 1 MHz as fast mode plus, without the high-speed master code. */
++static bool exynos5_i2c_is_hs(struct exynos5_i2c *i2c)
++{
++	return i2c->op_clock >= I2C_MAX_FAST_MODE_PLUS_FREQ &&
++	       i2c->variant->hw != I2C_TYPE_EXYNOS9610;
++}
++
+ /*
+  * exynos5_i2c_set_timing: updates the registers with appropriate
+  * timing values calculated
+@@ -300,10 +307,11 @@ static int exynos9610_i2c_set_timing(struct exynos5_i2c *i2c, bool hs)
+ 	unsigned int div, high, hold, pattern, cycles, scale;
+ 	u32 value;
+ 
+-	if (hs || !rate || rate > I2C_MAX_FAST_MODE_FREQ)
++	if (hs || !rate || rate > I2C_MAX_FAST_MODE_PLUS_FREQ)
+ 		return -EINVAL;
+ 	cycles = rate <= I2C_MAX_STANDARD_MODE_FREQ ? 16 : 15;
+-	scale = rate <= I2C_MAX_STANDARD_MODE_FREQ ? 25 : 9;
++	scale = rate <= I2C_MAX_STANDARD_MODE_FREQ ? 25 :
++		rate <= I2C_MAX_FAST_MODE_FREQ ? 9 : 4;
+ 	div = input / (rate * cycles);
+ 	if (div > 0xff)
+ 		return -EINVAL;
+@@ -484,7 +492,7 @@ static int exynos5_hsi2c_clock_setup(struct exynos5_i2c *i2c)
+ 		writel(0, i2c->regs + 0xc4); /* USIv2 RESET, as stock */
+ 	ret = exynos5_i2c_set_timing(i2c, false);
+ 
+-	if (ret < 0 || i2c->op_clock < I2C_MAX_FAST_MODE_PLUS_FREQ)
++	if (ret < 0 || !exynos5_i2c_is_hs(i2c))
+ 		return ret;
+ 
+ 	return exynos5_i2c_set_timing(i2c, true);
+@@ -507,7 +515,7 @@ static void exynos5_i2c_init(struct exynos5_i2c *i2c)
+ 		0 : HSI2C_FUNC_MODE_I2C), i2c->regs + HSI2C_CTL);
+ 	writel(HSI2C_TRAILING_COUNT, i2c->regs + HSI2C_TRAILIG_CTL);
+ 
+-	if (i2c->op_clock >= I2C_MAX_FAST_MODE_PLUS_FREQ) {
++	if (exynos5_i2c_is_hs(i2c)) {
+ 		writel(HSI2C_MASTER_ID(MASTER_ID(i2c->adap.nr)),
+ 					i2c->regs + HSI2C_ADDR);
+ 		i2c_conf |= HSI2C_HS_MODE;
+@@ -792,7 +800,7 @@ static void exynos5_i2c_message_start(struct exynos5_i2c *i2c, int stop)
+ 
+ 	i2c_addr = HSI2C_SLV_ADDR_MAS(i2c->msg->addr);
+ 
+-	if (i2c->op_clock >= I2C_MAX_FAST_MODE_PLUS_FREQ)
++	if (exynos5_i2c_is_hs(i2c))
+ 		i2c_addr |= HSI2C_MASTER_ID(MASTER_ID(i2c->adap.nr));
+ 
+ 	writel(i2c_addr, i2c->regs + HSI2C_ADDR);

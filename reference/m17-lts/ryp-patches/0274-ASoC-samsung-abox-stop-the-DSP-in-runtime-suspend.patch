@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 10:41:19 +0600
+Subject: [PATCH 274/284] ASoC: samsung: abox: stop the DSP in runtime suspend
+
+The stock power domain driver calls abox_poweroff() before it switches
+the domain off. Nothing called it here, so after a system sleep the DSP
+got a resume request without a suspend request and stopped answering.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I82228692cfd07cf5010cc250fa9cde25ccf378e5
+---
+ sound/soc/samsung/abox/abox.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/sound/soc/samsung/abox/abox.c b/sound/soc/samsung/abox/abox.c
+index 1a00bebe2..69e3c8925 100644
+--- a/sound/soc/samsung/abox/abox.c
++++ b/sound/soc/samsung/abox/abox.c
+@@ -5664,6 +5664,8 @@ static int abox_runtime_suspend(struct device *dev)
+ 	dev_dbg(dev, "%s\n", __func__);
+ 
+ 	p_abox_data->enabled = false;
++	/* Stop the DSP; abox_enable() sends it a resume request. */
++	abox_poweroff();
+ 
+ 	return 0;
+ }

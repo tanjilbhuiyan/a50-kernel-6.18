@@ -1,0 +1,1597 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 08:06:42 +0600
+Subject: [PATCH 256/284] media: samsung: add the Exynos9610 scaler driver
+
+Memory-to-memory scaler and colour converter of Exynos9610, used by the
+stock camera library for the preview image inside a photo. Register
+sequence and filter tables come from the vendor driver. Written on the
+V4L2 mem2mem framework: 19 formats, rotation, flip, crop, and scaling
+to 16 times smaller or 64 times larger, through an intermediate buffer
+when one run is not enough.
+
+Left out: 10 bit formats, tiled formats, blending, noise filter,
+protected buffers and the vendor's own m2m1shot interface.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I63096feb64f5a59dfc0cfbc53a9dea734e6eec80
+---
+ drivers/media/platform/samsung/Kconfig        |    1 +
+ drivers/media/platform/samsung/Makefile       |    1 +
+ .../platform/samsung/exynos-scaler/Kconfig    |   12 +
+ .../platform/samsung/exynos-scaler/Makefile   |    2 +
+ .../samsung/exynos-scaler/exynos-scaler.c     | 1231 +++++++++++++++++
+ .../samsung/exynos-scaler/scaler-coef.h       |  175 +++
+ .../samsung/exynos-scaler/scaler-regs.h       |   92 ++
+ 7 files changed, 1514 insertions(+)
+ create mode 100644 drivers/media/platform/samsung/exynos-scaler/Kconfig
+ create mode 100644 drivers/media/platform/samsung/exynos-scaler/Makefile
+ create mode 100644 drivers/media/platform/samsung/exynos-scaler/exynos-scaler.c
+ create mode 100644 drivers/media/platform/samsung/exynos-scaler/scaler-coef.h
+ create mode 100644 drivers/media/platform/samsung/exynos-scaler/scaler-regs.h
+
+diff --git a/drivers/media/platform/samsung/Kconfig b/drivers/media/platform/samsung/Kconfig
+index d11325c88..0ad8f19fa 100644
+--- a/drivers/media/platform/samsung/Kconfig
++++ b/drivers/media/platform/samsung/Kconfig
+@@ -4,6 +4,7 @@ comment "Samsung media platform drivers"
+ 
+ source "drivers/media/platform/samsung/exynos-gsc/Kconfig"
+ source "drivers/media/platform/samsung/exynos4-is/Kconfig"
++source "drivers/media/platform/samsung/exynos-scaler/Kconfig"
+ source "drivers/media/platform/samsung/fimc-is2/Kconfig"
+ source "drivers/media/platform/samsung/s3c-camif/Kconfig"
+ source "drivers/media/platform/samsung/s5p-g2d/Kconfig"
+diff --git a/drivers/media/platform/samsung/Makefile b/drivers/media/platform/samsung/Makefile
+index bf0f85b3a..765f40666 100644
+--- a/drivers/media/platform/samsung/Makefile
++++ b/drivers/media/platform/samsung/Makefile
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ obj-y += exynos-gsc/
++obj-y += exynos-scaler/
+ obj-y += exynos4-is/
+ obj-y += fimc-is2/
+ obj-y += s3c-camif/
+diff --git a/drivers/media/platform/samsung/exynos-scaler/Kconfig b/drivers/media/platform/samsung/exynos-scaler/Kconfig
+new file mode 100644
+index 000000000..b3156e8ee
+--- /dev/null
++++ b/drivers/media/platform/samsung/exynos-scaler/Kconfig
+@@ -0,0 +1,12 @@
++# SPDX-License-Identifier: GPL-2.0-only
++config VIDEO_EXYNOS_SCALER
++	bool "Samsung Exynos9610 image scaler"
++	depends on V4L_MEM2MEM_DRIVERS
++	depends on VIDEO_DEV
++	depends on ARCH_EXYNOS || COMPILE_TEST
++	select VIDEOBUF2_DMA_CONTIG
++	select V4L2_MEM2MEM_DEV
++	help
++	  V4L2 memory-to-memory driver for the poly-phase scaler of Exynos9610.
++	  It scales, rotates, flips and converts between YUV and RGB formats.
++	  The vendor JPEG library uses it to make the thumbnails of photos.
+diff --git a/drivers/media/platform/samsung/exynos-scaler/Makefile b/drivers/media/platform/samsung/exynos-scaler/Makefile
+new file mode 100644
+index 000000000..f6001f94f
+--- /dev/null
++++ b/drivers/media/platform/samsung/exynos-scaler/Makefile
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: GPL-2.0-only
++obj-$(CONFIG_VIDEO_EXYNOS_SCALER) += exynos-scaler.o
+diff --git a/drivers/media/platform/samsung/exynos-scaler/exynos-scaler.c b/drivers/media/platform/samsung/exynos-scaler/exynos-scaler.c
+new file mode 100644
+index 000000000..c43b3bdd6
+--- /dev/null
++++ b/drivers/media/platform/samsung/exynos-scaler/exynos-scaler.c
+@@ -0,0 +1,1231 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Samsung Exynos poly-phase image scaler
++ *
++ * Copyright (c) 2012 Samsung Electronics Co., Ltd.
++ *
++ * Based on the vendor driver by Sunyoung Kang <sy0816.kang@samsung.com>. Left
++ * out: tiled and 10-bit images, blending, noise filter, protected buffers and
++ * the vendor's own m2m1shot interface.
++ */
++
++#include <linux/clk.h>
++#include <linux/dma-buf.h>
++#include <linux/dma-mapping.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/math64.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/pm_runtime.h>
++#include <linux/timer.h>
++
++#include <media/v4l2-ctrls.h>
++#include <media/v4l2-device.h>
++#include <media/v4l2-ioctl.h>
++#include <media/v4l2-mem2mem.h>
++#include <media/videobuf2-dma-contig.h>
++
++#include "scaler-coef.h"
++#include "scaler-regs.h"
++
++#define SCALER_NAME	"exynos-scaler"
++#define SCALER_VIDEO_NR	50	/* the vendor library opens /dev/video50 */
++#define SCALER_TIMEOUT	(2 * HZ)
++
++#define SCALER_MAX_SIZE		8192
++#define SCALER_MIN_SRC		16
++#define SCALER_MIN_DST		4
++
++/* limits of one run; a second run doubles them */
++#define SCALER_MAX_DOWN		4
++#define SCALER_MAX_UP		8
++
++/* The hardware may read past the end of a source line that is not aligned. */
++#define SCALER_SRC_ALIGN	128
++#define SCALER_SRC_EXTRA	512
++
++struct scaler_format {
++	u32 fourcc;
++	u32 cfg;
++	u8 depth[3];		/* bits per pixel of every buffer */
++	u8 num_buffers;		/* memory planes */
++	u8 num_comp;		/* colour planes */
++	u8 hshift;		/* chroma subsampling */
++	u8 vshift;
++	bool rgb;
++};
++
++struct scaler_image {
++	const struct scaler_format *fmt;
++	u32 width;
++	u32 height;
++	struct v4l2_rect rect;	/* the part that is read or written */
++	dma_addr_t addr[3];
++};
++
++struct scaler_dev {
++	struct v4l2_device v4l2_dev;
++	struct video_device *videodev;
++	struct v4l2_m2m_dev *m2m_dev;
++	struct device *dev;
++	void __iomem *reg;
++	struct clk *clk;
++	struct mutex lock;	/* ioctls and queues */
++	spinlock_t job_lock;	/* running, second_run, deadline: interrupt against timer */
++	struct timer_list timer;
++	unsigned long deadline;
++	bool running;
++	bool second_run;
++	u32 hwver;
++};
++
++struct scaler_ctx {
++	struct v4l2_fh fh;
++	struct v4l2_ctrl_handler ctrls;
++	struct scaler_dev *scaler;
++	struct scaler_image src;
++	struct scaler_image dst;
++	struct scaler_image mid;	/* between two runs */
++	void *mid_cookie;
++	dma_addr_t mid_dma;
++	size_t mid_size;
++	u32 colorspace;
++	u32 ycbcr_enc;
++	u32 quantization;
++	u32 rotate;
++	bool hflip;
++	bool vflip;
++};
++
++static const struct scaler_format scaler_formats[] = {
++	/* fourcc, cfg, depth, buffers, colour planes, hshift, vshift, rgb */
++	{ V4L2_PIX_FMT_NV12, SCALER_FMT_YCBCR420_2P, {12}, 1, 2, 1, 1 },
++	{ V4L2_PIX_FMT_NV21, SCALER_FMT_YCRCB420_2P, {12}, 1, 2, 1, 1 },
++	{ V4L2_PIX_FMT_NV12M, SCALER_FMT_YCBCR420_2P, {8, 4}, 2, 2, 1, 1 },
++	{ V4L2_PIX_FMT_NV21M, SCALER_FMT_YCRCB420_2P, {8, 4}, 2, 2, 1, 1 },
++	{ V4L2_PIX_FMT_YUV420, SCALER_FMT_YCBCR420_3P, {12}, 1, 3, 1, 1 },
++	{ V4L2_PIX_FMT_YVU420, SCALER_FMT_YCBCR420_3P, {12}, 1, 3, 1, 1 },
++	{ V4L2_PIX_FMT_YUV420M, SCALER_FMT_YCBCR420_3P, {8, 2, 2}, 3, 3, 1, 1 },
++	{ V4L2_PIX_FMT_YVU420M, SCALER_FMT_YCBCR420_3P, {8, 2, 2}, 3, 3, 1, 1 },
++	{ V4L2_PIX_FMT_NV16, SCALER_FMT_YCBCR422_2P, {16}, 1, 2, 1, 0 },
++	{ V4L2_PIX_FMT_NV61, SCALER_FMT_YCRCB422_2P, {16}, 1, 2, 1, 0 },
++	{ V4L2_PIX_FMT_YUV422P, SCALER_FMT_YCBCR422_3P, {16}, 1, 3, 1, 0 },
++	{ V4L2_PIX_FMT_YUYV, SCALER_FMT_YUYV, {16}, 1, 1, 1, 0 },
++	{ V4L2_PIX_FMT_YVYU, SCALER_FMT_YVYU, {16}, 1, 1, 1, 0 },
++	{ V4L2_PIX_FMT_UYVY, SCALER_FMT_UYVY, {16}, 1, 1, 1, 0 },
++	{ V4L2_PIX_FMT_RGB565, SCALER_FMT_RGB565, {16}, 1, 1, 0, 0, true },
++	{ V4L2_PIX_FMT_RGBA32, SCALER_FMT_RGBA8888 | SCALER_FMT_BYTE_HWORD_SWAP,
++	  {32}, 1, 1, 0, 0, true },
++	{ V4L2_PIX_FMT_ABGR32, SCALER_FMT_ARGB8888, {32}, 1, 1, 0, 0, true },
++	/* the old names, which vendor software uses for the two above */
++	{ V4L2_PIX_FMT_RGB32, SCALER_FMT_RGBA8888 | SCALER_FMT_BYTE_HWORD_SWAP,
++	  {32}, 1, 1, 0, 0, true },
++	{ V4L2_PIX_FMT_BGR32, SCALER_FMT_ARGB8888, {32}, 1, 1, 0, 0, true },
++};
++
++/* Colour conversion. Order: BT.601, BT.709, BT.2020; limited, then full range. */
++static const u16 scaler_csc_none[9] = {
++	0x200, 0, 0, 0, 0x200, 0, 0, 0, 0x200
++};
++
++static const u16 scaler_csc_yuv_to_rgb[3][2][9] = {
++	{ { 0x0254, 0, 0x0331, 0x0254, 0xff37, 0xfe60, 0x0254, 0x0409, 0 },
++	  { 0x0200, 0, 0x02be, 0x0200, 0xff54, 0xfe9b, 0x0200, 0x0377, 0 } },
++	{ { 0x0254, 0, 0x0396, 0x0254, 0xff93, 0xfeef, 0x0254, 0x043a, 0 },
++	  { 0x0200, 0, 0x0314, 0x0200, 0xffa2, 0xff16, 0x0200, 0x03a1, 0 } },
++	{ { 0x0254, 0, 0x035b, 0x0254, 0xffa0, 0xfeb3, 0x0254, 0x0449, 0 },
++	  { 0x0200, 0, 0x02e2, 0x0200, 0xffae, 0xfee2, 0x0200, 0x03ae, 0 } },
++};
++
++static const u16 scaler_csc_rgb_to_yuv[3][2][9] = {
++	{ { 0x0083, 0x0102, 0x0032, 0xffb4, 0xff6b, 0x00e1, 0x00e1, 0xff44, 0xffdb },
++	  { 0x0099, 0x012d, 0x003a, 0xffa8, 0xff53, 0x0106, 0x0106, 0xff25, 0xffd5 } },
++	{ { 0x005d, 0x013a, 0x0020, 0xffcc, 0xff53, 0x00e1, 0x00e1, 0xff34, 0xffeb },
++	  { 0x006d, 0x016e, 0x0025, 0xffc4, 0xff36, 0x0106, 0x0106, 0xff12, 0xffe8 } },
++	{ { 0x0074, 0x012a, 0x001a, 0xffc1, 0xff5e, 0x00e1, 0x00e1, 0xff31, 0xffee },
++	  { 0x0087, 0x015b, 0x001e, 0xffb7, 0xff43, 0x0106, 0x0106, 0xff0f, 0xffeb } },
++};
++
++static inline struct scaler_ctx *to_scaler_ctx(struct file *file)
++{
++	return container_of(file_to_v4l2_fh(file), struct scaler_ctx, fh);
++}
++
++static struct scaler_image *scaler_get_image(struct scaler_ctx *ctx, u32 type)
++{
++	return V4L2_TYPE_IS_OUTPUT(type) ? &ctx->src : &ctx->dst;
++}
++
++/* ---- image layout ---- */
++
++/* Bytes from one line of a chroma plane to the next, for images with 3 planes */
++static u32 scaler_chroma_span(const struct scaler_format *fmt, u32 width)
++{
++	/* YV12 as Android defines it */
++	return fmt->fourcc == V4L2_PIX_FMT_YVU420 ? ALIGN(width / 2, 16) : width / 2;
++}
++
++static u32 scaler_buffer_size(const struct scaler_format *fmt, unsigned int buffer,
++			      u32 width, u32 height)
++{
++	if (fmt->fourcc == V4L2_PIX_FMT_YVU420)
++		return width * height + scaler_chroma_span(fmt, width) * (height / 2) * 2;
++
++	return width * height * fmt->depth[buffer] / 8;
++}
++
++/* Fills in the addresses of the planes that follow the first one in its buffer. */
++static void scaler_set_plane_addrs(struct scaler_image *img)
++{
++	const struct scaler_format *fmt = img->fmt;
++
++	if (fmt->num_comp > 1)
++		img->addr[1] = img->addr[0] + img->width * img->height;
++	if (fmt->num_comp > 2)
++		img->addr[2] = img->addr[1] + scaler_chroma_span(fmt, img->width) *
++			       (img->height >> fmt->vshift);
++}
++
++static void scaler_set_buffer_addrs(struct scaler_image *img, struct vb2_buffer *vb)
++{
++	unsigned int i;
++
++	for (i = 0; i < img->fmt->num_buffers; i++)
++		img->addr[i] = vb2_dma_contig_plane_dma_addr(vb, i);
++	if (img->fmt->num_buffers == 1)
++		scaler_set_plane_addrs(img);
++}
++
++/* ---- hardware ---- */
++
++static u32 scaler_ratio(u32 src, u32 dst)
++{
++	return div_u64((u64)src << 20, dst);
++}
++
++/* Picks the filter for a ratio; the tables are for 8:8, 8:7, ... 8:2. */
++static unsigned int scaler_filter(u32 ratio)
++{
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(scaler_coef_8t) - 1; i++)
++		if (ratio <= scaler_ratio(8, 8 - i))
++			break;
++
++	return i;
++}
++
++static void scaler_write_coefs(struct scaler_dev *scaler, u32 offset, const u32 *coef,
++			       unsigned int taps)
++{
++	unsigned int phase, i;
++
++	/* the last pair of taps comes first */
++	for (phase = 0; phase < 9; phase++, coef += taps)
++		for (i = taps; i; i--, offset += 4)
++			writel_relaxed(coef[i - 1], scaler->reg + offset);
++}
++
++static void scaler_set_ratio(struct scaler_dev *scaler, u32 hratio, u32 vratio,
++			     u32 chroma_hratio, u32 chroma_vratio)
++{
++	writel_relaxed(hratio, scaler->reg + SCALER_H_RATIO);
++	writel_relaxed(vratio, scaler->reg + SCALER_V_RATIO);
++
++	scaler_write_coefs(scaler, SCALER_YHCOEF, scaler_coef_8t[scaler_filter(hratio)][0], 4);
++	scaler_write_coefs(scaler, SCALER_CHCOEF,
++			   scaler_coef_8t[scaler_filter(chroma_hratio)][0], 4);
++	scaler_write_coefs(scaler, SCALER_YVCOEF, scaler_coef_4t[scaler_filter(vratio)][0], 2);
++	scaler_write_coefs(scaler, SCALER_CVCOEF,
++			   scaler_coef_4t[scaler_filter(chroma_vratio)][0], 2);
++}
++
++static int scaler_reset(struct scaler_dev *scaler)
++{
++	u32 cfg;
++	int ret;
++
++	/* let running bus transfers end */
++	writel(SCALER_CFG_STOP_REQ, scaler->reg + SCALER_CFG);
++	ret = readl_poll_timeout_atomic(scaler->reg + SCALER_CFG, cfg,
++					cfg & SCALER_CFG_RESET_OKAY, 1, 1000);
++	if (ret)
++		dev_warn(scaler->dev, "bus does not get idle\n");
++
++	writel(SCALER_CFG_SOFT_RST, scaler->reg + SCALER_CFG);
++	ret = readl_poll_timeout_atomic(scaler->reg + SCALER_CFG, cfg,
++					!(cfg & SCALER_CFG_SOFT_RST), 1, 1000);
++	if (ret)
++		dev_err(scaler->dev, "reset failed\n");
++
++	return ret;
++}
++
++static void scaler_set_csc(struct scaler_ctx *ctx, const struct scaler_image *src,
++			   const struct scaler_image *dst)
++{
++	struct scaler_dev *scaler = ctx->scaler;
++	unsigned int std, full, i;
++	const u16 *coef;
++	u32 val;
++
++	switch (ctx->ycbcr_enc) {
++	case V4L2_YCBCR_ENC_709:
++		std = 1;
++		break;
++	case V4L2_YCBCR_ENC_BT2020:
++		std = 2;
++		break;
++	default:
++		std = 0;
++		break;
++	}
++	full = ctx->quantization == V4L2_QUANTIZATION_FULL_RANGE;
++
++	if (src->fmt->rgb == dst->fmt->rgb)
++		coef = scaler_csc_none;
++	else if (src->fmt->rgb)
++		coef = scaler_csc_rgb_to_yuv[std][full];
++	else
++		coef = scaler_csc_yuv_to_rgb[std][full];
++
++	for (i = 0; i < 9; i++) {
++		val = readl_relaxed(scaler->reg + SCALER_CSC_COEF(i)) & ~SCALER_CSC_COEF_MASK;
++		writel_relaxed(val | coef[i], scaler->reg + SCALER_CSC_COEF(i));
++	}
++
++	if (src->fmt->rgb != dst->fmt->rgb) {
++		u32 offset = src->fmt->rgb ? SCALER_CFG_CSC_Y_OFFSET_DST :
++					     SCALER_CFG_CSC_Y_OFFSET_SRC;
++
++		val = readl_relaxed(scaler->reg + SCALER_CFG) & ~offset;
++		if (!full)
++			val |= offset;
++		writel_relaxed(val, scaler->reg + SCALER_CFG);
++	}
++}
++
++static u32 scaler_span(const struct scaler_image *img)
++{
++	u32 chroma = 0;
++
++	if (img->fmt->num_comp == 2)
++		chroma = img->width;
++	else if (img->fmt->num_comp == 3)
++		chroma = scaler_chroma_span(img->fmt, img->width);
++
++	return SCALER_SPAN(img->width, chroma);
++}
++
++static void scaler_set_base(struct scaler_dev *scaler, const struct scaler_image *img,
++			    u32 y_reg, u32 cb_reg, u32 cr_reg)
++{
++	bool yvu = img->fmt->fourcc == V4L2_PIX_FMT_YVU420 ||
++		   img->fmt->fourcc == V4L2_PIX_FMT_YVU420M;
++
++	writel_relaxed(img->addr[0], scaler->reg + y_reg);
++	writel_relaxed(img->addr[yvu ? 2 : 1], scaler->reg + cb_reg);
++	writel_relaxed(img->addr[yvu ? 1 : 2], scaler->reg + cr_reg);
++}
++
++/* Sets up one run and starts it. */
++static int scaler_run(struct scaler_ctx *ctx, const struct scaler_image *src,
++		      const struct scaler_image *dst, bool transform)
++{
++	struct scaler_dev *scaler = ctx->scaler;
++	void __iomem *reg = scaler->reg;
++	u32 src_w = src->rect.width, src_h = src->rect.height;
++	u32 hshift = src->fmt->hshift, vshift = src->fmt->vshift;
++	u32 hratio, vratio, rot = 0, cfg;
++	int ret;
++
++	ret = scaler_reset(scaler);
++	if (ret)
++		return ret;
++
++	cfg = readl(reg + SCALER_CFG);
++	cfg |= SCALER_CFG_DRCG_EN | SCALER_CFG_BURST_RD;
++	cfg &= ~(SCALER_CFG_BURST_WR | SCALER_CFG_STOP_REQ);
++	writel_relaxed(cfg, reg + SCALER_CFG);
++
++	scaler_set_csc(ctx, src, dst);
++
++	writel_relaxed(src->fmt->cfg, reg + SCALER_SRC_CFG);
++	writel_relaxed(scaler_span(src), reg + SCALER_SRC_SPAN);
++	writel_relaxed(SCALER_SRC_POS(src->rect.left, src->rect.top), reg + SCALER_SRC_Y_POS);
++	writel_relaxed(SCALER_SRC_POS(src->rect.left >> hshift, src->rect.top >> vshift),
++		       reg + SCALER_SRC_C_POS);
++	writel_relaxed(SCALER_WH(src_w, src_h), reg + SCALER_SRC_WH);
++	scaler_set_base(scaler, src, SCALER_SRC_Y_BASE, SCALER_SRC_CB_BASE, SCALER_SRC_CR_BASE);
++
++	writel_relaxed(dst->fmt->cfg, reg + SCALER_DST_CFG);
++	writel_relaxed(scaler_span(dst), reg + SCALER_DST_SPAN);
++	writel_relaxed(SCALER_DST_POS_VAL(dst->rect.left, dst->rect.top), reg + SCALER_DST_POS);
++	writel_relaxed(SCALER_WH(dst->rect.width, dst->rect.height), reg + SCALER_DST_WH);
++	scaler_set_base(scaler, dst, SCALER_DST_Y_BASE, SCALER_DST_CB_BASE, SCALER_DST_CR_BASE);
++
++	if (transform) {
++		/* the control turns clockwise, the hardware counterclockwise */
++		if (ctx->rotate)
++			rot = SCALER_ROT_90 * (4 - ctx->rotate / 90);
++		if (rot & SCALER_ROT_90) {
++			swap(src_w, src_h);
++			swap(hshift, vshift);
++		}
++		if (ctx->vflip)
++			rot |= SCALER_FLIP_X_EN;
++		if (ctx->hflip)
++			rot |= SCALER_FLIP_Y_EN;
++	}
++	writel_relaxed(rot, reg + SCALER_ROT_CFG);
++
++	hratio = scaler_ratio(src_w, dst->rect.width);
++	vratio = scaler_ratio(src_h, dst->rect.height);
++	/* the chroma ratio differs when the subsampling changes */
++	scaler_set_ratio(scaler, hratio, vratio, (hratio << dst->fmt->hshift) >> hshift,
++			 (vratio << dst->fmt->vshift) >> vshift);
++
++	cfg = readl_relaxed(reg + SCALER_DITH_CFG);
++	writel_relaxed(cfg & ~SCALER_DITH_MASK, reg + SCALER_DITH_CFG);
++
++	writel_relaxed(SCALER_INT_EN_ALL, reg + SCALER_INT_EN);
++
++	cfg = readl_relaxed(reg + SCALER_CFG);
++	cfg |= SCALER_CFG_START_CMD | SCALER_CFG_CORE_BYP_EN | SCALER_CFG_SRAM_CG_EN;
++	/* after all the settings above */
++	writel(cfg, reg + SCALER_CFG);
++
++	return 0;
++}
++
++/* ---- jobs ---- */
++
++static void scaler_get_src_size(const struct scaler_ctx *ctx, u32 *width, u32 *height)
++{
++	*width = ctx->src.rect.width;
++	*height = ctx->src.rect.height;
++	if (ctx->rotate % 180)
++		swap(*width, *height);
++}
++
++static bool scaler_size_possible(u32 src, u32 dst)
++{
++	return src <= dst * SCALER_MAX_DOWN * SCALER_MAX_DOWN &&
++	       dst <= src * SCALER_MAX_UP * SCALER_MAX_UP;
++}
++
++static bool scaler_job_possible(const struct scaler_ctx *ctx)
++{
++	u32 width, height;
++
++	scaler_get_src_size(ctx, &width, &height);
++
++	return scaler_size_possible(width, ctx->dst.rect.width) &&
++	       scaler_size_possible(height, ctx->dst.rect.height);
++}
++
++/* The size between two runs, or the final size if one run is enough. */
++static u32 scaler_mid_size(u32 src, u32 dst)
++{
++	if (src > dst * SCALER_MAX_DOWN)
++		dst = DIV_ROUND_UP(src, 2 * SCALER_MAX_DOWN) * 2;
++	else if (dst > src * SCALER_MAX_UP)
++		dst = min(src * SCALER_MAX_UP, SCALER_MAX_SIZE);
++
++	return dst;
++}
++
++static void scaler_free_mid(struct scaler_ctx *ctx)
++{
++	if (!ctx->mid_size)
++		return;
++
++	dma_free_attrs(ctx->scaler->dev, ctx->mid_size, ctx->mid_cookie, ctx->mid_dma,
++		       DMA_ATTR_NO_KERNEL_MAPPING);
++	ctx->mid_size = 0;
++}
++
++/* Returns 1 if the job needs two runs. */
++static int scaler_prepare_mid(struct scaler_ctx *ctx)
++{
++	struct scaler_image *mid = &ctx->mid;
++	u32 src_w, src_h;
++	size_t size = 0;
++	unsigned int i;
++
++	scaler_get_src_size(ctx, &src_w, &src_h);
++	mid->width = scaler_mid_size(src_w, ctx->dst.rect.width);
++	mid->height = scaler_mid_size(src_h, ctx->dst.rect.height);
++	if (mid->width == ctx->dst.rect.width && mid->height == ctx->dst.rect.height)
++		return 0;
++
++	/* it is the source of the second run */
++	mid->width = max(mid->width, SCALER_MIN_SRC);
++	mid->height = max(mid->height, SCALER_MIN_SRC);
++	mid->rect = (struct v4l2_rect){ .width = mid->width, .height = mid->height };
++	mid->fmt = ctx->dst.fmt;
++
++	for (i = 0; i < mid->fmt->num_buffers; i++)
++		size += scaler_buffer_size(mid->fmt, i, mid->width, mid->height);
++	size += SCALER_SRC_EXTRA;
++
++	if (size > ctx->mid_size) {
++		scaler_free_mid(ctx);
++		ctx->mid_cookie = dma_alloc_attrs(ctx->scaler->dev, size, &ctx->mid_dma, GFP_KERNEL,
++						  DMA_ATTR_NO_KERNEL_MAPPING);
++		if (!ctx->mid_cookie)
++			return -ENOMEM;
++		ctx->mid_size = size;
++	}
++	mid->addr[0] = ctx->mid_dma;
++	scaler_set_plane_addrs(mid);
++
++	return 1;
++}
++
++static void scaler_finish_job(struct scaler_dev *scaler, struct scaler_ctx *ctx,
++			      enum vb2_buffer_state state)
++{
++	writel(0, scaler->reg + SCALER_CLK_REQ);
++	pm_runtime_put(scaler->dev);
++	v4l2_m2m_buf_done_and_job_finish(scaler->m2m_dev, ctx->fh.m2m_ctx, state);
++}
++
++static irqreturn_t scaler_irq(int irq, void *priv)
++{
++	struct scaler_dev *scaler = priv;
++	struct scaler_ctx *ctx;
++	bool okay;
++	u32 status;
++
++	spin_lock(&scaler->job_lock);
++	if (!scaler->running) {
++		spin_unlock(&scaler->job_lock);
++		return IRQ_NONE;
++	}
++
++	/* streamoff and release wait for the job, so there always is a context */
++	ctx = v4l2_m2m_get_curr_priv(scaler->m2m_dev);
++
++	status = readl(scaler->reg + SCALER_INT_STATUS);
++	writel(status, scaler->reg + SCALER_INT_STATUS);
++	okay = status == SCALER_INT_FRAME_END;
++
++	if (okay && scaler->second_run) {
++		scaler->second_run = false;
++		if (!scaler_run(ctx, &ctx->mid, &ctx->dst, false)) {
++			spin_unlock(&scaler->job_lock);
++			return IRQ_HANDLED;
++		}
++		okay = false;
++	} else if (!okay) {
++		dev_err(scaler->dev, "failed, status %#x\n", status);
++		scaler_reset(scaler);
++	}
++
++	scaler->running = false;
++	timer_delete(&scaler->timer);
++	spin_unlock(&scaler->job_lock);
++
++	if (okay)
++		v4l2_m2m_buf_copy_metadata(v4l2_m2m_next_src_buf(ctx->fh.m2m_ctx),
++					   v4l2_m2m_next_dst_buf(ctx->fh.m2m_ctx), true);
++	scaler_finish_job(scaler, ctx, okay ? VB2_BUF_STATE_DONE : VB2_BUF_STATE_ERROR);
++
++	return IRQ_HANDLED;
++}
++
++static void scaler_timeout(struct timer_list *t)
++{
++	struct scaler_dev *scaler = timer_container_of(scaler, t, timer);
++	unsigned long flags;
++
++	spin_lock_irqsave(&scaler->job_lock, flags);
++	/* the job may just have finished, and the next one may have started */
++	if (!scaler->running || time_before(jiffies, scaler->deadline)) {
++		spin_unlock_irqrestore(&scaler->job_lock, flags);
++		return;
++	}
++	scaler->running = false;
++	dev_err(scaler->dev, "timeout, control %#x, status %#x\n",
++		readl_relaxed(scaler->reg + SCALER_CFG),
++		readl_relaxed(scaler->reg + SCALER_INT_STATUS));
++	scaler_reset(scaler);
++	spin_unlock_irqrestore(&scaler->job_lock, flags);
++
++	scaler_finish_job(scaler, v4l2_m2m_get_curr_priv(scaler->m2m_dev), VB2_BUF_STATE_ERROR);
++}
++
++static void scaler_device_run(void *priv)
++{
++	struct scaler_ctx *ctx = priv;
++	struct scaler_dev *scaler = ctx->scaler;
++	unsigned long flags;
++	int two_runs, ret;
++
++	if (pm_runtime_resume_and_get(scaler->dev) < 0) {
++		dev_err(scaler->dev, "power on failed\n");
++		v4l2_m2m_buf_done_and_job_finish(scaler->m2m_dev, ctx->fh.m2m_ctx,
++						 VB2_BUF_STATE_ERROR);
++		return;
++	}
++
++	/* controls and rectangles may change while streaming */
++	two_runs = scaler_job_possible(ctx) ? scaler_prepare_mid(ctx) : -ERANGE;
++	if (two_runs < 0) {
++		dev_err(scaler->dev, "cannot scale %ux%u to %ux%u: %d\n", ctx->src.rect.width,
++			ctx->src.rect.height, ctx->dst.rect.width, ctx->dst.rect.height, two_runs);
++		scaler_finish_job(scaler, ctx, VB2_BUF_STATE_ERROR);
++		return;
++	}
++
++	scaler_set_buffer_addrs(&ctx->src, &v4l2_m2m_next_src_buf(ctx->fh.m2m_ctx)->vb2_buf);
++	scaler_set_buffer_addrs(&ctx->dst, &v4l2_m2m_next_dst_buf(ctx->fh.m2m_ctx)->vb2_buf);
++
++	spin_lock_irqsave(&scaler->job_lock, flags);
++	writel(1, scaler->reg + SCALER_CLK_REQ);
++	scaler->second_run = two_runs;
++	ret = scaler_run(ctx, &ctx->src, two_runs ? &ctx->mid : &ctx->dst, true);
++	if (!ret) {
++		scaler->running = true;
++		scaler->deadline = jiffies + SCALER_TIMEOUT;
++		mod_timer(&scaler->timer, scaler->deadline);
++	}
++	spin_unlock_irqrestore(&scaler->job_lock, flags);
++
++	if (ret)
++		scaler_finish_job(scaler, ctx, VB2_BUF_STATE_ERROR);
++}
++
++static const struct v4l2_m2m_ops scaler_m2m_ops = {
++	.device_run	= scaler_device_run,
++};
++
++/* ---- buffers ---- */
++
++static int scaler_queue_setup(struct vb2_queue *vq, unsigned int *num_buffers,
++			      unsigned int *num_planes, unsigned int sizes[],
++			      struct device *alloc_devs[])
++{
++	const struct scaler_image *img = scaler_get_image(vb2_get_drv_priv(vq), vq->type);
++	unsigned int i;
++
++	*num_planes = img->fmt->num_buffers;
++	for (i = 0; i < *num_planes; i++) {
++		sizes[i] = scaler_buffer_size(img->fmt, i, img->width, img->height);
++		if (V4L2_TYPE_IS_OUTPUT(vq->type) && !IS_ALIGNED(img->width, SCALER_SRC_ALIGN))
++			sizes[i] += SCALER_SRC_EXTRA;
++	}
++
++	return 0;
++}
++
++static int scaler_buf_prepare(struct vb2_buffer *vb)
++{
++	struct scaler_ctx *ctx = vb2_get_drv_priv(vb->vb2_queue);
++	const struct scaler_image *img = scaler_get_image(ctx, vb->type);
++	unsigned int i;
++
++	for (i = 0; i < vb->num_planes; i++) {
++		u32 size = scaler_buffer_size(img->fmt, i, img->width, img->height);
++
++		if (vb2_plane_size(vb, i) < size) {
++			dev_err(ctx->scaler->dev, "plane %u too small: %lu, need %u\n", i,
++				vb2_plane_size(vb, i), size);
++			return -EINVAL;
++		}
++		if (V4L2_TYPE_IS_CAPTURE(vb->type))
++			vb2_set_plane_payload(vb, i, size);
++
++		/* the vendor library does no cache maintenance of its own */
++		if (vb->planes[i].dbuf) {
++			int ret = dma_buf_end_cpu_access(vb->planes[i].dbuf, DMA_BIDIRECTIONAL);
++
++			if (ret)
++				return ret;
++		}
++	}
++
++	return 0;
++}
++
++static void scaler_buf_finish(struct vb2_buffer *vb)
++{
++	unsigned int i;
++
++	if (V4L2_TYPE_IS_OUTPUT(vb->type))
++		return;
++
++	for (i = 0; i < vb->num_planes; i++)
++		if (vb->planes[i].dbuf)
++			dma_buf_begin_cpu_access(vb->planes[i].dbuf, DMA_FROM_DEVICE);
++}
++
++static void scaler_buf_queue(struct vb2_buffer *vb)
++{
++	struct scaler_ctx *ctx = vb2_get_drv_priv(vb->vb2_queue);
++
++	v4l2_m2m_buf_queue(ctx->fh.m2m_ctx, to_vb2_v4l2_buffer(vb));
++}
++
++static void scaler_return_buffers(struct vb2_queue *vq, enum vb2_buffer_state state)
++{
++	struct scaler_ctx *ctx = vb2_get_drv_priv(vq);
++	struct vb2_v4l2_buffer *vbuf;
++
++	for (;;) {
++		if (V4L2_TYPE_IS_OUTPUT(vq->type))
++			vbuf = v4l2_m2m_src_buf_remove(ctx->fh.m2m_ctx);
++		else
++			vbuf = v4l2_m2m_dst_buf_remove(ctx->fh.m2m_ctx);
++		if (!vbuf)
++			return;
++		v4l2_m2m_buf_done(vbuf, state);
++	}
++}
++
++static int scaler_start_streaming(struct vb2_queue *vq, unsigned int count)
++{
++	struct scaler_ctx *ctx = vb2_get_drv_priv(vq);
++	struct vb2_queue *other = V4L2_TYPE_IS_OUTPUT(vq->type) ?
++				  v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx) :
++				  v4l2_m2m_get_src_vq(ctx->fh.m2m_ctx);
++
++	/* the other image size is only final once its queue runs, too */
++	if (vb2_is_streaming(other) && !scaler_job_possible(ctx)) {
++		scaler_return_buffers(vq, VB2_BUF_STATE_QUEUED);
++		return -EINVAL;
++	}
++
++	return 0;
++}
++
++static void scaler_stop_streaming(struct vb2_queue *vq)
++{
++	scaler_return_buffers(vq, VB2_BUF_STATE_ERROR);
++	/* no job runs any more */
++	scaler_free_mid(vb2_get_drv_priv(vq));
++}
++
++static const struct vb2_ops scaler_vb2_ops = {
++	.queue_setup	 = scaler_queue_setup,
++	.buf_prepare	 = scaler_buf_prepare,
++	.buf_finish	 = scaler_buf_finish,
++	.buf_queue	 = scaler_buf_queue,
++	.start_streaming = scaler_start_streaming,
++	.stop_streaming	 = scaler_stop_streaming,
++};
++
++/*
++ * videobuf2 takes user memory in whole cache lines only. A picture of 4688x3516 ends within
++ * one. The hardware only reads the source, so the rest of that line may be included.
++ */
++static struct vb2_mem_ops scaler_src_mem_ops;
++
++static void *scaler_get_src_userptr(struct vb2_buffer *vb, struct device *dev,
++				    unsigned long vaddr, unsigned long size)
++{
++	return vb2_dma_contig_memops.get_userptr(vb, dev, vaddr,
++						 ALIGN(size, dma_get_cache_alignment()));
++}
++
++static int scaler_queue_init(void *priv, struct vb2_queue *src_vq, struct vb2_queue *dst_vq)
++{
++	struct vb2_queue *vqs[] = { src_vq, dst_vq };
++	struct scaler_ctx *ctx = priv;
++	unsigned int i;
++
++	src_vq->type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
++	dst_vq->type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
++
++	for (i = 0; i < ARRAY_SIZE(vqs); i++) {
++		int ret;
++
++		vqs[i]->io_modes = VB2_MMAP | VB2_USERPTR | VB2_DMABUF;
++		vqs[i]->ops = &scaler_vb2_ops;
++		vqs[i]->mem_ops = vqs[i] == src_vq ? &scaler_src_mem_ops : &vb2_dma_contig_memops;
++		vqs[i]->drv_priv = ctx;
++		vqs[i]->buf_struct_size = sizeof(struct v4l2_m2m_buffer);
++		vqs[i]->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_COPY;
++		vqs[i]->lock = &ctx->scaler->lock;
++		vqs[i]->dev = ctx->scaler->dev;
++
++		ret = vb2_queue_init(vqs[i]);
++		if (ret)
++			return ret;
++	}
++
++	return 0;
++}
++
++/* ---- controls ---- */
++
++static int scaler_s_ctrl(struct v4l2_ctrl *ctrl)
++{
++	struct scaler_ctx *ctx = container_of(ctrl->handler, struct scaler_ctx, ctrls);
++
++	switch (ctrl->id) {
++	case V4L2_CID_HFLIP:
++		ctx->hflip = ctrl->val;
++		break;
++	case V4L2_CID_VFLIP:
++		ctx->vflip = ctrl->val;
++		break;
++	case V4L2_CID_ROTATE:
++		ctx->rotate = ctrl->val;
++		break;
++	}
++
++	return 0;
++}
++
++static const struct v4l2_ctrl_ops scaler_ctrl_ops = {
++	.s_ctrl = scaler_s_ctrl,
++};
++
++/* ---- ioctls ---- */
++
++static int scaler_querycap(struct file *file, void *priv, struct v4l2_capability *cap)
++{
++	strscpy(cap->driver, SCALER_NAME, sizeof(cap->driver));
++	strscpy(cap->card, SCALER_NAME, sizeof(cap->card));
++
++	return 0;
++}
++
++static int scaler_enum_fmt(struct file *file, void *priv, struct v4l2_fmtdesc *f)
++{
++	if (f->index >= ARRAY_SIZE(scaler_formats))
++		return -EINVAL;
++
++	f->pixelformat = scaler_formats[f->index].fourcc;
++
++	return 0;
++}
++
++static const struct scaler_format *scaler_find_format(u32 fourcc)
++{
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(scaler_formats); i++)
++		if (scaler_formats[i].fourcc == fourcc)
++			return &scaler_formats[i];
++
++	return NULL;
++}
++
++static void scaler_fill_fmt(const struct scaler_ctx *ctx, struct v4l2_format *f,
++			    const struct scaler_format *fmt)
++{
++	struct v4l2_pix_format_mplane *pix = &f->fmt.pix_mp;
++	unsigned int i;
++
++	pix->field = V4L2_FIELD_NONE;
++	pix->num_planes = fmt->num_buffers;
++	for (i = 0; i < fmt->num_buffers; i++) {
++		struct v4l2_plane_pix_format *plane = &pix->plane_fmt[i];
++
++		plane->sizeimage = scaler_buffer_size(fmt, i, pix->width, pix->height);
++		if (V4L2_TYPE_IS_OUTPUT(f->type) && !IS_ALIGNED(pix->width, SCALER_SRC_ALIGN))
++			plane->sizeimage += SCALER_SRC_EXTRA;
++		/* of the first colour plane in this buffer */
++		if (fmt->num_comp == 1)
++			plane->bytesperline = pix->width * fmt->depth[0] / 8;
++		else if (i && fmt->num_comp == 3)
++			plane->bytesperline = pix->width / 2;
++		else
++			plane->bytesperline = pix->width;
++	}
++
++	/* the source decides about the colours */
++	if (V4L2_TYPE_IS_CAPTURE(f->type)) {
++		pix->colorspace = ctx->colorspace;
++		pix->ycbcr_enc = ctx->ycbcr_enc;
++		pix->quantization = fmt->rgb ? V4L2_QUANTIZATION_FULL_RANGE : ctx->quantization;
++	}
++}
++
++static int scaler_try_fmt(struct file *file, void *priv, struct v4l2_format *f)
++{
++	struct v4l2_pix_format_mplane *pix = &f->fmt.pix_mp;
++	const struct scaler_format *fmt = scaler_find_format(pix->pixelformat);
++	u32 min = V4L2_TYPE_IS_OUTPUT(f->type) ? SCALER_MIN_SRC : SCALER_MIN_DST;
++
++	if (!fmt)
++		return -EINVAL;
++
++	v4l_bound_align_image(&pix->width, min, SCALER_MAX_SIZE, fmt->hshift,
++			      &pix->height, min, SCALER_MAX_SIZE, fmt->vshift, 0);
++	scaler_fill_fmt(to_scaler_ctx(file), f, fmt);
++
++	return 0;
++}
++
++static int scaler_s_fmt(struct file *file, void *priv, struct v4l2_format *f)
++{
++	struct scaler_ctx *ctx = to_scaler_ctx(file);
++	struct scaler_image *img = scaler_get_image(ctx, f->type);
++	struct v4l2_pix_format_mplane *pix = &f->fmt.pix_mp;
++	int ret;
++
++	if (vb2_is_busy(v4l2_m2m_get_vq(ctx->fh.m2m_ctx, f->type)))
++		return -EBUSY;
++
++	ret = scaler_try_fmt(file, priv, f);
++	if (ret)
++		return ret;
++
++	img->fmt = scaler_find_format(pix->pixelformat);
++	img->width = pix->width;
++	img->height = pix->height;
++	img->rect = (struct v4l2_rect){ .width = pix->width, .height = pix->height };
++
++	if (V4L2_TYPE_IS_OUTPUT(f->type)) {
++		ctx->colorspace = pix->colorspace;
++		ctx->ycbcr_enc = pix->ycbcr_enc;
++		/* RGB has the full range, what counts here is the YUV side */
++		ctx->quantization = img->fmt->rgb ? V4L2_QUANTIZATION_DEFAULT : pix->quantization;
++	}
++
++	return 0;
++}
++
++static int scaler_g_fmt(struct file *file, void *priv, struct v4l2_format *f)
++{
++	struct scaler_ctx *ctx = to_scaler_ctx(file);
++	const struct scaler_image *img = scaler_get_image(ctx, f->type);
++	struct v4l2_pix_format_mplane *pix = &f->fmt.pix_mp;
++
++	pix->pixelformat = img->fmt->fourcc;
++	pix->width = img->width;
++	pix->height = img->height;
++	pix->colorspace = ctx->colorspace;
++	pix->ycbcr_enc = ctx->ycbcr_enc;
++	pix->quantization = ctx->quantization;
++	scaler_fill_fmt(ctx, f, img->fmt);
++
++	return 0;
++}
++
++static struct scaler_image *scaler_selection_image(struct scaler_ctx *ctx,
++						   const struct v4l2_selection *s)
++{
++	switch (s->target) {
++	case V4L2_SEL_TGT_CROP:
++	case V4L2_SEL_TGT_CROP_DEFAULT:
++	case V4L2_SEL_TGT_CROP_BOUNDS:
++		return s->type == V4L2_BUF_TYPE_VIDEO_OUTPUT ? &ctx->src : NULL;
++	case V4L2_SEL_TGT_COMPOSE:
++	case V4L2_SEL_TGT_COMPOSE_DEFAULT:
++	case V4L2_SEL_TGT_COMPOSE_BOUNDS:
++		return s->type == V4L2_BUF_TYPE_VIDEO_CAPTURE ? &ctx->dst : NULL;
++	default:
++		return NULL;
++	}
++}
++
++static int scaler_g_selection(struct file *file, void *priv, struct v4l2_selection *s)
++{
++	const struct scaler_image *img = scaler_selection_image(to_scaler_ctx(file), s);
++
++	if (!img)
++		return -EINVAL;
++
++	if (s->target == V4L2_SEL_TGT_CROP || s->target == V4L2_SEL_TGT_COMPOSE)
++		s->r = img->rect;
++	else
++		s->r = (struct v4l2_rect){ .width = img->width, .height = img->height };
++
++	return 0;
++}
++
++static int scaler_s_selection(struct file *file, void *priv, struct v4l2_selection *s)
++{
++	struct scaler_ctx *ctx = to_scaler_ctx(file);
++	struct scaler_image *img = scaler_selection_image(ctx, s);
++	u32 min = img == &ctx->src ? SCALER_MIN_SRC : SCALER_MIN_DST;
++
++	if (!img || (s->target != V4L2_SEL_TGT_CROP && s->target != V4L2_SEL_TGT_COMPOSE))
++		return -EINVAL;
++	if (s->r.left < 0 || s->r.top < 0)
++		return -EINVAL;
++
++	v4l_bound_align_image(&s->r.width, min, img->width, img->fmt->hshift,
++			      &s->r.height, min, img->height, img->fmt->vshift, 0);
++	v4l_bound_align_image(&s->r.left, 0, img->width - s->r.width, img->fmt->hshift,
++			      &s->r.top, 0, img->height - s->r.height, img->fmt->vshift, 0);
++	img->rect = s->r;
++
++	return 0;
++}
++
++static const struct v4l2_ioctl_ops scaler_ioctl_ops = {
++	.vidioc_querycap		= scaler_querycap,
++	.vidioc_enum_fmt_vid_cap	= scaler_enum_fmt,
++	.vidioc_enum_fmt_vid_out	= scaler_enum_fmt,
++	.vidioc_g_fmt_vid_cap_mplane	= scaler_g_fmt,
++	.vidioc_g_fmt_vid_out_mplane	= scaler_g_fmt,
++	.vidioc_try_fmt_vid_cap_mplane	= scaler_try_fmt,
++	.vidioc_try_fmt_vid_out_mplane	= scaler_try_fmt,
++	.vidioc_s_fmt_vid_cap_mplane	= scaler_s_fmt,
++	.vidioc_s_fmt_vid_out_mplane	= scaler_s_fmt,
++	.vidioc_g_selection		= scaler_g_selection,
++	.vidioc_s_selection		= scaler_s_selection,
++	.vidioc_reqbufs			= v4l2_m2m_ioctl_reqbufs,
++	.vidioc_create_bufs		= v4l2_m2m_ioctl_create_bufs,
++	.vidioc_querybuf		= v4l2_m2m_ioctl_querybuf,
++	.vidioc_qbuf			= v4l2_m2m_ioctl_qbuf,
++	.vidioc_dqbuf			= v4l2_m2m_ioctl_dqbuf,
++	.vidioc_prepare_buf		= v4l2_m2m_ioctl_prepare_buf,
++	.vidioc_expbuf			= v4l2_m2m_ioctl_expbuf,
++	.vidioc_streamon		= v4l2_m2m_ioctl_streamon,
++	.vidioc_streamoff		= v4l2_m2m_ioctl_streamoff,
++};
++
++/* ---- file operations ---- */
++
++static int scaler_open(struct file *file)
++{
++	struct scaler_dev *scaler = video_drvdata(file);
++	struct scaler_ctx *ctx;
++	int ret;
++
++	ctx = kzalloc(sizeof(*ctx), GFP_KERNEL);
++	if (!ctx)
++		return -ENOMEM;
++
++	ctx->scaler = scaler;
++	ctx->src.fmt = &scaler_formats[0];
++	ctx->src.width = SCALER_MIN_SRC;
++	ctx->src.height = SCALER_MIN_SRC;
++	ctx->src.rect = (struct v4l2_rect){ .width = SCALER_MIN_SRC, .height = SCALER_MIN_SRC };
++	ctx->dst = ctx->src;
++
++	v4l2_fh_init(&ctx->fh, scaler->videodev);
++
++	v4l2_ctrl_handler_init(&ctx->ctrls, 3);
++	v4l2_ctrl_new_std(&ctx->ctrls, &scaler_ctrl_ops, V4L2_CID_HFLIP, 0, 1, 1, 0);
++	v4l2_ctrl_new_std(&ctx->ctrls, &scaler_ctrl_ops, V4L2_CID_VFLIP, 0, 1, 1, 0);
++	v4l2_ctrl_new_std(&ctx->ctrls, &scaler_ctrl_ops, V4L2_CID_ROTATE, 0, 270, 90, 0);
++	ret = ctx->ctrls.error;
++	if (ret)
++		goto err_ctrls;
++	ctx->fh.ctrl_handler = &ctx->ctrls;
++
++	ctx->fh.m2m_ctx = v4l2_m2m_ctx_init(scaler->m2m_dev, ctx, scaler_queue_init);
++	if (IS_ERR(ctx->fh.m2m_ctx)) {
++		ret = PTR_ERR(ctx->fh.m2m_ctx);
++		goto err_ctrls;
++	}
++
++	v4l2_fh_add(&ctx->fh, file);
++
++	return 0;
++
++err_ctrls:
++	v4l2_ctrl_handler_free(&ctx->ctrls);
++	v4l2_fh_exit(&ctx->fh);
++	kfree(ctx);
++	return ret;
++}
++
++static int scaler_release(struct file *file)
++{
++	struct scaler_ctx *ctx = to_scaler_ctx(file);
++
++	mutex_lock(&ctx->scaler->lock);
++	v4l2_m2m_ctx_release(ctx->fh.m2m_ctx);
++	mutex_unlock(&ctx->scaler->lock);
++	v4l2_ctrl_handler_free(&ctx->ctrls);
++	v4l2_fh_del(&ctx->fh, file);
++	v4l2_fh_exit(&ctx->fh);
++	kfree(ctx);
++
++	return 0;
++}
++
++static const struct v4l2_file_operations scaler_fops = {
++	.owner		= THIS_MODULE,
++	.open		= scaler_open,
++	.release	= scaler_release,
++	.poll		= v4l2_m2m_fop_poll,
++	.unlocked_ioctl	= video_ioctl2,
++	.mmap		= v4l2_m2m_fop_mmap,
++};
++
++/* ---- driver ---- */
++
++static int scaler_register_video(struct scaler_dev *scaler)
++{
++	struct video_device *vdev = video_device_alloc();
++	int ret;
++
++	if (!vdev)
++		return -ENOMEM;
++
++	strscpy(vdev->name, SCALER_NAME, sizeof(vdev->name));
++	vdev->fops = &scaler_fops;
++	vdev->ioctl_ops = &scaler_ioctl_ops;
++	vdev->release = video_device_release;
++	vdev->lock = &scaler->lock;
++	vdev->vfl_dir = VFL_DIR_M2M;
++	vdev->v4l2_dev = &scaler->v4l2_dev;
++	vdev->device_caps = V4L2_CAP_STREAMING | V4L2_CAP_VIDEO_M2M_MPLANE;
++	/* S_CROP of old programs crops the source */
++	set_bit(V4L2_FL_QUIRK_INVERTED_CROP, &vdev->flags);
++	video_set_drvdata(vdev, scaler);
++	scaler->videodev = vdev;
++
++	ret = video_register_device(vdev, VFL_TYPE_VIDEO, SCALER_VIDEO_NR);
++	if (ret)
++		video_device_release(vdev);
++
++	return ret;
++}
++
++static int scaler_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct scaler_dev *scaler;
++	int irq, ret;
++
++	scaler = devm_kzalloc(dev, sizeof(*scaler), GFP_KERNEL);
++	if (!scaler)
++		return -ENOMEM;
++
++	scaler->dev = dev;
++	scaler_src_mem_ops = vb2_dma_contig_memops;
++	scaler_src_mem_ops.get_userptr = scaler_get_src_userptr;
++	mutex_init(&scaler->lock);
++	spin_lock_init(&scaler->job_lock);
++	timer_setup(&scaler->timer, scaler_timeout, 0);
++	platform_set_drvdata(pdev, scaler);
++
++	/* the address registers have 32 bits */
++	ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
++	if (ret)
++		return ret;
++	vb2_dma_contig_set_max_seg_size(dev, DMA_BIT_MASK(32));
++
++	scaler->reg = devm_platform_ioremap_resource(pdev, 0);
++	if (IS_ERR(scaler->reg))
++		return PTR_ERR(scaler->reg);
++
++	scaler->clk = devm_clk_get(dev, "gate");
++	if (IS_ERR(scaler->clk))
++		return dev_err_probe(dev, PTR_ERR(scaler->clk), "no clock\n");
++
++	irq = platform_get_irq(pdev, 0);
++	if (irq < 0)
++		return irq;
++
++	ret = devm_pm_runtime_enable(dev);
++	if (ret)
++		return ret;
++
++	ret = pm_runtime_resume_and_get(dev);
++	if (ret)
++		return dev_err_probe(dev, ret, "power on failed\n");
++	scaler->hwver = readl(scaler->reg + SCALER_VER);
++	pm_runtime_put(dev);
++
++	ret = devm_request_irq(dev, irq, scaler_irq, 0, dev_name(dev), scaler);
++	if (ret)
++		return ret;
++
++	ret = v4l2_device_register(dev, &scaler->v4l2_dev);
++	if (ret)
++		return ret;
++
++	scaler->m2m_dev = v4l2_m2m_init(&scaler_m2m_ops);
++	if (IS_ERR(scaler->m2m_dev)) {
++		ret = PTR_ERR(scaler->m2m_dev);
++		goto err_v4l2;
++	}
++
++	ret = scaler_register_video(scaler);
++	if (ret)
++		goto err_m2m;
++
++	dev_info(dev, "scaler version %08x, %s\n", scaler->hwver,
++		 video_device_node_name(scaler->videodev));
++
++	return 0;
++
++err_m2m:
++	v4l2_m2m_release(scaler->m2m_dev);
++err_v4l2:
++	v4l2_device_unregister(&scaler->v4l2_dev);
++	return ret;
++}
++
++static void scaler_shutdown(struct platform_device *pdev)
++{
++	struct scaler_dev *scaler = platform_get_drvdata(pdev);
++
++	v4l2_m2m_suspend(scaler->m2m_dev);
++}
++
++static int scaler_runtime_resume(struct device *dev)
++{
++	struct scaler_dev *scaler = dev_get_drvdata(dev);
++
++	return clk_prepare_enable(scaler->clk);
++}
++
++static int scaler_runtime_suspend(struct device *dev)
++{
++	struct scaler_dev *scaler = dev_get_drvdata(dev);
++
++	clk_disable_unprepare(scaler->clk);
++
++	return 0;
++}
++
++static int scaler_suspend(struct device *dev)
++{
++	struct scaler_dev *scaler = dev_get_drvdata(dev);
++	int ret;
++
++	v4l2_m2m_suspend(scaler->m2m_dev);
++	ret = pm_runtime_force_suspend(dev);
++	if (ret)
++		v4l2_m2m_resume(scaler->m2m_dev);
++
++	return ret;
++}
++
++static int scaler_resume(struct device *dev)
++{
++	struct scaler_dev *scaler = dev_get_drvdata(dev);
++	int ret = pm_runtime_force_resume(dev);
++
++	v4l2_m2m_resume(scaler->m2m_dev);
++
++	return ret;
++}
++
++static const struct dev_pm_ops scaler_pm_ops = {
++	SYSTEM_SLEEP_PM_OPS(scaler_suspend, scaler_resume)
++	RUNTIME_PM_OPS(scaler_runtime_suspend, scaler_runtime_resume, NULL)
++};
++
++static const struct of_device_id scaler_of_match[] = {
++	{ .compatible = "samsung,exynos9610-scaler" },
++	{ }
++};
++
++static struct platform_driver scaler_driver = {
++	.probe		= scaler_probe,
++	.shutdown	= scaler_shutdown,
++	.driver = {
++		.name			= SCALER_NAME,
++		.pm			= pm_ptr(&scaler_pm_ops),
++		.of_match_table		= scaler_of_match,
++		.suppress_bind_attrs	= true,
++	},
++};
++builtin_platform_driver(scaler_driver);
+diff --git a/drivers/media/platform/samsung/exynos-scaler/scaler-coef.h b/drivers/media/platform/samsung/exynos-scaler/scaler-coef.h
+new file mode 100644
+index 000000000..d3ce54b92
+--- /dev/null
++++ b/drivers/media/platform/samsung/exynos-scaler/scaler-coef.h
+@@ -0,0 +1,175 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Polyphase filter coefficients of the Samsung Exynos scaler
++ *
++ * Copyright (c) 2012 Samsung Electronics Co., Ltd.
++ */
++
++#ifndef __EXYNOS_SCALER_COEF_H__
++#define __EXYNOS_SCALER_COEF_H__
++
++#define COEF(low, high)	(((high) & 0x7ff) << 16 | ((low) & 0x7ff))
++
++/* horizontal filter, 8 taps: [zoom-out ratio][phase][tap pairs] */
++static const u32 scaler_coef_8t[7][9][4] = {
++	{ /* 8:8 or zoom-in */
++		{ COEF(0, 0), COEF(0, 0), COEF(512, 0), COEF(0, 0) },
++		{ COEF(-1, 2), COEF(-9, 30), COEF(509, -25), COEF(8, -2) },
++		{ COEF(-1, 5), COEF(-19, 64), COEF(499, -46), COEF(14, -4) },
++		{ COEF(-2, 8), COEF(-30, 101), COEF(482, -62), COEF(20, -5) },
++		{ COEF(-3, 12), COEF(-41, 142), COEF(458, -73), COEF(23, -6) },
++		{ COEF(-3, 15), COEF(-53, 185), COEF(429, -80), COEF(25, -6) },
++		{ COEF(-4, 19), COEF(-63, 228), COEF(395, -83), COEF(26, -6) },
++		{ COEF(-5, 21), COEF(-71, 273), COEF(357, -82), COEF(25, -6) },
++		{ COEF(-5, 23), COEF(-78, 316), COEF(316, -78), COEF(23, -5) },
++	},
++	{ /* 8:7 zoom-out */
++		{ COEF(0, 12), COEF(-32, 52), COEF(444, 56), COEF(-32, 12) },
++		{ COEF(-3, 13), COEF(-39, 82), COEF(445, 29), COEF(-24, 9) },
++		{ COEF(-3, 14), COEF(-46, 112), COEF(438, 6), COEF(-16, 7) },
++		{ COEF(-3, 15), COEF(-52, 144), COEF(426, -14), COEF(-9, 5) },
++		{ COEF(-3, 16), COEF(-58, 177), COEF(410, -30), COEF(-3, 3) },
++		{ COEF(-3, 16), COEF(-63, 211), COEF(390, -43), COEF(2, 2) },
++		{ COEF(-2, 16), COEF(-66, 244), COEF(365, -53), COEF(7, 1) },
++		{ COEF(-2, 15), COEF(-66, 277), COEF(338, -60), COEF(10, 0) },
++		{ COEF(-1, 13), COEF(-65, 309), COEF(309, -65), COEF(13, -1) },
++	},
++	{ /* 8:6 zoom-out */
++		{ COEF(0, 8), COEF(-44, 100), COEF(384, 100), COEF(-44, 8) },
++		{ COEF(0, 8), COEF(-47, 123), COEF(382, 77), COEF(-40, 9) },
++		{ COEF(1, 7), COEF(-49, 147), COEF(377, 57), COEF(-36, 8) },
++		{ COEF(2, 5), COEF(-49, 171), COEF(369, 38), COEF(-32, 8) },
++		{ COEF(2, 3), COEF(-48, 196), COEF(358, 20), COEF(-27, 8) },
++		{ COEF(3, 1), COEF(-47, 221), COEF(344, 5), COEF(-22, 7) },
++		{ COEF(3, -2), COEF(-43, 245), COEF(329, -9), COEF(-18, 7) },
++		{ COEF(4, -5), COEF(-37, 268), COEF(310, -20), COEF(-13, 5) },
++		{ COEF(5, -9), COEF(-30, 290), COEF(290, -30), COEF(-9, 5) },
++	},
++	{ /* 8:5 zoom-out */
++		{ COEF(0, -3), COEF(-31, 130), COEF(320, 130), COEF(-31, -3) },
++		{ COEF(3, -6), COEF(-29, 147), COEF(319, 113), COEF(-32, -3) },
++		{ COEF(3, -8), COEF(-26, 165), COEF(315, 97), COEF(-33, -1) },
++		{ COEF(3, -11), COEF(-22, 182), COEF(311, 81), COEF(-32, 0) },
++		{ COEF(3, -13), COEF(-17, 199), COEF(304, 66), COEF(-31, 1) },
++		{ COEF(3, -16), COEF(-11, 216), COEF(296, 52), COEF(-30, 2) },
++		{ COEF(3, -18), COEF(-3, 232), COEF(286, 38), COEF(-28, 2) },
++		{ COEF(3, -21), COEF(5, 247), COEF(274, 26), COEF(-25, 3) },
++		{ COEF(3, -23), COEF(15, 261), COEF(261, 15), COEF(-23, 3) },
++	},
++	{ /* 8:4 zoom-out */
++		{ COEF(0, -12), COEF(0, 140), COEF(255, 140), COEF(0, -11) },
++		{ COEF(0, -13), COEF(5, 151), COEF(254, 129), COEF(-4, -10) },
++		{ COEF(-1, -14), COEF(10, 163), COEF(253, 117), COEF(-7, -9) },
++		{ COEF(-1, -15), COEF(16, 174), COEF(250, 106), COEF(-10, -8) },
++		{ COEF(-1, -16), COEF(22, 185), COEF(246, 95), COEF(-12, -7) },
++		{ COEF(-2, -16), COEF(29, 195), COEF(241, 85), COEF(-14, -6) },
++		{ COEF(-2, -17), COEF(37, 204), COEF(236, 74), COEF(-15, -5) },
++		{ COEF(-3, -17), COEF(46, 214), COEF(229, 64), COEF(-16, -5) },
++		{ COEF(-4, -17), COEF(55, 222), COEF(222, 55), COEF(-17, -4) },
++	},
++	{ /* 8:3 zoom-out */
++		{ COEF(0, -6), COEF(31, 133), COEF(195, 133), COEF(31, -5) },
++		{ COEF(-3, -4), COEF(37, 139), COEF(195, 126), COEF(27, -5) },
++		{ COEF(-3, -3), COEF(41, 146), COEF(194, 119), COEF(23, -5) },
++		{ COEF(-4, -2), COEF(47, 152), COEF(193, 112), COEF(19, -5) },
++		{ COEF(-4, -2), COEF(53, 158), COEF(191, 105), COEF(16, -5) },
++		{ COEF(-4, 0), COEF(59, 163), COEF(189, 98), COEF(12, -5) },
++		{ COEF(-4, 1), COEF(65, 169), COEF(185, 91), COEF(10, -5) },
++		{ COEF(-4, 3), COEF(71, 174), COEF(182, 84), COEF(7, -5) },
++		{ COEF(-5, 5), COEF(78, 178), COEF(178, 78), COEF(5, -5) },
++	},
++	{ /* 8:2 zoom-out */
++		{ COEF(0, 10), COEF(52, 118), COEF(152, 118), COEF(52, 10) },
++		{ COEF(0, 11), COEF(56, 122), COEF(152, 114), COEF(48, 9) },
++		{ COEF(1, 13), COEF(60, 125), COEF(151, 110), COEF(45, 7) },
++		{ COEF(1, 15), COEF(64, 129), COEF(150, 106), COEF(41, 6) },
++		{ COEF(1, 17), COEF(68, 132), COEF(149, 102), COEF(38, 5) },
++		{ COEF(1, 19), COEF(72, 135), COEF(148, 98), COEF(35, 4) },
++		{ COEF(1, 21), COEF(77, 138), COEF(146, 94), COEF(31, 4) },
++		{ COEF(2, 23), COEF(81, 140), COEF(145, 89), COEF(29, 3) },
++		{ COEF(2, 26), COEF(85, 143), COEF(143, 85), COEF(26, 2) },
++	},
++};
++
++/* vertical filter, 4 taps: [zoom-out ratio][phase][tap pairs] */
++static const u32 scaler_coef_4t[7][9][2] = {
++	{ /* 8:8 or zoom-in */
++		{ COEF(0, 0), COEF(512, 0) },
++		{ COEF(-1, 20), COEF(508, -15) },
++		{ COEF(-3, 45), COEF(495, -25) },
++		{ COEF(-5, 75), COEF(473, -31) },
++		{ COEF(-8, 110), COEF(443, -33) },
++		{ COEF(-11, 148), COEF(408, -33) },
++		{ COEF(-14, 190), COEF(367, -31) },
++		{ COEF(-19, 234), COEF(324, -27) },
++		{ COEF(-23, 279), COEF(279, -23) },
++	},
++	{ /* 8:7 zoom-out */
++		{ COEF(0, 32), COEF(448, 32) },
++		{ COEF(-6, 55), COEF(446, 17) },
++		{ COEF(-7, 79), COEF(437, 3) },
++		{ COEF(-9, 107), COEF(421, -7) },
++		{ COEF(-11, 138), COEF(399, -14) },
++		{ COEF(-13, 170), COEF(373, -18) },
++		{ COEF(-15, 204), COEF(343, -20) },
++		{ COEF(-18, 240), COEF(310, -20) },
++		{ COEF(-19, 275), COEF(275, -19) },
++	},
++	{ /* 8:6 zoom-out */
++		{ COEF(0, 61), COEF(390, 61) },
++		{ COEF(-7, 83), COEF(390, 46) },
++		{ COEF(-8, 106), COEF(383, 31) },
++		{ COEF(-8, 130), COEF(371, 19) },
++		{ COEF(-9, 156), COEF(356, 9) },
++		{ COEF(-10, 183), COEF(337, 2) },
++		{ COEF(-10, 210), COEF(315, -3) },
++		{ COEF(-10, 238), COEF(291, -7) },
++		{ COEF(-9, 265), COEF(265, -9) },
++	},
++	{ /* 8:5 zoom-out */
++		{ COEF(0, 86), COEF(341, 85) },
++		{ COEF(-5, 105), COEF(341, 71) },
++		{ COEF(-4, 124), COEF(336, 56) },
++		{ COEF(-4, 145), COEF(328, 43) },
++		{ COEF(-3, 166), COEF(317, 32) },
++		{ COEF(-2, 187), COEF(304, 23) },
++		{ COEF(-1, 209), COEF(288, 16) },
++		{ COEF(1, 231), COEF(271, 9) },
++		{ COEF(5, 251), COEF(251, 5) },
++	},
++	{ /* 8:4 zoom-out */
++		{ COEF(0, 104), COEF(304, 104) },
++		{ COEF(1, 120), COEF(302, 89) },
++		{ COEF(2, 136), COEF(298, 76) },
++		{ COEF(3, 153), COEF(293, 63) },
++		{ COEF(5, 170), COEF(285, 52) },
++		{ COEF(7, 188), COEF(275, 42) },
++		{ COEF(10, 205), COEF(264, 33) },
++		{ COEF(14, 221), COEF(251, 26) },
++		{ COEF(20, 236), COEF(236, 20) },
++	},
++	{ /* 8:3 zoom-out */
++		{ COEF(0, 118), COEF(276, 118) },
++		{ COEF(7, 129), COEF(273, 103) },
++		{ COEF(9, 143), COEF(270, 90) },
++		{ COEF(11, 157), COEF(266, 78) },
++		{ COEF(14, 171), COEF(260, 67) },
++		{ COEF(17, 185), COEF(253, 57) },
++		{ COEF(21, 199), COEF(244, 48) },
++		{ COEF(27, 211), COEF(234, 40) },
++		{ COEF(33, 223), COEF(223, 33) },
++	},
++	{ /* 8:2 zoom-out */
++		{ COEF(0, 127), COEF(258, 127) },
++		{ COEF(14, 135), COEF(252, 111) },
++		{ COEF(15, 147), COEF(250, 100) },
++		{ COEF(18, 159), COEF(247, 88) },
++		{ COEF(21, 171), COEF(242, 78) },
++		{ COEF(25, 182), COEF(237, 68) },
++		{ COEF(30, 193), COEF(230, 59) },
++		{ COEF(36, 204), COEF(222, 50) },
++		{ COEF(43, 213), COEF(213, 43) },
++	},
++};
++
++#endif
+diff --git a/drivers/media/platform/samsung/exynos-scaler/scaler-regs.h b/drivers/media/platform/samsung/exynos-scaler/scaler-regs.h
+new file mode 100644
+index 000000000..9c58d8bf9
+--- /dev/null
++++ b/drivers/media/platform/samsung/exynos-scaler/scaler-regs.h
+@@ -0,0 +1,92 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Register definitions of the Samsung Exynos scaler
++ *
++ * Copyright (c) 2012 Samsung Electronics Co., Ltd.
++ */
++
++#ifndef __EXYNOS_SCALER_REGS_H__
++#define __EXYNOS_SCALER_REGS_H__
++
++#include <linux/bits.h>
++
++#define SCALER_CFG			0x04
++#define SCALER_CFG_DRCG_EN		BIT(31)
++#define SCALER_CFG_CORE_BYP_EN		BIT(29)
++#define SCALER_CFG_SRAM_CG_EN		BIT(28)
++#define SCALER_CFG_CSC_Y_OFFSET_SRC	BIT(10)
++#define SCALER_CFG_CSC_Y_OFFSET_DST	BIT(9)
++#define SCALER_CFG_BURST_WR		BIT(8)
++#define SCALER_CFG_BURST_RD		BIT(7)
++#define SCALER_CFG_STOP_REQ		BIT(3)
++#define SCALER_CFG_RESET_OKAY		BIT(2)
++#define SCALER_CFG_SOFT_RST		BIT(1)
++#define SCALER_CFG_START_CMD		BIT(0)
++
++#define SCALER_INT_EN			0x08
++#define SCALER_INT_EN_ALL		0xb2ffffff
++#define SCALER_INT_STATUS		0x0c
++#define SCALER_INT_FRAME_END		BIT(0)	/* every other bit is an error */
++
++/* image format, the same for SRC_CFG and DST_CFG */
++#define SCALER_SRC_CFG			0x10
++#define SCALER_DST_CFG			0x30
++#define SCALER_FMT_BYTE_HWORD_SWAP	(3 << 5)
++#define SCALER_FMT_YCBCR420_2P		0x00
++#define SCALER_FMT_YCBCR422_2P		0x02
++#define SCALER_FMT_RGB565		0x04
++#define SCALER_FMT_ARGB8888		0x06
++#define SCALER_FMT_YVYU			0x09
++#define SCALER_FMT_YUYV			0x0a
++#define SCALER_FMT_UYVY			0x0b
++#define SCALER_FMT_RGBA8888		0x0e
++#define SCALER_FMT_YCRCB420_2P		0x10
++#define SCALER_FMT_YCRCB422_2P		0x12
++#define SCALER_FMT_YCBCR420_3P		0x14
++#define SCALER_FMT_YCBCR422_3P		0x16
++
++#define SCALER_SRC_Y_BASE		0x14
++#define SCALER_SRC_CB_BASE		0x18
++#define SCALER_SRC_CR_BASE		0x294
++#define SCALER_SRC_SPAN			0x1c
++#define SCALER_SRC_Y_POS		0x20
++#define SCALER_SRC_WH			0x24
++#define SCALER_SRC_C_POS		0x28
++
++#define SCALER_DST_Y_BASE		0x34
++#define SCALER_DST_CB_BASE		0x38
++#define SCALER_DST_CR_BASE		0x298
++#define SCALER_DST_SPAN			0x3c
++#define SCALER_DST_WH			0x40
++#define SCALER_DST_POS			0x44
++
++#define SCALER_SPAN(y, c)		((c) << 16 | (y))
++#define SCALER_WH(w, h)			((w) << 16 | (h))
++#define SCALER_SRC_POS(x, y)		((x) << 18 | (y) << 2)	/* 2 fraction bits */
++#define SCALER_DST_POS_VAL(x, y)	((x) << 16 | (y))
++
++#define SCALER_H_RATIO			0x50
++#define SCALER_V_RATIO			0x54
++
++#define SCALER_ROT_CFG			0x58
++#define SCALER_FLIP_X_EN		BIT(3)	/* upside down */
++#define SCALER_FLIP_Y_EN		BIT(2)	/* left to right */
++#define SCALER_ROT_90			1	/* counterclockwise */
++#define SCALER_ROT_180			2
++#define SCALER_ROT_270			3
++
++#define SCALER_YHCOEF			0x60
++#define SCALER_YVCOEF			0xf0
++#define SCALER_CHCOEF			0x140
++#define SCALER_CVCOEF			0x1d0
++
++#define SCALER_CSC_COEF(n)		(0x220 + 4 * (n))
++#define SCALER_CSC_COEF_MASK		0xffff
++
++#define SCALER_DITH_CFG			0x250
++#define SCALER_DITH_MASK		0x1ff
++
++#define SCALER_VER			0x260
++#define SCALER_CLK_REQ			0x2cc
++
++#endif

@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 08:27:16 +0600
+Subject: [PATCH 260/284] phy: exynos5-usbdrd: 9610: set the number of PHY
+ configurations
+
+6.18.70 creates and hands out only n_phy_cfg PHYs. Without the field no
+PHY was registered, dwc3 got -ENODEV and ran without a PHY: "failed to
+enable ep0out", the UDC stayed in "not attached".
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I06adaa06dcfa337c20345751512c5622eafe4a1e
+---
+ drivers/phy/samsung/phy-exynos5-usbdrd.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/phy/samsung/phy-exynos5-usbdrd.c b/drivers/phy/samsung/phy-exynos5-usbdrd.c
+index e0b09710a..721ceb6d5 100644
+--- a/drivers/phy/samsung/phy-exynos5-usbdrd.c
++++ b/drivers/phy/samsung/phy-exynos5-usbdrd.c
+@@ -2201,6 +2201,7 @@ static const struct exynos5_usbdrd_phy_drvdata exynos850_usbdrd_phy = {
+ 
+ static const struct exynos5_usbdrd_phy_drvdata exynos9610_usbdrd_phy = {
+ 	.phy_cfg		= phy_cfg_exynos9610,
++	.n_phy_cfg		= ARRAY_SIZE(phy_cfg_exynos9610),
+ 	.phy_ops		= &exynos850_usbdrd_phy_ops,
+ 	.pmu_offset_usbdrd0_phy	= EXYNOS5_USBDRD_PHY_CONTROL,
+ 	.clk_names		= exynos5_clk_names,

@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 05:41:10 +0600
+Subject: [PATCH 247/284] i2c: exynos5: let the timeout grow with the message
+ length
+
+The camera driver reads the calibration EEPROMs of the A50 in one message
+of 8 or 10 KiB. At 400 kHz that takes 184 or 230 ms, more than the fixed
+100 ms, so every read failed with "rx timeout". Stock waits 1 s.
+
+Add twice the bus time of the message. Short messages keep about 100 ms.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I6957c45a50ca30cd640b650059b094d2fe66e0c5
+---
+ drivers/i2c/busses/i2c-exynos5.c | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/i2c/busses/i2c-exynos5.c b/drivers/i2c/busses/i2c-exynos5.c
+index 06c960512..6d764d22d 100644
+--- a/drivers/i2c/busses/i2c-exynos5.c
++++ b/drivers/i2c/busses/i2c-exynos5.c
+@@ -841,26 +841,35 @@ static bool exynos5_i2c_poll_irqs_timeout(struct exynos5_i2c *i2c,
+ 	return time_before(jiffies, time_left);
+ }
+ 
++/* The fixed timeout plus twice the time the message takes on the bus, 9 clocks per byte. */
++static unsigned long exynos5_i2c_msg_timeout(struct exynos5_i2c *i2c)
++{
++	return EXYNOS5_I2C_TIMEOUT +
++	       msecs_to_jiffies(DIV_ROUND_UP(i2c->msg->len * 2 * 9 * MSEC_PER_SEC,
++					     i2c->op_clock));
++}
++
+ static int exynos5_i2c_xfer_msg(struct exynos5_i2c *i2c,
+ 			      struct i2c_msg *msgs, int stop)
+ {
+-	unsigned long time_left;
++	unsigned long timeout, time_left;
+ 	int ret;
+ 
+ 	i2c->msg = msgs;
+ 	i2c->msg_ptr = 0;
+ 	i2c->trans_done = 0;
+ 
++	timeout = exynos5_i2c_msg_timeout(i2c);
++
+ 	reinit_completion(&i2c->msg_complete);
+ 
+ 	exynos5_i2c_message_start(i2c, stop);
+ 
+ 	if (!i2c->atomic)
+ 		time_left = wait_for_completion_timeout(&i2c->msg_complete,
+-							EXYNOS5_I2C_TIMEOUT);
++							timeout);
+ 	else
+-		time_left = exynos5_i2c_poll_irqs_timeout(i2c,
+-							  EXYNOS5_I2C_TIMEOUT);
++		time_left = exynos5_i2c_poll_irqs_timeout(i2c, timeout);
+ 
+ 	if (time_left == 0)
+ 		ret = -ETIMEDOUT;

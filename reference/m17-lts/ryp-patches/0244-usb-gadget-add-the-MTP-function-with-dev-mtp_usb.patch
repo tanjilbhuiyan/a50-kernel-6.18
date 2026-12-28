@@ -1,0 +1,1056 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 03:34:58 +0600
+Subject: [PATCH 244/284] usb: gadget: add the MTP function with /dev/mtp_usb
+
+Ubuntu Touch transfers files over USB with a server that needs /dev/mtp_usb and the ioctls of the Android 4.14 kernels. It is the default USB mode there.
+
+New driver with that interface. Transfers run in the calling task instead of a work queue, buffers are 64 KiB, and an open file no longer uses freed memory when the function is removed. PTP, 32-bit callers and the transfer statistics are left out.
+
+Tested in QEMU with dummy_hcd (tools/m17/mtp_test.py): 45 checks on Cortex-A53 and A72, lockdep on, no faults. Not run on the phone.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I08786f5bab10ef917122da194da785a9d4747d4c
+---
+ drivers/usb/gadget/Kconfig           |  12 +
+ drivers/usb/gadget/function/Makefile |   2 +
+ drivers/usb/gadget/function/f_mtp.c  | 952 +++++++++++++++++++++++++++
+ include/uapi/linux/usb/f_mtp.h       |  27 +
+ 4 files changed, 993 insertions(+)
+ create mode 100644 drivers/usb/gadget/function/f_mtp.c
+ create mode 100644 include/uapi/linux/usb/f_mtp.h
+
+diff --git a/drivers/usb/gadget/Kconfig b/drivers/usb/gadget/Kconfig
+index 39d93ea21..e4c35a559 100644
+--- a/drivers/usb/gadget/Kconfig
++++ b/drivers/usb/gadget/Kconfig
+@@ -150,6 +150,9 @@ config USB_LIBCOMPOSITE
+ config USB_F_ACM
+ 	tristate
+ 
++config USB_F_MTP
++	tristate
++
+ config USB_F_SS_LB
+ 	tristate
+ 
+@@ -271,6 +274,15 @@ config USB_CONFIGFS_ACM
+ 	  ACM serial link.  This function can be used to interoperate with
+ 	  MS-Windows hosts or with the Linux-USB "cdc-acm" driver.
+ 
++config USB_CONFIGFS_F_MTP
++	bool "Media Transfer Protocol"
++	depends on USB_CONFIGFS
++	select USB_F_MTP
++	help
++	  Transfers files over USB with a user-space MTP server that uses
++	  /dev/mtp_usb, the interface of the Android 4.14 kernels. Ubuntu
++	  Touch has such a server. New user space should use FunctionFS.
++
+ config USB_CONFIGFS_OBEX
+ 	bool "Object Exchange Model (CDC OBEX)"
+ 	depends on USB_CONFIGFS
+diff --git a/drivers/usb/gadget/function/Makefile b/drivers/usb/gadget/function/Makefile
+index 45bfaad03..efba253de 100644
+--- a/drivers/usb/gadget/function/Makefile
++++ b/drivers/usb/gadget/function/Makefile
+@@ -9,6 +9,8 @@ ccflags-y			+= -I$(srctree)/drivers/usb/gadget/udc/
+ # USB Functions
+ usb_f_acm-y			:= f_acm.o
+ obj-$(CONFIG_USB_F_ACM)		+= usb_f_acm.o
++usb_f_mtp-y			:= f_mtp.o
++obj-$(CONFIG_USB_F_MTP)		+= usb_f_mtp.o
+ usb_f_ss_lb-y			:= f_loopback.o f_sourcesink.o
+ obj-$(CONFIG_USB_F_SS_LB)	+= usb_f_ss_lb.o
+ obj-$(CONFIG_USB_U_SERIAL)	+= u_serial.o
+diff --git a/drivers/usb/gadget/function/f_mtp.c b/drivers/usb/gadget/function/f_mtp.c
+new file mode 100644
+index 000000000..5c2c52cc6
+--- /dev/null
++++ b/drivers/usb/gadget/function/f_mtp.c
+@@ -0,0 +1,952 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * USB gadget function for the Media Transfer Protocol, driven by a user-space server through /dev/mtp_usb
++ *
++ * The device node and its ioctls are those of the Android 4.14 kernels, which the Ubuntu Touch mtp-server uses:
++ * drivers/usb/gadget/function/f_mtp.c, Copyright (C) 2010 Google, Inc., Mike Lockwood <lockwood@android.com>.
++ */
++#include <linux/configfs.h>
++#include <linux/err.h>
++#include <linux/file.h>
++#include <linux/fs.h>
++#include <linux/kref.h>
++#include <linux/miscdevice.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/slab.h>
++#include <linux/uaccess.h>
++#include <linux/usb/composite.h>
++#include <linux/usb/f_mtp.h>
++#include <linux/wait.h>
++
++#include "configfs.h"
++
++#define MTP_BULK_LEN		65536
++#define MTP_EVENT_LEN		28
++#define MTP_TX_REQS		4
++#define MTP_EVENT_REQS		5
++#define MTP_LENGTH_UNKNOWN	0xffffffffLL
++
++/* class requests */
++#define MTP_REQ_CANCEL			0x64
++#define MTP_REQ_GET_DEVICE_STATUS	0x67
++
++#define MTP_RESPONSE_OK			0x2001
++#define MTP_RESPONSE_DEVICE_BUSY	0x2019
++
++#define MTP_CONTAINER_DATA		2
++
++struct mtp_device_status {
++	__le16	length;
++	__le16	code;
++};
++
++struct mtp_data_header {
++	__le32	length;
++	__le16	type;
++	__le16	command;
++	__le32	transaction_id;
++};
++
++enum mtp_state {
++	MTP_OFFLINE,
++	MTP_READY,
++	MTP_BUSY,
++	MTP_CANCELED,	/* by the host, not yet told to user space */
++	MTP_ERROR,
++};
++
++struct mtp_dev {
++	struct usb_function	func;
++	struct miscdevice	misc;
++	struct kref		ref;		/* function instance and open file */
++	unsigned long		opened;
++
++	struct mutex		io_lock;	/* bulk transfers, held until they end */
++	struct mutex		event_lock;	/* events, may run beside a bulk transfer */
++
++	spinlock_t		lock;		/* the members below */
++	enum mtp_state		state;
++	bool			rx_done;
++	struct list_head	tx_idle;
++	struct list_head	event_idle;
++	wait_queue_head_t	wait;
++
++	/* valid between bind and unbind */
++	u8			intf;
++	struct usb_ep		*ep_in;
++	struct usb_ep		*ep_out;
++	struct usb_ep		*ep_event;
++	struct usb_request	*rx_req;
++};
++
++struct mtp_opts {
++	struct usb_function_instance	func_inst;
++	struct mtp_dev			*dev;
++	bool				in_use;
++	struct mutex			lock;	/* in_use */
++	struct config_group		*interf_group;
++	struct usb_os_desc		os_desc;
++	char				ext_compat_id[16];
++};
++
++/* there is one /dev/mtp_usb */
++static unsigned long mtp_registered;
++
++static struct usb_interface_descriptor mtp_intf_desc = {
++	.bLength		= USB_DT_INTERFACE_SIZE,
++	.bDescriptorType	= USB_DT_INTERFACE,
++	.bNumEndpoints		= 3,
++	.bInterfaceClass	= USB_CLASS_VENDOR_SPEC,
++	.bInterfaceSubClass	= USB_SUBCLASS_VENDOR_SPEC,
++};
++
++static struct usb_endpoint_descriptor mtp_fs_in_desc = {
++	.bLength		= USB_DT_ENDPOINT_SIZE,
++	.bDescriptorType	= USB_DT_ENDPOINT,
++	.bEndpointAddress	= USB_DIR_IN,
++	.bmAttributes		= USB_ENDPOINT_XFER_BULK,
++};
++
++static struct usb_endpoint_descriptor mtp_fs_out_desc = {
++	.bLength		= USB_DT_ENDPOINT_SIZE,
++	.bDescriptorType	= USB_DT_ENDPOINT,
++	.bEndpointAddress	= USB_DIR_OUT,
++	.bmAttributes		= USB_ENDPOINT_XFER_BULK,
++};
++
++static struct usb_endpoint_descriptor mtp_event_desc = {
++	.bLength		= USB_DT_ENDPOINT_SIZE,
++	.bDescriptorType	= USB_DT_ENDPOINT,
++	.bEndpointAddress	= USB_DIR_IN,
++	.bmAttributes		= USB_ENDPOINT_XFER_INT,
++	.wMaxPacketSize		= cpu_to_le16(MTP_EVENT_LEN),
++	.bInterval		= 6,
++};
++
++static struct usb_endpoint_descriptor mtp_hs_in_desc = {
++	.bLength		= USB_DT_ENDPOINT_SIZE,
++	.bDescriptorType	= USB_DT_ENDPOINT,
++	.bmAttributes		= USB_ENDPOINT_XFER_BULK,
++	.wMaxPacketSize		= cpu_to_le16(512),
++};
++
++static struct usb_endpoint_descriptor mtp_hs_out_desc = {
++	.bLength		= USB_DT_ENDPOINT_SIZE,
++	.bDescriptorType	= USB_DT_ENDPOINT,
++	.bmAttributes		= USB_ENDPOINT_XFER_BULK,
++	.wMaxPacketSize		= cpu_to_le16(512),
++};
++
++static struct usb_endpoint_descriptor mtp_ss_in_desc = {
++	.bLength		= USB_DT_ENDPOINT_SIZE,
++	.bDescriptorType	= USB_DT_ENDPOINT,
++	.bmAttributes		= USB_ENDPOINT_XFER_BULK,
++	.wMaxPacketSize		= cpu_to_le16(1024),
++};
++
++static struct usb_endpoint_descriptor mtp_ss_out_desc = {
++	.bLength		= USB_DT_ENDPOINT_SIZE,
++	.bDescriptorType	= USB_DT_ENDPOINT,
++	.bmAttributes		= USB_ENDPOINT_XFER_BULK,
++	.wMaxPacketSize		= cpu_to_le16(1024),
++};
++
++static struct usb_ss_ep_comp_descriptor mtp_ss_bulk_comp = {
++	.bLength		= sizeof(mtp_ss_bulk_comp),
++	.bDescriptorType	= USB_DT_SS_ENDPOINT_COMP,
++	.bMaxBurst		= 15,
++};
++
++static struct usb_ss_ep_comp_descriptor mtp_ss_event_comp = {
++	.bLength		= sizeof(mtp_ss_event_comp),
++	.bDescriptorType	= USB_DT_SS_ENDPOINT_COMP,
++	.wBytesPerInterval	= cpu_to_le16(MTP_EVENT_LEN),
++};
++
++static struct usb_descriptor_header *mtp_fs_descs[] = {
++	(struct usb_descriptor_header *)&mtp_intf_desc,
++	(struct usb_descriptor_header *)&mtp_fs_in_desc,
++	(struct usb_descriptor_header *)&mtp_fs_out_desc,
++	(struct usb_descriptor_header *)&mtp_event_desc,
++	NULL,
++};
++
++static struct usb_descriptor_header *mtp_hs_descs[] = {
++	(struct usb_descriptor_header *)&mtp_intf_desc,
++	(struct usb_descriptor_header *)&mtp_hs_in_desc,
++	(struct usb_descriptor_header *)&mtp_hs_out_desc,
++	(struct usb_descriptor_header *)&mtp_event_desc,
++	NULL,
++};
++
++static struct usb_descriptor_header *mtp_ss_descs[] = {
++	(struct usb_descriptor_header *)&mtp_intf_desc,
++	(struct usb_descriptor_header *)&mtp_ss_in_desc,
++	(struct usb_descriptor_header *)&mtp_ss_bulk_comp,
++	(struct usb_descriptor_header *)&mtp_ss_out_desc,
++	(struct usb_descriptor_header *)&mtp_ss_bulk_comp,
++	(struct usb_descriptor_header *)&mtp_event_desc,
++	(struct usb_descriptor_header *)&mtp_ss_event_comp,
++	NULL,
++};
++
++static struct usb_string mtp_string_defs[] = {
++	{ .s = "MTP" },		/* libmtp looks for this name */
++	{ }
++};
++
++static struct usb_gadget_strings mtp_string_table = {
++	.language	= 0x0409,
++	.strings	= mtp_string_defs,
++};
++
++static struct usb_gadget_strings *mtp_strings[] = {
++	&mtp_string_table,
++	NULL,
++};
++
++static struct mtp_dev *func_to_mtp(struct usb_function *f)
++{
++	return container_of(f, struct mtp_dev, func);
++}
++
++static void mtp_dev_release(struct kref *ref)
++{
++	kfree(container_of(ref, struct mtp_dev, ref));
++}
++
++static void mtp_req_put(struct mtp_dev *dev, struct list_head *idle, struct usb_request *req)
++{
++	guard(spinlock_irqsave)(&dev->lock);
++	list_add_tail(&req->list, idle);
++}
++
++static struct usb_request *mtp_req_get(struct mtp_dev *dev, struct list_head *idle)
++{
++	struct usb_request *req;
++
++	guard(spinlock_irqsave)(&dev->lock);
++	req = list_first_entry_or_null(idle, struct usb_request, list);
++	if (req)
++		list_del(&req->list);
++
++	return req;
++}
++
++static void mtp_complete_status(struct mtp_dev *dev, struct usb_request *req)
++{
++	guard(spinlock_irqsave)(&dev->lock);
++	if (req->status && (dev->state == MTP_BUSY || dev->state == MTP_READY))
++		dev->state = MTP_ERROR;
++}
++
++static void mtp_complete_in(struct usb_ep *ep, struct usb_request *req)
++{
++	struct mtp_dev *dev = req->context;
++
++	mtp_complete_status(dev, req);
++	mtp_req_put(dev, &dev->tx_idle, req);
++	wake_up(&dev->wait);
++}
++
++static void mtp_complete_event(struct usb_ep *ep, struct usb_request *req)
++{
++	struct mtp_dev *dev = req->context;
++
++	mtp_req_put(dev, &dev->event_idle, req);
++}
++
++static void mtp_complete_out(struct usb_ep *ep, struct usb_request *req)
++{
++	struct mtp_dev *dev = req->context;
++
++	/* a request taken back by mtp_receive() is no error */
++	if (req->status != -ECONNRESET)
++		mtp_complete_status(dev, req);
++	scoped_guard(spinlock_irqsave, &dev->lock)
++		dev->rx_done = true;
++	wake_up(&dev->wait);
++}
++
++static int mtp_begin(struct mtp_dev *dev)
++{
++	guard(spinlock_irq)(&dev->lock);
++	switch (dev->state) {
++	case MTP_OFFLINE:
++		return -ENODEV;
++	case MTP_CANCELED:
++		dev->state = MTP_READY;
++		return -ECANCELED;
++	default:
++		dev->state = MTP_BUSY;
++		return 0;
++	}
++}
++
++/*
++ * A canceled transfer returns -ECANCELED here, and the next call gets it once more from mtp_begin(). The server relies
++ * on that: its reply to the canceled command must not reach the host.
++ */
++static ssize_t mtp_end(struct mtp_dev *dev, ssize_t ret)
++{
++	guard(spinlock_irq)(&dev->lock);
++	if (dev->state == MTP_CANCELED)
++		return -ECANCELED;
++	if (dev->state != MTP_OFFLINE)
++		dev->state = MTP_READY;
++
++	return ret;
++}
++
++static bool mtp_stopped(struct mtp_dev *dev)
++{
++	return READ_ONCE(dev->state) != MTP_BUSY;
++}
++
++/* Get a free send buffer. The caller queues it or puts it back. */
++static struct usb_request *mtp_tx_get(struct mtp_dev *dev)
++{
++	struct usb_request *req = NULL;
++	int ret;
++
++	ret = wait_event_interruptible(dev->wait, mtp_stopped(dev) || (req = mtp_req_get(dev, &dev->tx_idle)));
++	if (req)
++		return req;
++
++	return ERR_PTR(ret ?: -EIO);
++}
++
++static int mtp_tx_queue(struct mtp_dev *dev, struct usb_request *req, unsigned int len, bool last)
++{
++	int ret;
++
++	req->length = len;
++	req->zero = last;	/* a short packet ends the transfer, an empty one if needed */
++	ret = usb_ep_queue(dev->ep_in, req, GFP_KERNEL);
++	if (ret)
++		mtp_req_put(dev, &dev->tx_idle, req);
++
++	return ret ? -EIO : 0;
++}
++
++/* Receive up to len bytes into rx_req, returns how many came. Empty packets, left from the end of a transfer, too. */
++static int mtp_receive(struct mtp_dev *dev, unsigned int len)
++{
++	struct usb_request *req = dev->rx_req;
++	int ret;
++
++	req->length = roundup(len, dev->ep_out->maxpacket);
++	scoped_guard(spinlock_irq, &dev->lock)
++		dev->rx_done = false;
++
++	if (usb_ep_queue(dev->ep_out, req, GFP_KERNEL))
++		return -EIO;
++
++	ret = wait_event_interruptible(dev->wait, READ_ONCE(dev->rx_done) || mtp_stopped(dev));
++	if (!READ_ONCE(dev->rx_done)) {
++		usb_ep_dequeue(dev->ep_out, req);
++		wait_event(dev->wait, READ_ONCE(dev->rx_done));
++	}
++	if (!req->status)
++		return min(req->actual, len);
++
++	return ret ?: -EIO;
++}
++
++static ssize_t mtp_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
++{
++	struct mtp_dev *dev = file->private_data;
++	ssize_t ret;
++
++	if (!count)
++		return 0;
++
++	ret = wait_event_interruptible(dev->wait, READ_ONCE(dev->state) != MTP_OFFLINE);
++	if (ret)
++		return ret;
++	ret = mutex_lock_interruptible(&dev->io_lock);
++	if (ret)
++		return ret;
++
++	ret = mtp_begin(dev);
++	if (!ret) {
++		do {
++			ret = mtp_receive(dev, min(count, MTP_BULK_LEN));
++		} while (!ret);
++		if (ret > 0 && copy_to_user(buf, dev->rx_req->buf, ret))
++			ret = -EFAULT;
++		ret = mtp_end(dev, ret);
++	}
++	mutex_unlock(&dev->io_lock);
++
++	return ret;
++}
++
++static ssize_t mtp_send_user(struct mtp_dev *dev, const char __user *buf, size_t count)
++{
++	size_t left = count;
++	unsigned int len;
++	int ret;
++
++	do {
++		struct usb_request *req = mtp_tx_get(dev);
++
++		if (IS_ERR(req))
++			return PTR_ERR(req);
++
++		len = min(left, MTP_BULK_LEN);
++		if (copy_from_user(req->buf, buf, len)) {
++			mtp_req_put(dev, &dev->tx_idle, req);
++			return -EFAULT;
++		}
++		buf += len;
++		left -= len;
++		ret = mtp_tx_queue(dev, req, len, !left);
++		if (ret)
++			return ret;
++	} while (left);
++
++	return count;
++}
++
++static ssize_t mtp_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
++{
++	struct mtp_dev *dev = file->private_data;
++	ssize_t ret;
++
++	ret = mutex_lock_interruptible(&dev->io_lock);
++	if (ret)
++		return ret;
++
++	ret = mtp_begin(dev);
++	if (!ret)
++		ret = mtp_end(dev, mtp_send_user(dev, buf, count));
++	mutex_unlock(&dev->io_lock);
++
++	return ret;
++}
++
++static int mtp_send_file(struct mtp_dev *dev, struct file *file, const struct mtp_file_range *range, bool header)
++{
++	loff_t offset = range->offset;
++	s64 left = range->length;
++	int ret;
++
++	do {
++		struct usb_request *req = mtp_tx_get(dev);
++		unsigned int len = 0, want;
++
++		if (IS_ERR(req))
++			return PTR_ERR(req);
++
++		if (header) {
++			struct mtp_data_header *h = req->buf;
++
++			len = sizeof(*h);
++			h->length = cpu_to_le32(min(left + len, MTP_LENGTH_UNKNOWN));
++			h->type = cpu_to_le16(MTP_CONTAINER_DATA);
++			h->command = cpu_to_le16(range->command);
++			h->transaction_id = cpu_to_le32(range->transaction_id);
++			header = false;
++		}
++
++		/* fill the buffer, a short packet would end the transfer */
++		want = len + min_t(s64, left, MTP_BULK_LEN - len);
++		while (len < want) {
++			ssize_t n = kernel_read(file, req->buf + len, want - len, &offset);
++
++			if (n <= 0) {
++				mtp_req_put(dev, &dev->tx_idle, req);
++				return n ?: -EIO;
++			}
++			len += n;
++			left -= n;
++		}
++		ret = mtp_tx_queue(dev, req, len, !left);
++		if (ret)
++			return ret;
++	} while (left);
++
++	return 0;
++}
++
++static int mtp_receive_file(struct mtp_dev *dev, struct file *file, const struct mtp_file_range *range)
++{
++	bool unknown = range->length == MTP_LENGTH_UNKNOWN;
++	loff_t offset = range->offset;
++	s64 left = range->length;
++
++	while (left) {
++		unsigned int want = min_t(s64, left, MTP_BULK_LEN);
++		unsigned int done = 0;
++		int len = mtp_receive(dev, want);
++
++		if (len < 0)
++			return len;
++
++		while (done < len) {
++			ssize_t n = kernel_write(file, dev->rx_req->buf + done, len - done, &offset);
++
++			if (n <= 0)
++				return n ?: -EIO;
++			done += n;
++		}
++		if (len < want)		/* short packet, the host is done */
++			break;
++		if (!unknown)
++			left -= len;
++	}
++
++	return 0;
++}
++
++static int mtp_file_ioctl(struct mtp_dev *dev, unsigned int cmd, const struct mtp_file_range *range)
++{
++	bool receive = cmd == MTP_RECEIVE_FILE;
++	int ret;
++
++	if (range->length < 0 || range->offset < 0)
++		return -EINVAL;
++
++	CLASS(fd, f)(range->fd);
++	if (fd_empty(f) || !(fd_file(f)->f_mode & (receive ? FMODE_WRITE : FMODE_READ)))
++		return -EBADF;
++
++	ret = mutex_lock_interruptible(&dev->io_lock);
++	if (ret)
++		return ret;
++
++	ret = mtp_begin(dev);
++	if (!ret) {
++		if (receive)
++			ret = mtp_receive_file(dev, fd_file(f), range);
++		else
++			ret = mtp_send_file(dev, fd_file(f), range, cmd == MTP_SEND_FILE_WITH_HEADER);
++		ret = mtp_end(dev, ret);
++	}
++	mutex_unlock(&dev->io_lock);
++
++	return ret;
++}
++
++static int mtp_send_event(struct mtp_dev *dev, const struct mtp_event *event)
++{
++	struct usb_request *req;
++	int ret;
++
++	if (event->length > MTP_EVENT_LEN)
++		return -EINVAL;
++
++	guard(mutex)(&dev->event_lock);
++	if (READ_ONCE(dev->state) == MTP_OFFLINE)
++		return -ENODEV;
++
++	req = mtp_req_get(dev, &dev->event_idle);
++	if (!req)
++		return -EBUSY;
++
++	if (copy_from_user(req->buf, (void __user *)event->data, event->length)) {
++		ret = -EFAULT;
++	} else {
++		req->length = event->length;
++		ret = usb_ep_queue(dev->ep_event, req, GFP_KERNEL);
++	}
++	if (ret)
++		mtp_req_put(dev, &dev->event_idle, req);
++
++	return ret;
++}
++
++static long mtp_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
++{
++	struct mtp_dev *dev = file->private_data;
++	struct mtp_file_range range;
++	struct mtp_event event;
++
++	switch (cmd) {
++	case MTP_SEND_FILE:
++	case MTP_RECEIVE_FILE:
++	case MTP_SEND_FILE_WITH_HEADER:
++		if (copy_from_user(&range, (void __user *)arg, sizeof(range)))
++			return -EFAULT;
++		return mtp_file_ioctl(dev, cmd, &range);
++	case MTP_SEND_EVENT:
++		if (copy_from_user(&event, (void __user *)arg, sizeof(event)))
++			return -EFAULT;
++		return mtp_send_event(dev, &event);
++	default:
++		return -ENOTTY;
++	}
++}
++
++static int mtp_open(struct inode *inode, struct file *file)
++{
++	struct mtp_dev *dev = container_of(file->private_data, struct mtp_dev, misc);
++
++	if (test_and_set_bit(0, &dev->opened))
++		return -EBUSY;
++
++	kref_get(&dev->ref);
++	file->private_data = dev;
++
++	return 0;
++}
++
++static int mtp_release(struct inode *inode, struct file *file)
++{
++	struct mtp_dev *dev = file->private_data;
++
++	clear_bit(0, &dev->opened);
++	kref_put(&dev->ref, mtp_dev_release);
++
++	return 0;
++}
++
++static const struct file_operations mtp_fops = {
++	.owner		= THIS_MODULE,
++	.open		= mtp_open,
++	.release	= mtp_release,
++	.read		= mtp_read,
++	.write		= mtp_write,
++	.unlocked_ioctl	= mtp_ioctl,
++};
++
++static void mtp_req_free(struct usb_ep *ep, struct usb_request *req)
++{
++	if (!req)
++		return;
++
++	kfree(req->buf);
++	usb_ep_free_request(ep, req);
++}
++
++static struct usb_request *mtp_req_new(struct mtp_dev *dev, struct usb_ep *ep, unsigned int len,
++				       void (*complete)(struct usb_ep *ep, struct usb_request *req))
++{
++	struct usb_request *req = usb_ep_alloc_request(ep, GFP_KERNEL);
++
++	if (!req)
++		return NULL;
++
++	req->buf = kmalloc(len, GFP_KERNEL);
++	if (!req->buf) {
++		usb_ep_free_request(ep, req);
++		return NULL;
++	}
++	req->complete = complete;
++	req->context = dev;
++
++	return req;
++}
++
++static void mtp_free_requests(struct mtp_dev *dev)
++{
++	struct usb_request *req;
++
++	while ((req = mtp_req_get(dev, &dev->tx_idle)))
++		mtp_req_free(dev->ep_in, req);
++	while ((req = mtp_req_get(dev, &dev->event_idle)))
++		mtp_req_free(dev->ep_event, req);
++	mtp_req_free(dev->ep_out, dev->rx_req);
++	dev->rx_req = NULL;
++}
++
++static int mtp_alloc_requests(struct mtp_dev *dev)
++{
++	struct usb_request *req;
++	int i;
++
++	for (i = 0; i < MTP_TX_REQS; i++) {
++		req = mtp_req_new(dev, dev->ep_in, MTP_BULK_LEN, mtp_complete_in);
++		if (!req)
++			goto fail;
++		mtp_req_put(dev, &dev->tx_idle, req);
++	}
++	for (i = 0; i < MTP_EVENT_REQS; i++) {
++		req = mtp_req_new(dev, dev->ep_event, MTP_EVENT_LEN, mtp_complete_event);
++		if (!req)
++			goto fail;
++		mtp_req_put(dev, &dev->event_idle, req);
++	}
++	dev->rx_req = mtp_req_new(dev, dev->ep_out, MTP_BULK_LEN, mtp_complete_out);
++	if (dev->rx_req)
++		return 0;
++fail:
++	mtp_free_requests(dev);
++
++	return -ENOMEM;
++}
++
++static int mtp_bind(struct usb_configuration *c, struct usb_function *f)
++{
++	struct mtp_opts *opts = container_of(f->fi, struct mtp_opts, func_inst);
++	struct usb_gadget *gadget = c->cdev->gadget;
++	struct mtp_dev *dev = func_to_mtp(f);
++	struct usb_string *us;
++	int ret;
++
++	us = usb_gstrings_attach(c->cdev, mtp_strings, ARRAY_SIZE(mtp_string_defs));
++	if (IS_ERR(us))
++		return PTR_ERR(us);
++	mtp_intf_desc.iInterface = us[0].id;
++
++	ret = usb_interface_id(c, f);
++	if (ret < 0)
++		return ret;
++	dev->intf = ret;
++	mtp_intf_desc.bInterfaceNumber = ret;
++
++	dev->ep_in = usb_ep_autoconfig(gadget, &mtp_fs_in_desc);
++	dev->ep_out = usb_ep_autoconfig(gadget, &mtp_fs_out_desc);
++	dev->ep_event = usb_ep_autoconfig(gadget, &mtp_event_desc);
++	if (!dev->ep_in || !dev->ep_out || !dev->ep_event)
++		return -ENODEV;
++
++	mtp_hs_in_desc.bEndpointAddress = mtp_fs_in_desc.bEndpointAddress;
++	mtp_hs_out_desc.bEndpointAddress = mtp_fs_out_desc.bEndpointAddress;
++	mtp_ss_in_desc.bEndpointAddress = mtp_fs_in_desc.bEndpointAddress;
++	mtp_ss_out_desc.bEndpointAddress = mtp_fs_out_desc.bEndpointAddress;
++
++	if (c->cdev->use_os_string) {
++		f->os_desc_table = kzalloc(sizeof(*f->os_desc_table), GFP_KERNEL);
++		if (!f->os_desc_table)
++			return -ENOMEM;
++		f->os_desc_n = 1;
++		f->os_desc_table[0].os_desc = &opts->os_desc;
++		f->os_desc_table[0].if_id = dev->intf;
++	}
++
++	ret = usb_assign_descriptors(f, mtp_fs_descs, mtp_hs_descs, mtp_ss_descs, mtp_ss_descs);
++	if (ret)
++		goto free_os_desc;
++
++	ret = mtp_alloc_requests(dev);
++	if (ret)
++		goto free_descs;
++
++	return 0;
++
++free_descs:
++	usb_free_all_descriptors(f);
++free_os_desc:
++	kfree(f->os_desc_table);
++	f->os_desc_table = NULL;
++	f->os_desc_n = 0;
++
++	return ret;
++}
++
++static void mtp_unbind(struct usb_configuration *c, struct usb_function *f)
++{
++	struct mtp_dev *dev = func_to_mtp(f);
++
++	/* the function is disabled: transfers end by themselves, wait for them */
++	scoped_guard(mutex, &dev->io_lock) {
++		scoped_guard(mutex, &dev->event_lock)
++			mtp_free_requests(dev);
++	}
++	usb_free_all_descriptors(f);
++	kfree(f->os_desc_table);
++	f->os_desc_table = NULL;
++	f->os_desc_n = 0;
++}
++
++static void mtp_disable(struct usb_function *f)
++{
++	struct mtp_dev *dev = func_to_mtp(f);
++
++	scoped_guard(spinlock_irqsave, &dev->lock)
++		dev->state = MTP_OFFLINE;
++	usb_ep_disable(dev->ep_in);
++	usb_ep_disable(dev->ep_out);
++	usb_ep_disable(dev->ep_event);
++	wake_up(&dev->wait);
++}
++
++static int mtp_enable_ep(struct usb_function *f, struct usb_ep *ep)
++{
++	return config_ep_by_speed(f->config->cdev->gadget, f, ep) ?: usb_ep_enable(ep);
++}
++
++static int mtp_set_alt(struct usb_function *f, unsigned int intf, unsigned int alt)
++{
++	struct mtp_dev *dev = func_to_mtp(f);
++	int ret;
++
++	mtp_disable(f);
++
++	ret = mtp_enable_ep(f, dev->ep_in);
++	if (!ret)
++		ret = mtp_enable_ep(f, dev->ep_out);
++	if (!ret)
++		ret = mtp_enable_ep(f, dev->ep_event);
++	if (ret) {
++		mtp_disable(f);
++		return ret;
++	}
++
++	scoped_guard(spinlock_irqsave, &dev->lock)
++		dev->state = MTP_READY;
++	wake_up(&dev->wait);
++
++	return 0;
++}
++
++static int mtp_setup(struct usb_function *f, const struct usb_ctrlrequest *ctrl)
++{
++	struct usb_composite_dev *cdev = f->config->cdev;
++	struct mtp_device_status *status = cdev->req->buf;
++	u16 w_length = le16_to_cpu(ctrl->wLength);
++	struct mtp_dev *dev = func_to_mtp(f);
++	int len;
++
++	if ((ctrl->bRequestType & (USB_TYPE_MASK | USB_RECIP_MASK)) != (USB_TYPE_CLASS | USB_RECIP_INTERFACE))
++		return -EOPNOTSUPP;
++
++	if (ctrl->bRequest == MTP_REQ_CANCEL && !(ctrl->bRequestType & USB_DIR_IN)) {
++		scoped_guard(spinlock_irqsave, &dev->lock) {
++			if (dev->state == MTP_BUSY)
++				dev->state = MTP_CANCELED;
++		}
++		wake_up(&dev->wait);
++		len = w_length;		/* the transaction to cancel, there is only one */
++	} else if (ctrl->bRequest == MTP_REQ_GET_DEVICE_STATUS && (ctrl->bRequestType & USB_DIR_IN)) {
++		bool canceled = READ_ONCE(dev->state) == MTP_CANCELED;
++
++		status->length = cpu_to_le16(sizeof(*status));
++		status->code = cpu_to_le16(canceled ? MTP_RESPONSE_DEVICE_BUSY : MTP_RESPONSE_OK);
++		len = min(w_length, sizeof(*status));
++	} else {
++		return -EOPNOTSUPP;
++	}
++
++	cdev->req->zero = len < w_length;
++	cdev->req->length = len;
++
++	return usb_ep_queue(cdev->gadget->ep0, cdev->req, GFP_ATOMIC);
++}
++
++static struct mtp_opts *item_to_mtp_opts(struct config_item *item)
++{
++	return container_of(to_config_group(item), struct mtp_opts, func_inst.group);
++}
++
++static void mtp_attr_release(struct config_item *item)
++{
++	usb_put_function_instance(&item_to_mtp_opts(item)->func_inst);
++}
++
++static struct configfs_item_operations mtp_item_ops = {
++	.release	= mtp_attr_release,
++};
++
++static const struct config_item_type mtp_func_type = {
++	.ct_item_ops	= &mtp_item_ops,
++	.ct_owner	= THIS_MODULE,
++};
++
++static void mtp_free_inst(struct usb_function_instance *fi)
++{
++	struct mtp_opts *opts = container_of(fi, struct mtp_opts, func_inst);
++
++	misc_deregister(&opts->dev->misc);
++	clear_bit(0, &mtp_registered);
++	kref_put(&opts->dev->ref, mtp_dev_release);
++	kfree(opts->interf_group);
++	kfree(opts);
++}
++
++static struct usb_function_instance *mtp_alloc_inst(void)
++{
++	struct usb_os_desc *descs[1];
++	struct mtp_opts *opts;
++	struct mtp_dev *dev;
++	char *names[1];
++	int ret;
++
++	if (test_and_set_bit(0, &mtp_registered))
++		return ERR_PTR(-EBUSY);
++
++	opts = kzalloc(sizeof(*opts), GFP_KERNEL);
++	dev = kzalloc(sizeof(*dev), GFP_KERNEL);
++	if (!opts || !dev) {
++		ret = -ENOMEM;
++		goto fail;
++	}
++
++	kref_init(&dev->ref);
++	mutex_init(&dev->io_lock);
++	mutex_init(&dev->event_lock);
++	spin_lock_init(&dev->lock);
++	init_waitqueue_head(&dev->wait);
++	INIT_LIST_HEAD(&dev->tx_idle);
++	INIT_LIST_HEAD(&dev->event_idle);
++	dev->misc.minor = MISC_DYNAMIC_MINOR;
++	dev->misc.name = "mtp_usb";
++	dev->misc.fops = &mtp_fops;
++
++	mutex_init(&opts->lock);
++	opts->dev = dev;
++	opts->func_inst.free_func_inst = mtp_free_inst;
++	opts->os_desc.ext_compat_id = opts->ext_compat_id;
++	memcpy(opts->ext_compat_id, "MTP", 3);
++	INIT_LIST_HEAD(&opts->os_desc.ext_prop);
++
++	ret = misc_register(&dev->misc);
++	if (ret)
++		goto fail;
++
++	descs[0] = &opts->os_desc;
++	names[0] = "MTP";
++	config_group_init_type_name(&opts->func_inst.group, "", &mtp_func_type);
++	opts->interf_group = usb_os_desc_prepare_interf_dir(&opts->func_inst.group, 1, descs, names, THIS_MODULE);
++	if (IS_ERR(opts->interf_group)) {
++		ret = PTR_ERR(opts->interf_group);
++		misc_deregister(&dev->misc);
++		goto fail;
++	}
++
++	return &opts->func_inst;
++
++fail:
++	kfree(dev);
++	kfree(opts);
++	clear_bit(0, &mtp_registered);
++
++	return ERR_PTR(ret);
++}
++
++static void mtp_free(struct usb_function *f)
++{
++	struct mtp_opts *opts = container_of(f->fi, struct mtp_opts, func_inst);
++
++	guard(mutex)(&opts->lock);
++	opts->in_use = false;
++}
++
++static struct usb_function *mtp_alloc(struct usb_function_instance *fi)
++{
++	struct mtp_opts *opts = container_of(fi, struct mtp_opts, func_inst);
++	struct usb_function *f = &opts->dev->func;
++
++	guard(mutex)(&opts->lock);
++	if (opts->in_use)
++		return ERR_PTR(-EBUSY);
++	opts->in_use = true;
++
++	memset(f, 0, sizeof(*f));
++	f->name = "mtp";
++	f->bind = mtp_bind;
++	f->unbind = mtp_unbind;
++	f->set_alt = mtp_set_alt;
++	f->disable = mtp_disable;
++	f->setup = mtp_setup;
++	f->free_func = mtp_free;
++
++	return f;
++}
++
++DECLARE_USB_FUNCTION_INIT(mtp, mtp_alloc_inst, mtp_alloc);
++MODULE_DESCRIPTION("USB gadget Media Transfer Protocol function");
++MODULE_LICENSE("GPL");
+diff --git a/include/uapi/linux/usb/f_mtp.h b/include/uapi/linux/usb/f_mtp.h
+new file mode 100644
+index 000000000..1373bc967
+--- /dev/null
++++ b/include/uapi/linux/usb/f_mtp.h
+@@ -0,0 +1,27 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++/* Interface of /dev/mtp_usb, the same as in the Android 4.14 kernels. */
++#ifndef _UAPI_LINUX_USB_F_MTP_H
++#define _UAPI_LINUX_USB_F_MTP_H
++
++#include <linux/ioctl.h>
++#include <linux/types.h>
++
++struct mtp_file_range {
++	int		fd;		/* file to send or to write to */
++	__kernel_loff_t	offset;
++	__s64		length;		/* 0xffffffff on receive: until a short packet */
++	__u16		command;	/* the last two are for MTP_SEND_FILE_WITH_HEADER */
++	__u32		transaction_id;
++};
++
++struct mtp_event {
++	__kernel_size_t	length;
++	void		*data;
++};
++
++#define MTP_SEND_FILE			_IOW('M', 0, struct mtp_file_range)
++#define MTP_RECEIVE_FILE		_IOW('M', 1, struct mtp_file_range)
++#define MTP_SEND_EVENT			_IOW('M', 3, struct mtp_event)
++#define MTP_SEND_FILE_WITH_HEADER	_IOW('M', 4, struct mtp_file_range)
++
++#endif

@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 08:50:48 +0600
+Subject: [PATCH 265/284] soc: samsung: exynos-pmu: use stock's power switch
+ options for the 9610 blocks
+
+The vendor kernel sets these options in pmucal_lpm_init, the bootloader
+leaves another value. All power off tests of the four blocks were made
+with them.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I5e23d97f3b351a16a21394868d2e03f916eb60b9
+---
+ drivers/soc/samsung/exynos-pmu.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index 3b6d44c1f..93e08aea9 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -525,6 +525,10 @@ static void exynos9610_lpm_cpu_init(void)
+ 		{ 0x2608, BIT(17), 0 }, { 0x2628, BIT(17), 0 },
+ 		{ 0x2608, BIT(16), BIT(16) }, { 0x2628, BIT(16), BIT(16) },
+ 	};
++	static const unsigned int pd_opt[] = {
++		0x4028, 0x4048, 0x4088, 0x40a8,		/* CAM, G2D, ISP, MFC */
++		0x4a28, 0x4a48, 0x4a88, 0x4aa8,		/* their memories */
++	};
+ 	unsigned int i, c;
+ 
+ 	for (i = 0; i < ARRAY_SIZE(l2); i++)
+@@ -537,6 +541,13 @@ static void exynos9610_lpm_cpu_init(void)
+ 	regmap_update_bits(pmu_context->pmureg, 0x2428, 0x3f << 8, 0x1f << 8);
+ 	for (c = 0; c < 8; c++)
+ 		regmap_update_bits(pmu_context->pmureg, EXYNOS9610_CPU_OPT(c), BIT(28), BIT(28));
++
++	/*
++	 * Power switch options of the blocks and of their memories, also from pmucal_lpm_init:
++	 * wait for a counter instead of the feedback of the switch.
++	 */
++	for (i = 0; i < ARRAY_SIZE(pd_opt); i++)
++		regmap_update_bits(pmu_context->pmureg, pd_opt[i], 0x3, 0x2);
+ }
+ 
+ static int exynos9610_cpupm_setup(struct device *dev)

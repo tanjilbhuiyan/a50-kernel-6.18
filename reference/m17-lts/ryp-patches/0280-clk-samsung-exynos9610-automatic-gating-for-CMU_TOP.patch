@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 12:38:57 +0600
+Subject: [PATCH 280/284] clk: samsung: exynos9610: automatic gating for
+ CMU_TOP
+
+All 41 gates were forced to manual and nearly all of them on, also for
+blocks without power. Use the full window and keep the gating mode of the
+bootloader, as the other blocks do (ADR-0014).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I94eeb8d3c8860f90b8e61e8743390e751d5c5774
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 2 +-
+ drivers/clk/samsung/clk-exynos9610.c       | 1 +
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index ff2daf388..eba651422 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -880,7 +880,7 @@ wakeup-interrupt-controller {
+ 	
+ 	cmu_top: clock-controller@12100000 {
+ 			compatible = "samsung,exynos9610-cmu-top";
+-			reg = <0x12100000 0x8000>;
++			reg = <0x12100000 0x10000>;
+ 			#clock-cells = <1>;
+ 			clocks = <&oscclk>;
+ 			clock-names = "oscclk";
+diff --git a/drivers/clk/samsung/clk-exynos9610.c b/drivers/clk/samsung/clk-exynos9610.c
+index 19da067b4..486ed198d 100644
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -830,6 +830,7 @@ static const struct samsung_cmu_info top_cmu_info __initconst = {
+ 	.clk_regs		= top_clk_regs,
+ 	.nr_clk_regs		= ARRAY_SIZE(top_clk_regs),
+ 	.auto_clock_gate	= true,
++	.trust_bootloader_gating = true,
+ 	.gate_dbg_offset	= EXYNOS9610_GATE_DBG_OFFSET,
+ 	.option_offset		= CMU_CMU_TOP_CONTROLLER_OPTION,
+ };
