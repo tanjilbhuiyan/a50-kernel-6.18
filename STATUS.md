@@ -13,7 +13,9 @@ Updated: 2026-12-29 02:20 (`saf` + Ubuntu Touch daily of 23 December)
 - **First pre-release published:** `v6.18.70-a50-beta1` (= `sac`, source only). Every push is checked on GitHub.
 - **`saf` = best image now:** `sac` + hardware watchdog (60 s) + a crash restarts the phone (33 s) instead of Download mode. The crash log survives the restart:
   `tools/m18/crashlog.py`. Details: `log/2026-12-29-release-watchdog.md`. The public build is still `sac`; `saf` goes into beta 2.
-- Now: deep sleep (KI-01 taken up again). Hands-on tests with the owner in the next days, then M18.
+- **Deep sleep, not fixed** (KI-01, taken up again, `log/2026-12-29-m13.6-callers.md`): supplies and the firmware's clock switch are not the cause. New lead: the chip
+  wakes completely and CPU0 does not come back (3 of 5 readable runs). Next: read the EL3 way back of CPU0, and a restart that keeps the memory.
+- Hands-on tests with the owner in the next days, then M18.
 
 ## Now, 2026-12-28
 

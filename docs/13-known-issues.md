@@ -26,7 +26,12 @@ Not a cure: stock's regulator durations, DVFS tables with the sleep message, CMU
 - A marker without new code: the firmware writes its memory step to PMU 0x118609ac, bits 23 to 16 (function 0x11458). First check that the AP may read this register.
 - Function pointers in the APM SRAM are probably loaded again at a restart, so a marker placed there would not survive one.
 
+**Tests of 2026-12-29** (`log/2026-12-29-m13.6-callers.md`): the firmware really takes its deep path when the regulator signals are 0. The stop is not always in the plug-in; in 3 of 5
+readable runs the chip woke completely and CPU0 did not come back although the APM was alive (best lead). Supplies and the APM's clock switch are not the cause. The light test with the regulator signals off is probably no
+valid model of the full sleep.
+
 **Where to go on**
+- Newest first step: a restart out of the dark full sleep that keeps the memory, so that the firmware's log can be read. The older list:
 - Kernel branch `a50-m13-sleep`, 82a4a9ec5 (`reference/m13-power/ryn-patches`), image `ryn`; tests: `tools/m13/sleep-tests/`, start with `stk.sh`.
 - Log: end of `log/2026-12-27-m13.6-sleep-restart.md`. Firmware analysis files: `src/m13/apm-firmware-private/` on the laptop only, never in git.
 - First step: mark the exact spot inside the plug-in (function pointers in the APM SRAM, test only), then find what the full sleep does there.
