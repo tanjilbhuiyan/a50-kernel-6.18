@@ -1,16 +1,19 @@
 # STATUS
 
-Updated: 2026-12-28 14:20 (`ryz` + Ubuntu Touch daily of 23 December; `rza` is being flashed)
+Updated: 2026-12-28 14:45 (`rzb` + Ubuntu Touch daily of 23 December; `rzc` is being flashed)
 
 ## Now, 2026-12-28
 
-- **Battery drain, main cause found and fixed:** the internal storage never slept. `ryz` (= `ryv` + storage sleep, kernel 5c1abedd6) draws 83 to 140 mA with the
-  screen off, 160 to 230 mA without the fix; stock about 72. Normal checks pass, 0 storage errors.
-- **Front camera, rare failure:** the kernel waited 3 s and blocked the core that had to prepare the first frame. Fix 3ea4db7df in `rza`, proof run of 60 starts next.
+- **Battery drain, main cause found and fixed:** the internal storage never slept. Screen off, no login meanwhile: median **85 mA** on `rzb`, 160 to 230 before,
+  stock about 72.
+- **Front camera, rare failure: fixed** (3ea4db7df): 100 of 100 starts pass on `rza` and `rzb`, 44 of 45 before.
+- **`rzb` = `rza` + `CONFIG_PREEMPT=y`**, as stock: all normal checks pass, 0 faults. Fallbacks `rza`, `ryz`.
+- **WPA3:** the Wi-Fi driver never listed its login methods, so it was never offered. Fix fe5502076 in `rzc`; needs a WPA3 network for the proof.
+- Wide and depth cameras: no fault known, the "dark pictures" entry was a mistake (phone lay on its back).
 - Measuring no longer needs an unplugged cable: `tools/m13/battery_only.py off|on`.
 - `ryv` and before: networks were saved on `p2p0`, which cannot connect; now they go to `wlan0`. The hotspot starts on 2.4 and 5 GHz, no device joined it yet.
   Log of all of this: `log/2026-12-28-loose-ends-swap-wifi.md`.
-- Next: `PREEMPT` on, as stock and gki_defconfig (row G20), as its own image; startup hang; other loose ends; M18.
+- Next: startup hang, USB accessories (OTG), clean-up, M18.
 - `ryr` (= `ryp` + headset jack detection + restart into Download mode by command, kernel 2ca09b903), normal checks pass.
   Flashing no longer needs keys: `tools/m13/sleep-tests/flyk.sh TAG`. Jack plugging is untested, the owner has no wired headset now
   (`tools/m15/jack_watch.py`). Log: `log/2026-12-28-m15.4-headset-jack.md`.

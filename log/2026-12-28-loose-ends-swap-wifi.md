@@ -167,3 +167,34 @@ prepared the first frame. In the failed start the log stops in the middle of tha
 built with `PREEMPT_NONE`, so a thread queued on the same CPU cannot run before the spinning ends. Stock has `CONFIG_PREEMPT=y`.
 Fix 3ea4db7df: sleep in the loop. Image `rza` = ryz + this. The older failures ("failed capture", few frames) may be the same fault; to be checked with a long run.
 `PREEMPT` itself (parity row G20) stays open; this fault is an argument for it.
+
+## Wide and depth cameras: no fault known
+
+The loose-end lists since 2026-12-27 say "wide/depth pictures dark". That is a copying mistake: `log/2026-12-27-m17.2-camera.md` says the rear pictures are black because
+the phone lay on its back. Both cameras deliver pictures. Left to do: one look at a picture taken with the phone held up.
+
+## WPA3: the driver does not say which login methods it knows
+
+- `iw phy`: "Device supports SAE with AUTHENTICATE command". wpa_supplicant 2.11 is built with SAE. Its D-Bus list `KeyMgmt` has no `sae`, so NetworkManager never offers WPA3.
+- Cause (wpa_supplicant 2.11, `driver_nl80211_capa.c:1468`): a driver without a list of AKM suites gets a default list, and that has SAE only for drivers which do the
+  authentication frames themselves (SME). Ours connects in firmware and asks user space for the SAE exchange (`external_auth`), so it must send the list.
+- Fix: `wiphy->akm_suites` in `cfg80211_ops.c`. The byte order of the SAE request to user space is the old one, wpa_supplicant and `nl80211.c` accept both.
+- Proof still needs a WPA3 network. None is in range at the office.
+
+## `rza` and `rzb`: front camera fixed, preemption on
+
+- `rza` (3ea4db7df, BOOT 593433862b1fddc1): normal checks pass, 0 faults, **60 of 60 front camera starts pass**.
+- `rzb` (same source, `CONFIG_PREEMPT=y` as stock and gki_defconfig, BOOT d91685c04a9c933f): normal checks pass, 0 faults, no "scheduling while atomic", no RCU stall,
+  **40 of 40 front camera starts pass**. Together 100 of 100 with the fix, 44 of 45 without. The four `iommu.c:612` warnings at start are known since M8.1.
+- Parity row G20: preemption done, hardware watchdog still off.
+
+## What keeps the phone awake with the screen off (`tools/m13/idle_activity.py`, rzb)
+
+- **My own logins spoiled the numbers.** Asking every 3 s over SSH whether a test is done costs 838 context switches/s, 283 processes and 4.4 MB of writes in 40 s.
+  Without logins: 266 switches/s, 77 processes, 0.6 MB, CPUs idle 99.6 % of the time. The storage table above (83 to 140 mA) was polled every 5 s, so the real
+  values are lower. Rule: no login during a battery measurement.
+- `wlbtd` (Wi-Fi dump collector, exits 0) and `secure_storage` (needs TEEGRIS, ADR-0004) restart every 5 s, and `hwservicemanager` asks for keymaster every second.
+- Graphics block (G3D) off: put back. With all devices suspended and G3D on the phone draws 70 to 79 mA, stock 72, so there is little to win.
+
+**Undisturbed current on `rzb`** (`tools/m13/quiet_current.sh`, 9 samples each, 5 s apart): 83 95 87 138 83 116 85 83 84 mA, median **85**. With both restarting
+services stopped: 87 85 88 100 121 84 83 83 158, median 87, so the restart loops cost nothing measurable and stay. Stock about 72.
