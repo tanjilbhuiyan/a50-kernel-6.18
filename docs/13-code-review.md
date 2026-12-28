@@ -61,13 +61,13 @@ ticket records those limits and carries visible display output to M7. [First-lig
 and read-only TMU drivers. M4.8 records eight CPUs, supplies, and thermal enumeration. Later uses of real I²C and
 thermal/DVFS require their own evidence. The TMU checks the two-point calibration denominator and rejects empty trim,
 and the regulator callbacks propagate ACPM read failures. [M4.8](../tasks/M4.8-core-soc-integration.md) ·
-[TMU source](../src/m12/clean-kernel/drivers/thermal/samsung/exynos9610-tmu.c#L92) ·
-[Regulator source](../src/m12/clean-kernel/drivers/regulator/s2mpu09-acpm.c#L41).
+TMU source (`src/m12/clean-kernel/drivers/thermal/samsung/exynos9610-tmu.c`, line 92) ·
+Regulator source (`src/m12/clean-kernel/drivers/regulator/s2mpu09-acpm.c`, line 41).
 
 | ID | Priority | Finding and deferred follow-up |
 |---|---|---|
 | M4-R1 | Low | `11a0a3f45`, `9766c0399`, and `1ce4dc3e8` bundle bindings, driver work, and DT/config changes in larger historical commits. S2MPU09 and TMU commits do not add schema files in those diffs. On clean export, audit today's schemas, split by subsystem and dependency, and run `checkpatch`, `dtbs_check`, and `W=1` with documented exceptions. Historical milestones need no history rewrite. [Engineering practices](12-engineering-practices.md#2-patch-and-branch-hygiene) |
-| M4-R2 | Medium | Shared ACPM probe allocates resources and requests mailbox channels in one loop. Command-buffer allocation failure after a previous successful channel request skips the explicit channel cleanup used on request failure. The probe also returns the child-population result directly after all channels are acquired. Audit unwind and retry across both failures before increasing ACPM use for DVFS. This appears in the reused ACPM framework; check upstream before carrying a local change. [Channel setup](../src/m12/clean-kernel/drivers/firmware/samsung/exynos-acpm.c#L545) · [Probe continuation](../src/m12/clean-kernel/drivers/firmware/samsung/exynos-acpm.c#L638) |
+| M4-R2 | Medium | Shared ACPM probe allocates resources and requests mailbox channels in one loop. Command-buffer allocation failure after a previous successful channel request skips the explicit channel cleanup used on request failure. The probe also returns the child-population result directly after all channels are acquired. Audit unwind and retry across both failures before increasing ACPM use for DVFS. This appears in the reused ACPM framework; check upstream before carrying a local change. Channel setup (`src/m12/clean-kernel/drivers/firmware/samsung/exynos-acpm.c`, line 545) · Probe continuation (`src/m12/clean-kernel/drivers/firmware/samsung/exynos-acpm.c`, line 638) |
 
 ## M5 — Userspace bring-up and userdata safety
 
@@ -89,12 +89,12 @@ services, and downstream consumer DMA remain outside that result. The current IO
 releases heap references, and installs the fd only after successful copyout. Both the reserved fd and the DMA-BUF
 reference are released on copyout error. The mount wrapper verifies the stock vendor device,
 uses `ro,noload`, and checks the userdata backing before the guest data binds. [M6.3](../tasks/M6.3-ion-heaps-sysmmu.md) ·
-[ION source](../src/m12/clean-kernel/drivers/staging/android/ion_compat.c#L16) · [Mount wrapper](../tools/m64/mount_android_safe.sh).
+ION source (`src/m12/clean-kernel/drivers/staging/android/ion_compat.c`, line 16) · [Mount wrapper](../tools/m64/mount_android_safe.sh).
 
 | ID | Priority | Finding and deferred follow-up |
 |---|---|---|
 | M6-R1 | Medium | The mount wrapper stops on the first failure but leaves its earlier mounts in place. A failure after the vendor bind can cause the next service attempt to refuse that existing mount. Define per-invocation ownership and rollback for vendor, data, cache and tmpfs, then test a partial failure and retry. [Mount wrapper](../tools/m64/mount_android_safe.sh#L18) |
-| M6-R2 | Medium | The reused ACK Exynos IOMMU probe accepts a failed `device_link_add()`. The provider then lacks the runtime-PM dependency it relies on, and release passes the missing link to `device_link_del()`. The A50 now uses this attachment path for DPU and ABOX. Check the corresponding maintained code before carrying a local fix, and verify failure unwind and link teardown before suspend sign-off. [IOMMU probe/release](../src/m12/clean-kernel/drivers/iommu/exynos-iommu.c#L1463) · [DPU DMA evidence](../tasks/M7.2-display-pipeline-panel.md#progress) · [ABOX DT](../src/m12/clean-kernel/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts#L66) |
+| M6-R2 | Medium | The reused ACK Exynos IOMMU probe accepts a failed `device_link_add()`. The provider then lacks the runtime-PM dependency it relies on, and release passes the missing link to `device_link_del()`. The A50 now uses this attachment path for DPU and ABOX. Check the corresponding maintained code before carrying a local fix, and verify failure unwind and link teardown before suspend sign-off. IOMMU probe/release (`src/m12/clean-kernel/drivers/iommu/exynos-iommu.c`, line 1463) · [DPU DMA evidence](../tasks/M7.2-display-pipeline-panel.md#progress) · ABOX DT (`src/m12/clean-kernel/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts`, line 66) |
 
 ## M7 — Display and Mali
 
@@ -104,15 +104,15 @@ panel notifier definitions. This is a test-fixture failure. Vendor Vulkan remain
 
 | ID | Priority | Finding and deferred follow-up |
 |---|---|---|
-| M7-R1 | Medium | `a50_copy_layer()` calls `dma_buf_end_cpu_access()` even when `dma_buf_begin_cpu_access()` failed. Separate begin failure from mapping failure; pair end only with a successful begin. Cover begin failure, successful begin followed by mapping failure, and normal release. Also review `iosys_map` handling for I/O-backed mappings on the fallback path. [`a50-decon.c:653`](../src/m12/clean-kernel/drivers/video/fbdev/a50-decon.c#L653) |
+| M7-R1 | Medium | `a50_copy_layer()` calls `dma_buf_end_cpu_access()` even when `dma_buf_begin_cpu_access()` failed. Separate begin failure from mapping failure; pair end only with a successful begin. Cover begin failure, successful begin followed by mapping failure, and normal release. Also review `iosys_map` handling for I/O-backed mappings on the fallback path. `a50-decon.c:653` (`src/m12/clean-kernel/drivers/video/fbdev/a50-decon.c`, line 653) |
 | M7-R2 | Medium | The metadata harness extracts the wider ioctl dispatcher, so later blanking changes prevent the metadata checks from running. Repair the fixture against the clean tree and include it in the release host checks. [Metadata harness](../tools/m73/metadata_unittest.py#L42) |
 
 ## M8 — Touch and input
 
 | ID | Priority | Finding and deferred follow-up |
 |---|---|---|
-| M8-R1 | High | M8.2 says touchscreen firmware writes stay disabled. `melfas_mip4.c` still registers the writable `update_fw` attribute and calls the firmware updater when the requested firmware is available. Confirmed in both `22edfe8fd` and `cb9f2a01e`; the published M11 config enables the driver. Remove or explicitly disable the A50 write path and verify attribute exposure without exercising firmware writes. [Ticket](../tasks/M8.2-melfas-touch.md) · [Attribute on reviewed source](../src/m12/clean-kernel/drivers/input/touchscreen/melfas_mip4.c#L1526) |
-| M8-R2 | Medium | The M12.6 notifier added to the M8 touch driver clears `blanked` without checking whether `mip4_enable()` powered the controller on. On failure, the driver records an unblank while the IRQ remains disabled, and a later unblank skips the retry. Make the state update depend on success and cover a failed power-on during the M12.6/M13.7 regression. [Enable](../src/m12/clean-kernel/drivers/input/touchscreen/melfas_mip4.c#L433) · [Notifier](../src/m12/clean-kernel/drivers/input/touchscreen/melfas_mip4.c#L738) |
+| M8-R1 | High | M8.2 says touchscreen firmware writes stay disabled. `melfas_mip4.c` still registers the writable `update_fw` attribute and calls the firmware updater when the requested firmware is available. Confirmed in both `22edfe8fd` and `cb9f2a01e`; the published M11 config enables the driver. Remove or explicitly disable the A50 write path and verify attribute exposure without exercising firmware writes. [Ticket](../tasks/M8.2-melfas-touch.md) · Attribute on reviewed source (`src/m12/clean-kernel/drivers/input/touchscreen/melfas_mip4.c`, line 1526) |
+| M8-R2 | Medium | The M12.6 notifier added to the M8 touch driver clears `blanked` without checking whether `mip4_enable()` powered the controller on. On failure, the driver records an unblank while the IRQ remains disabled, and a later unblank skips the retry. Make the state update depend on success and cover a failed power-on during the M12.6/M13.7 regression. Enable (`src/m12/clean-kernel/drivers/input/touchscreen/melfas_mip4.c`, line 433) · Notifier (`src/m12/clean-kernel/drivers/input/touchscreen/melfas_mip4.c`, line 738) |
 
 ## M9 — WLAN and Bluetooth
 
@@ -125,7 +125,7 @@ panel notifier definitions. This is a test-fixture failure. Vendor Vulkan remain
 
 The clean TFA9872 build explicitly excludes `tfa_cal.o`, which agrees with the recorded decision to preserve stored
 calibration. The Makefile retains unused `CFLAGS_tfa_cal.o`; remove this when reviewing the remaining vendor build
-flags. S6 playback/capture evidence and headset detection have separate coverage. [Codec Makefile](../src/m12/clean-kernel/sound/soc/codecs/tfa9872/Makefile#L51) ·
+flags. S6 playback/capture evidence and headset detection have separate coverage. Codec Makefile (`src/m12/clean-kernel/sound/soc/codecs/tfa9872/Makefile`, line 51) ·
 [Audio closeout](../log/2026-11-26-M10.4-audio-integration.md).
 
 | ID | Priority | Finding and deferred follow-up |
@@ -146,8 +146,8 @@ Source basis for charger findings is `sm5713_battery.c` in `cb9f2a01e`; it match
 
 | ID | Priority | Finding and deferred follow-up |
 |---|---|---|
-| M12-R1 | High | Charger-limit writes in probe and watchdog writes in the worker ignore I/O errors. The worker can still attempt to enable the charge FET after a failed write. The disable helper also logs success without checking either write, and the status-register error shares the same bit test as valid status. Check/validate register input, fail closed before enable, handle inability to verify shutdown explicitly, and cover I²C errors with a simulated device. [Charger worker](../src/m12/clean-kernel/drivers/power/supply/sm5713_battery.c#L227) · [Probe](../src/m12/clean-kernel/drivers/power/supply/sm5713_battery.c#L466) |
-| M12-R2 | High | The self-rearming charger delayed work has no cancellation path in the driver registered at line 495. Even with the driver built in, sysfs unbind can detach it. Cancel work synchronously before devres teardown and define/remove the FET and watchdog ownership on teardown, then verify lifecycle behavior in a controlled environment. [Work](../src/m12/clean-kernel/drivers/power/supply/sm5713_battery.c#L239) · [Driver registration](../src/m12/clean-kernel/drivers/power/supply/sm5713_battery.c#L495) |
+| M12-R1 | High | Charger-limit writes in probe and watchdog writes in the worker ignore I/O errors. The worker can still attempt to enable the charge FET after a failed write. The disable helper also logs success without checking either write, and the status-register error shares the same bit test as valid status. Check/validate register input, fail closed before enable, handle inability to verify shutdown explicitly, and cover I²C errors with a simulated device. Charger worker (`src/m12/clean-kernel/drivers/power/supply/sm5713_battery.c`, line 227) · Probe (`src/m12/clean-kernel/drivers/power/supply/sm5713_battery.c`, line 466) |
+| M12-R2 | High | The self-rearming charger delayed work has no cancellation path in the driver registered at line 495. Even with the driver built in, sysfs unbind can detach it. Cancel work synchronously before devres teardown and define/remove the FET and watchdog ownership on teardown, then verify lifecycle behavior in a controlled environment. Work (`src/m12/clean-kernel/drivers/power/supply/sm5713_battery.c`, line 239) · Driver registration (`src/m12/clean-kernel/drivers/power/supply/sm5713_battery.c`, line 495) |
 | M12-R3 | Medium | D1 proves awake automatic leaf gating with the shared TOP gates held on. Sleep-time clock restore, charger watchdog handling across sleep, and USB role/re-enumeration after wake still need M13 evidence. Track these under the existing resume tickets. [ADR-0014](decisions/ADR-0014-cmu-peri-cmgp-validated-automatic-mode.md) · [Device resume](../tasks/M13.7-resume-devices.md) |
 
 ## M13 — Active idle and suspend work
@@ -163,8 +163,8 @@ hashes differ. This audit verifies the build inputs and collector behavior. [m13
 
 | ID | Priority | Finding and deferred follow-up |
 |---|---|---|
-| M13-R1 | Medium | Test-source `exynos9610_cpupm_setup()` ignores CPU hotplug and notifier registration return values while reporting registration success. The test-only register exercise and direct `ioremap` are still present. For the clean series, check and unwind setup, move resources to the agreed DT model, and keep experiments on the test branch. [Test setup](../src/m12/bat-kernel/drivers/soc/samsung/exynos-pmu.c#L463) |
-| M13-R2 | Medium | The 9610 notifier handles `CPU_PM_EXIT` and omits `CPU_PM_ENTER_FAILED`. Kernel CPU PM uses the latter to unwind previously notified callbacks after an enter failure. Verify whether that path should restore the 9610 sequence before relying on it for C3 and suspend. A live failure has not been reproduced. [Notifier](../src/m12/bat-kernel/drivers/soc/samsung/exynos-pmu.c#L330) · [CPU PM core](../src/m12/bat-kernel/kernel/cpu_pm.c#L108) |
+| M13-R1 | Medium | Test-source `exynos9610_cpupm_setup()` ignores CPU hotplug and notifier registration return values while reporting registration success. The test-only register exercise and direct `ioremap` are still present. For the clean series, check and unwind setup, move resources to the agreed DT model, and keep experiments on the test branch. Test setup (`src/m12/bat-kernel/drivers/soc/samsung/exynos-pmu.c`, line 463) |
+| M13-R2 | Medium | The 9610 notifier handles `CPU_PM_EXIT` and omits `CPU_PM_ENTER_FAILED`. Kernel CPU PM uses the latter to unwind previously notified callbacks after an enter failure. Verify whether that path should restore the 9610 sequence before relying on it for C3 and suspend. A live failure has not been reproduced. Notifier (`src/m12/bat-kernel/drivers/soc/samsung/exynos-pmu.c`, line 330) · CPU PM core (`src/m12/bat-kernel/kernel/cpu_pm.c`, line 108) |
 | M13-R3 | Low | The `m13m` collector header still describes step 7 and four CPUs, and the unanchored `mct` dmesg count includes `systemctl` per the test log. Preserve the actual residency/IRQ measurements and use precise selectors and one shared collector in the later cleanup. [Collector](../tools/m12/collect_m13m.sh#L2) |
 | M13-R4 | Medium | The `m13n` collector's `irq_sums()` emits one total per nonzero interrupt row, and `irq_row()` collapses the matched timer's eight CPU counters to one total. A two-row fixture confirmed the output is two row totals. The `cN` idle counters retain their per-core detail, but the IRQ vectors are needed to tie A73 wake rates to particular timers. Preserve CPU labels and IRQ names with raw snapshots, and compare counter deltas for each core. [Collector](../tools/m12/collect_m13n.sh#L14) |
 

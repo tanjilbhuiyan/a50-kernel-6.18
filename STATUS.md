@@ -73,7 +73,7 @@ pending-listed checkpoint recovered. Stock recovery pending owner go.
 - M13.6 offline review, owner hold on flashing and sleep. Loaded karpathy-guidelines,
   caveman-compress, linux-phone-porting and reverse-engineer-anything. Outer
   main ahead five, sleep tree clean at 997b4fa80. Last owner report rxx,
-  stock recovery pending. [Diagnostic patch](reference/m13-power/m13-test-patches/rxy-cpu-return-stat.patch)
+  stock recovery pending. Diagnostic patch (`reference/m13-power/m13-test-patches/rxy-cpu-return-stat.patch`, only on the laptop)
   passed git apply --check only. [Evidence and test](log/2026-12-27-m13.6-sleep-restart.md#offline-review-of-wake-evidence).
 
 - **2026-12-27 15:10: deep sleep (M13.6) in work, `rxx` on the phone** (kernel `997b4fa80`, branch `a50-m13-sleep`). The phone enters deep sleep since `rxu`

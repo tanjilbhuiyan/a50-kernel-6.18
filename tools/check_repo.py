@@ -8,6 +8,7 @@ It does not build the kernel (tools/reproduce_a50.py) and cannot say whether the
 import ast
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -37,6 +38,7 @@ PRIVATE = {
     'key': re.compile(r'-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY'),
 }
 link = re.compile(r'\[[^\]]*\]\(([^)#\s]+)(?:#[^)]*)?\)')
+known = {'.'} | set(files) | {str(d) for f in files for d in Path(f).parents}  # what a fresh clone has
 for name in files:
     path = ROOT / name
     if not path.is_file():
@@ -55,7 +57,8 @@ for name in files:
                 problems.append(f'{name}:{text.count(chr(10), 0, m.start()) + 1}: looks like a MAC address')
     if name.endswith('.md'):
         for target in link.findall(text):
-            if '://' not in target and not target.isdigit() and not target.startswith(('mailto:', '/')) and not (path.parent / target).exists():
+            if '://' not in target and not target.isdigit() and not target.startswith(('mailto:', '/')) and \
+                    os.path.relpath(path.parent / target, ROOT).rstrip('/') not in known:
                 problems.append(f'{name}: dead link {target}')
     if name.endswith('.py'):
         try:
@@ -74,8 +77,7 @@ if '--source' in sys.argv[1:]:
         git('init', '-q')
         git('fetch', '-q', '--depth=1', base['url'], base['revision'])
         git('read-tree', 'FETCH_HEAD')
-        for name in LOCK['patches']:
-            git('apply', '--cached', '--whitespace=nowarn', str(ROOT / name))
+        git('apply', '--cached', '--whitespace=nowarn', *(str(ROOT / name) for name in LOCK['patches']))
         tree = git('write-tree')
         if tree != LOCK['kernel_tree']:
             problems.append(f'patched source is {tree}, not the tested {LOCK["kernel_tree"]}')
@@ -83,6 +85,6 @@ if '--source' in sys.argv[1:]:
             print(f'{len(LOCK["patches"])} patches give the tested source {tree}')
 
 for line in problems:
-    print('PROBLEM', line)
+    print('::error::' + line if 'GITHUB_ACTIONS' in os.environ else 'PROBLEM ' + line)
 print(f'{len(files)} files, {len(problems)} problems')
 sys.exit(bool(problems))
