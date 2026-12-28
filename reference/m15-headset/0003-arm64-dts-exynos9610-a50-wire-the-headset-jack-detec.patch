@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 09:17:02 +0600
+Subject: [PATCH 3/4] arm64: dts: exynos9610-a50: wire the headset jack
+ detection
+
+Interrupt, detection lines and thresholds from the stock device tree.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ia4898e790eb72cf7826f2af4cbef5f5f46c19332
+---
+ .../arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts | 13 +++++++++++--
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts       |  8 ++++++++
+ 2 files changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index 50cb9b711..939412263 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -346,8 +346,7 @@ aud_i2s0_idle: aud-i2s0-idle-pins {
+ &i2c_6 {
+ 	/*
+ 	 * O: rt5665@1b (DTBO 5). Supplies O: regulator_1v8 (LDO42) and
+-	 * regulator_3v3 (LDO40). Jack detection (O: gpa1-2 interrupt,
+-	 * jd-src JD1+JD2, Samsung-only) is not wired yet.
++	 * regulator_3v3 (LDO40). Jack detection O: gpa1-2 interrupt, JD1+JD2.
+ 	 */
+ 	rt5665: audio-codec@1b {
+ 		compatible = "realtek,rt5665";
+@@ -358,6 +357,16 @@ rt5665: audio-codec@1b {
+ 		realtek,in3-differential;
+ 		realtek,in4-differential;
+ 		realtek,dmic2-data-pin = <2>;
++		interrupt-parent = <&gpa1>;
++		interrupts = <2 IRQ_TYPE_EDGE_RISING>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&codec_irq_pins>;
++		realtek,jd-src = <2>;
++		realtek,sar-hs-type = <700>;
++		realtek,sar-pb-vth0 = <95>;
++		realtek,sar-pb-vth1 = <139>;
++		realtek,sar-pb-vth2 = <246>;
++		realtek,sar-pb-vth3 = <580>;
+ 		#sound-dai-cells = <1>;
+ 	};
+ };
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 38b2e44ba..994964d8c 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -430,6 +430,14 @@ touch_irq_pins: touch-irq-pins {
+ 		samsung,pin-drv = <EXYNOS5420_PIN_DRV_LV1>;
+ 	};
+ 
++	/* O: codec_irq (gpa1-2): external interrupt, no pull. */
++	codec_irq_pins: codec-irq-pins {
++		samsung,pins = "gpa1-2";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <EXYNOS5420_PIN_DRV_LV1>;
++	};
++
+ 	/* O: if-pmic-irq (gpa2-2): external interrupt, no pull. */
+ 	if_pmic_irq_pins: if-pmic-irq-pins {
+ 		samsung,pins = "gpa2-2";

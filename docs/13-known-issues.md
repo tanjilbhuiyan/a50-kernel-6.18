@@ -19,6 +19,13 @@ Not a cure: stock's regulator durations, DVFS tables with the sleep message, CMU
 
 **Lead, not proven:** the plug-in (APM 0xd7ac) programs the PLLs 0x12100100/120/140 again and waits for their lock without a time limit (0xc6d6, 0xc6e2, 0xc6ee).
 
+**Later reading of the APM firmware** (2026-12-28, Codex, addresses checked again in the disassembly; nothing tested on the phone)
+- The plug-in's argument 1 means "destination: plug in", not a sleep mode.
+- Its early return looks at bit 0 of the AP registers 0x10440420, 0x10450004, 0x10540420 and 0x10550004.
+- The deep path calls it again at 0xbe26 to 0xbe46 with the arguments 3 and 1; that call restores the memory clock. The light path does not have it.
+- A marker without new code: the firmware writes its memory step to PMU 0x118609ac, bits 23 to 16 (function 0x11458). First check that the AP may read this register.
+- Function pointers in the APM SRAM are probably loaded again at a restart, so a marker placed there would not survive one.
+
 **Where to go on**
 - Kernel branch `a50-m13-sleep`, 82a4a9ec5 (`reference/m13-power/ryn-patches`), image `ryn`; tests: `tools/m13/sleep-tests/`, start with `stk.sh`.
 - Log: end of `log/2026-12-27-m13.6-sleep-restart.md`. Firmware analysis files: `src/m13/apm-firmware-private/` on the laptop only, never in git.

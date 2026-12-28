@@ -1,9 +1,14 @@
 # STATUS
 
-Updated: 2026-12-28 03:38 (ryn on the phone, sleep test image, normal checks pass; stock restore pending)
+Updated: 2026-12-28 (`ryq` + Ubuntu Touch daily of 23 December on the phone; `ryr` next)
 
 ## Now, 2026-12-28
 
+- **`ryq` runs on the phone** (= `ryp` + headset jack detection, kernel 2928c488b), all normal checks pass. Plugging is untested: the owner has no
+  wired headset now. Test later with `tools/m15/jack_watch.py`. Log: `log/2026-12-28-m15.4-headset-jack.md`.
+- Next: `ryr` (being built, = `ryq` + `reboot download`, so the owner no longer has to press keys before a flash), then loose ends, M18.
+- **Public builds:** kernel `reproduce/current/` + `tools/reproduce_a50.py` (6.18.70, 284 patches; checked from a fresh clone: source, device tree, start-up files, `dt.img`, `dtbo.img` equal to `ryp`). Ubuntu Touch
+  image: branch `a50-618-daily` of our a50-ubuntu-touch, `docs/kernel-6.18.md`; rebuilt from a fresh clone, all 67,248 files as on the phone but 4 install logs.
 - **09:05: Ubuntu Touch daily of 23 December runs on `ryp`**, automatic checks pass; the owner's own check is open. The daily of
   26 December is broken (Lomiri does not start). Way back: `/userdata/a50-switch-back.sh`. Log: `log/2026-12-28-ut-daily-20261223.md`.
 - **08:46: `ryp` = Linux 6.18.70 + the 24 finished non-sleep fixes is on the phone, all normal checks pass**, idle camera and video
