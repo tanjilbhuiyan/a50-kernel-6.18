@@ -285,3 +285,15 @@ headset plugged before the start is not detected. Stopped here at the owner's re
 
 Not on these buses, so not counted: Wi-Fi network part, Bluetooth, sensor drivers behind the hub (vendor source) and MTP. No closed code is linked into the kernel; it carries
 three firmware files (ACPM voltage plugin, two for the sensor hub), other firmware comes from the vendor partition.
+
+## Video recording (parity G22, M17.3): first test on `rzp`, owner at the phone, 21:51
+
+- Camera app, record: the file has 3232 bytes, no picture. The same at 17:05, before this test.
+- Path: app -> libhybris -> Android `camera_service` (StagefrightRecorder) -> `OMX.Exynos.AVC.Encoder` -> `/dev/video1` (mainline `s5p-mfc`).
+- First error: `exynos_v4l2_querycap: unsupported capabilities`, `MFC_Encoder_Init: Failed to QueryCap`. Stock's driver reports VIDEO_CAPTURE, VIDEO_OUTPUT, both
+  _MPLANE variants and STREAMING, mainline reports VIDEO_M2M_MPLANE and STREAMING. Before it: version queries by G_CTRL fail with EINVAL.
+- Follow-up: `camera_service` reads a null pointer in `MediaCodecSource::Puller` and is started again by Android. No kernel fault.
+- More would follow: 222 of the 239 control numbers of stock's encoder driver appear in the library (all codecs together, found by `tools/m17/omx_controls.py`), 164 of them are
+  not in mainline's encoder. How many H.264 recording really sets is not known.
+- So it is a kernel gap: Samsung's library needs Samsung's V4L2 interface. Recording in the app was also reported frozen on stock; whether the app works
+  with a complete driver is open.

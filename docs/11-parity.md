@@ -55,7 +55,7 @@ Legend: ✅ works · ❌ does not work · ⚠️ works with a gap · ? not verif
 | G19 | File transfer over USB (MTP) | ⚠️ function present, but with Samsung's ioctls, which `mtp-server` does not use (from the code, not tested) | ⚠️ driver runs (rwt, 2026-12-27), computer talks to the phone; copy test needs an unlocked phone | M12.13 |
 | G20 | Preemptible kernel, hardware watchdog | ✅ `PREEMPT`, `S3C2410_WATCHDOG` on | ⚠️ `PREEMPT` on since `rzb` (2026-12-28); watchdog off, decision open | M18.2 |
 | G21 | Camera, ISP and codec power domains switched off when idle | ✅ | ✅ all four blocks (camera, ISP, JPEG/scaler, video) off when idle and back on use, image rxj (2026-12-27); screen-off current see G3 | M13.5, M17.2 |
-| G22 | Video recording with the camera | ⚠️ Ubuntu Touch camera app froze when recording (`log/2026-12-27-m17.2-camera.md`); in Waydroid not tested | ❌ **not worked on, never tested** (owner note, 2026-12-28). Only the parts are proven one by one: camera picture, H.264/HEVC encoder in a test, microphone. Known risk: Samsung's OMX codec fails on the mainline MFC driver, and the camera HAL may need it | M17.3 |
+| G22 | Video recording with the camera | ⚠️ Ubuntu Touch camera app froze when recording (`log/2026-12-27-m17.2-camera.md`); in Waydroid not tested | ❌ **tested on `rzp`, 2026-12-28: empty file.** Samsung's encoder library refuses the mainline MFC driver at the first query (`VIDIOC_QUERYCAP`), many of its settings are missing too. Not worked on yet. Only the parts are proven one by one: camera picture, H.264/HEVC encoder in a test, microphone. | M17.3 |
 
 ## C. Not yet proven on 6.18 (could still be a gap)
 

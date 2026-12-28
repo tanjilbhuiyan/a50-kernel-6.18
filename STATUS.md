@@ -9,7 +9,7 @@ Updated: 2026-12-28 17:10 (`rzp` + Ubuntu Touch daily of 23 December, stopped at
 - **`rzl` = final candidate** (`rzk` + device-tree clean-up). Public build refreshed: 317 patches; a clean clone gives the same source, device tree and start-up files.
   **It runs on the phone as `rzp`**, normal checks pass, 0 faults. Next: is a headset plugged before the start detected (open), 10 cold boots with the owner, soak, stock
   restore (M18).
-- **Not worked on: video recording with the camera** (parity G22, M17.3).
+- **Video recording with the camera does not work** (`rzp`): Samsung's encoder library refuses the mainline video driver. Way forward open (parity G22, M17.3).
 - Wi-Fi on 5 GHz about 68/62 Mbit/s; stock never joins 5 GHz, equal on 2.4 GHz. `parity_check.sh`: 27 of 28, the open one is sleep (KI-01).
 - **USB accessories work** (`rzi`, d531f4496): mouse, keyboard and pendrive tested by the owner, laptop connection unchanged. Best image now; fallbacks `rzd`, `rzb`.
 - `rzd`: test code removed, 10 restarts without a startup hang. `rzc`: WPA3 is offered now, still no proof with a real network.
