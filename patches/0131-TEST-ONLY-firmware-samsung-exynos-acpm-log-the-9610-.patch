@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Wed, 9 Dec 2026 10:05:47 +0600
-Subject: [PATCH 131/227] TEST ONLY: firmware: samsung: exynos-acpm: log the
+Subject: [PATCH 131/284] TEST ONLY: firmware: samsung: exynos-acpm: log the
  9610 ACPM tables and timeout queue state (M14.2 m142d)
 
 At probe: the framework header (plugins, ipc_channels, counts), every channel descriptor (id, owner, type,
@@ -15,7 +15,7 @@ Change-Id: I74a01ecf523ace6ff8a7ab1e65365e014f3f5162
  1 file changed, 57 insertions(+)
 
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index 31bbbcf57..1b6dd67dd 100644
+index be2dbb1b8..d47358198 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
 @@ -325,6 +325,10 @@ static int acpm_dequeue_by_polling(struct acpm_chan *achan,
@@ -29,7 +29,7 @@ index 31bbbcf57..1b6dd67dd 100644
  
  	return -ETIME;
  }
-@@ -607,6 +611,57 @@ static void acpm_setup_ops(struct acpm_info *acpm)
+@@ -610,6 +614,57 @@ static void acpm_setup_ops(struct acpm_info *acpm)
  	pmic_ops->update_reg = acpm_pmic_update_reg;
  }
  
@@ -87,7 +87,7 @@ index 31bbbcf57..1b6dd67dd 100644
  static void acpm_clk_pdev_unregister(void *data)
  {
  	platform_device_unregister(data);
-@@ -656,6 +711,8 @@ static int acpm_probe(struct platform_device *pdev)
+@@ -659,6 +714,8 @@ static int acpm_probe(struct platform_device *pdev)
  
  	platform_set_drvdata(pdev, acpm);
  

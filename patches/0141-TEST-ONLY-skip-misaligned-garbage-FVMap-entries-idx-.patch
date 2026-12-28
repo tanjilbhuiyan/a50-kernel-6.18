@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Sat, 12 Dec 2026 15:32:40 +0600
-Subject: [PATCH 141/227] TEST ONLY: skip misaligned/garbage FVMap entries (idx
+Subject: [PATCH 141/284] TEST ONLY: skip misaligned/garbage FVMap entries (idx
  29 read caused an alignment fault after the CPU tables were dumped)
 
 Change-Id: Iebcea3d39a3c1d6882c1cc6ab647fab6ad345920
@@ -10,10 +10,10 @@ Change-Id: Iebcea3d39a3c1d6882c1cc6ab647fab6ad345920
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index c9dd94422..23ed9f073 100644
+index b8d49e0d4..11f838b57 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
-@@ -754,7 +754,8 @@ static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size)
+@@ -757,7 +757,8 @@ static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size)
  			continue;
  		dev_info(dev, "A50FVMAP idx=%u type=%u lv=%u o_ratevolt=%#x o_tables=%#x\n",
  			 i, type, lv, o_rv, o_tab);

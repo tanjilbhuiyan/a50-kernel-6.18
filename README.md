@@ -8,7 +8,7 @@ Why: Samsung's 4.14.194 kernel is out of support, and every newer userspace need
 needs `openat2`, for example). Goal, success criteria and non-goals: [docs/00-goal.md](docs/00-goal.md).
 
 > [!WARNING]
-> **Experimental. Not for daily use.** Camera, deep sleep and a GPS position are still missing, see
+> **Experimental. Not for daily use.** Deep sleep, headset support and a GPS position are still missing, see
 > [what works](docs/11-parity.md). Testing flashes the BOOT and DTB/DTBO partitions, which can leave
 > the phone unbootable until you restore it. The project never writes EFS, SEC_EFS, CPEFS, PARAM, the bootloader or the
 > vendor partition, and its UFS write guard (below) enforces that in the kernel, but you use this at your own risk.
@@ -17,8 +17,9 @@ needs `openat2`, for example). Goal, success criteria and non-goals: [docs/00-go
 ## Status
 
 The phone runs Ubuntu Touch on 6.18: screen with GPU, touch, Wi-Fi, Bluetooth, sound, LTE, calls and SMS, charging,
-memory card, rotation, automatic brightness, restart and power-off. Since 2026-12-27 the hardware video codec decodes and
-encodes. **To build this kernel yourself: [reproduce/m17-video/](reproduce/m17-video/README.md).**
+memory card, rotation, automatic brightness, front and rear camera, flash, hardware video codec, restart and power-off. Since
+2026-12-28 it runs Linux 6.18.70. **To build this kernel yourself: [reproduce/current/](reproduce/current/README.md).** The matching
+Ubuntu Touch image: [a50-ubuntu-touch, branch a50-618-daily](https://github.com/tanjilbhuiyan/a50-ubuntu-touch/tree/a50-618-daily).
 
 | Milestone | What | State |
 |---|---|---|
@@ -27,11 +28,11 @@ encodes. **To build this kernel yourself: [reproduce/m17-video/](reproduce/m17-v
 | M7-M8 | Screen, GPU, touch, keys, vibrator | done |
 | M9-M11 | Wi-Fi, Bluetooth, sound, modem | done |
 | M12 | Battery, USB, screen power, restart | mostly done; owner checks open |
-| M13 | Processor idle, deep sleep | idle works; **deep sleep open** |
+| M13 | Processor idle, deep sleep | idle works; **deep sleep parked** ([KI-01](docs/13-known-issues.md)) |
 | M14 | Processor and GPU speed | done, faster than stock in the measured tests |
 | M15 | Memory card, flashlight, Wi-Fi speed | done but for card checks; headset postponed |
 | M16 | Sensors, GPS | rotation and brightness work; **no GPS position yet** |
-| M17 | Video codec, camera, Waydroid | codec works, apps not connected; **camera and Waydroid open** |
+| M17 | Video codec, camera, Waydroid | codec, JPEG, front and rear camera work; wide and depth cameras and video in apps open |
 | M18 | Final tests and publication | open |
 
 Every gap against the stock kernel: [docs/11-parity.md](docs/11-parity.md). Every ticket: [tasks/](tasks/README.md).
@@ -54,18 +55,18 @@ Full plan with each milestone's Definition of Done: [docs/05-plan.md](docs/05-pl
 
 ## Kernel source
 
-- **Build the current kernel:** [reproduce/m17-video/](reproduce/m17-video/README.md). After cloning, run
-  `python3 -I tools/reproduce_m17_video.py --jobs 16`. It fetches fixed public inputs, applies all 227 patches and checks
+- **Build the current kernel:** [reproduce/current/](reproduce/current/README.md). After cloning, run
+  `python3 -I tools/reproduce_a50.py --jobs 16`. It fetches fixed public inputs, applies all 284 patches and checks
   source tree, device tree and start-up files against the build that runs on the phone. No private input is needed;
   the device-tree partition images also need two files of your own stock firmware.
 - **Older builds**, each from the commit that published it (scripts they check have changed since, so they refuse to run
-  on the current commit): M13.5 idle `be605aa`, M11 modem `f8bdc57`, M10 audio `f67780f` and `9483297`, M8/M9 `55b74cf`,
+  on the current commit): 6.18.33 with video codec `bc2f8d4` (`tools/reproduce_m17_video.py`), M13.5 idle `be605aa`, M11 modem `f8bdc57`, M10 audio `f67780f` and `9483297`, M8/M9 `55b74cf`,
   M6 `f68ca87`. Example: `git checkout be605aa && python3 -I tools/reproduce_m13_idle.py --jobs 16`.
-- **Base:** [ACK](https://android.googlesource.com/kernel/common) branch `android17-6.18`, commit `d9a614fed`
-  (2026-10-31), Linux 6.18.33. Built with ACK's clang prebuilt (`clang-r584948c`) via `tools/m22_build.sh`.
-- **A50 changes:** [patches/](patches/README.md), 227 patches that apply to that base in order. Where possible they extend
+- **Base:** [ACK](https://android.googlesource.com/kernel/common) branch `android17-6.18-lts`, commit `8591b9b10`
+  (2026-12-22), Linux 6.18.70. Built with ACK's clang prebuilt `clang-r596125` and Rust 1.91.1.
+- **A50 changes:** [patches/](patches/README.md), 284 patches that apply to that base in order. Where possible they extend
   the mainline Samsung drivers; Wi-Fi, sound, modem, sensor hub and Mali are Samsung's drivers ported to 6.18.
-- **Config:** [reproduce/m17-video/config](reproduce/m17-video/config), the complete tested configuration.
+- **Config:** [reproduce/current/config](reproduce/current/config), the complete tested configuration.
 - The working kernel tree is a local checkout (`src/`, not in this repository). `tools/export_patches.sh` regenerates
   `patches/` from it and checks that the series reproduces the branch exactly. Diagnostic and one-off test patches stay
   with their evidence under [reference/](reference/README.md).
@@ -82,7 +83,7 @@ No prebuilt images are published.
 | [reference/](reference/README.md) | Evidence: live device tree, vendor ABI captures, stock vendor extracts, dumps, exported kernel patches |
 | [patches/](patches/README.md) | The clean A50 kernel patch series on top of ACK `android17-6.18` (GPL-2.0-only) |
 | [reproduce/m6/](reproduce/m6/README.md) | Complete tested M6 diagnostic source/config, pinned dependencies and build instructions |
-| [reproduce/m17-video/](reproduce/m17-video/README.md) | **Current kernel**: locked sources, config, start-up files and one-command build |
+| [reproduce/current/](reproduce/current/README.md) | **Current kernel**: locked sources, config, start-up files and one-command build |
 | [tools/](tools/) | Scripts that build, pack, test and produce the evidence, grouped by milestone |
 | `baseline/` | Hashes and sources of the known-good 4.14 system; the images themselves are not committed |
 | `src/` | Local kernel trees and build output; ignored by Git |

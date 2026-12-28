@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Sun, 22 Nov 2026 01:23:30 +0600
-Subject: [PATCH 092/227] ASoC: tfa9872: port to components and default to
+Subject: [PATCH 092/284] ASoC: tfa9872: port to components and default to
  read-only probe bring-up
 
 Change-Id: I8efc5c8ed274598e3a021aefa2123f6fbc5b52b1
@@ -17,10 +17,10 @@ Change-Id: I8efc5c8ed274598e3a021aefa2123f6fbc5b52b1
  8 files changed, 214 insertions(+), 154 deletions(-)
 
 diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
-index e63b98d46..1e80e932c 100644
+index 2c6a00382..973fb7297 100644
 --- a/sound/soc/codecs/Kconfig
 +++ b/sound/soc/codecs/Kconfig
-@@ -2184,6 +2184,13 @@ config SND_SOC_TDA7419
+@@ -2189,6 +2189,13 @@ config SND_SOC_TDA7419
  	depends on I2C
  	select REGMAP_I2C
  
@@ -35,10 +35,10 @@ index e63b98d46..1e80e932c 100644
  	tristate "NXP Semiconductors TFA9879 amplifier"
  	depends on I2C
 diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
-index da4077463..fc5df8e22 100644
+index a1ca65500..56f11664c 100644
 --- a/sound/soc/codecs/Makefile
 +++ b/sound/soc/codecs/Makefile
-@@ -874,3 +874,5 @@ obj-$(CONFIG_SND_SOC_LPASS_TX_MACRO)	+= snd-soc-lpass-tx-macro.o
+@@ -876,3 +876,5 @@ obj-$(CONFIG_SND_SOC_LPASS_TX_MACRO)	+= snd-soc-lpass-tx-macro.o
  
  # Mux
  obj-$(CONFIG_SND_SOC_SIMPLE_MUX)	+= snd-soc-simple-mux.o

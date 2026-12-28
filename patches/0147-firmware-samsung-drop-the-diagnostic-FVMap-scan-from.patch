@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Sun, 13 Dec 2026 03:52:09 +0600
-Subject: [PATCH 147/227] firmware: samsung: drop the diagnostic FVMap scan
+Subject: [PATCH 147/284] firmware: samsung: drop the diagnostic FVMap scan
  from ACPM probe
 
 Change-Id: I3525397efe97dd02f8b9e8339aa0d4fb0bd18723
@@ -10,10 +10,10 @@ Change-Id: I3525397efe97dd02f8b9e8339aa0d4fb0bd18723
  1 file changed, 2 insertions(+), 100 deletions(-)
 
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index 23ed9f073..7b2ec64eb 100644
+index 11f838b57..f6b92ef3e 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
-@@ -623,9 +623,7 @@ static void acpm_setup_ops(struct acpm_info *acpm)
+@@ -626,9 +626,7 @@ static void acpm_setup_ops(struct acpm_info *acpm)
   * Layouts: 4.14 drivers/soc/samsung/acpm/fw_header/{framework,common}.h (acpm_framework, ipc_channel, plugin).
   */
  #define A50ACPM_PLUGIN_SIZE	48
@@ -24,7 +24,7 @@ index 23ed9f073..7b2ec64eb 100644
  {
  	struct device *dev = acpm->dev;
  	void __iomem *fw = (void __iomem *)acpm->shmem;
-@@ -668,102 +666,6 @@ static void a50_acpm_dump_tables(struct acpm_info *acpm, size_t sram_size)
+@@ -671,102 +669,6 @@ static void a50_acpm_dump_tables(struct acpm_info *acpm, size_t sram_size)
  		dev_info(dev, "A50ACPM plugin[%u] id=%u base=%#x attached=%u stay=%u size=%#x name@%#x='%s'\n",
  			 i, readl(e), readl(e + 4), readb(e + 32), readb(e + 40), readl(e + 36), name, buf);
  	}
@@ -127,7 +127,7 @@ index 23ed9f073..7b2ec64eb 100644
  }
  
  /*
-@@ -912,7 +814,7 @@ static int acpm_probe(struct platform_device *pdev)
+@@ -915,7 +817,7 @@ static int acpm_probe(struct platform_device *pdev)
  
  	platform_set_drvdata(pdev, acpm);
  

@@ -2,8 +2,8 @@
 
 The Galaxy A50 changes as one ordered series on top of the Android Common Kernel.
 
-To build the current kernel, use [reproduce/m17-video/](../reproduce/m17-video/README.md):
-`python3 -I tools/reproduce_m17_video.py --jobs 16`. It applies all 227 patches, checks the resulting tree and uses the
+To build the current kernel, use [reproduce/current/](../reproduce/current/README.md):
+`python3 -I tools/reproduce_a50.py --jobs 16`. It applies all 284 patches, checks the resulting tree and uses the
 complete tested configuration.
 
 For the **historical phone-tested M6 diagnostic build**, use
@@ -11,9 +11,9 @@ For the **historical phone-tested M6 diagnostic build**, use
 final config, pinned toolchains and public ramdisk bootstrap. This directory
 continues to hold the separate clean driver series.
 
-- **Base:** https://android.googlesource.com/kernel/common, branch `android17-6.18`,
-  commit `d9a614feddce2e8e68767df1d3421305d26a965b` (2026-10-31, Linux 6.18.33).
-- **Series:** `0001` to `0227`, the branch of the image `rwe` that runs on the phone. `0001`-`0070` are the clean stack up to M9:
+- **Base:** https://android.googlesource.com/kernel/common, branch `android17-6.18-lts`,
+  commit `8591b9b10` (2026-12-22, Linux 6.18.70). The series before it, for 6.18.33, is in commit `f88fe3a` of this repository.
+- **Series:** `0001` to `0284`, the branch of the image `ryp` that runs on the phone. `0001`-`0070` are the clean stack up to M9:
   - `0001`-`0035` (M2-M5): device tree and defconfig, Exynos 9610 clocks, pinctrl, UFS with the `A50_UFS_SAFE` write
     guard, USB PHY, ACPM, S2MPU09 regulators (read-only), thermal (read-only), and the userdata write allow-list;
   - `0036`-`0040` (M6): tracepoint and Rust build fixes, and the Exynos ION system-heap ABI on native DMA-BUF heaps;
@@ -46,7 +46,10 @@ continues to hold the separate clean driver series.
   - `0115`-`0124` (M11-M13): audio fault containment, PERI/CMGP clocks, charger and battery, idle states.
   - `0125`-`0152` (M14): processor and GPU speed through ACPM, thermal limits.
   - `0153`-`0170` (M15): memory card, flashlight. `0171`-`0191` (M16.2): sensor hub. `0192`-`0201`: review fixes, power rails.
-  - `0202`-`0218`: GNSS, restart and power-off, USB-C port, MMC PLL, card timing, clock. `0219`-`0227` (M17.1): video codec.
+  - `0202`-`0218`: GNSS, restart and power-off, USB-C port, MMC PLL, card timing, clock. `0218`-`0226` (M17.1): video codec.
+  - `0227`-`0257` (M17.2-M17.4): cameras, flash LED, MTP, JPEG encoder, image scaler.
+  - `0258`-`0260`: what 6.18.70 needs. `0261`-`0284` (M13.6): idle blocks off, automatic clock gating, UFS protector, alarm.
+    The deep sleep driver is not part of the series ([KI-01](../docs/13-known-issues.md)).
 - **Test patches:** those marked `TEST ONLY` belong to the tested build and stay until the clean-up in M18.
   The Halium/Ubuntu Touch config flags are in `tools/m51/halium.flags`.
 
@@ -55,15 +58,15 @@ continues to hold the separate clean driver series.
 ```sh
 git clone https://android.googlesource.com/kernel/common ack-common
 cd ack-common
-git checkout -b a50 d9a614feddce2e8e68767df1d3421305d26a965b
-git am /path/to/this/repo/patches/*.patch
+git checkout -b a50 8591b9b10
+git am --keep-cr /path/to/this/repo/patches/*.patch
 make ARCH=arm64 LLVM=1 O=out a50_firstlight_defconfig
 make ARCH=arm64 LLVM=1 O=out -j"$(nproc)" Image
 ```
 
 The small defconfig is for driver bring-up, not the full Ubuntu Touch
 configuration. The full config of the current kernel is
-[reproduce/m17-video/config](../reproduce/m17-video/config); the M8 one is
+[reproduce/current/config](../reproduce/current/config); the M8 one is
 [reproduce/m8/config](../reproduce/m8/config), with a relocatable initramfs
 path populated by the public build command above. GPIO LEDs and the transient trigger are enabled for the vibrator;
 the SCSC core and Wi-Fi driver (with cfg80211 and rfkill) are built and the firmware search path includes
@@ -77,13 +80,13 @@ The historical full config of the M7 stack is
 `CONFIG_INPUT_KEYBOARD=y`, `CONFIG_KEYBOARD_GPIO=y` and `# CONFIG_KEYBOARD_ATKBD is not set`);
 `tools/m75/build_clean.py` pins that older 45-patch source tree.
 
-The project builds with ACK's clang prebuilt (`clang-r584948c`) through `tools/m22_build.sh`, which also embeds the
+The project builds 6.18.70 with ACK's clang prebuilt `clang-r596125`; the older images used `clang-r584948c` through `tools/m22_build.sh`, which also embeds the
 initramfs and applies the Halium flags. Packing for S-Boot is `tools/m22_pack.sh`. Read `docs/06-workflow.md` before
 flashing anything.
 
 ## Regenerating
 
-`tools/export_patches.sh` rewrites this series from the local kernel branch `a50-input` and checks that the series
+`tools/export_patches.sh` rewrites this series from the local kernel branch `a50-6.18.70` and checks that the series
 applied to the base reproduces that branch's tree exactly. Re-run it whenever the clean branch changes.
 
 ## License

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Thu, 10 Dec 2026 00:54:02 +0600
-Subject: [PATCH 136/227] thermal: step_wise: release fixed cooling states with
+Subject: [PATCH 136/284] thermal: step_wise: release fixed cooling states with
  their trips
 
 Change-Id: I25fe4b72daf2c195e49b3b201e8778ac5fb10c1f
@@ -10,7 +10,7 @@ Change-Id: I25fe4b72daf2c195e49b3b201e8778ac5fb10c1f
  1 file changed, 4 insertions(+)
 
 diff --git a/drivers/thermal/gov_step_wise.c b/drivers/thermal/gov_step_wise.c
-index ea277c466..fd3821a44 100644
+index 4fa4377f0..5abb18d12 100644
 --- a/drivers/thermal/gov_step_wise.c
 +++ b/drivers/thermal/gov_step_wise.c
 @@ -35,6 +35,10 @@ static unsigned long get_target_state(struct thermal_instance *instance,

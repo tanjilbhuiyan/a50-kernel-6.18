@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Sat, 5 Dec 2026 00:36:22 +0600
-Subject: [PATCH 122/227] M12.4-M12.7 clean series (complete): battery/charger,
+Subject: [PATCH 122/284] M12.4-M12.7 clean series (complete): battery/charger,
  touch, backlight, cpupm/cpuidle/PMUCAL inert, abox containment, GPU compat,
  diag, DT/defconfig
 
@@ -192,10 +192,10 @@ index fdeaf30a7..97ac2577d 100644
  # sleep lasts a full tick (4 ms at HZ=250), delaying the audio DSP by tens of ms (stock and GKI: y).
  CONFIG_HIGH_RES_TIMERS=y
 diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
-index 76f32e424..9822eb9b8 100644
+index 7b574009f..1769aeb20 100644
 --- a/arch/arm64/kernel/Makefile
 +++ b/arch/arm64/kernel/Makefile
-@@ -85,3 +85,4 @@ endif
+@@ -88,3 +88,4 @@ endif
  
  # for cleaning
  subdir- += vdso vdso32
@@ -500,7 +500,7 @@ index 000000000..10c14b663
 +}
 +late_initcall_sync(a50_diag_stage3);
 diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
-index 87a822e5c..441708537 100644
+index 27a19e1a0..1f469070f 100644
 --- a/arch/arm64/kernel/head.S
 +++ b/arch/arm64/kernel/head.S
 @@ -83,6 +83,46 @@
@@ -2608,10 +2608,10 @@ index 000000000..ea0125c09
 +#endif /* CONFIG_SEC_PM */
 \ No newline at end of file
 diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
-index f8fe1a596..32b72b57d 100644
+index 748be7ff2..4f6bcd55f 100644
 --- a/drivers/soc/samsung/exynos-pmu.c
 +++ b/drivers/soc/samsung/exynos-pmu.c
-@@ -298,6 +298,42 @@ static const struct mfd_cell exynos_pmu_devs[] = {
+@@ -300,6 +300,42 @@ static const struct mfd_cell exynos_pmu_devs[] = {
   *
   * Return: A pointer to regmap if found or ERR_PTR error value.
   */
@@ -2653,7 +2653,7 @@ index f8fe1a596..32b72b57d 100644
 +
  struct regmap *exynos_get_pmu_regmap(void)
  {
- 	struct device_node *np = of_find_matching_node(NULL,
+ 	struct device_node *np __free(device_node) =
 diff --git a/drivers/soc/samsung/exynos-pmu.h b/drivers/soc/samsung/exynos-pmu.h
 index 0938bb4fe..dc4679e25 100644
 --- a/drivers/soc/samsung/exynos-pmu.h
@@ -3213,10 +3213,10 @@ index 000000000..9ab9429a3
 +
 +#endif /* __EXYNOS_POWERMODE_H */
 diff --git a/init/main.c b/init/main.c
-index 3e5287361..437dd20e9 100644
+index 878ea837e..449cc8d36 100644
 --- a/init/main.c
 +++ b/init/main.c
-@@ -116,6 +116,13 @@
+@@ -117,6 +117,13 @@
  
  #include <kunit/test.h>
  
@@ -3230,7 +3230,7 @@ index 3e5287361..437dd20e9 100644
  static int kernel_init(void *);
  
  /*
-@@ -1053,6 +1060,7 @@ void start_kernel(void)
+@@ -1026,6 +1033,7 @@ void start_kernel(void)
  	setup_arch_task_struct_size();
  #endif
  	setup_arch(&command_line);
@@ -3238,7 +3238,7 @@ index 3e5287361..437dd20e9 100644
  	/* Static keys and static calls are needed by LSMs */
  	jump_label_init();
  	static_call_init();
-@@ -1092,6 +1100,7 @@ void start_kernel(void)
+@@ -1065,6 +1073,7 @@ void start_kernel(void)
  	sort_main_extable();
  	trap_init();
  	mm_core_init();
@@ -3246,7 +3246,7 @@ index 3e5287361..437dd20e9 100644
  	maple_tree_init();
  	poking_init();
  	ftrace_init();
-@@ -1145,6 +1154,7 @@ void start_kernel(void)
+@@ -1118,6 +1127,7 @@ void start_kernel(void)
  	softirq_init();
  	timekeeping_init();
  	time_init();
@@ -3254,7 +3254,7 @@ index 3e5287361..437dd20e9 100644
  
  	/* This must be after timekeeping is initialized */
  	random_init();
-@@ -1160,6 +1170,7 @@ void start_kernel(void)
+@@ -1133,6 +1143,7 @@ void start_kernel(void)
  
  	early_boot_irqs_disabled = false;
  	local_irq_enable();
@@ -3262,7 +3262,7 @@ index 3e5287361..437dd20e9 100644
  
  	kmem_cache_init_late();
  
-@@ -1198,6 +1209,7 @@ void start_kernel(void)
+@@ -1171,6 +1182,7 @@ void start_kernel(void)
  		late_time_init();
  	sched_clock_init();
  	calibrate_delay();
@@ -3270,7 +3270,7 @@ index 3e5287361..437dd20e9 100644
  
  	arch_cpu_finalize_init();
  
-@@ -1231,6 +1243,7 @@ void start_kernel(void)
+@@ -1204,6 +1216,7 @@ void start_kernel(void)
  	kcsan_init();
  
  	/* Do the rest non-__init'ed, we're now alive */
@@ -3278,7 +3278,7 @@ index 3e5287361..437dd20e9 100644
  	rest_init();
  
  	/*
-@@ -1713,6 +1726,7 @@ static noinline void __init kernel_init_freeable(void)
+@@ -1686,6 +1699,7 @@ static noinline void __init kernel_init_freeable(void)
  	padata_init();
  	page_alloc_init_late();
  

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Tue, 10 Nov 2026 01:14:18 +0600
-Subject: [PATCH 28/70] firmware: samsung: acpm: add Exynos9610; mailbox:
+Subject: [PATCH 028/284] firmware: samsung: acpm: add Exynos9610; mailbox:
  exynos: add Exynos9610
 
 The 9610 ACPM firmware uses the same SRAM channel layout, sequence numbers
@@ -125,7 +125,7 @@ index 5cef68696..631850e58 100644
 +CONFIG_EXYNOS_MBOX=y
 +CONFIG_EXYNOS_ACPM_PROTOCOL=y
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index 6572cd7be..a04b0c647 100644
+index b19f9a91a..e7f4a627b 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
 @@ -37,6 +37,7 @@
@@ -136,7 +136,7 @@ index 6572cd7be..a04b0c647 100644
  
  /**
   * struct acpm_shmem - shared memory configuration information.
-@@ -745,10 +746,17 @@ static const struct acpm_match_data acpm_gs101 = {
+@@ -748,10 +749,17 @@ static const struct acpm_match_data acpm_gs101 = {
  	.initdata_base = ACPM_GS101_INITDATA_BASE,
  };
  

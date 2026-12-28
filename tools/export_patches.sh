@@ -1,12 +1,12 @@
 #!/bin/bash
 # Export the clean A50 kernel branch as one ordered patch series in patches/, then prove that the series applied to the
 # ACK base reproduces the branch tree exactly. Uses a temporary index; the kernel checkout and working tree are untouched.
-#   tools/export_patches.sh [BRANCH]      (default a50-input, the head of the clean driver stack)
+#   tools/export_patches.sh [BRANCH [BASE]]      (default: the kernel of the image on the phone)
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-K=$REPO/src/ack-6.18/common
-BR=${1:-a50-input}
-BASE=$(git -C "$K" merge-base "$BR" aosp/android17-6.18)
+K=$REPO/src/m17/lts-kernel
+BR=${1:-a50-6.18.70}
+BASE=${2:-8591b9b10}   # Merge 6.18.70 into android17-6.18-lts
 OUT=$REPO/patches
 rm -f "$OUT"/[0-9][0-9][0-9][0-9]-*.patch
 git -C "$K" format-patch -q --no-signature --zero-commit -o "$OUT" "$BASE..$BR"

@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Tue, 10 Nov 2026 14:01:34 +0600
-Subject: [PATCH 33/70] scsi: ufs: A50_UFS_SAFE: optional allow-list for writes
- inside userdata
+Subject: [PATCH 033/284] scsi: ufs: A50_UFS_SAFE: optional allow-list for
+ writes inside userdata
 
 A50_UFS_ALLOW_USERDATA lets WRITE(10)/WRITE(16) reach LUN 0 only when every
 block lies in [A50_UFS_USERDATA_FIRST, A50_UFS_USERDATA_LAST], plus
@@ -49,10 +49,10 @@ index 6fde40955..5c2c22477 100644
  	bool "Universal Flash Storage BSG device node"
  	select BLK_DEV_BSGLIB
 diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
-index 459c9997a..ce0a653c9 100644
+index 64e987fac..a750b32b3 100644
 --- a/drivers/ufs/core/ufshcd.c
 +++ b/drivers/ufs/core/ufshcd.c
-@@ -3100,6 +3100,109 @@ static noinline bool a50_ufs_query_allowed(int opcode, u8 idn)
+@@ -3103,6 +3103,109 @@ static noinline bool a50_ufs_query_allowed(int opcode, u8 idn)
  	}
  }
  
@@ -162,7 +162,7 @@ index 459c9997a..ce0a653c9 100644
  /*
   * Exhaustive check of the two decisions above against an independent list of
   * numeric values (deliberately not the symbolic names used above). Returns the
-@@ -3147,6 +3250,14 @@ static noinline int a50_ufs_guard_selftest(void)
+@@ -3150,6 +3253,14 @@ static noinline int a50_ufs_guard_selftest(void)
  }
  /* A50-GUARD-END */
  
@@ -177,7 +177,7 @@ index 459c9997a..ce0a653c9 100644
  /* A blocked write reports success without reaching the device */
  static noinline bool a50_ufs_query_blocked(struct ufs_hba *hba,
  					   enum query_opcode opcode, u8 idn)
-@@ -3183,9 +3294,10 @@ static int ufshcd_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *cmd)
+@@ -3186,9 +3297,10 @@ static int ufshcd_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *cmd)
  	struct ufs_hw_queue *hwq = NULL;
  
  #ifdef CONFIG_A50_UFS_SAFE
@@ -191,7 +191,7 @@ index 459c9997a..ce0a653c9 100644
  		scsi_build_sense(cmd, 0, ILLEGAL_REQUEST, 0x20, 0);
  		scsi_done(cmd);
  		return 0;
-@@ -11150,13 +11262,19 @@ int ufshcd_init(struct ufs_hba *hba, void __iomem *mmio_base, unsigned int irq)
+@@ -11218,13 +11330,19 @@ int ufshcd_init(struct ufs_hba *hba, void __iomem *mmio_base, unsigned int irq)
  	struct device *dev = hba->dev;
  
  #ifdef CONFIG_A50_UFS_SAFE

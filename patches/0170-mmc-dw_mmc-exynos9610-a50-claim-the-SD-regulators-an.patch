@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Tue, 15 Dec 2026 12:33:17 +0600
-Subject: [PATCH 170/227] mmc: dw_mmc + exynos9610-a50: claim the SD regulators
+Subject: [PATCH 170/284] mmc: dw_mmc + exynos9610-a50: claim the SD regulators
  and enable UHS SDR50/SDR104 (M15.3)
 
 m15u read at 16 MB/s (34.4 MHz high speed). For UHS the core must switch vqmmc to 1.8 V, but the PMIC regulators
@@ -29,10 +29,10 @@ index 4630366b2..b9a379587 100644
  	/* Measured: the detect line reads high with the owner's card inserted, so it is not inverted. */
  	cd-gpios = <&gpa2 4 GPIO_ACTIVE_HIGH>;
 diff --git a/drivers/mmc/host/dw_mmc.c b/drivers/mmc/host/dw_mmc.c
-index 48892d8e6..f7eaf9960 100644
+index 2c79e7065..7f17efd4d 100644
 --- a/drivers/mmc/host/dw_mmc.c
 +++ b/drivers/mmc/host/dw_mmc.c
-@@ -3028,6 +3028,19 @@ static int dw_mci_init_slot(struct dw_mci *host)
+@@ -3029,6 +3029,19 @@ static int dw_mci_init_slot(struct dw_mci *host)
  	if (ret)
  		return ret;
  

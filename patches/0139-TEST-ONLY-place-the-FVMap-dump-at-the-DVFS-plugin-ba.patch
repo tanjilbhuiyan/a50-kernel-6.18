@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Sat, 12 Dec 2026 00:56:47 +0600
-Subject: [PATCH 139/227] TEST ONLY: place the FVMap dump at the DVFS plugin
+Subject: [PATCH 139/284] TEST ONLY: place the FVMap dump at the DVFS plugin
  base + fvmap_offset (as stock acpm.c does)
 
 Change-Id: I677dfa07d04c7071a117dbdb87cba53af6938e8a
@@ -10,10 +10,10 @@ Change-Id: I677dfa07d04c7071a117dbdb87cba53af6938e8a
  1 file changed, 36 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index 05ebbb113..0db20bd9b 100644
+index 6ca7b47b3..5a2f59718 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
-@@ -703,20 +703,50 @@ struct a50_rate_volt {
+@@ -706,20 +706,50 @@ struct a50_rate_volt {
  	u32 volt;
  } __packed;
  
@@ -69,7 +69,7 @@ index 05ebbb113..0db20bd9b 100644
  		u8 type = readb(h + 0), lv = readb(h + 1);
  		u16 o_rv = readw(h + 20), o_tab = readw(h + 22);
  
-@@ -727,7 +757,7 @@ static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size)
+@@ -730,7 +760,7 @@ static void a50_acpm_dump_fvmap(struct acpm_info *acpm, size_t sram_size)
  		if (!lv || lv > 24 || o_rv + lv * sizeof(struct a50_rate_volt) > A50_FVMAP_SIZE)
  			continue;
  		for (j = 0; j < lv; j++) {

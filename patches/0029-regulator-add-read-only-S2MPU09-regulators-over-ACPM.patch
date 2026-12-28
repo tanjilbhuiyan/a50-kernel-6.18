@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Tue, 10 Nov 2026 01:24:21 +0600
-Subject: [PATCH 29/70] regulator: add read-only S2MPU09 regulators over ACPM;
- arm64: dts: exynos9610: add them
+Subject: [PATCH 029/284] regulator: add read-only S2MPU09 regulators over
+ ACPM; arm64: dts: exynos9610: add them
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Change-Id: Id1ab775df5834562c006a6f983844c94db76eb6b
@@ -244,10 +244,10 @@ index 631850e58..8331a7fde 100644
 +CONFIG_REGULATOR=y
 +CONFIG_REGULATOR_S2MPU09_ACPM=y
 diff --git a/drivers/regulator/Kconfig b/drivers/regulator/Kconfig
-index d84f3d054..0faa6b85a 100644
+index a504a20f9..780634dbe 100644
 --- a/drivers/regulator/Kconfig
 +++ b/drivers/regulator/Kconfig
-@@ -1408,6 +1408,14 @@ config REGULATOR_S2MPA01
+@@ -1409,6 +1409,14 @@ config REGULATOR_S2MPA01
  	 This driver controls Samsung S2MPA01 voltage output regulator
  	 via I2C bus. S2MPA01 has 10 Bucks and 26 LDO outputs.
  

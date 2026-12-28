@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Sun, 8 Nov 2026 15:44:33 +0600
-Subject: [PATCH 24/70] phy: exynos5-usbdrd: add Exynos9610 USB 2.0 PHY; arm64:
- dts: add USB controller and PHY
+Subject: [PATCH 024/284] phy: exynos5-usbdrd: add Exynos9610 USB 2.0 PHY;
+ arm64: dts: add USB controller and PHY
 
 Sequence and board tuning from Samsung's A50 kernel and stock DT. Peripheral
 only, high speed only.
@@ -100,11 +100,11 @@ index 7aaef8675..d08cb85f7 100644
  			compatible = "samsung,exynos9610-cmu-fsys";
  			reg = <0x13400000 0x8000>;
 diff --git a/drivers/phy/samsung/phy-exynos5-usbdrd.c b/drivers/phy/samsung/phy-exynos5-usbdrd.c
-index 93ac302de..dbb21b76e 100644
+index 560b31599..4ec202f20 100644
 --- a/drivers/phy/samsung/phy-exynos5-usbdrd.c
 +++ b/drivers/phy/samsung/phy-exynos5-usbdrd.c
-@@ -1571,6 +1571,114 @@ static void exynos850_usbdrd_utmi_init(struct exynos5_usbdrd_phy *phy_drd)
- 		exynos5_usbdrd_usb_v3p1_pipe_override(phy_drd);
+@@ -1587,6 +1587,114 @@ static int exynos850_usbdrd_utmi_init(struct exynos5_usbdrd_phy *phy_drd)
+ 	return 0;
  }
  
 +/*
@@ -218,7 +218,7 @@ index 93ac302de..dbb21b76e 100644
  static int exynos850_usbdrd_phy_init(struct phy *phy)
  {
  	struct phy_usb_instance *inst = phy_get_drvdata(phy);
-@@ -1889,6 +1997,23 @@ static const struct exynos5_usbdrd_phy_config phy_cfg_exynos7870[] = {
+@@ -1918,6 +2026,23 @@ static const struct exynos5_usbdrd_phy_config phy_cfg_exynos7870[] = {
  	},
  };
  
@@ -242,7 +242,7 @@ index 93ac302de..dbb21b76e 100644
  static const struct exynos5_usbdrd_phy_config phy_cfg_exynos850[] = {
  	{
  		.id		= EXYNOS5_DRDPHY_UTMI,
-@@ -2026,6 +2151,18 @@ static const struct exynos5_usbdrd_phy_drvdata exynos850_usbdrd_phy = {
+@@ -2062,6 +2187,18 @@ static const struct exynos5_usbdrd_phy_drvdata exynos850_usbdrd_phy = {
  	.n_regulators		= ARRAY_SIZE(exynos5_regulator_names),
  };
  
@@ -261,7 +261,7 @@ index 93ac302de..dbb21b76e 100644
  static const struct exynos5_usbdrd_phy_tuning exynos990_tunes_utmi_postinit[] = {
  	PHY_TUNING_ENTRY_PHY(EXYNOS850_DRD_HSPPARACON,
  			     (HSPPARACON_TXVREF |
-@@ -2258,6 +2395,9 @@ static const struct of_device_id exynos5_usbdrd_phy_of_match[] = {
+@@ -2296,6 +2433,9 @@ static const struct of_device_id exynos5_usbdrd_phy_of_match[] = {
  	}, {
  		.compatible = "samsung,exynos850-usbdrd-phy",
  		.data = &exynos850_usbdrd_phy

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Sun, 8 Nov 2026 14:56:46 +0600
-Subject: [PATCH 19/70] scsi: ufs: core: add A50_UFS_SAFE default-deny write
+Subject: [PATCH 019/284] scsi: ufs: core: add A50_UFS_SAFE default-deny write
  guard
 
 Galaxy A50 bring-up aid. The UFS device also holds EFS, PARAM and the
@@ -36,10 +36,10 @@ index 817208ee6..6fde40955 100644
  	bool "Universal Flash Storage BSG device node"
  	select BLK_DEV_BSGLIB
 diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
-index 1a644f25d..3e881a2ec 100644
+index 1bd5a573f..fd217b4f8 100644
 --- a/drivers/ufs/core/ufshcd.c
 +++ b/drivers/ufs/core/ufshcd.c
-@@ -3056,6 +3056,63 @@ static void ufshcd_init_lrb(struct ufs_hba *hba, struct ufshcd_lrb *lrb, int i)
+@@ -3059,6 +3059,63 @@ static void ufshcd_init_lrb(struct ufs_hba *hba, struct ufshcd_lrb *lrb, int i)
  	lrb->ucd_prdt_dma_addr = cmd_desc_element_addr + prdt_offset;
  }
  
@@ -103,7 +103,7 @@ index 1a644f25d..3e881a2ec 100644
  /**
   * ufshcd_queuecommand - main entry point for SCSI requests
   * @host: SCSI host pointer
-@@ -3071,6 +3128,16 @@ static int ufshcd_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *cmd)
+@@ -3074,6 +3131,16 @@ static int ufshcd_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *cmd)
  	int err = 0;
  	struct ufs_hw_queue *hwq = NULL;
  
@@ -120,7 +120,7 @@ index 1a644f25d..3e881a2ec 100644
  	switch (hba->ufshcd_state) {
  	case UFSHCD_STATE_OPERATIONAL:
  		break;
-@@ -3494,6 +3561,8 @@ int ufshcd_query_flag(struct ufs_hba *hba, enum query_opcode opcode,
+@@ -3504,6 +3571,8 @@ int ufshcd_query_flag(struct ufs_hba *hba, enum query_opcode opcode,
  	int err, selector = 0;
  	int timeout = dev_cmd_timeout;
  
@@ -129,7 +129,7 @@ index 1a644f25d..3e881a2ec 100644
  	BUG_ON(!hba);
  
  	ufshcd_dev_man_lock(hba);
-@@ -3563,6 +3632,8 @@ int ufshcd_query_attr(struct ufs_hba *hba, enum query_opcode opcode,
+@@ -3573,6 +3642,8 @@ int ufshcd_query_attr(struct ufs_hba *hba, enum query_opcode opcode,
  	struct ufs_query_res *response = NULL;
  	int err;
  
@@ -138,7 +138,7 @@ index 1a644f25d..3e881a2ec 100644
  	BUG_ON(!hba);
  
  	if (!attr_val) {
-@@ -3666,6 +3737,8 @@ int ufshcd_query_attr_qword(struct ufs_hba *hba, enum query_opcode opcode,
+@@ -3676,6 +3747,8 @@ int ufshcd_query_attr_qword(struct ufs_hba *hba, enum query_opcode opcode,
  	struct ufs_query_res *response = NULL;
  	int err;
  
@@ -147,7 +147,7 @@ index 1a644f25d..3e881a2ec 100644
  	if (!attr_val) {
  		dev_err(hba->dev, "%s: attribute value required for opcode 0x%x\n",
  			__func__, opcode);
-@@ -3719,6 +3792,8 @@ static int __ufshcd_query_descriptor(struct ufs_hba *hba,
+@@ -3729,6 +3802,8 @@ static int __ufshcd_query_descriptor(struct ufs_hba *hba,
  	struct ufs_query_res *response = NULL;
  	int err;
  
@@ -156,7 +156,7 @@ index 1a644f25d..3e881a2ec 100644
  	BUG_ON(!hba);
  
  	if (!desc_buf) {
-@@ -7774,6 +7849,10 @@ int ufshcd_exec_raw_upiu_cmd(struct ufs_hba *hba,
+@@ -7828,6 +7903,10 @@ int ufshcd_exec_raw_upiu_cmd(struct ufs_hba *hba,
  	enum utp_ocs ocs_value;
  	u8 tm_f = req_upiu->header.tm_function;
  
@@ -167,7 +167,7 @@ index 1a644f25d..3e881a2ec 100644
  	switch (msgcode) {
  	case UPIU_TRANSACTION_NOP_OUT:
  		cmd_type = DEV_CMD_TYPE_NOP;
-@@ -7843,6 +7922,10 @@ int ufshcd_advanced_rpmb_req_handler(struct ufs_hba *hba, struct utp_upiu_req *r
+@@ -7897,6 +7976,10 @@ int ufshcd_advanced_rpmb_req_handler(struct ufs_hba *hba, struct utp_upiu_req *r
  	u16 ehs_len;
  	int ehs = (hba->capabilities & MASK_EHSLUTRD_SUPPORTED) ? 2 : 0;
  

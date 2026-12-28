@@ -81,7 +81,7 @@ def build(work, listing, jobs):
     shim.mkdir(exist_ok=True)
     if not (shim / 'bc').exists():
         (shim / 'bc').symlink_to(ack / 'prebuilts/build-tools/linux-x86/bin/gavinhoward-bc')
-    clang = ack / 'prebuilts/clang/host/linux-x86/clang-r584948c'
+    clang = ack / 'prebuilts/clang/host/linux-x86' / LOCK.get('clang', 'clang-r584948c')
     env = os.environ.copy()
     for key in ('LOCALVERSION', 'KCONFIG_ALLCONFIG', 'KCONFIG_CONFIG', 'KBUILD_OUTPUT',
                 'KCFLAGS', 'KCPPFLAGS', 'KRUSTFLAGS', 'KBUILD_EXTRA_SYMBOLS'):
@@ -95,7 +95,7 @@ def build(work, listing, jobs):
     expected = (SNAPSHOT / 'config').read_text().replace('@INITRAMFS@', str(listing))
     (out / '.config').write_text(expected)
     make = ['make', '-C', kernel, f'-j{jobs}', 'ARCH=arm64', 'LLVM=1', f'O={out}',
-            f'RUSTC={ack / "prebuilts/rust-toolchain/linux-x86/1.91.1.p3/bin/rustc"}',
+            f'RUSTC={ack / "prebuilts/rust-toolchain/linux-x86" / LOCK.get("rust", "1.91.1.p3") / "bin/rustc"}',
             f'BINDGEN={ack / "prebuilts/clang-tools/linux-x86/bin/bindgen"}']
     run(*make, 'olddefconfig', env=env)
     if (out / '.config').read_text() != expected:

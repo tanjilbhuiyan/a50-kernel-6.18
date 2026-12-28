@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Thu, 10 Dec 2026 00:22:26 +0600
-Subject: [PATCH 134/227] clk: samsung: enable Exynos9610 ACPM rates after FVP
+Subject: [PATCH 134/284] clk: samsung: enable Exynos9610 ACPM rates after FVP
  attach
 
 Change-Id: Id06e98811e6ec3551ad4da3b4d72e47b49b7fea6
@@ -68,7 +68,7 @@ index 91efd8822..5ce08ce8b 100644
  
  static const struct clk_ops acpm_clk_ops = {
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index bb2f425e3..7b2ec64eb 100644
+index 558e05bcd..f6b92ef3e 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
 @@ -181,13 +181,13 @@ struct acpm_info {
@@ -100,7 +100,7 @@ index bb2f425e3..7b2ec64eb 100644
  		achan->id, readl(achan->tx.front), readl(achan->tx.rear),
  		readl(achan->rx.front), readl(achan->rx.rear), achan->qlen);
  
-@@ -698,55 +698,58 @@ static int acpm_attach_plugin(struct acpm_info *acpm, unsigned int chan, u32 id)
+@@ -701,55 +701,58 @@ static int acpm_attach_plugin(struct acpm_info *acpm, unsigned int chan, u32 id)
  	return ret;
  }
  
@@ -180,7 +180,7 @@ index bb2f425e3..7b2ec64eb 100644
  		}
  		__iowrite32_copy(acpm->sram_base + base, fwe->data, size / 4);
  		release_firmware(fwe);
-@@ -754,7 +757,12 @@ static void acpm_load_plugins(struct acpm_info *acpm,
+@@ -757,7 +760,12 @@ static void acpm_load_plugins(struct acpm_info *acpm,
  		ret = acpm_attach_plugin(acpm, match_data->framework_chan, id);
  		dev_info(dev, "plugin %u '%s' loaded at %#x (%u bytes), attach %d, is_attached=%u\n",
  			 id, name, base, size, ret, readb(e + 32));
@@ -193,7 +193,7 @@ index bb2f425e3..7b2ec64eb 100644
  }
  
  static void acpm_clk_pdev_unregister(void *data)
-@@ -807,7 +815,14 @@ static int acpm_probe(struct platform_device *pdev)
+@@ -810,7 +818,14 @@ static int acpm_probe(struct platform_device *pdev)
  	platform_set_drvdata(pdev, acpm);
  
  	a50_acpm_dump_tables(acpm);
@@ -209,7 +209,7 @@ index bb2f425e3..7b2ec64eb 100644
  
  	if (match_data->acpm_clk_dev_name) {
  		acpm_clk_pdev = platform_device_register_data(dev,
-@@ -927,15 +942,10 @@ static const struct acpm_match_data acpm_gs101 = {
+@@ -930,15 +945,10 @@ static const struct acpm_match_data acpm_gs101 = {
  };
  
  /* FVP owns the DVFS channels. TMU is not loaded: 6.18 drives the TMU registers through exynos_tmu. */

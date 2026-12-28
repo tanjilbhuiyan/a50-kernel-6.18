@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Tue, 8 Dec 2026 03:15:28 +0600
-Subject: [PATCH 126/227] firmware: samsung: exynos-acpm: register the
+Subject: [PATCH 126/284] firmware: samsung: exynos-acpm: register the
  Exynos9610 ACPM clocks device
 
 As mainline does for gs101: the protocol driver registers a child platform device that the ACPM clock driver
@@ -14,7 +14,7 @@ Change-Id: Ic3403d4aaa8f8d78f59c67ee35b9370c2a201a6d
  1 file changed, 23 insertions(+)
 
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index 96698b158..31bbbcf57 100644
+index d6715f70b..be2dbb1b8 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
 @@ -178,9 +178,11 @@ struct acpm_info {
@@ -29,7 +29,7 @@ index 96698b158..31bbbcf57 100644
  };
  
  #define client_to_acpm_chan(c) container_of(c, struct acpm_chan, cl)
-@@ -605,8 +607,14 @@ static void acpm_setup_ops(struct acpm_info *acpm)
+@@ -608,8 +610,14 @@ static void acpm_setup_ops(struct acpm_info *acpm)
  	pmic_ops->update_reg = acpm_pmic_update_reg;
  }
  
@@ -44,7 +44,7 @@ index 96698b158..31bbbcf57 100644
  	const struct acpm_match_data *match_data;
  	struct device *dev = &pdev->dev;
  	struct device_node *shmem;
-@@ -648,6 +656,20 @@ static int acpm_probe(struct platform_device *pdev)
+@@ -651,6 +659,20 @@ static int acpm_probe(struct platform_device *pdev)
  
  	platform_set_drvdata(pdev, acpm);
  
@@ -65,7 +65,7 @@ index 96698b158..31bbbcf57 100644
  	return devm_of_platform_populate(dev);
  }
  
-@@ -753,6 +775,7 @@ static const struct acpm_match_data acpm_gs101 = {
+@@ -756,6 +778,7 @@ static const struct acpm_match_data acpm_gs101 = {
  
  static const struct acpm_match_data acpm_exynos9610 = {
  	.initdata_base = ACPM_EXYNOS9610_INITDATA_BASE,

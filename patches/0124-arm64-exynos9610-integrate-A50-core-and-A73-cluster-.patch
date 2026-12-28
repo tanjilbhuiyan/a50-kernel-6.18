@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Tue, 8 Dec 2026 02:23:44 +0600
-Subject: [PATCH 124/227] arm64: exynos9610: integrate A50 core and A73 cluster
+Subject: [PATCH 124/284] arm64: exynos9610: integrate A50 core and A73 cluster
  idle
 
 Change-Id: Id0a4cb54f262d10b54a7e71ae17b7231b6540415
@@ -149,12 +149,12 @@ index 812e2fdab..7799ca11d 100644
  	};
  
 diff --git a/drivers/cpuidle/cpuidle-psci.c b/drivers/cpuidle/cpuidle-psci.c
-index 0ff1a78b4..5ae0e5160 100644
+index eace3fc89..ff5ae7cdf 100644
 --- a/drivers/cpuidle/cpuidle-psci.c
 +++ b/drivers/cpuidle/cpuidle-psci.c
 @@ -18,6 +18,7 @@
  #include <linux/of.h>
- #include <linux/device/faux.h>
+ #include <linux/platform_device.h>
  #include <linux/psci.h>
 +#include <linux/soc/samsung/exynos-pmu.h>
  #include <linux/pm_domain.h>
@@ -180,7 +180,7 @@ index 0ff1a78b4..5ae0e5160 100644
  	return CPU_PM_CPU_IDLE_ENTER_PARAM_RCU(psci_cpu_suspend_enter, idx, state[idx]);
  }
  
-@@ -435,6 +444,9 @@ static int psci_cpuidle_probe(struct faux_device *fdev)
+@@ -435,6 +444,9 @@ static int psci_cpuidle_probe(struct platform_device *pdev)
  	struct cpuidle_driver *drv;
  	struct cpuidle_device *dev;
  
@@ -188,10 +188,10 @@ index 0ff1a78b4..5ae0e5160 100644
 +	psci_a50_idle = of_machine_is_compatible("samsung,a50");
 +#endif
  	for_each_present_cpu(cpu) {
- 		ret = psci_idle_init_cpu(&fdev->dev, cpu);
+ 		ret = psci_idle_init_cpu(&pdev->dev, cpu);
  		if (ret)
 diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
-index 32b72b57d..eee5f3e51 100644
+index 4f6bcd55f..79d9cb6a7 100644
 --- a/drivers/soc/samsung/exynos-pmu.c
 +++ b/drivers/soc/samsung/exynos-pmu.c
 @@ -8,6 +8,7 @@
@@ -221,7 +221,7 @@ index 32b72b57d..eee5f3e51 100644
  #include "exynos-pmu.h"
  
  #define PMUALIVE_MASK			GENMASK(13, 0)
-@@ -244,6 +251,329 @@ static const struct regmap_config regmap_pmu_intr = {
+@@ -246,6 +253,329 @@ static const struct regmap_config regmap_pmu_intr = {
  	.use_raw_spinlock = true,
  };
  
@@ -551,7 +551,7 @@ index 32b72b57d..eee5f3e51 100644
  static const struct exynos_pmu_data gs101_pmu_data = {
  	.pmu_secure = true,
  	.pmu_cpuhp = true,
-@@ -283,6 +613,13 @@ static const struct of_device_id exynos_pmu_of_device_ids[] = {
+@@ -285,6 +615,13 @@ static const struct of_device_id exynos_pmu_of_device_ids[] = {
  	}, {
  		.compatible = "samsung,exynos850-pmu",
  	},
@@ -565,7 +565,7 @@ index 32b72b57d..eee5f3e51 100644
  	{ /*sentinel*/ },
  };
  
-@@ -701,6 +1038,12 @@ static int exynos_pmu_probe(struct platform_device *pdev)
+@@ -739,6 +1076,12 @@ static int exynos_pmu_probe(struct platform_device *pdev)
  			return ret;
  	}
  

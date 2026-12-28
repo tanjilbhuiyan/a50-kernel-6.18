@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Thu, 12 Nov 2026 18:25:13 +0600
-Subject: [PATCH 39/70] staging: add Exynos ION system heap ABI on native DMA
+Subject: [PATCH 039/284] staging: add Exynos ION system heap ABI on native DMA
  heaps
 
 Provide the measured fixed-layout allocation and query ioctls, with cached and uncached native system heap backing and copyout-safe fd installation. Adapt Samsung tracking hints to separate counters in native task buffer accounting records.
@@ -435,7 +435,7 @@ index 000000000..0b894f0ef
 +
 +#endif /* _UAPI_LINUX_ION_H */
 diff --git a/include/linux/dma-buf.h b/include/linux/dma-buf.h
-index d3bfe2346..1a6314698 100644
+index 310b20307..09bd6c82b 100644
 --- a/include/linux/dma-buf.h
 +++ b/include/linux/dma-buf.h
 @@ -643,6 +643,10 @@ struct task_dma_buf_record {

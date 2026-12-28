@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Sun, 8 Nov 2026 15:15:29 +0600
-Subject: [PATCH 23/70] scsi: ufs: core: A50_UFS_SAFE: exhaustive self-test
+Subject: [PATCH 023/284] scsi: ufs: core: A50_UFS_SAFE: exhaustive self-test
  before any UFS traffic
 
 ufshcd_init() refuses to start if the guard's decisions differ from an
@@ -14,10 +14,10 @@ Change-Id: Id5f42192eb860a178aa87370700f5b682a8d84de
  1 file changed, 78 insertions(+), 14 deletions(-)
 
 diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
-index 3e881a2ec..459c9997a 100644
+index fd217b4f8..64e987fac 100644
 --- a/drivers/ufs/core/ufshcd.c
 +++ b/drivers/ufs/core/ufshcd.c
-@@ -3063,9 +3063,10 @@ static void ufshcd_init_lrb(struct ufs_hba *hba, struct ufshcd_lrb *lrb, int i)
+@@ -3066,9 +3066,10 @@ static void ufshcd_init_lrb(struct ufs_hba *hba, struct ufshcd_lrb *lrb, int i)
   * only the SCSI opcodes and query operations listed here reach the device.
   * set_disk_ro() is not enough, bio_check_ro() only warns.
   */
@@ -30,7 +30,7 @@ index 3e881a2ec..459c9997a 100644
  	case TEST_UNIT_READY:
  	case REQUEST_SENSE:
  	case READ_6:
-@@ -3079,31 +3080,84 @@ static bool a50_ufs_scsi_allowed(const struct scsi_cmnd *cmd)
+@@ -3082,31 +3083,84 @@ static bool a50_ufs_scsi_allowed(const struct scsi_cmnd *cmd)
  	case REPORT_LUNS:
  		return true;
  	case SERVICE_ACTION_IN_16:
@@ -126,7 +126,7 @@ index 3e881a2ec..459c9997a 100644
  #define A50_UFS_QUERY_GUARD(hba, opcode, idn)				\
  	do {								\
  		if (a50_ufs_query_blocked(hba, opcode, idn))		\
-@@ -3129,7 +3183,7 @@ static int ufshcd_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *cmd)
+@@ -3132,7 +3186,7 @@ static int ufshcd_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *cmd)
  	struct ufs_hw_queue *hwq = NULL;
  
  #ifdef CONFIG_A50_UFS_SAFE
@@ -135,7 +135,7 @@ index 3e881a2ec..459c9997a 100644
  		dev_warn_ratelimited(hba->dev, "A50_UFS_SAFE: blocked SCSI opcode 0x%02x\n",
  				     cmd->cmnd[0]);
  		scsi_build_sense(cmd, 0, ILLEGAL_REQUEST, 0x20, 0);
-@@ -11095,6 +11149,16 @@ int ufshcd_init(struct ufs_hba *hba, void __iomem *mmio_base, unsigned int irq)
+@@ -11163,6 +11217,16 @@ int ufshcd_init(struct ufs_hba *hba, void __iomem *mmio_base, unsigned int irq)
  	struct Scsi_Host *host = hba->host;
  	struct device *dev = hba->dev;
  

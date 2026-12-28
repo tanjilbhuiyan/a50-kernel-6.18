@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Tue, 8 Dec 2026 03:15:12 +0600
-Subject: [PATCH 125/227] firmware: samsung: exynos-acpm: add DVFS protocol
+Subject: [PATCH 125/284] firmware: samsung: exynos-acpm: add DVFS protocol
 
 Backport of the mainline ACPM DVFS protocol (FREQ_REQ / FREQ_GET) to this tree. The request words follow the
 Exynos9610 4.14 kernel (cal-if/acpm_dvfs.c): cmd[3] = 0 and a firmware response, where mainline sends a
@@ -133,7 +133,7 @@ index 000000000..b37b15426
 +
 +#endif /* __EXYNOS_ACPM_DVFS_H__ */
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index a04b0c647..96698b158 100644
+index e7f4a627b..d6715f70b 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
 @@ -29,6 +29,7 @@
@@ -144,7 +144,7 @@ index a04b0c647..96698b158 100644
  #include "exynos-acpm-pmic.h"
  
  #define ACPM_PROTOCOL_SEQNUM		GENMASK(21, 16)
-@@ -591,8 +592,12 @@ static int acpm_channels_init(struct acpm_info *acpm)
+@@ -594,8 +595,12 @@ static int acpm_channels_init(struct acpm_info *acpm)
   */
  static void acpm_setup_ops(struct acpm_info *acpm)
  {

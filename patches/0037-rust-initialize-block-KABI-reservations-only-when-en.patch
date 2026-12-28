@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Wed, 11 Nov 2026 05:59:06 +0600
-Subject: [PATCH 37/70] rust: initialize block KABI reservations only when
+Subject: [PATCH 037/284] rust: initialize block KABI reservations only when
  enabled
 
 The generated block operations bindings omit the reservation fields with CONFIG_ANDROID_KABI_RESERVE disabled. Match the C definitions in both Rust vtables.
@@ -13,7 +13,7 @@ Change-Id: Idca5d3c5af6ac60da32eb8da9de96c7e26928d43
  2 files changed, 3 insertions(+)
 
 diff --git a/rust/kernel/block/mq/gen_disk.rs b/rust/kernel/block/mq/gen_disk.rs
-index 5e34388f7..32b1c564f 100644
+index fd84dd9a5..dbc3aa66e 100644
 --- a/rust/kernel/block/mq/gen_disk.rs
 +++ b/rust/kernel/block/mq/gen_disk.rs
 @@ -148,7 +148,9 @@ pub fn build<T: Operations>(
@@ -27,7 +27,7 @@ index 5e34388f7..32b1c564f 100644
          };
  
 diff --git a/rust/kernel/block/mq/operations.rs b/rust/kernel/block/mq/operations.rs
-index 4e6ea4111..6dd27c228 100644
+index 692183cd9..9f2648848 100644
 --- a/rust/kernel/block/mq/operations.rs
 +++ b/rust/kernel/block/mq/operations.rs
 @@ -278,6 +278,7 @@ impl<T: Operations> OperationsVTable<T> {

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Tue, 10 Nov 2026 18:43:30 +0600
-Subject: [PATCH 35/70] scsi: ufs: preserve unsupported sense for blocked
+Subject: [PATCH 035/284] scsi: ufs: preserve unsupported sense for blocked
  discard operations
 
 Keep DATA_PROTECT for denied WRITE(10/16) ranges so SCSI does not downgrade the entire LUN. Report ILLEGAL_REQUEST for other denied commands so sd disables unsupported UNMAP and WRITE SAME operations. The write allow-list is unchanged.
@@ -12,10 +12,10 @@ Change-Id: Ic6ef406e065b77552068676a60d83e73315391de
  1 file changed, 6 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
-index 0a4333274..1e775cb43 100644
+index 90bd6a012..ece1caa4c 100644
 --- a/drivers/ufs/core/ufshcd.c
 +++ b/drivers/ufs/core/ufshcd.c
-@@ -3298,8 +3298,12 @@ static int ufshcd_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *cmd)
+@@ -3301,8 +3301,12 @@ static int ufshcd_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *cmd)
  	    !a50_ufs_write_allowed(cmd->device->lun, cmd->cmnd, A50_UD_FIRST, A50_UD_LAST)) {
  		dev_warn_ratelimited(hba->dev, "A50_UFS_SAFE: blocked SCSI opcode 0x%02x lun %llu\n",
  				     cmd->cmnd[0], cmd->device->lun);

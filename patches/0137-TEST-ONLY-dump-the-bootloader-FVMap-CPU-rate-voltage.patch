@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
 Date: Sat, 12 Dec 2026 00:38:40 +0600
-Subject: [PATCH 137/227] TEST ONLY: dump the bootloader FVMap (CPU
+Subject: [PATCH 137/284] TEST ONLY: dump the bootloader FVMap (CPU
  rate/voltage tables) at ACPM probe (M14.2 m142n)
 
 The stock energy model needs per-frequency voltages (cal_dfs_get_asv_table -> fvmap_get_voltage_table).
@@ -14,10 +14,10 @@ Change-Id: I1eb8f5009f9f4b3da54ab2aab526463406a2765d
  1 file changed, 67 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index 7b2ec64eb..682801573 100644
+index f6b92ef3e..fa9070149 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
-@@ -623,7 +623,7 @@ static void acpm_setup_ops(struct acpm_info *acpm)
+@@ -626,7 +626,7 @@ static void acpm_setup_ops(struct acpm_info *acpm)
   * Layouts: 4.14 drivers/soc/samsung/acpm/fw_header/{framework,common}.h (acpm_framework, ipc_channel, plugin).
   */
  #define A50ACPM_PLUGIN_SIZE	48
@@ -26,7 +26,7 @@ index 7b2ec64eb..682801573 100644
  {
  	struct device *dev = acpm->dev;
  	void __iomem *fw = (void __iomem *)acpm->shmem;
-@@ -666,6 +666,71 @@ static void a50_acpm_dump_tables(struct acpm_info *acpm)
+@@ -669,6 +669,71 @@ static void a50_acpm_dump_tables(struct acpm_info *acpm)
  		dev_info(dev, "A50ACPM plugin[%u] id=%u base=%#x attached=%u stay=%u size=%#x name@%#x='%s'\n",
  			 i, readl(e), readl(e + 4), readb(e + 32), readb(e + 40), readl(e + 36), name, buf);
  	}
@@ -98,7 +98,7 @@ index 7b2ec64eb..682801573 100644
  }
  
  /*
-@@ -814,7 +879,7 @@ static int acpm_probe(struct platform_device *pdev)
+@@ -817,7 +882,7 @@ static int acpm_probe(struct platform_device *pdev)
  
  	platform_set_drvdata(pdev, acpm);
  
