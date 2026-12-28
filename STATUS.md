@@ -1,9 +1,14 @@
 # STATUS
 
-Updated: 2026-12-28 16:15 (`rzi` + Ubuntu Touch daily of 23 December)
+Updated: 2026-12-28 16:55 (`rzk` + Ubuntu Touch daily of 23 December)
 
 ## Now, 2026-12-28
 
+- **`rzk`:** storage trim allowed inside userdata only and verified (38.9 GiB, system files unchanged), touch interrupt flood gone, power warnings gone.
+- **Wired headset works** (sound, microphone, plug detection; owner). Buttons untested, this headset has none.
+- **`rzl` = final candidate** (`rzk` + device-tree clean-up). Public build refreshed: 317 patches; a clean clone gives the same source, device tree and start-up files.
+  Next: that build on the phone (`rzp`), 10 cold boots with the owner, soak, stock restore (M18).
+- Wi-Fi on 5 GHz about 68/62 Mbit/s; stock never joins 5 GHz, equal on 2.4 GHz. `parity_check.sh`: 27 of 28, the open one is sleep (KI-01).
 - **USB accessories work** (`rzi`, d531f4496): mouse, keyboard and pendrive tested by the owner, laptop connection unchanged. Best image now; fallbacks `rzd`, `rzb`.
 - `rzd`: test code removed, 10 restarts without a startup hang. `rzc`: WPA3 is offered now, still no proof with a real network.
 - **Battery drain, main cause found and fixed:** the internal storage never slept. Screen off, no login meanwhile: median **85 mA** on `rzb`, 160 to 230 before,
@@ -21,7 +26,7 @@ Updated: 2026-12-28 16:15 (`rzi` + Ubuntu Touch daily of 23 December)
   (`tools/m15/jack_watch.py`). Log: `log/2026-12-28-m15.4-headset-jack.md`.
 - Loose ends: zram swap (2.8 GB) works on the phone and in our Ubuntu Touch branch. New rare fault: the desktop hung once at the start (85 s instead of 25 s).
 - Next: other loose ends, then M18.
-- **Public builds:** kernel `reproduce/current/` + `tools/reproduce_a50.py` (6.18.70, 284 patches; checked from a fresh clone: source, device tree, start-up files, `dt.img`, `dtbo.img` equal to `ryp`). Ubuntu Touch
+- **Public builds:** kernel `reproduce/current/` + `tools/reproduce_a50.py` (6.18.70, 317 patches; checked from a fresh clone: source, device tree, start-up files, `dt.img`, `dtbo.img` equal to `rzl`). Ubuntu Touch
   image: branch `a50-618-daily` of our a50-ubuntu-touch, `docs/kernel-6.18.md`; rebuilt from a fresh clone, all 67,248 files as on the phone but 4 install logs.
 - **09:05: Ubuntu Touch daily of 23 December runs on `ryp`**, automatic checks pass; the owner's own check is open. The daily of
   26 December is broken (Lomiri does not start). Way back: `/userdata/a50-switch-back.sh`. Log: `log/2026-12-28-ut-daily-20261223.md`.

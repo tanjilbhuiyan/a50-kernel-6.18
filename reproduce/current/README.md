@@ -62,7 +62,7 @@ heimdall flash --DTB dt.img --DTBO dtbo.img --BOOT boot.img
 See [the parity register](../../docs/11-parity.md). Works: screen, touch, GPU, Wi-Fi, Bluetooth, sound, modem, storage, memory
 card, sensors, video codec, JPEG, front and rear camera, flash, Waydroid start. The main gaps: deep sleep does not wake up
 ([KI-01](../../docs/13-known-issues.md), so sleep stays off and the battery drains faster with the screen off), no GPS position
-yet, a wired headset is untested.
+yet, the buttons on a wired headset are untested.
 
 A few fixes are files in Ubuntu Touch, not in the kernel. The first two are in the matching system image, see
 [our Ubuntu Touch repository](https://github.com/tanjilbhuiyan/a50-ubuntu-touch/tree/a50-618-daily):

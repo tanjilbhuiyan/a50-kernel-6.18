@@ -253,3 +253,14 @@ touch. The journal of this system holds no kernel messages, so it cannot be sear
 
 `rzk` + two clock nodes moved so that the plain board file builds (device tree content compared: equal) + scaler binding. `reproduce/current` refreshed with
 `tools/refresh_current.py`. Wi-Fi speed on 5 GHz: `tasks/M15.2-wifi-performance.md`. Device-tree check: `docs/13-code-review.md`.
+
+## Wired headset (M15.4) on `rzk`, owner present
+
+`tools/m15/headset_test.py`: beeps left, right, both heard; voice recorded at about -21 dBFS over -53 dBFS background, played back clear. Tap test: knocks on the phone
+were also recorded, but only the headset input is on in the codec (IN1/BST1; main and second microphone off), so they came through table and cable. Unplug and plug in
+were logged at once. The headset has no buttons. 0 faults.
+
+## Public build of `rzl`
+
+Built from a clean clone with `tools/reproduce_a50.py`: source tree, start-up files, `dt.img` and `dtbo.img` are equal to `rzl`. BOOT 66595490be5d0aea (path in the
+configuration differs, as expected). On the phone as `rzp`: next step.
