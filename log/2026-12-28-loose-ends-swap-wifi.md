@@ -49,3 +49,13 @@ Not a kernel fault. `ciborium` lists all storage when the desktop starts and rep
   at the bootloader's speed; stock's INT goes to 100 MHz.
 - `ryu` = `ryt` + stock's low memory levels, used only with the panel off (bfcfd790b). Test in one unplugged session: `tools/m13/drain_phases.sh`.
 - Open: stock also raises the memory speed with the CPU speed, and on request of the modem. Neither is connected; the modem has not asked so far.
+- `ryu` (BOOT 40c43a251030604e, DT 76bf8531906f4ca8): memory at 419 MHz with the panel off, 1014 MHz with it on. Normal checks pass, but one of three camera
+  shots reported a failed capture.
+- **Not caused by the slow memory:** on `ryu` the front camera also failed 1 of 14 photos with the memory measured at 1014 MHz all the time. An older, rare
+  fault. The commit text of 051ec0b40 suggests otherwise; this note is the correct one.
+- Found on the way: the camera driver's memory requests were not connected to anything. Stock's table asks for 1352 MHz for the front preview and 1794 for the photo.
+- `ryv` = `ryu` + those requests (051ec0b40, BOOT f60d0a25446172c8, DT ecd3818e2fd1ec05): normal checks pass, 0 faults. During a front photo with the panel
+  off: 1352 MHz preview, 1794-2093 MHz photo, back to 419 MHz.
+- Video codec, scaler and JPEG have no such request: with the panel off they run at 419 MHz, only slower.
+- Mistake during the test: one read-only `dd` on the internal storage partition `sda32`, against our rule for raw access. It ended at once; nothing was written.
+- 40 front photos in a row on `ryv`, panel off: at least 1 failed capture (number 27), also with the fast memory. So `ryv` does not cure the rare fault; loose end.

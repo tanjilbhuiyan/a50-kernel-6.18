@@ -1,13 +1,15 @@
 # STATUS
 
-Updated: 2026-12-28 12:35 (`ryt` + Ubuntu Touch daily of 23 December on the phone)
+Updated: 2026-12-28 13:20 (`ryv` + Ubuntu Touch daily of 23 December on the phone)
 
 ## Now, 2026-12-28
 
-- **`ryt` runs on the phone** (= `ryr` + no `p2p0` device + the Wi-Fi driver owns its channel rules, kernel f00816f38), normal checks pass. Networks were saved on `p2p0`, which cannot connect
+- **`ryv` runs on the phone** (= `ryr` + no `p2p0` device + the Wi-Fi driver owns its channel rules + slow memory with the panel off + the camera asks for its
+  memory speed, kernel 051ec0b40), normal checks pass. Fallback: `ryt`. Networks were saved on `p2p0`, which cannot connect
   ("right password, does not connect"); now they go to `wlan0`. Log: `log/2026-12-28-loose-ends-swap-wifi.md`.
 - Hotspot starts on 2.4 and 5 GHz. No device joined it yet.
-- Now: battery drain with the screen off. `ryu` lets the memory go down to 419 MHz like stock; measurement needs the cable out for about 8 minutes.
+- Now: battery drain with the screen off, memory at 419 against 1014 MHz (`tools/m13/drain_phases.sh`, result on the phone in `/userdata/a50-drain.txt`).
+- Front camera: about 1 photo in 14 to 33 has a failed capture, with slow and fast memory. Open.
 - `ryr` (= `ryp` + headset jack detection + restart into Download mode by command, kernel 2ca09b903), normal checks pass.
   Flashing no longer needs keys: `tools/m13/sleep-tests/flyk.sh TAG`. Jack plugging is untested, the owner has no wired headset now
   (`tools/m15/jack_watch.py`). Log: `log/2026-12-28-m15.4-headset-jack.md`.
