@@ -1,13 +1,16 @@
 # STATUS
 
-Updated: 2026-12-28 09:45 (`ryr` + Ubuntu Touch daily of 23 December on the phone)
+Updated: 2026-12-28 12:10 (`rys` + Ubuntu Touch daily of 23 December on the phone)
 
 ## Now, 2026-12-28
 
-- **`ryr` runs on the phone** (= `ryp` + headset jack detection + restart into Download mode by command, kernel 2ca09b903), normal checks pass.
+- **`rys` runs on the phone** (= `ryr` + no `p2p0` device, kernel c8ae6a21f), normal checks pass. Networks were saved on `p2p0`, which cannot connect
+  ("right password, does not connect"); now they go to `wlan0`. Log: `log/2026-12-28-loose-ends-swap-wifi.md`.
+- Hotspot works on channels 1, 6, 11, 36, not on 12 and 13: the channel marks are lost, open.
+- `ryr` (= `ryp` + headset jack detection + restart into Download mode by command, kernel 2ca09b903), normal checks pass.
   Flashing no longer needs keys: `tools/m13/sleep-tests/flyk.sh TAG`. Jack plugging is untested, the owner has no wired headset now
   (`tools/m15/jack_watch.py`). Log: `log/2026-12-28-m15.4-headset-jack.md`.
-- Loose ends: swap is fixed in our Ubuntu Touch branch, not on the phone yet. New rare fault: the desktop hung once at the start (85 s instead of 25 s).
+- Loose ends: zram swap (2.8 GB) works on the phone and in our Ubuntu Touch branch. New rare fault: the desktop hung once at the start (85 s instead of 25 s).
 - Next: other loose ends, then M18.
 - **Public builds:** kernel `reproduce/current/` + `tools/reproduce_a50.py` (6.18.70, 284 patches; checked from a fresh clone: source, device tree, start-up files, `dt.img`, `dtbo.img` equal to `ryp`). Ubuntu Touch
   image: branch `a50-618-daily` of our a50-ubuntu-touch, `docs/kernel-6.18.md`; rebuilt from a fresh clone, all 67,248 files as on the phone but 4 install logs.

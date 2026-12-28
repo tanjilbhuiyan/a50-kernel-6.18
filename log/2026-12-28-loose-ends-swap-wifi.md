@@ -1,0 +1,35 @@
+# 2026-12-28: loose ends: swap, networks joined on the wrong Wi-Fi device (`rys`)
+
+## Swap
+
+- The first fix (no `max_comp_streams` in the zram line) was installed and **did not work**: Android 11's `fs_mgr` opens that file whenever it has to set
+  the size. The container has no `/dev/block/zram0` either.
+- Now Ubuntu Touch's `a50-container-prepare.sh` sets up the swap itself. Installed in the phone's system image with the owner's go; the old file is
+  `/userdata/a50-container-prepare.sh.before-swap-fix`. After a restart: 2.8 GB zram swap, container and desktop normal, 0 faults.
+- Published in our a50-ubuntu-touch branch `a50-618-daily`.
+
+## "Right password, but the phone does not connect"
+
+- Owner's report: an office guest network (WPA2, 2.4 and 5 GHz) refused, a Pixel connects.
+- Cause: NetworkManager had saved and tried the network on **`p2p0`**. That device says it is a station, but the driver refuses to connect with it
+  ("Association request to the driver failed", three rounds in the log). The password was right: the same saved network moved to `wlan0` connects at once,
+  10 of 10 pings, and again by itself after two restarts.
+- Not new: 2 other saved networks were pinned to `p2p0`, and 9 to `swlan0`, the second station of the 4.14 kernel, which 6.18 does not have. This can
+  explain part of the older Wi-Fi trouble on both kernels; that is not proven.
+- The other entries were left as they are: every network with a successful connection on 6.18 has its own `wlan0` entry.
+- Kernel fix in `rys` (= `ryr` + this): `p2p0` is not registered unless `CONFIG_SCSC_WLAN_P2P_NETDEV` is set. Access point and Wi-Fi Direct group
+  modes stay. Samsung's `CONFIG_SCSC_WLAN_STA_ONLY` was not used, because it also removes the hotspot.
+
+- `rys` (c8ae6a21f, BOOT c4c4c625b61388db, DT a82369196921262b) flashed: all normal checks pass, 0 faults. `p2p0` is gone. A network saved without a
+  device name goes to `wlan0`: connected, 5 of 5 pings.
+
+## Hotspot, first test on 6.18 (`rys`)
+
+- Works on channels 1, 6, 11 and 36; on channel 6 the laptop sees it at full signal. No device joined it yet.
+- Fails on channels 12 and 13, 13 twice: the firmware answers "invalid parameters" (0x0026). NetworkManager picked channel 13 by itself when no channel was given.
+- The driver's own rules forbid starting a network on 12 and 13 and mark 52-144 as radar channels, but the kernel's channel list shows neither mark. Open.
+- Not compared with `ryr` or stock.
+
+## Memory card message at every start
+
+Not a kernel fault. `ciborium` lists all storage when the desktop starts and reports the card as new. The kernel finds it once at 2.1 s. For the Ubuntu Touch list.
