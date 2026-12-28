@@ -58,4 +58,17 @@ Not a kernel fault. `ciborium` lists all storage when the desktop starts and rep
   off: 1352 MHz preview, 1794-2093 MHz photo, back to 419 MHz.
 - Video codec, scaler and JPEG have no such request: with the panel off they run at 419 MHz, only slower.
 - Mistake during the test: one read-only `dd` on the internal storage partition `sda32`, against our rule for raw access. It ended at once; nothing was written.
-- 40 front photos in a row on `ryv`, panel off: at least 1 failed capture (number 27), also with the fast memory. So `ryv` does not cure the rare fault; loose end.
+- 40 front photos in a row on `ryv`, panel off: 2 with a failed capture, also with the fast memory. So `ryv` does not cure the rare fault; loose end.
+
+### Unplugged measurement on `ryv` (screen off, awake, Wi-Fi and modem on, 6 phases of 52 s, 13 samples each)
+
+| Memory | mean of the three phases | lowest samples |
+|---|---|---|
+| 419 MHz | 159, 174, 168 -> 167 mA | 149 mA |
+| 1014 MHz | 174, 174, 173 -> 174 mA | 152 mA |
+
+- **The memory speed is not the main cause:** it saves about 7 mA. About 150 mA are drawn all the time.
+- A73 cluster power-down: 47-54 successful and about 153 refused requests per second, powered down 40-48 % of the time. In the C3 test of 6 December it was
+  74 % successful and 58 % of the time, and C3 was worth about 30 mA there.
+- Wakeups: no single source. 138 scheduler ticks/s, 32 delayed-work timers/s, 27 remote wakeups/s from idle; `secure_storage`, `wlbtd` and keymaster restart loops.
+- Next: Wi-Fi, modem, A73 cores and the restart loops switched off one at a time: `tools/m13/drain_parts.sh`.
