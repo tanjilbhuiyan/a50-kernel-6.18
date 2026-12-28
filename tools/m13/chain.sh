@@ -38,8 +38,8 @@ to_download() {      # from wherever the phone is: Download mode, stock (pre-fli
         refresh_redact "$ip"
         timeout 20 ssh "${SSHO[@]}" root@"$ip" "sync; setsid nohup sh -c 'sleep 2; systemctl reboot --reboot-argument=download' >/dev/null 2>&1 < /dev/null &" || true
     elif on_618; then
-        log "6.18 test boot: sync, then sysrq crash -> diag dump -> Download mode"
-        timeout 20 ssh "${SSHO[@]}" "$USB618" "sync; setsid nohup sh -c 'sleep 2; sync; echo c > /proc/sysrq-trigger' >/dev/null 2>&1 < /dev/null &" || true
+        log "6.18 test boot: sync, then restart into Download mode (images before ryr: by a crash; since saf a crash restarts normally)"
+        timeout 20 ssh "${SSHO[@]}" "$USB618" "sync; setsid nohup sh -c 'sleep 2; sync; [ -d /sys/bus/platform/drivers/syscon-reboot-mode ] && systemctl reboot --reboot-argument=download || echo c > /proc/sysrq-trigger' >/dev/null 2>&1 < /dev/null &" || true
     else
         log "phone not reachable (not in Download mode, not on stock Wi-Fi, not on 6.18 USB): owner recovery to Download mode needed"
         return 1
