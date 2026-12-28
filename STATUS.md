@@ -1,6 +1,15 @@
 # STATUS
 
-Updated: 2026-12-28 17:10 (`rzp` + Ubuntu Touch daily of 23 December, stopped at the owner's request)
+Updated: 2026-12-29 01:08 (`sac` + Ubuntu Touch daily of 23 December)
+
+## Now, 2026-12-29
+
+- **Samsung's decoder library works with our driver** (`rzy` to `sac`): H.264, HEVC, VP8, VP9 and MPEG-4, camera clips at 1080p and 4K, seeking.
+  All pictures identical to the software decoder (MPEG-4: allowed rounding). `sac` runs on the phone, best image now.
+- **Memory speed for the video chip** (`sab`): it asked for nothing, so 4K ran at 27 to 34/s; now 47 to 58/s.
+- Two bugs of the mainline driver fixed on the way: a lost end-of-frame signal (2 s wait) and plane sizes of small pictures. Upstream candidate: the first.
+- **WPA3 with a real network works** since `rzu`; the phone reconnects by itself (parity G1).
+- Next: records and public build (still `rzp`), then M18.
 
 ## Now, 2026-12-28
 

@@ -323,6 +323,153 @@ three firmware files (ACPM voltage plugin, two for the sensor hub), other firmwa
 - The app saved a complete file: H.264 3840x2160 and AAC sound, 8.09 s each, 173 pictures, 25 MB. No kernel fault. Before: 3232 bytes.
 - 21 pictures/s on average: the intervals are only 51 ms (100 times) and 41 ms (73 times), no doubled ones. So no picture was dropped; the app allows 8-30/s
   and the camera chose longer exposure (evening, indoors). 30/s in bright light with the app is not tested yet.
-- What the owner saw and heard is still to be reported.
+- Owner: the picture kept moving while recording and the app stayed open. **Playback on the phone is choppy, picture and sound.**
 - **New finding:** two seconds later `OMX.Exynos.avc.dec` was started for the new file and failed the same way as the encoder before:
   `MFC_Decoder_Init: Failed to querycap`. Samsung's decoder library needs its interface too; the change so far covers only the encoder.
+
+### Why playback is choppy, measured on `rzr` with the owner's file (pictures only counted, nothing copied)
+
+| Decoder | 173 pictures of 4K | Pictures/s | Processor time |
+|---|---|---|---|
+| Processor, FFmpeg, all 8 cores | 9.15 s | 18.9 | 51.4 s |
+| Our chip driver, FFmpeg `h264_v4l2m2m` | 4.18 s | 41.4 | 0.54 s |
+
+- The recording has about 21 pictures/s, so the processor is too slow. The Media Player (Qt with FFmpeg) uses only the processor.
+- **Correction:** I had blamed Samsung's decoder library. The Media Player does not use it, so its support cannot fix this playback. The fix is in the
+  Ubuntu Touch image (Qt must prefer `*_v4l2m2m`, a udev rule for `/dev/video0`), already listed in `docs/10-after-kernel-plan.md`. Samsung's library matters for Android apps.
+- Recording options: the camera offers 3840x2160, 1920x1080 and 1280x720; fixed 15, 20, 24, 30 pictures/s and ranges from 8-30 to 15-30. No 60 at 4K or 1080p; 60-120
+  only at 1280x720 in the special high-speed mode of the main camera. 21/s is not a setting, it is 8-30 in low light.
+
+### `rzs` (993dd75be, BOOT 779e0d0dc24e91fd): the format list of the camera nodes ends
+
+- Found by the way: FFmpeg asks every video node for its formats. 20 stubs of the camera driver answered "one more" for ever. The test looped, the kernel
+  wrote the same warning until our log follower (`/run/a50-m64/kernel-follow.txt`, test image only) had filled `/run` (345 MB). Emptied; services recovered.
+- Fix: the stubs return -EINVAL. `rzs`: all 43 nodes end their list, no warning, 0 faults. The software decoder in `viddec` passes (300 of 300 pictures).
+- The two front cameras "FAIL" in the flash check: in the dark (brightness 5 of 255) they give 8 pictures/s, and the test wants more than 30 in its window.
+  Photos arrived, no errors.
+- `tools/m17/viddec.c` (new): decodes a file through Android's codec service and hashes each picture. On `rzs` `OMX.Exynos.avc.dec` fails at the start, as in the apps.
+
+### `rzt` (cfd0ceeab, BOOT 70d47daa0ec8c9cb): first version of the decoder interface
+
+- Normal checks: chain rc 0, 0 faults, sound and JPEG pass; front cameras too dark again (1 of 255).
+- `OMX.Exynos.avc.dec` starts now and takes 3 packets, then `VIDIOC_REQBUFS` for the input buffers fails: the old check "only MMAP" at the top of
+  `vidioc_reqbufs()` was still there. Fixed next.
+
+### Wi-Fi does not join a WPA2+WPA3 access point (owner changed the router)
+
+- The phone chooses SAE; the firmware refuses the join at once with result 0x28, invalid information element. No password exchange takes place, so the
+  password plays no part in this error.
+- Ruled out: the RSNXE element. With `SaePwe=0` in wpa_supplicant it is not sent, same result (set back to 2).
+- **Cause:** wpa_supplicant 2.11 sends `WPA Versions 0x4` (`NL80211_WPA_VERSION_3`). The scsc driver copies the RSN element only for exactly 2, so the request
+  carried no security element. Stock has the same line; Android's supplicant sends 2. Every WPA3 join must have failed.
+- Two more faults on the same path: NetworkManager asks for open authentication when the profile allows PSK and SAE (the driver must follow the key
+  method), and the external authentication request sent uninitialised stack memory as `mld_addr` (field is new since 4.14).
+- Fixes: 314363cc9 and 76de6b20f, image `rzu`.
+
+### `rzu` (76de6b20f, BOOT 6444aedd41a0c3b2): WPA3 works, 2026-12-29 00:06
+
+- The SAE exchange runs now. The older saved profile (WPA2/WPA3 mixed) is refused by the access point at the confirm step, status 15: it still holds the old password.
+- The WPA3 profile joins: SAE, 5805 MHz, 15 of 15 packets to the router, internet and name lookup work. First WPA3 join on 6.18 (closes the open part of G1, M12.10).
+- After the restart into `rzv` the phone joined the WPA3 network by itself, less than a minute after switching on.
+
+### Decoder library: `rzv` crashed, `rzw` showed why, 2026-12-29 00:20
+
+- `rzv` (733338ad3, buffers can be requested): the decoder test stopped the kernel, Download mode. The console-ramoops file on the phone is an old
+  one of the stock system; 6.18 keeps no crash log.
+- `rzw` (37026914e): new parameter `exynos_iommu.panic_on_fault` (default on, as before). Switched off for the test, the SysMMU reported
+  `[READ] ... FAULT occurred at 0xfe500000`, then the storm limit stalled the chip. The phone still went down later, during the chip's reset, so there is one try per start.
+- Ruled out by trace (iommu, v4l2 and vb2 events): the buffer was mapped at 0xff100000 all the time, no unmap. Its entry is `lv1 0xdcb0022`: section, **write only**.
+- **Cause:** vb2 maps an imported dma-buf of a capture queue for writing only, but the firmware reads decoded pictures as references. The driver's own buffers are
+  always mapped for both, so the MMAP decoder never showed it.
+- Fix: `bidirectional` for the decoder's picture queue, 6a771af12, image `rzx`.
+
+### `rzx` (6a771af12): decoding runs, but not always correctly, 2026-12-29 00:27
+
+| Test, own 1080p recording, 300 pictures | Result |
+|---|---|
+| Copied out (`buffer`) | 300 of 300 identical to the software decoder, 70 pictures/s |
+| Screen path (`surface`), full speed | mostly 53 of 299-300 right, wrong from picture 3 on; once 300 of 300 |
+| Screen path with event tracing (slower) | 300 of 300 |
+| Software decoder on the screen path | 300 of 300 |
+
+- 0 faults. The sound check failed once right after the start and passed 3 of 3 later.
+- The wrong pictures differ in whole 16x16 blocks (17 % of them), not in cache lines: the chip got a wrong stream or references, the reading side is fine.
+- **Cause:** the library writes the stream into a cached dma-buf and does not flush it. 4.14 vb2 unmapped and mapped a dma-buf for every buffer and the exporter
+  flushed then; 6.18 keeps the mapping. Copying or tracing evicted the data by chance, so those runs passed.
+- Fix: flush in `buf_prepare` of the decoder's input, image `rzy`. (A first `rzy` with trace points was stopped and never flashed.)
+- **To check:** the encoder's input has the same pattern when an app writes pictures by processor. Camera recording is not affected, the camera writes there.
+
+### `rzy` (19e3351af): Samsung's H.264 decoder library works, 2026-12-29 00:41
+
+Flash checks: 0 faults, sound and JPEG pass. `tools/m17/viddec_compare.sh`, every picture compared with the software decoder:
+
+| Clip | Path | Runs | Right pictures | Pictures/s |
+|---|---|---|---|---|
+| 1080p, 300 pictures | screen | 5 | 300 of 300 each | 61-125 |
+| 1080p | copied out | 1 | 300 of 300 | 154 |
+| 4K, 74 pictures | screen | 4 | 74 of 74 each | 59-71 |
+| 4K | copied out | 1 | 74 of 74 | 46 |
+| 1080p with seek | both | 14 | order and count right (contents not compared) | 78-127 |
+
+- Recording with Samsung's encoder still passes: 1080p 29.2/s, 4K 28.8/s.
+- Once in 14 seeks: `Interrupt (ctx->int_type:0, command:13) timed out`, a wait of 2 s. By reading the code: `stop_streaming` marks the context aborted, the frame's
+  interrupt sets the wait condition and its own `try_run` clears it again. The same code is in mainline 6.18.70, so this is an upstream candidate.
+- Next image `rzz`: that fix, and the cache sync for the encoder library's buffers (pictures in, stream out), which had the same gap as the decoder.
+
+### 720p failed with every codec, 2026-12-29 00:48 (`rzy`)
+
+- Synthetic clips (testsrc2 with noise, 1280x720, 120 pictures: H.264 with B pictures, HEVC, VP8, VP9, MPEG-4): no picture at all, `VIDIOC_QBUF` EFAULT.
+- vb2 debug: `failed to attach dmabuf`, the stated length is larger than the buffer. The library states the driver's plane sizes:
+
+| 1280x720 | s5p-mfc | 4.14 | buffer from the allocator |
+|---|---|---|---|
+| luma | 942144 | 921856 | 946176 |
+| chroma | 491584 | 461056 | 475136 |
+
+- `calc_plane` rounds the height of small pictures to an even number of macroblocks; 4.14 does not for linear pictures. 1080p and 4K are not rounded, so they worked.
+- Fix 31bacc0fb: 4.14 sizes when the library runs the queue. Image `saa` (= `rzz` + this).
+- 4K recording speed on `rzy` before the encoder buffer sync, for comparison: 28.8, 29.3, 28.9 pictures/s.
+
+### `rzz` (dfc1b291b) and `saa` (31bacc0fb), 2026-12-29 00:51 and 00:57
+
+- `rzz` (stop signal, encoder buffer sync): 0 faults, sound passes. 4K recording 29.2 and 29.2/s, 1080p 29.2/s, same as before. Decoder: 1080p 2 x 300 of 300, 4K 74 of 74.
+- `saa` (plane sizes), 720p clips copied out (`buffer`): H.264, HEVC, VP8, VP9 120 of 120 identical to the software decoder, 90-134/s. MPEG-4: 120 pictures,
+  picture 5 differs in 0.8 % of the values by at most 2 of 255 (69 dB), rounding of the inverse transform, which the standard allows.
+- `saa`, 720p on the screen path: still EFAULT. The library asks `VIDIOC_G_FMT` before it switches to its dynamic buffers, so it still got the old sizes.
+  Next fix: the 4.14 sizes always on this chip, as in 4.14.
+- **Memory speed:** during decoding `bus-mif` stays at 419 MHz, 4K ran at 27-34/s. The bus is passive on the GPU and s5p-mfc asks for nothing; 4.14 asks for 845 MHz
+  or more at 4K30 (`mfc_qos_table`). The runs above 100/s at 1080p on `rzy` were probably phases with a faster bus (unverified, not recorded then).
+  Image `sab` (971ccedd8) counts the macroblocks and asks for the 4.14 level.
+
+### `sab` (971ccedd8): memory speed for the video chip, 2026-12-29 01:05
+
+0 faults, sound passes.
+
+| Clip, Samsung's library | Before (419 MHz) | `sab` | Memory on `sab` |
+|---|---|---|---|
+| 4K, screen path | 27-34/s | 47-58/s, 74 of 74 right | up to 1539-1794 MHz |
+| 1080p, screen path | 60-83/s | 87-127/s, 300 of 300 right | up to 1014 MHz |
+
+- Before and two seconds after decoding: 419 MHz, so the request goes away.
+- 4K recording: 28.8/s, as before; the camera asks for the memory itself.
+- The ordinary V4L2 way (`mfc_decode_test.py`): H.264 720p 120 of 120 and 720x486 60 of 60 identical.
+- Seeks with the stop signal fix: 5 of 5 on `rzz`, 6 of 6 on `saa`, no wait timed out (`rzy`: one in 14, the reasoning is in the commit). On `sab` another 16 of 16, 3.0 to 5.6 s each, no wait timed out, 0 faults.
+
+### `sac` (ab22095b8): all formats of Samsung's decoder library, 2026-12-29 01:11
+
+0 faults. Every picture compared with the software decoder, screen path:
+
+| Clip | Right pictures | Pictures/s |
+|---|---|---|
+| H.264 with B pictures, 720p | 120 of 120 | 198 |
+| HEVC 720p | 120 of 120 | 198 |
+| VP8 720p | 120 of 120 | 217 |
+| VP9 720p | 120 of 120 | 182 |
+| MPEG-4 720p | 120 pictures; not identical, allowed rounding (values checked on `saa`, picture 5) | 177 |
+| H.264 1080p and 4K, camera clips | all | see `sab` |
+
+- Ordinary V4L2 way: 720p 120 of 120, 720x486 60 of 60 identical.
+- **`SOUND FAIL` right after the start on `sac` was the check's fault:** it counted `kauditd_printk_skb: 7 callbacks suppressed` as a sound error; the sound ran
+  from 48.7 to 61.4 s. Old rule 1 hit, new rule 0 on the same log. `rzx` failed the same way once, probably the same reason (its log is gone).
+- Not tested: H.263, the protected (`.secure`) decoders, 10 bit pictures, a size change inside a clip, HEVC and VP9 at 4K.
+
