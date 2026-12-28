@@ -1,0 +1,3 @@
+for t in /proc/[0-9]*; do s=$(sed 's/.*) //' $t/stat 2>/dev/null | cut -c1); c=$(cat $t/comm 2>/dev/null); if [ "$s" = D ] || [[ "$c" == *hub* ]]; then echo "## $(basename $t) $c $s"; head -14 $t/stack; fi; done
+X=$(ls -d /sys/kernel/debug/usb/xhci/*); echo "$X"; cat $X/reg-op | head -8; cat $X/reg-runtime | head -8; ls $X $X/devices; cat $X/port_bandwidth 2>/dev/null | head -3; cat $X/ports/port01/portsc; tail -4 $X/command-ring/trbs 2>/dev/null >/dev/null; echo "enq/deq cmd $(cat $X/command-ring/enqueue) $(cat $X/command-ring/dequeue) ev $(cat $X/event-ring/enqueue) $(cat $X/event-ring/dequeue)"
+dmesg | awk -F'[][]' '$2>820' | grep -vE "init:|systemd|libproc|wlbtd" | cut -c1-150 | tail -25

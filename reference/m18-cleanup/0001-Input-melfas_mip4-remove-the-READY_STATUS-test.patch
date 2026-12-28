@@ -1,0 +1,60 @@
+From f1b30475e6c7756865b32ed1dfc34c2aff70deba Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 14:35:21 +0600
+Subject: [PATCH 1/7] Input: melfas_mip4: remove the READY_STATUS test
+
+The controller always answered 0xa0, never the status the test waited for. It
+cost one more I2C transfer for every empty packet.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I5178e8ad2fb1e2365e19611c9e176d1d45f2292d
+---
+ drivers/input/touchscreen/melfas_mip4.c | 31 +------------------------
+ 1 file changed, 1 insertion(+), 30 deletions(-)
+
+diff --git a/drivers/input/touchscreen/melfas_mip4.c b/drivers/input/touchscreen/melfas_mip4.c
+index 6df5dd550..e5490b1f8 100644
+--- a/drivers/input/touchscreen/melfas_mip4.c
++++ b/drivers/input/touchscreen/melfas_mip4.c
+@@ -651,37 +651,8 @@ static irqreturn_t mip4_interrupt(int irq, void *dev_id)
+ 	dev_dbg(&client->dev, "packet size: %d, alert: %d\n", size, alert);
+ 
+ 	/* Check size */
+-	if (!size) {
+-		/*
+-		 * M8.2 P3 (TEST ONLY): P1/P2 saw INT held low with empty packets from probe until the
+-		 * first touch. Count them, read MIP4 READY_STATUS (0x0600) and, as Samsung's MSS100
+-		 * driver does for status 0x77 (log), write LOG_TRIGGER (0x1014) = 0.
+-		 */
+-		static unsigned int p3_empty;
+-		u8 st_cmd[2] = { MIP4_R0_CTRL, MIP4_R1_CTRL_READY_STATUS };
+-		u8 st = 0xff;
+-		int st_err = mip4_i2c_xfer(ts, st_cmd, sizeof(st_cmd), &st, 1);
+-
+-		if (!st_err && st == 0x77) {
+-			u8 clr[3] = { 0x10, 0x14, 0x00 };
+-
+-			i2c_master_send(client, clr, sizeof(clr));
+-		}
+-		if (p3_empty < 10 || !(p3_empty % 20000))
+-			dev_info(&client->dev, "P3 empty packet #%u ready_status 0x%02x err %d\n",
+-				 p3_empty, st, st_err);
+-		p3_empty++;
++	if (!size)
+ 		goto out;
+-	}
+-
+-	{
+-		static unsigned int p3_pkts;
+-
+-		if (p3_pkts < 10 || !(p3_pkts % 1000))
+-			dev_info(&client->dev, "P3 packet #%u info 0x%02x size %u format %u event_size %u\n",
+-				 p3_pkts, ts->buf[0], size, ts->event_format, ts->event_size);
+-		p3_pkts++;
+-	}
+ 
+ 	/* Read packet data */
+ 	cmd[0] = MIP4_R0_EVENT;
+-- 
+2.98.0
+

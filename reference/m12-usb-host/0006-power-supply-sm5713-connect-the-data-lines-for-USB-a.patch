@@ -1,0 +1,100 @@
+From 474ff53f75535b68b02e3b1fa975025a38c25a37 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 15:16:36 +0600
+Subject: [PATCH 6/8] power: supply: sm5713: connect the data lines for USB
+ accessories
+
+The MUIC opens its data switch when nothing supplies VBUS from outside, so an
+accessory got power but was never seen by the USB host. Connect the lines by
+hand while the phone supplies VBUS, as the vendor kernel does.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I2863432750f10c271d48e72f2b0d46dcf24aabff
+---
+ drivers/power/supply/sm5713_battery.c | 39 ++++++++++++++++++++++++++-
+ 1 file changed, 38 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index 65aa21b71..85ed09d93 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -35,6 +35,8 @@
+ #define SM5713_CHG_CHGCNTL2		0x18	/* [6:0] charge current */
+ #define SM5713_CHG_CHGCNTL4		0x1A	/* [5:0] float (BATREG) voltage */
+ #define SM5713_CHG_WDTCNTL		0x22	/* bit0 enable, [2:1] timer, bit3 kick, bit6 clear-expired */
++#define SM5713_MUIC_CFG1		0x68
++#define SM5713_MUIC_CFG1_MANUAL_SW	BIT(2)
+ #define SM5713_CHG_BSTCNTL1		0x23	/* [3:0] boost voltage, [7:6] OTG current limit */
+ #define SM5713_CHG_CNTL1_CHG_FET	BIT(3)
+ #define SM5713_CHG_MODE_MASK		0x0f
+@@ -70,6 +72,9 @@
+ #define SM5713_MUIC_INT1		0x01	/* INT1, INT2, cleared by reading */
+ #define SM5713_MUIC_INTMASK1		0x03	/* INTMASK1, INTMASK2, 1 = masked */
+ #define SM5713_MUIC_NUM_INT		2
++#define SM5713_MUIC_MANUAL_SW		0x06	/* [5:3] D-, [2:0] D+ */
++#define SM5713_MUIC_SW_OPEN		0x00
++#define SM5713_MUIC_SW_USB		0x09
+ #define SM5713_MUIC_DEVICETYPE1		0x07
+ #define SM5713_MUIC_DEVICETYPE2		0x08
+ #define SM5713_MUIC_VBUS_VOLTAGE1	0x0C
+@@ -299,6 +304,30 @@ int sm5713_chg_flash_boost(bool on)
+ }
+ EXPORT_SYMBOL_GPL(sm5713_chg_flash_boost);
+ 
++/*
++ * The MUIC connects the USB data lines by itself when it detects a charger or
++ * a computer. It does not see an accessory: connect them by hand for that.
++ */
++static int sm5713_data_lines(struct sm5713_bat *bat, bool accessory)
++{
++	int cfg, ret;
++
++	guard(mutex)(&bat->lock);
++	cfg = i2c_smbus_read_byte_data(bat->muic, SM5713_MUIC_CFG1);
++	if (cfg < 0)
++		return cfg;
++
++	if (accessory)
++		cfg |= SM5713_MUIC_CFG1_MANUAL_SW;
++	else
++		cfg &= ~SM5713_MUIC_CFG1_MANUAL_SW;
++
++	ret = i2c_smbus_write_byte_data(bat->muic, SM5713_MUIC_MANUAL_SW,
++					accessory ? SM5713_MUIC_SW_USB : SM5713_MUIC_SW_OPEN);
++
++	return ret ?: i2c_smbus_write_byte_data(bat->muic, SM5713_MUIC_CFG1, cfg);
++}
++
+ static int sm5713_vbus_off(struct sm5713_bat *bat)
+ {
+ 	int ret, err;
+@@ -311,6 +340,8 @@ static int sm5713_vbus_off(struct sm5713_bat *bat)
+ 	ret = sm5713_apply_mode(bat);
+ 	err = sm5713_chg_update(bat, SM5713_CHG_BSTCNTL1, SM5713_CHG_BST_MASK,
+ 				SM5713_CHG_BST_4500MV_500MA);
++	ret = ret ?: err;
++	err = sm5713_data_lines(bat, false);
+ 
+ 	return ret ?: err;
+ }
+@@ -333,10 +364,16 @@ static int sm5713_vbus_enable(struct regulator_dev *rdev)
+ 	if (ret)
+ 		return ret;
+ 
++	ret = sm5713_data_lines(bat, true);
++	if (ret)
++		return ret;
++
+ 	WRITE_ONCE(bat->otg, true);
+ 	ret = sm5713_apply_mode(bat);
+-	if (ret)
++	if (ret) {
+ 		WRITE_ONCE(bat->otg, false);
++		sm5713_data_lines(bat, false);
++	}
+ 
+ 	return ret;
+ }
+-- 
+2.98.0
+

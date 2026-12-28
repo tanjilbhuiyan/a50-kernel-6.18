@@ -198,3 +198,39 @@ the phone lay on its back. Both cameras deliver pictures. Left to do: one look a
 
 **Undisturbed current on `rzb`** (`tools/m13/quiet_current.sh`, 9 samples each, 5 s apart): 83 95 87 138 83 116 85 83 84 mA, median **85**. With both restarting
 services stopped: 87 85 88 100 121 84 83 83 158, median 87, so the restart loops cost nothing measurable and stay. Stock about 72.
+
+## `rzc`: WPA3 offered, hotspot fine
+
+`rzc` (fe5502076): normal checks pass, 0 faults. `sae` is now in the `KeyMgmt` list of wpa_supplicant, office Wi-Fi and hotspot (automatic, 2.4 and 5 GHz) work as before.
+Not proven with a real WPA3 network yet.
+
+## `rzd`: test code removed, 12 restarts
+
+- 663 lines of bring-up test code removed (`reference/m18-cleanup`), charger work stops while the I2C bus sleeps. Normal checks pass, 0 faults.
+- Restart loop (`tools/m17/start_loop.sh`): 10 real restarts, desktop after 30 to 34 s, no hang, 0 faults. Commands 3 and 8 did not restart the phone: the login took 2 to 3 s
+  and the 10 s limit of the script cut the connection before `systemctl reboot` ran. Not a kernel fault. The rare desktop hang did not show, it is not proven gone.
+- In 19 of 20 starts repowerd logs D-Bus timeouts towards logind from about second 40 on (see below).
+
+## USB accessories work: `rze` to `rzi`
+
+- `rze`: controller can change its role, PHY host settings, USB drivers of the stock configuration. Host mode and back without an accessory works.
+- `rzf`: 5 V output (5.1 V, 0.9 A, off on overload, never against another supply) and dual role with Try.SNK, so a laptop stays the host and the supply.
+  20 of 20 forced reconnects end as sink and device; with source forced 5 of 5, once really attached as the source and backed off without 5 V.
+  The video check once missed its 20 s limit, then passed three times (8, 11, 19 s).
+- Owner test 1: mouse got 5 V but was not seen. The MUIC leaves the data lines open without outside VBUS (0x06 = 0). Stock connects them by hand. Fix in `rzg`.
+- Owner test 2: after the mouse was unplugged the controller stopped answering ("HC died"), the keyboard was not seen. The xHCI driver then waited 5 s with interrupts off:
+  UFS and I2C timeouts from 832 to 837 s, both recovered. Two wrong settings in host mode: `U2_FREECLK_EXISTS` set in spite of the quirk, and no reference clock period
+  (the controller node had no clock). Both corrected by hand on the running phone, then in the kernel (`rzh` has only the first, `rzi` both).
+  Which of the two stops the freeze was not separated.
+- **`rzi` (d531f4496, BOOT 0fab3b96bb09d39d, DT a1665fbd42103923): owner round passed** without any manual help: mouse, keyboard, pendrive (118 GB, high speed), one after the other in
+  the same adapter, laptop afterwards. 0 faults, no freeze in two swaps. Nothing was written to the pendrive.
+- Open: "Host halt failed, -110" when leaving host mode, in all variants, without effect so far. USB sound, network, hub, fast charging and accessories above 0.9 A not tried.
+- Tools: `tools/m12/usb-host/`.
+
+## Slow answers around second 40 of the start: load, not a blocked kernel
+
+One start of `rzi` sampled every 0.8 s from second 28 to 64: no task blocked for long, logind waits in epoll, load 4 to 6. All CPUs together are 85 to 90 % busy at 28 to 33 s and
+60 to 90 % at 43 to 48 s while the desktop, media scanner and thumbnailer start, 11 % from 51 s on. The timeouts of repowerd come from user space. Not compared with stock.
+Side finding: `irq/115-mip4_ts` is in an I2C transfer in nearly every sample and has used 4 s of CPU time after one minute: the known touch interrupt flood until the first
+touch. The journal of this system holds no kernel messages, so it cannot be searched for old kernel faults.
+

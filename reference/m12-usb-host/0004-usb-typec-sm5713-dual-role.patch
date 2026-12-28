@@ -1,0 +1,381 @@
+From 87289a3e7066f9c2d2c08bb7f26e81c5a45d6f74 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 14:45:01 +0600
+Subject: [PATCH 4/8] usb: typec: sm5713: dual role
+
+Switch the USB role and VBUS when an accessory is attached. The port stays a
+sink and USB device for every partner that supplies VBUS: a connection as the
+source is first started over as a sink-only port for 0.8 s.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ib21c928c46a1002b219ac836c25e043dbc276efd
+---
+ drivers/usb/typec/Kconfig  |   7 +-
+ drivers/usb/typec/sm5713.c | 296 ++++++++++++++++++++++++++++++++++---
+ 2 files changed, 279 insertions(+), 24 deletions(-)
+
+diff --git a/drivers/usb/typec/Kconfig b/drivers/usb/typec/Kconfig
+index 56e9caf0a..254b2178d 100644
+--- a/drivers/usb/typec/Kconfig
++++ b/drivers/usb/typec/Kconfig
+@@ -101,12 +101,13 @@ config TYPEC_STUSB160X
+ 	  module will be called stusb160x.ko.
+ 
+ config TYPEC_SM5713
+-	tristate "Silicon Mitus SM5713 Type-C port, sink only"
++	tristate "Silicon Mitus SM5713 Type-C port"
+ 	depends on I2C
++	depends on USB_ROLE_SWITCH || !USB_ROLE_SWITCH
+ 	help
+ 	  Say Y or M here if your system has the Silicon Mitus SM5713. The
+-	  driver sets its USB Type-C port to the sink role. There is no
+-	  source or USB host support.
++	  port is a sink and USB device by preference, and a source and USB
++	  host for accessories. There is no USB Power Delivery support.
+ 
+ 	  If you choose to build this driver as a dynamically linked module, the
+ 	  module will be called sm5713.ko.
+diff --git a/drivers/usb/typec/sm5713.c b/drivers/usb/typec/sm5713.c
+index 50d54fe86..4bc3b6f9e 100644
+--- a/drivers/usb/typec/sm5713.c
++++ b/drivers/usb/typec/sm5713.c
+@@ -1,52 +1,305 @@
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+- * Silicon Mitus SM5713 USB Type-C (CC) block, sink only.
++ * Silicon Mitus SM5713 USB Type-C (CC) block.
+  *
+- * The chip starts as a dual-role port. Against another dual-role port, such as
+- * a laptop, it becomes the power source on some plug-ins. Nothing switches on
+- * VBUS here, so such a connection stays dead. Make the port a sink until there
+- * is VBUS boost and role support. Registers from the 4.14 sm5713_typec driver.
++ * The chip toggles between the sink and the source role by itself and reports
++ * the result. Against another dual-role port, such as a laptop, the result is
++ * chance. The phone wants to be charged and to be the USB device there, so a
++ * connection as the source is first started over as a sink-only port (Try.SNK).
++ * Only a partner that never supplies VBUS, an accessory, gets VBUS from here.
++ *
++ * No USB Power Delivery. Registers from the 4.14 sm5713_typec driver.
+  */
+ #include <linux/bits.h>
++#include <linux/delay.h>
+ #include <linux/i2c.h>
++#include <linux/interrupt.h>
+ #include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/property.h>
++#include <linux/regulator/consumer.h>
++#include <linux/usb/role.h>
++#include <linux/usb/typec.h>
++#include <linux/workqueue.h>
+ 
++#define SM5713_CC_INT1			0x01	/* INT1..INT5, cleared by reading */
++#define SM5713_CC_INTMASK1		0x06	/* INTMASK1..INTMASK5, 1 = masked */
++#define SM5713_CC_NUM_INT		5
++#define SM5713_CC_INT1_ATTACH		BIT(3)
++#define SM5713_CC_INT1_DETACH		BIT(4)
+ #define SM5713_CC_STATUS		0x28
+ #define SM5713_CC_STATUS_ATTACH		GENMASK(2, 0)
++#define SM5713_CC_ATTACHED_AS_SINK	1
+ #define SM5713_CC_ATTACHED_AS_SOURCE	2
+ #define SM5713_CC_CNTL1			0x29
++#define SM5713_CC_CNTL1_DUAL_ROLE	0x80
+ #define SM5713_CC_CNTL1_SNK_ONLY	0x84
+ #define SM5713_CC_CNTL3			0x2b
+ #define SM5713_CC_CNTL3_ERROR_RECOVERY	BIT(2)
+ 
++/* DRP period, debounce and VBUS rise of the partner (tDRP + tCCDebounce + tVBUSON) */
++#define SM5713_TRY_SNK_MS		800
++/* Time to attach as the source again after that */
++#define SM5713_TRY_WAIT_MS		1000
++
++enum sm5713_try {
++	SM5713_TRY_NONE,	/* dual role, nothing tried on this connection */
++	SM5713_TRY_SNK,		/* sink only, waiting for VBUS of the partner */
++	SM5713_TRY_DONE,	/* dual role, accept the source role */
++};
++
++struct sm5713_typec {
++	struct i2c_client *client;
++	struct mutex lock;	/* the state below and its registers */
++	struct delayed_work try_work;
++	struct typec_port *port;
++	struct typec_partner *partner;
++	struct usb_role_switch *role_sw;
++	struct regulator *vbus;
++	enum sm5713_try try;
++	bool source;		/* accepted as the source and the USB host */
++	bool vbus_on;
++};
++
++static int sm5713_typec_restart(struct sm5713_typec *tc, u8 cntl1)
++{
++	int ret, val;
++
++	ret = i2c_smbus_write_byte_data(tc->client, SM5713_CC_CNTL1, cntl1);
++	if (ret)
++		return ret;
++
++	val = i2c_smbus_read_byte_data(tc->client, SM5713_CC_CNTL3);
++	if (val < 0)
++		return val;
++
++	return i2c_smbus_write_byte_data(tc->client, SM5713_CC_CNTL3,
++					 val | SM5713_CC_CNTL3_ERROR_RECOVERY);
++}
++
++static void sm5713_typec_vbus(struct sm5713_typec *tc, bool on)
++{
++	int ret;
++
++	if (tc->vbus_on == on)
++		return;
++
++	ret = on ? regulator_enable(tc->vbus) : regulator_disable(tc->vbus);
++	if (ret)
++		dev_err(&tc->client->dev, "cannot switch VBUS %s: %d\n",
++			on ? "on" : "off", ret);
++	else
++		tc->vbus_on = on;
++}
++
++static void sm5713_typec_partner(struct sm5713_typec *tc, bool attached)
++{
++	struct typec_partner_desc desc = { };
++
++	if (!attached) {
++		typec_unregister_partner(tc->partner);
++		tc->partner = NULL;
++	} else if (!tc->partner) {
++		tc->partner = typec_register_partner(tc->port, &desc);
++		if (IS_ERR(tc->partner))
++			tc->partner = NULL;
++	}
++}
++
++static void sm5713_typec_set_role(struct sm5713_typec *tc, bool source, bool attached)
++{
++	int ret;
++
++	tc->source = source;
++	sm5713_typec_vbus(tc, source);
++	ret = usb_role_switch_set_role(tc->role_sw, source ? USB_ROLE_HOST : USB_ROLE_DEVICE);
++	if (ret)
++		dev_err(&tc->client->dev, "cannot switch the USB role: %d\n", ret);
++
++	typec_set_pwr_role(tc->port, source ? TYPEC_SOURCE : TYPEC_SINK);
++	typec_set_data_role(tc->port, source ? TYPEC_HOST : TYPEC_DEVICE);
++	sm5713_typec_partner(tc, attached);
++}
++
++/* Called with the lock held */
++static void sm5713_typec_update(struct sm5713_typec *tc)
++{
++	struct device *dev = &tc->client->dev;
++	int status = i2c_smbus_read_byte_data(tc->client, SM5713_CC_STATUS);
++
++	if (status < 0) {
++		dev_err_ratelimited(dev, "cannot read the CC status: %d\n", status);
++		return;
++	}
++
++	switch (status & SM5713_CC_STATUS_ATTACH) {
++	case SM5713_CC_ATTACHED_AS_SINK:
++		cancel_delayed_work(&tc->try_work);
++		tc->try = SM5713_TRY_NONE;
++		sm5713_typec_set_role(tc, false, true);
++		break;
++	case SM5713_CC_ATTACHED_AS_SOURCE:
++		if (tc->source)
++			break;
++		if (tc->try == SM5713_TRY_NONE) {
++			if (sm5713_typec_restart(tc, SM5713_CC_CNTL1_SNK_ONLY))
++				break;
++			tc->try = SM5713_TRY_SNK;
++			mod_delayed_work(system_freezable_wq, &tc->try_work,
++					 msecs_to_jiffies(SM5713_TRY_SNK_MS));
++			break;
++		}
++		if (tc->try == SM5713_TRY_DONE) {
++			cancel_delayed_work(&tc->try_work);
++			dev_info(dev, "accessory attached\n");
++			sm5713_typec_set_role(tc, true, true);
++		}
++		break;
++	default:
++		/* The restarts above detach too: only a real detach ends the connection. */
++		if (tc->try == SM5713_TRY_SNK || (tc->try == SM5713_TRY_DONE && !tc->source))
++			break;
++		if (tc->source)
++			dev_info(dev, "accessory removed\n");
++		sm5713_typec_set_role(tc, false, false);
++		tc->try = SM5713_TRY_NONE;
++		i2c_smbus_write_byte_data(tc->client, SM5713_CC_CNTL1, SM5713_CC_CNTL1_DUAL_ROLE);
++		break;
++	}
++}
++
++static void sm5713_typec_try_work(struct work_struct *work)
++{
++	struct sm5713_typec *tc = container_of(to_delayed_work(work), struct sm5713_typec,
++					       try_work);
++	int status;
++
++	guard(mutex)(&tc->lock);
++
++	status = i2c_smbus_read_byte_data(tc->client, SM5713_CC_STATUS);
++	if (status >= 0 && (status & SM5713_CC_STATUS_ATTACH) == SM5713_CC_ATTACHED_AS_SINK) {
++		sm5713_typec_update(tc);
++		return;
++	}
++
++	if (tc->try == SM5713_TRY_SNK) {
++		/* Nobody supplies VBUS: this is an accessory, or it is gone. */
++		tc->try = SM5713_TRY_DONE;
++		sm5713_typec_restart(tc, SM5713_CC_CNTL1_DUAL_ROLE);
++		mod_delayed_work(system_freezable_wq, &tc->try_work,
++				 msecs_to_jiffies(SM5713_TRY_WAIT_MS));
++	} else if (!tc->source) {
++		/* It did not come back. */
++		tc->try = SM5713_TRY_NONE;
++		sm5713_typec_update(tc);
++	}
++}
++
++static irqreturn_t sm5713_typec_irq(int irq, void *data)
++{
++	struct sm5713_typec *tc = data;
++	int i, val, attach = 0;
++
++	guard(mutex)(&tc->lock);
++
++	/* Read them all: a source left pending would hold the level interrupt. */
++	for (i = 0; i < SM5713_CC_NUM_INT; i++) {
++		val = i2c_smbus_read_byte_data(tc->client, SM5713_CC_INT1 + i);
++		if (val < 0)
++			return IRQ_NONE;
++		if (i == 0)
++			attach = val & (SM5713_CC_INT1_ATTACH | SM5713_CC_INT1_DETACH);
++	}
++	if (attach)
++		sm5713_typec_update(tc);
++
++	return IRQ_HANDLED;
++}
++
++static void sm5713_typec_teardown(void *data)
++{
++	struct sm5713_typec *tc = data;
++
++	cancel_delayed_work_sync(&tc->try_work);
++	sm5713_typec_vbus(tc, false);
++	sm5713_typec_partner(tc, false);
++	typec_unregister_port(tc->port);
++	usb_role_switch_put(tc->role_sw);
++	i2c_smbus_write_byte_data(tc->client, SM5713_CC_CNTL1, SM5713_CC_CNTL1_SNK_ONLY);
++}
++
+ static int sm5713_typec_probe(struct i2c_client *client)
+ {
+ 	struct device *dev = &client->dev;
+-	int status, val, ret;
++	struct typec_capability cap = {
++		.type = TYPEC_PORT_DRP,
++		.data = TYPEC_PORT_DRD,
++		.revision = USB_TYPEC_REV_1_2,
++		.prefer_role = TYPEC_SINK,
++	};
++	struct sm5713_typec *tc;
++	int i, ret;
+ 
+-	ret = i2c_smbus_write_byte_data(client, SM5713_CC_CNTL1, SM5713_CC_CNTL1_SNK_ONLY);
++	tc = devm_kzalloc(dev, sizeof(*tc), GFP_KERNEL);
++	if (!tc)
++		return -ENOMEM;
++
++	tc->client = client;
++	i2c_set_clientdata(client, tc);
++	INIT_DELAYED_WORK(&tc->try_work, sm5713_typec_try_work);
++	ret = devm_mutex_init(dev, &tc->lock);
+ 	if (ret)
+-		return dev_err_probe(dev, ret, "cannot set the sink role\n");
++		return ret;
+ 
+-	status = i2c_smbus_read_byte_data(client, SM5713_CC_STATUS);
+-	if (status < 0)
+-		return dev_err_probe(dev, status, "cannot read the CC status\n");
++	tc->vbus = devm_regulator_get(dev, "vbus");
++	if (IS_ERR(tc->vbus))
++		return dev_err_probe(dev, PTR_ERR(tc->vbus), "no VBUS regulator\n");
+ 
+-	/* Already attached as the source: start the connection over as a sink. */
+-	if ((status & SM5713_CC_STATUS_ATTACH) == SM5713_CC_ATTACHED_AS_SOURCE) {
+-		val = i2c_smbus_read_byte_data(client, SM5713_CC_CNTL3);
+-		if (val < 0)
+-			return val;
+-		ret = i2c_smbus_write_byte_data(client, SM5713_CC_CNTL3,
+-						val | SM5713_CC_CNTL3_ERROR_RECOVERY);
++	tc->role_sw = usb_role_switch_get(dev);
++	if (IS_ERR_OR_NULL(tc->role_sw))
++		return dev_err_probe(dev, tc->role_sw ? PTR_ERR(tc->role_sw) : -EPROBE_DEFER,
++				     "no USB role switch\n");
++
++	tc->port = typec_register_port(dev, &cap);
++	if (IS_ERR(tc->port)) {
++		usb_role_switch_put(tc->role_sw);
++		return dev_err_probe(dev, PTR_ERR(tc->port), "cannot register the port\n");
++	}
++
++	ret = devm_add_action_or_reset(dev, sm5713_typec_teardown, tc);
++	if (ret)
++		return ret;
++
++	for (i = 0; i < SM5713_CC_NUM_INT; i++) {
++		ret = i2c_smbus_write_byte_data(client, SM5713_CC_INTMASK1 + i, i ? 0xff :
++						0xff & ~(SM5713_CC_INT1_ATTACH |
++							 SM5713_CC_INT1_DETACH));
+ 		if (ret)
+-			return ret;
++			return dev_err_probe(dev, ret, "cannot set the interrupt mask\n");
+ 	}
+ 
+-	dev_info(dev, "sink only, CC status 0x%02x\n", status);
++	/* The handler reads the pending events and the present connection. */
++	ret = devm_request_threaded_irq(dev, client->irq, NULL, sm5713_typec_irq,
++					IRQF_ONESHOT, "sm5713-typec", tc);
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot request the interrupt\n");
++
++	guard(mutex)(&tc->lock);
++	sm5713_typec_update(tc);
++
+ 	return 0;
+ }
+ 
++/* The boost converter would go on draining the battery of a phone that is off. */
++static void sm5713_typec_shutdown(struct i2c_client *client)
++{
++	struct sm5713_typec *tc = i2c_get_clientdata(client);
++
++	disable_irq(client->irq);
++	cancel_delayed_work_sync(&tc->try_work);
++	sm5713_typec_vbus(tc, false);
++}
++
+ static const struct of_device_id sm5713_typec_of_match[] = {
+ 	{ .compatible = "siliconmitus,sm5713-typec" },
+ 	{}
+@@ -59,8 +312,9 @@ static struct i2c_driver sm5713_typec_driver = {
+ 		.of_match_table = sm5713_typec_of_match,
+ 	},
+ 	.probe = sm5713_typec_probe,
++	.shutdown = sm5713_typec_shutdown,
+ };
+ module_i2c_driver(sm5713_typec_driver);
+ 
+-MODULE_DESCRIPTION("SM5713 USB Type-C sink-only driver");
++MODULE_DESCRIPTION("SM5713 USB Type-C driver");
+ MODULE_LICENSE("GPL");
+-- 
+2.98.0
+

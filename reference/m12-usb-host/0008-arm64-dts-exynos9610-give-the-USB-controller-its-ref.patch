@@ -1,0 +1,31 @@
+From d531f4496cc62f5ef72f659384405f88b66f63fa Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 15:33:57 +0600
+Subject: [PATCH 8/8] arm64: dts: exynos9610: give the USB controller its
+ reference clock
+
+The dwc3 driver needs the rate to program the clock period and the frame
+length adjustment. Both had their reset values.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ia9ff9fa59ac5c20b422f854bb064287f00fa8bb1
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 03be990e5..2b183527d 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -963,6 +963,8 @@ usbdrd_dwc3: usb@0 {
+ 				compatible = "snps,dwc3";
+ 				reg = <0x0 0x10000>;
+ 				interrupts = <GIC_SPI 186 IRQ_TYPE_LEVEL_HIGH>;
++				clocks = <&cmu_usb CLK_GOUT_USB_USB30DRD_REF_CLK>;
++				clock-names = "ref";
+ 				phys = <&usbdrd_phy 0>;
+ 				phy-names = "usb2-phy";
+ 				dr_mode = "peripheral";
+-- 
+2.98.0
+

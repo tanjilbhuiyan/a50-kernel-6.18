@@ -1,9 +1,11 @@
 # STATUS
 
-Updated: 2026-12-28 14:45 (`rzb` + Ubuntu Touch daily of 23 December; `rzc` is being flashed)
+Updated: 2026-12-28 16:15 (`rzi` + Ubuntu Touch daily of 23 December)
 
 ## Now, 2026-12-28
 
+- **USB accessories work** (`rzi`, d531f4496): mouse, keyboard and pendrive tested by the owner, laptop connection unchanged. Best image now; fallbacks `rzd`, `rzb`.
+- `rzd`: test code removed, 10 restarts without a startup hang. `rzc`: WPA3 is offered now, still no proof with a real network.
 - **Battery drain, main cause found and fixed:** the internal storage never slept. Screen off, no login meanwhile: median **85 mA** on `rzb`, 160 to 230 before,
   stock about 72.
 - **Front camera, rare failure: fixed** (3ea4db7df): 100 of 100 starts pass on `rza` and `rzb`, 44 of 45 before.
@@ -13,7 +15,7 @@ Updated: 2026-12-28 14:45 (`rzb` + Ubuntu Touch daily of 23 December; `rzc` is b
 - Measuring no longer needs an unplugged cable: `tools/m13/battery_only.py off|on`.
 - `ryv` and before: networks were saved on `p2p0`, which cannot connect; now they go to `wlan0`. The hotspot starts on 2.4 and 5 GHz, no device joined it yet.
   Log of all of this: `log/2026-12-28-loose-ends-swap-wifi.md`.
-- Next: startup hang, USB accessories (OTG), clean-up, M18.
+- Next: touch interrupt flood after the start, other clean-up, M18.
 - `ryr` (= `ryp` + headset jack detection + restart into Download mode by command, kernel 2ca09b903), normal checks pass.
   Flashing no longer needs keys: `tools/m13/sleep-tests/flyk.sh TAG`. Jack plugging is untested, the owner has no wired headset now
   (`tools/m15/jack_watch.py`). Log: `log/2026-12-28-m15.4-headset-jack.md`.

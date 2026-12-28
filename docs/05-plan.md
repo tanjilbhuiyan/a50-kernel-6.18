@@ -295,7 +295,7 @@ M12.10 is done, before M12.9's owner steps (S7 call/SMS with the phones apart, S
 Those steps run later, at the latest together with M13.7; M12 stays open until then.
 Plan change (2026-12-26, parity rule S11): **M12.11** added — 6.18 cannot restart or power off the phone (no PSCI
 SYSTEM_RESET/SYSTEM_OFF, no PMU handler). Stock can, so M12 does not close without it.
-Plan change (2026-12-26): **M12.5** reopened for the SM5713 CC port (dead USB when the phone becomes the source).
+Plan change (2026-12-26): **M12.5** reopened for the SM5713 CC port (dead USB when the phone becomes the source). (2026-12-28): USB host for accessories added to it (parity P11, owner asked for all remaining work), done in `rzi`.
 Plan change (2026-12-26): **M12.12** added, an 8 s stall at every start from the MMC PLL, found during the USB-C work.
 
 **Plan change 2026-12-27:** M12.13 added (file transfer over USB). The comparison with the stock config for M17.4/M18.2 showed that the
