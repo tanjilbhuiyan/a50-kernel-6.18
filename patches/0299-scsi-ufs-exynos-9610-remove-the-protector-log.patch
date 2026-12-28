@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 14:35:21 +0600
+Subject: [PATCH 299/317] scsi: ufs: exynos: 9610: remove the protector log
+
+It was only there to find out why the UFS did not answer after a system sleep.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I0b33976b13427102916121fa43b92596079b3408
+---
+ drivers/ufs/host/ufs-exynos.c | 22 ----------------------
+ 1 file changed, 22 deletions(-)
+
+diff --git a/drivers/ufs/host/ufs-exynos.c b/drivers/ufs/host/ufs-exynos.c
+index bddc00af2..589fdc2df 100644
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -2273,24 +2273,6 @@ static int exynos9610_ufs_pre_pwr_change(struct exynos_ufs *ufs,
+ 
+ #define EXYNOS9610_SMC_SMU		0xc2001850
+ #define EXYNOS9610_SMC_FMP_SMU_RESUME	0xc2001860
+-#define EXYNOS9610_SMC_FMP_SMU_DUMP	0xc2001870
+-
+-/* TEST ONLY (M13.6): the protector registers, which only the secure firmware can read */
+-static void exynos9610_ufs_smu_log(struct exynos_ufs *ufs, const char *when)
+-{
+-	/* UFSPRCTRL, RSTAT, RSECURITY, WCTRL, WSTAT, then BEGIN, END, LUN and CTRL of the entries 0 and 1 */
+-	static const u16 off[] = { 0x000, 0x008, 0x010, 0x100, 0x108, 0x200, 0x204, 0x208, 0x20c,
+-				   0x210, 0x214, 0x218, 0x21c };
+-	struct arm_smccc_res res;
+-	char buf[sizeof("000=0123456789abcdef ") * ARRAY_SIZE(off)];
+-	unsigned int i, n = 0;
+-
+-	for (i = 0; i < ARRAY_SIZE(off); i++) {
+-		arm_smccc_smc(EXYNOS9610_SMC_FMP_SMU_DUMP, 0, 0, off[i], 0, 0, 0, 0, &res);
+-		n += scnprintf(buf + n, sizeof(buf) - n, "%03x=%lx ", off[i], res.a0);
+-	}
+-	dev_info(ufs->hba->dev, "protector %s: %s\n", when, buf);
+-}
+ 
+ /*
+  * The secure firmware restores the UFS protector after a system sleep from the setup which it saved at
+@@ -2303,11 +2285,9 @@ static int exynos9610_ufs_drv_init(struct exynos_ufs *ufs)
+ {
+ 	struct arm_smccc_res res;
+ 
+-	exynos9610_ufs_smu_log(ufs, "at boot");
+ 	arm_smccc_smc(EXYNOS9610_SMC_SMU, 0 /* SMU_INIT */, 0, 0, 0, 0, 0, 0, &res);
+ 	if (res.a0)
+ 		dev_err(ufs->hba->dev, "setting up the protector failed: %ld\n", (long)res.a0);
+-	exynos9610_ufs_smu_log(ufs, "set up");
+ 
+ 	/* An idle UFS that stays active draws about 75 mA from the battery */
+ 	ufs->hba->caps |= UFSHCD_CAP_RPM_AUTOSUSPEND;
+@@ -2321,11 +2301,9 @@ static int exynos9610_ufs_system_resume(struct exynos_ufs *ufs)
+ {
+ 	struct arm_smccc_res res;
+ 
+-	exynos9610_ufs_smu_log(ufs, "before");
+ 	arm_smccc_smc(EXYNOS9610_SMC_FMP_SMU_RESUME, 0, 0, 0, 0, 0, 0, 0, &res);
+ 	if (res.a0)
+ 		dev_err(ufs->hba->dev, "restoring the protector failed: %ld\n", (long)res.a0);
+-	exynos9610_ufs_smu_log(ufs, "after");
+ 	return 0;
+ }
+ 

@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 09:17:02 +0600
+Subject: [PATCH 286/317] ASoC: samsung: exynos9610-a50: add the headset jack
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I67d2af214b68eb49c16439576d2520ac951f4c98
+---
+ sound/soc/samsung/exynos9610-a50.c | 25 ++++++++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/sound/soc/samsung/exynos9610-a50.c b/sound/soc/samsung/exynos9610-a50.c
+index 20d59b0ce..b97d887ea 100644
+--- a/sound/soc/samsung/exynos9610-a50.c
++++ b/sound/soc/samsung/exynos9610-a50.c
+@@ -11,10 +11,12 @@
+  * bit clock through the codec PLL as on stock.
+  */
+ 
++#include <linux/input-event-codes.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_wakeup.h>
++#include <sound/jack.h>
+ #include <sound/pcm_params.h>
+ #include <sound/soc.h>
+ #include <sound/soc-dpcm.h>
+@@ -70,6 +72,7 @@ struct a50_card {
+ 	struct snd_soc_codec_conf codec_conf[A50_MAX_CODEC_CONF];
+ 	struct snd_soc_aux_dev aux_dev[A50_MAX_AUX];
+ 	struct wakeup_source *ws;
++	struct snd_soc_jack headset;
+ 	bool wakelock;
+ 	unsigned int uaif0_streams;	/* BIT(stream) with hw_params done */
+ };
+@@ -169,12 +172,32 @@ static const struct snd_soc_ops a50_uaif0_ops = {
+  * 0x0123 feeds DAC2 from slots 2/3, which the two-channel UAIF0 link does
+  * not carry, so the stock handset path (IF1 DAC2 -> mono DAC -> MONOOUT)
+  * plays silence. Mainline has no control for this register.
++ *
++ * Headset jack and button keys are those of the stock machine driver.
+  */
+ static int a50_uaif0_init(struct snd_soc_pcm_runtime *rtd)
+ {
+ 	struct snd_soc_component *codec = snd_soc_rtd_to_codec(rtd, 0)->component;
++	struct a50_card *priv = snd_soc_card_get_drvdata(rtd->card);
++	int ret;
++
++	ret = snd_soc_component_write(codec, RT5665_TDM_CTRL_6, 0x0101);
++	if (ret)
++		return ret;
++
++	ret = snd_soc_card_jack_new(rtd->card, "Headset Jack",
++				    SND_JACK_HEADSET | SND_JACK_BTN_0 |
++				    SND_JACK_BTN_1 | SND_JACK_BTN_2 |
++				    SND_JACK_BTN_3, &priv->headset);
++	if (ret)
++		return ret;
++
++	snd_jack_set_key(priv->headset.jack, SND_JACK_BTN_0, KEY_MEDIA);
++	snd_jack_set_key(priv->headset.jack, SND_JACK_BTN_1, KEY_VOICECOMMAND);
++	snd_jack_set_key(priv->headset.jack, SND_JACK_BTN_2, KEY_VOLUMEUP);
++	snd_jack_set_key(priv->headset.jack, SND_JACK_BTN_3, KEY_VOLUMEDOWN);
+ 
+-	return snd_soc_component_write(codec, RT5665_TDM_CTRL_6, 0x0101);
++	return snd_soc_component_set_jack(codec, &priv->headset, NULL);
+ }
+ 
+ /* Stock "Sound Wakelock": the HAL holds the system awake while playing. */

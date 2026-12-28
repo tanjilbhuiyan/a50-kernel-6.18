@@ -191,7 +191,7 @@ image is `rvb` (`tools/review/build_rv.py`; BOOT `d8aca4c9…`, DT `e08a83c4…`
 | M3-R2 | fixed | `0a74f22` `tools/m32_run_test.sh`, `tools/m13/chain.sh` | heimdall exit status recorded and required (87 recorded runs: no false error) |
 | M3-R3 | fixed | `0a74f22` `tools/m32_read_618.sh` | banner must match the test image (proves the build line, not the exact image); MACs masked |
 | M3-R4 | fixed | `0a74f22` `tools/m37/gen_embed_list.py` | parse first, staged, marker-guarded; byte-identical output on the m6 ramdisk |
-| M4-R1 | done for new work | kernel `2041268b9` | checkpatch + `W=1` on all review commits; `dtbs_check` not run (dt-schema not installed: unverified); historical commits not rewritten (as the finding says) |
+| M4-R1 | done for new work | kernel `2041268b9` | checkpatch + `W=1` on all review commits; historical commits not rewritten (as the finding says). `dtbs_check` run 2026-12-28 (dt-schema 2026.12): the board file did not build alone, fixed in `rzl`; the rest is listed below |
 | M4-R2 | fixed | kernel `428e3c040` | upstream 6.18.60 devres pattern adopted |
 | M5-R1 | fixed | `ba54b50` `tools/m52/backup_ubuntu_img.py` | `.partial` + fsync + verified rename; failure injection |
 | M5-R2 | fixed | `abbbb40` `tools/m51/` | strict list parsing; versioned contract `halium-6.18-contract.tsv`; `check_halium_config.py` in `build_a1` (m16q: 259 met, 30 dispositioned, 0 unmet; 1 `open`: `NFT_FIB_INET`) |
@@ -225,6 +225,18 @@ that image's hashes.
 
 **Also found during the pass.** `collect_m13n.sh` printed literal `%s` in `M13N_PROBE` (fixed in `cf31ac8`). The
 public MAC scan of tracked files: 75 distinct values, all locally administered (gadget/RNDIS, DHCP), 0 vendor OUIs.
+
+## Device-tree check, 2026-12-28
+
+`make CHECK_DTBS=y exynos/exynos9610-a50-gpu.dtb`, 976 messages, no error that changes how the tree works:
+
+- 829: vendor properties without a type (camera frequency tables, modem links, sound). They need a binding per vendor driver.
+- 92: 57 kinds of nodes without a binding, all of them vendor drivers. New binding for the scaler added.
+- About 50 real rule differences for a later mainline submission: pin group names (`sd2-*`), node names, `power-domains` in the CAM, ISP, G2D and MFC
+  clock nodes, clock lists of CMU_PERI, compatible of the PMIC and the MCT fallback, `ranges` of the MIPI PHY node.
+- Fixed: `exynos9610-a50.dtb` did not build on its own (two clock nodes were in a later file). The A50 tree has the same content as before.
+
+All 202 commits of `a50-review-fixes` are in the current branch, except one that upstream 6.18.70 has itself. `W=1`: no warning in the seven drivers changed since `rzd`.
 
 ## Review handoff
 

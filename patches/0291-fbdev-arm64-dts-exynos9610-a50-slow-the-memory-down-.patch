@@ -1,0 +1,186 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 12:20:57 +0600
+Subject: [PATCH 291/317] fbdev, arm64: dts: exynos9610-a50: slow the memory
+ down with the panel off
+
+The MIF table stopped at 1014 MHz, so the memory never went slower, also
+with the panel off. Stock goes down to 419 MHz. Add its low levels and
+its GPU to MIF mapping for them, and let the display ask for 1014 MHz
+while the panel is on.
+
+Stock also ties the MIF to the CPU speed. That is not done here.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I324623a0f78b6639d5ff76587c84b5205db3e74d
+---
+ .../boot/dts/exynos/exynos9610-a50-gpu.dts    | 32 +++++++++++----
+ drivers/video/fbdev/a50-decon.c               | 39 +++++++++++++++++++
+ 2 files changed, 63 insertions(+), 8 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index b050a3e6d..f5797bbf5 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -9,13 +9,25 @@ aliases {
+ 	};
+ 
+ 	/*
+-	 * ACPM owns the MIF voltages. Keep the tested 1014 MHz floor until
+-	 * the non-GPU bandwidth consumers have been brought up.
++	 * ACPM owns the MIF voltages. The display asks for 1014 MHz while the
++	 * panel is on, so the levels below are only used with the panel off.
+ 	 */
+ 	mif_opp_table: opp-table-mif {
+ 		compatible = "operating-points-v2";
+ 
+-		mif_1014: opp-1014000000 {
++		mif_419: opp-419000000 {
++			opp-hz = /bits/ 64 <419000000>;
++		};
++		mif_546: opp-546000000 {
++			opp-hz = /bits/ 64 <546000000>;
++		};
++		opp-676000000 {
++			opp-hz = /bits/ 64 <676000000>;
++		};
++		mif_845: opp-845000000 {
++			opp-hz = /bits/ 64 <845000000>;
++		};
++		opp-1014000000 {
+ 			opp-hz = /bits/ 64 <1014000000>;
+ 		};
+ 		opp-1352000000 {
+@@ -35,7 +47,7 @@ mif_2093: opp-2093000000 {
+ 		};
+ 	};
+ 
+-	bus-mif {
++	bus_mif: bus-mif {
+ 		compatible = "samsung,exynos-bus";
+ 		clocks = <&acpm_ipc 0>;
+ 		clock-names = "bus";
+@@ -92,22 +104,22 @@ opp-546 {
+ 			opp-455 {
+ 				opp-hz = /bits/ 64 <455000000>;
+ 				opp-microvolt = <643750>;
+-				required-opps = <&mif_1014>;
++				required-opps = <&mif_845>;
+ 			};
+ 			opp-385 {
+ 				opp-hz = /bits/ 64 <385000000>;
+ 				opp-microvolt = <618750>;
+-				required-opps = <&mif_1014>;
++				required-opps = <&mif_546>;
+ 			};
+ 			opp-338 {
+ 				opp-hz = /bits/ 64 <338000000>;
+ 				opp-microvolt = <606250>;
+-				required-opps = <&mif_1014>;
++				required-opps = <&mif_419>;
+ 			};
+ 			opp-260 {
+ 				opp-hz = /bits/ 64 <260000000>;
+ 				opp-microvolt = <581250>;
+-				required-opps = <&mif_1014>;
++				required-opps = <&mif_419>;
+ 			};
+ 		};
+ 
+@@ -210,3 +222,7 @@ &mmc_2 {
+ 	assigned-clocks = <&cmu_top CLK_FOUT_MMC_PLL>, <&cmu_top CLK_DOUT_CMU_FSYS_MMC_CARD>;
+ 	assigned-clock-rates = <800000000>, <800000000>;
+ };
++
++&decon_f {
++	devfreq = <&bus_mif>;
++};
+diff --git a/drivers/video/fbdev/a50-decon.c b/drivers/video/fbdev/a50-decon.c
+index d096c85e7..531894068 100644
+--- a/drivers/video/fbdev/a50-decon.c
++++ b/drivers/video/fbdev/a50-decon.c
+@@ -52,8 +52,10 @@
+ #include <linux/of.h>
+ #include <linux/of_reserved_mem.h>
+ #include <linux/mutex.h>
++#include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/scatterlist.h>
++#include <linux/pm_qos.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/slab.h>
+ #include <linux/spinlock.h>
+@@ -276,6 +278,7 @@ struct a50_decon {
+ 	u32 padded_scanned, scan_full_w, scan_full_h;
+ 	void __iomem *dsim;
+ 	bool blanked;
++	struct dev_pm_qos_request mif_qos;	/* memory speed while the panel is on */
+ 	u32 dcs_sent, dcs_timeouts, blanks, unblanks;
+ 	struct backlight_device *bd;	/* M12.6: /sys/class/backlight/panel */
+ 	u32 pseudo_palette[16];
+@@ -546,6 +549,25 @@ static const struct backlight_ops a50_bl_ops = {
+ BLOCKING_NOTIFIER_HEAD(a50_panel_blank_notifier);
+ EXPORT_SYMBOL_GPL(a50_panel_blank_notifier);
+ 
++/* Lowest memory speed the scanout was tested with. */
++#define PANEL_ON_MIF_KHZ	1014000
++
++static void a50_mif_floor(struct a50_decon *d, s32 khz)
++{
++	int ret;
++
++	if (!dev_pm_qos_request_active(&d->mif_qos))
++		return;
++	ret = dev_pm_qos_update_request(&d->mif_qos, khz);
++	if (ret < 0)
++		dev_warn(d->dev, "memory speed request %d kHz: %d\n", khz, ret);
++}
++
++static void a50_mif_remove(void *req)
++{
++	dev_pm_qos_remove_request(req);
++}
++
+ /* Called with hw_lock held. Returns true when the blank state changed. */
+ static bool a50_set_blank_locked(struct a50_decon *d, bool blank)
+ {
+@@ -558,8 +580,10 @@ static bool a50_set_blank_locked(struct a50_decon *d, bool blank)
+ 		msleep(20);
+ 		a50_dcs(d, 0x10);		/* sleep in */
+ 		msleep(120);
++		a50_mif_floor(d, 0);
+ 		d->blanks++;
+ 	} else {
++		a50_mif_floor(d, PANEL_ON_MIF_KHZ);
+ 		a50_dcs(d, 0x11);		/* sleep out */
+ 		msleep(120);
+ 		a50_frame_sync(d);		/* resend the current scanout */
+@@ -1109,6 +1133,7 @@ static void a50_decon_late(struct work_struct *w)
+ static int a50_decon_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
++	struct platform_device *mif;
+ 	struct clk_bulk_data *clks;
+ 	struct gpio_desc *te;
+ 	struct a50_decon *d;
+@@ -1155,6 +1180,20 @@ static int a50_decon_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "runtime resume\n");
+ 
++	np = of_parse_phandle(dev->of_node, "devfreq", 0);
++	mif = np ? of_find_device_by_node(np) : NULL;
++	of_node_put(np);
++	if (mif) {
++		ret = dev_pm_qos_add_request(&mif->dev, &d->mif_qos, DEV_PM_QOS_MIN_FREQUENCY,
++					     PANEL_ON_MIF_KHZ);
++		put_device(&mif->dev);
++		if (ret < 0)
++			return dev_err_probe(dev, ret, "memory speed request\n");
++		ret = devm_add_action_or_reset(dev, a50_mif_remove, &d->mif_qos);
++		if (ret)
++			return ret;
++	}
++
+ 	d->regs = devm_platform_ioremap_resource(pdev, 0);
+ 	if (IS_ERR(d->regs))
+ 		return PTR_ERR(d->regs);

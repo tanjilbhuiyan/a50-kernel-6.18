@@ -1,0 +1,265 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 14:02:25 +0600
+Subject: [PATCH 294/317] phy: samsung-ufs: exynos9610: apply the vendor's
+ HIBERN8 settings
+
+Add phy_notify_state() in the form of newer mainline kernels and use it for
+the values that Samsung's ufs-cal-9610.c writes after HIBERN8 is entered and
+before it is left, with the wait for the receiver clock at the end.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I5e2f3f179d01d0497df9ad7ec34ea039544ac530
+---
+ drivers/phy/phy-core.c                   | 24 +++++++++++++++
+ drivers/phy/samsung/phy-exynos9610-ufs.c | 39 ++++++++++++++++++++++--
+ drivers/phy/samsung/phy-samsung-ufs.c    | 29 ++++++++++++++++++
+ drivers/phy/samsung/phy-samsung-ufs.h    |  4 +++
+ include/linux/phy/phy.h                  | 29 ++++++++++++++++++
+ 5 files changed, 123 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/phy/phy-core.c b/drivers/phy/phy-core.c
+index fb3a6f93f..a49927b59 100644
+--- a/drivers/phy/phy-core.c
++++ b/drivers/phy/phy-core.c
+@@ -520,6 +520,30 @@ int phy_notify_disconnect(struct phy *phy, int port)
+ }
+ EXPORT_SYMBOL_GPL(phy_notify_disconnect);
+ 
++/**
++ * phy_notify_state() - phy link state notification
++ * @phy: the phy returned by phy_get()
++ * @state: the new state of the link
++ *
++ * Lets the phy apply the settings of a link state.
++ *
++ * Returns: %0 if successful, a negative error code otherwise
++ */
++int phy_notify_state(struct phy *phy, union phy_notify state)
++{
++	int ret;
++
++	if (!phy || !phy->ops->notify_phystate)
++		return 0;
++
++	mutex_lock(&phy->mutex);
++	ret = phy->ops->notify_phystate(phy, state);
++	mutex_unlock(&phy->mutex);
++
++	return ret;
++}
++EXPORT_SYMBOL_GPL(phy_notify_state);
++
+ /**
+  * phy_configure() - Changes the phy parameters
+  * @phy: the phy returned by phy_get()
+diff --git a/drivers/phy/samsung/phy-exynos9610-ufs.c b/drivers/phy/samsung/phy-exynos9610-ufs.c
+index a27a717a8..92ec1e87d 100644
+--- a/drivers/phy/samsung/phy-exynos9610-ufs.c
++++ b/drivers/phy/samsung/phy-exynos9610-ufs.c
+@@ -56,10 +56,28 @@ static const struct samsung_ufs_phy_cfg exynos9610_post_pwr_hs_cfg[] = {
+ 	END_UFS_PHY_CFG
+ };
+ 
++/* CAL post_h8_enter and pre_h8_exit, HS values: the link is always in HS here */
++static const struct samsung_ufs_phy_cfg exynos9610_post_h8_enter_cfg[] = {
++	EXYNOS9610_TRSV_CFG(0x031, 0x99, PWR_MODE_ANY),
++	EXYNOS9610_TRSV_CFG(0x03a, 0x7f, PWR_MODE_ANY),
++	EXYNOS9610_TRSV_CFG(0x03c, 0x7f, PWR_MODE_HS_ANY),
++	PHY_COMN_REG_CFG(0x001, 0x02, PWR_MODE_ANY),
++	END_UFS_PHY_CFG
++};
++
++static const struct samsung_ufs_phy_cfg exynos9610_pre_h8_exit_cfg[] = {
++	PHY_COMN_REG_CFG(0x001, 0x3f, PWR_MODE_HS_ANY),
++	EXYNOS9610_TRSV_CFG(0x031, 0xd9, PWR_MODE_ANY),
++	EXYNOS9610_TRSV_CFG(0x03a, 0x77, PWR_MODE_ANY),
++	END_UFS_PHY_CFG
++};
++
+ static const struct samsung_ufs_phy_cfg *exynos9610_ufs_phy_cfgs[CFG_TAG_MAX] = {
+ 	[CFG_PRE_INIT]		= exynos9610_pre_init_cfg,
+ 	[CFG_PRE_PWR_HS]	= exynos9610_pre_pwr_hs_cfg,
+ 	[CFG_POST_PWR_HS]	= exynos9610_post_pwr_hs_cfg,
++	[CFG_POST_HIBERN8_ENTER] = exynos9610_post_h8_enter_cfg,
++	[CFG_PRE_HIBERN8_EXIT]	= exynos9610_pre_h8_exit_cfg,
+ };
+ 
+ static const char * const exynos9610_ufs_phy_clks[] = {
+@@ -75,7 +93,7 @@ static int exynos9610_ufs_phy_wait_for_cal(struct phy *phy, u8 lane)
+ }
+ 
+ /* CAL ufs_cal_wait_cdr_afc_check */
+-static int exynos9610_ufs_phy_wait_for_cdr(struct phy *phy, u8 lane)
++static int exynos9610_ufs_phy_wait_afc(struct phy *phy, u8 lane, u32 mask)
+ {
+ 	struct samsung_ufs_phy *ufs_phy = get_samsung_ufs_phy(phy);
+ 	void __iomem *lane_base = ufs_phy->reg_pma + lane * EXYNOS9610_TRSV_LANE_BYTES;
+@@ -83,7 +101,7 @@ static int exynos9610_ufs_phy_wait_for_cdr(struct phy *phy, u8 lane)
+ 
+ 	for (i = 0; i < 100; i++) {
+ 		usleep_range(40, 50);
+-		if (readl(lane_base + 0x1fc) & 0x40)
++		if (readl(lane_base + 0x1fc) & mask)
+ 			return 0;
+ 
+ 		udelay(1);
+@@ -96,6 +114,22 @@ static int exynos9610_ufs_phy_wait_for_cdr(struct phy *phy, u8 lane)
+ 	return -ETIMEDOUT;
+ }
+ 
++static int exynos9610_ufs_phy_wait_for_cdr(struct phy *phy, u8 lane)
++{
++	return exynos9610_ufs_phy_wait_afc(phy, lane, 0x40);
++}
++
++/* The end of CAL pre_h8_exit: 10 us after the table, CDR on, wait for its AFC */
++static int exynos9610_ufs_phy_wait_hibern8_exit(struct phy *phy, u8 lane)
++{
++	struct samsung_ufs_phy *ufs_phy = get_samsung_ufs_phy(phy);
++
++	udelay(10);
++	writel(0xff, ufs_phy->reg_pma + lane * EXYNOS9610_TRSV_LANE_BYTES + 0xf0);
++
++	return exynos9610_ufs_phy_wait_afc(phy, lane, 0x01);
++}
++
+ const struct samsung_ufs_phy_drvdata exynos9610_ufs_phy = {
+ 	.cfgs = exynos9610_ufs_phy_cfgs,
+ 	.isol = {
+@@ -107,4 +141,5 @@ const struct samsung_ufs_phy_drvdata exynos9610_ufs_phy = {
+ 	.num_clks = ARRAY_SIZE(exynos9610_ufs_phy_clks),
+ 	.wait_for_cal = exynos9610_ufs_phy_wait_for_cal,
+ 	.wait_for_cdr = exynos9610_ufs_phy_wait_for_cdr,
++	.wait_hibern8_exit = exynos9610_ufs_phy_wait_hibern8_exit,
+ };
+diff --git a/drivers/phy/samsung/phy-samsung-ufs.c b/drivers/phy/samsung/phy-samsung-ufs.c
+index 4c4018fdd..b203e2cb0 100644
+--- a/drivers/phy/samsung/phy-samsung-ufs.c
++++ b/drivers/phy/samsung/phy-samsung-ufs.c
+@@ -226,6 +226,34 @@ static int samsung_ufs_phy_exit(struct phy *phy)
+ 	return 0;
+ }
+ 
++static int samsung_ufs_phy_notify_state(struct phy *phy, union phy_notify state)
++{
++	struct samsung_ufs_phy *ufs_phy = get_samsung_ufs_phy(phy);
++	bool enter = state.ufs_state == PHY_UFS_HIBERN8_ENTER;
++	const struct samsung_ufs_phy_cfg *cfg;
++	int i, err;
++
++	cfg = ufs_phy->cfgs[enter ? CFG_POST_HIBERN8_ENTER : CFG_PRE_HIBERN8_EXIT];
++	if (!cfg)
++		return 0;
++
++	for_each_phy_cfg(cfg) {
++		for_each_phy_lane(ufs_phy, i)
++			samsung_ufs_phy_config(ufs_phy, cfg, i);
++	}
++
++	if (enter || !ufs_phy->drvdata->wait_hibern8_exit)
++		return 0;
++
++	for_each_phy_lane(ufs_phy, i) {
++		err = ufs_phy->drvdata->wait_hibern8_exit(phy, i);
++		if (err)
++			return err;
++	}
++
++	return 0;
++}
++
+ static const struct phy_ops samsung_ufs_phy_ops = {
+ 	.init		= samsung_ufs_phy_init,
+ 	.exit		= samsung_ufs_phy_exit,
+@@ -233,6 +261,7 @@ static const struct phy_ops samsung_ufs_phy_ops = {
+ 	.power_off	= samsung_ufs_phy_power_off,
+ 	.calibrate	= samsung_ufs_phy_calibrate,
+ 	.set_mode	= samsung_ufs_phy_set_mode,
++	.notify_phystate = samsung_ufs_phy_notify_state,
+ 	.owner          = THIS_MODULE,
+ };
+ 
+diff --git a/drivers/phy/samsung/phy-samsung-ufs.h b/drivers/phy/samsung/phy-samsung-ufs.h
+index fd6e668b9..88fb44d25 100644
+--- a/drivers/phy/samsung/phy-samsung-ufs.h
++++ b/drivers/phy/samsung/phy-samsung-ufs.h
+@@ -89,6 +89,9 @@ enum {
+ 	CFG_POST_INIT,
+ 	CFG_PRE_PWR_HS,
+ 	CFG_POST_PWR_HS,
++	/* not steps of the calibration: link state changes */
++	CFG_POST_HIBERN8_ENTER,
++	CFG_PRE_HIBERN8_EXIT,
+ 	CFG_TAG_MAX,
+ };
+ 
+@@ -115,6 +118,7 @@ struct samsung_ufs_phy_drvdata {
+ 	/* SoC's specific operations */
+ 	int (*wait_for_cal)(struct phy *phy, u8 lane);
+ 	int (*wait_for_cdr)(struct phy *phy, u8 lane);
++	int (*wait_hibern8_exit)(struct phy *phy, u8 lane);
+ };
+ 
+ struct samsung_ufs_phy {
+diff --git a/include/linux/phy/phy.h b/include/linux/phy/phy.h
+index 13add0c2c..f87e215b6 100644
+--- a/include/linux/phy/phy.h
++++ b/include/linux/phy/phy.h
+@@ -47,6 +47,15 @@ enum phy_mode {
+ 	PHY_MODE_HDMI,
+ };
+ 
++enum phy_ufs_state {
++	PHY_UFS_HIBERN8_ENTER,
++	PHY_UFS_HIBERN8_EXIT,
++};
++
++union phy_notify {
++	enum phy_ufs_state ufs_state;
++};
++
+ enum phy_media {
+ 	PHY_MEDIA_DEFAULT,
+ 	PHY_MEDIA_SR,
+@@ -132,6 +141,18 @@ struct phy_ops {
+ 	int	(*connect)(struct phy *phy, int port);
+ 	int	(*disconnect)(struct phy *phy, int port);
+ 
++	/**
++	 * @notify_phystate:
++	 *
++	 * Optional.
++	 *
++	 * Used to notify the phy of a state change of its link, so that it
++	 * can apply settings which belong to that state.
++	 *
++	 * Returns: 0 if successful, an negative error code otherwise
++	 */
++	int	(*notify_phystate)(struct phy *phy, union phy_notify state);
++
+ 	void	(*release)(struct phy *phy);
+ 	struct module *owner;
+ };
+@@ -255,6 +276,7 @@ int phy_reset(struct phy *phy);
+ int phy_calibrate(struct phy *phy);
+ int phy_notify_connect(struct phy *phy, int port);
+ int phy_notify_disconnect(struct phy *phy, int port);
++int phy_notify_state(struct phy *phy, union phy_notify state);
+ static inline int phy_get_bus_width(struct phy *phy)
+ {
+ 	return phy->attrs.bus_width;
+@@ -412,6 +434,13 @@ static inline int phy_notify_disconnect(struct phy *phy, int index)
+ 	return -ENOSYS;
+ }
+ 
++static inline int phy_notify_state(struct phy *phy, union phy_notify state)
++{
++	if (!phy)
++		return 0;
++	return -ENOSYS;
++}
++
+ static inline int phy_configure(struct phy *phy,
+ 				union phy_configure_opts *opts)
+ {

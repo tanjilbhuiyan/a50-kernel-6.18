@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 16:31:02 +0600
+Subject: [PATCH 316/317] arm64: dts: exynos9610: move the APM and CMGP clocks
+ to the SoC file
+
+The board file already refers to them, so it did not build on its own. The
+resulting A50 tree has the same nodes and properties.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I40f26f5affd5764cbec5dc3b69c0742562c876a2
+---
+ .../boot/dts/exynos/exynos9610-a50-sysmmu.dts | 25 -------------------
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi    | 23 +++++++++++++++++
+ 2 files changed, 23 insertions(+), 25 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+index 939412263..9aa9cab9e 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-sysmmu.dts
+@@ -614,31 +614,6 @@ tfa9872: amplifier@34 {
+ 	};
+ };
+ 
+-&soc {
+-	cmu_apm: clock-controller@11800000 {
+-		compatible = "samsung,exynos9610-cmu-apm";
+-		reg = <0x11800000 0x10000>;
+-		#clock-cells = <1>;
+-		clocks = <&oscclk>, <&cmu_top CLK_DOUT_CMU_APM_BUS>;
+-		clock-names = "oscclk", "dout_cmu_apm_bus";
+-	};
+-
+-	cmu_cmgp: clock-controller@11c00000 {
+-		compatible = "samsung,exynos9610-cmu-cmgp";
+-		reg = <0x11c00000 0x10000>;
+-		#clock-cells = <1>;
+-		clocks = <&oscclk>, <&cmu_apm CLK_GOUT_CMU_CMGP_BUS>;
+-		clock-names = "oscclk", "gout_cmu_cmgp_bus";
+-		/*
+-		 * M16.2: stock exynos9610_vclk_init() (late_time_init) does cal_clk_setrate(MUX_CLK_CMGP_I2C / _USI01,
+-		 * 24576000), and the CAL mux takes the nearest parent: OSCCLK_RCO_CMGP (30 MHz), not the 199.875 MHz CMGP
+-		 * bus. The sensor hub firmware drives the CMGP I2C buses from that source.
+-		 */
+-		assigned-clocks = <&cmu_cmgp CLK_MOUT_CLK_CMGP_I2C>, <&cmu_cmgp CLK_MOUT_CLK_CMGP_USI01>;
+-		assigned-clock-parents = <&cmu_top CLK_OSCCLK_RCO_CMGP>, <&cmu_top CLK_OSCCLK_RCO_CMGP>;
+-	};
+-};
+-
+ &pinctrl_cmgp {
+ 	hsi2c3_pins: hsi2c3-pins {
+ 		samsung,pins = "gpm2-0", "gpm3-0";
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 2b183527d..2ffef5357 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -911,6 +911,29 @@ gic: interrupt-controller@12301000 {
+ 			interrupts = <GIC_PPI 9 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_HIGH)>;
+ 		};
+ 
++		cmu_apm: clock-controller@11800000 {
++			compatible = "samsung,exynos9610-cmu-apm";
++			reg = <0x11800000 0x10000>;
++			#clock-cells = <1>;
++			clocks = <&oscclk>, <&cmu_top CLK_DOUT_CMU_APM_BUS>;
++			clock-names = "oscclk", "dout_cmu_apm_bus";
++		};
++
++		cmu_cmgp: clock-controller@11c00000 {
++			compatible = "samsung,exynos9610-cmu-cmgp";
++			reg = <0x11c00000 0x10000>;
++			#clock-cells = <1>;
++			clocks = <&oscclk>, <&cmu_apm CLK_GOUT_CMU_CMGP_BUS>;
++			clock-names = "oscclk", "gout_cmu_cmgp_bus";
++			/*
++			 * M16.2: stock exynos9610_vclk_init() (late_time_init) does cal_clk_setrate(MUX_CLK_CMGP_I2C / _USI01,
++			 * 24576000), and the CAL mux takes the nearest parent: OSCCLK_RCO_CMGP (30 MHz), not the 199.875 MHz CMGP
++			 * bus. The sensor hub firmware drives the CMGP I2C buses from that source.
++			 */
++			assigned-clocks = <&cmu_cmgp CLK_MOUT_CLK_CMGP_I2C>, <&cmu_cmgp CLK_MOUT_CLK_CMGP_USI01>;
++			assigned-clock-parents = <&cmu_top CLK_OSCCLK_RCO_CMGP>, <&cmu_top CLK_OSCCLK_RCO_CMGP>;
++		};
++
+ 		cmu_usb: clock-controller@13030000 {
+ 			compatible = "samsung,exynos9610-cmu-usb";
+ 			reg = <0x13030000 0x10000>;

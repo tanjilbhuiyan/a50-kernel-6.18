@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 14:39:44 +0600
+Subject: [PATCH 306/317] arm64: dts: exynos9610-a50: let the USB controller
+ change its role
+
+It starts as a peripheral, as before.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I35da61c9f748a0870f074c23e82e1dbe2416d735
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 6 ++++++
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi    | 4 ----
+ 2 files changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 994964d8c..2ddd8bcb3 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -252,6 +252,12 @@ &usbdrd {
+ 	vdd33-supply = <&ldo14_reg>;
+ };
+ 
++&usbdrd_dwc3 {
++	dr_mode = "otg";
++	usb-role-switch;
++	role-switch-default-mode = "peripheral";
++};
++
+ /* Bus speeds and SDA delay as in the stock DTBO (O); buses 3 and 6 use the default. */
+ 
+ &soc {
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 5eb394b8c..03be990e5 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -965,10 +965,6 @@ usbdrd_dwc3: usb@0 {
+ 				interrupts = <GIC_SPI 186 IRQ_TYPE_LEVEL_HIGH>;
+ 				phys = <&usbdrd_phy 0>;
+ 				phy-names = "usb2-phy";
+-				/*
+-				 * Peripheral only: VBUS is never driven and the
+-				 * sm5713 USB-C chip is left to the bootloader.
+-				 */
+ 				dr_mode = "peripheral";
+ 				maximum-speed = "high-speed";
+ 				snps,dis-u2-freeclk-exists-quirk;

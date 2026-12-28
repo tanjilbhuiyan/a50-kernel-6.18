@@ -234,3 +234,22 @@ One start of `rzi` sampled every 0.8 s from second 28 to 64: no task blocked for
 Side finding: `irq/115-mip4_ts` is in an I2C transfer in nearly every sample and has used 4 s of CPU time after one minute: the known touch interrupt flood until the first
 touch. The journal of this system holds no kernel messages, so it cannot be searched for old kernel faults.
 
+
+## `rzj`: touch controller no longer floods the CPU
+
+037d3f8fe: 4,215 interrupts in the first minute without a touch, 236,747 before (stock about 265,000), touch thread 0 s of CPU time. Normal checks pass, 0 faults.
+
+## `rzk`: discards inside userdata, USB PHY rails
+
+- The write guard refused every UNMAP, so the storage never learned which blocks are free. New rule in `ufshcd.c` (6c2121c31): one descriptor, block layer only, whole range
+  inside userdata; everything else is refused as DATA PROTECT. Tested on the laptop first: `guard_unittest.py` 0 wrong decisions, all broken variants caught,
+  `sense_unittest.py` extended. Self-test on the phone passes. The allowed range equals the real partition (0x1c8700-0xee42ff).
+- Small test: 30 files between 30 deleted ones intact, rewriting trimmed space intact. Full `fstrim /userdata`: 38.9 GiB in 5 s, checksums of both system images, the
+  Android data and the backup folder the same before and after (caches dropped). No I/O error.
+- `vdd_ldo12/14 failed to disable` is gone: the rails are marked always-on, as nothing on stock switches them. No PMIC write.
+- `tools/m18/parity_check.sh`: 27 of 28 pass, the open one is sleep (KI-01).
+
+## `rzl`: final candidate
+
+`rzk` + two clock nodes moved so that the plain board file builds (device tree content compared: equal) + scaler binding. `reproduce/current` refreshed with
+`tools/refresh_current.py`. Wi-Fi speed on 5 GHz: `tasks/M15.2-wifi-performance.md`. Device-tree check: `docs/13-code-review.md`.

@@ -1,0 +1,194 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 16:20:28 +0600
+Subject: [PATCH 314/317] scsi: ufs: A50_UFS_SAFE: allow discards inside
+ userdata
+
+ext4 trims freed blocks on the vendor kernel. The guard refused every UNMAP.
+Let the block layer's own discards pass when the single range they name lies in
+userdata; the self-test covers the new rule. Others stay refused, now as DATA
+PROTECT, so that one of them does not switch discards off for the whole disk.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ia272bb651d9e0abf5c0f4e395489197b586eef08
+---
+ drivers/ufs/core/Kconfig  |   5 +-
+ drivers/ufs/core/ufshcd.c | 117 ++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 115 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/ufs/core/Kconfig b/drivers/ufs/core/Kconfig
+index 5c2c22477..36ff8b0aa 100644
+--- a/drivers/ufs/core/Kconfig
++++ b/drivers/ufs/core/Kconfig
+@@ -22,8 +22,9 @@ config A50_UFS_ALLOW_USERDATA
+ 	help
+ 	  On top of A50_UFS_SAFE, let WRITE(10)/WRITE(16) reach LUN 0 when
+ 	  every block they write lies in [A50_UFS_USERDATA_FIRST,
+-	  A50_UFS_USERDATA_LAST], plus SYNCHRONIZE CACHE on LUN 0. All other
+-	  writes (other ranges, other LUNs, UNMAP, WRITE SAME, queries) stay
++	  A50_UFS_USERDATA_LAST], plus SYNCHRONIZE CACHE on LUN 0. UNMAP
++	  (discard) from the block layer follows the same range rule. All
++	  other writes (other ranges, other LUNs, WRITE SAME, queries) stay
+ 	  blocked. The range is fixed at build time from the phone's GPT.
+ 
+ config A50_UFS_USERDATA_FIRST
+diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
+index ece1caa4c..31a47d0db 100644
+--- a/drivers/ufs/core/ufshcd.c
++++ b/drivers/ufs/core/ufshcd.c
+@@ -3136,6 +3136,35 @@ static noinline bool a50_ufs_write_allowed(u64 lun, const u8 *cdb, u64 first, u6
+ 	return len != 0 && lba >= first && lba <= last && len - 1 <= last - lba;
+ }
+ 
++#define A50_UFS_UNMAP_LEN 24	/* parameter list with one block descriptor */
++
++/*
++ * UNMAP (discard) destroys data like a write, but names its blocks in the
++ * parameter list. Allowed only as sd builds it: one descriptor, no anchor, and
++ * under the same range rule as a write.
++ */
++static noinline bool a50_ufs_unmap_allowed(u64 lun, const u8 *cdb, const u8 *p, u32 p_len,
++					   u64 first, u64 last)
++{
++	u64 lba = 0;
++	u32 len;
++	int i;
++
++	if (lun != 0 || first == 0 || last < first)
++		return false;
++	if (cdb[0] != UNMAP || (cdb[1] & 1) || cdb[7] != 0 || cdb[8] != A50_UFS_UNMAP_LEN ||
++	    p_len != A50_UFS_UNMAP_LEN)
++		return false;
++	/* UNMAP data length and block descriptor data length */
++	if (p[0] != 0 || p[1] != A50_UFS_UNMAP_LEN - 2 || p[2] != 0 || p[3] != 16)
++		return false;
++	for (i = 8; i < 16; i++)
++		lba = lba << 8 | p[i];
++	len = ((u32)p[16] << 24) | ((u32)p[17] << 16) | ((u32)p[18] << 8) | p[19];
++
++	return len != 0 && lba >= first && lba <= last && len - 1 <= last - lba;
++}
++
+ /* Builds a WRITE(10)/(16) CDB byte by byte, independently of the decoder above. */
+ static void a50_ufs_mk_write(u8 *cdb, u8 op, u64 lba, u32 len)
+ {
+@@ -3206,6 +3235,65 @@ static noinline int a50_ufs_write_selftest(u64 first, u64 last)
+ 	return errors;
+ }
+ 
++/* The same for a50_ufs_unmap_allowed(), and that a malformed command is refused. */
++static noinline int a50_ufs_unmap_selftest(u64 first, u64 last)
++{
++	static const u64 luns[] = { 0, 1, 2, 3, 0xc1b0, 0xc1c4, 0xc1d0 };
++	struct { u64 lba; u32 len; bool ok; } c[] = {
++		{ first, 1, true },
++		{ last, 1, true },
++		{ last - 1, 2, true },
++		{ first, (u32)(last - first + 1), true },
++		{ first - 1, 1, false },
++		{ first - 1, 2, false },
++		{ last, 2, false },
++		{ last + 1, 1, false },
++		{ first, (u32)(last - first + 2), false },
++		{ first, 0xffffffff, false },
++		{ 0, 1, false },
++		{ first, 0, false },
++		{ ~0ULL, 2, false },
++		{ first | 1ULL << 40, 1, false },
++	};
++	bool valid = first != 0 && last >= first;
++	u8 cdb[16], p[24];
++	int l, i, b, errors = 0;
++
++	for (l = 0; l < ARRAY_SIZE(luns); l++) {
++		for (i = 0; i < ARRAY_SIZE(c); i++) {
++			bool expect = valid && luns[l] == 0 && c[i].ok;
++
++			for (b = 0; b < 16; b++)
++				cdb[b] = b == 0 ? 0x42 : b == 8 ? 24 : 0;
++			for (b = 0; b < 24; b++)
++				p[b] = b == 1 ? 22 : b == 3 ? 16 :
++				       b >= 8 && b < 16 ? c[i].lba >> (8 * (15 - b)) :
++				       b >= 16 && b < 20 ? c[i].len >> (8 * (19 - b)) : 0;
++			if (a50_ufs_unmap_allowed(luns[l], cdb, p, 24, first, last) != expect)
++				errors++;
++
++			/* another list length, a second descriptor, anchor, another command */
++			errors += a50_ufs_unmap_allowed(luns[l], cdb, p, 23, first, last);
++			errors += a50_ufs_unmap_allowed(luns[l], cdb, p, 40, first, last);
++			p[3] = 32;
++			errors += a50_ufs_unmap_allowed(luns[l], cdb, p, 24, first, last);
++			p[3] = 16;
++			p[1] = 38;
++			errors += a50_ufs_unmap_allowed(luns[l], cdb, p, 24, first, last);
++			p[1] = 22;
++			cdb[8] = 40;
++			errors += a50_ufs_unmap_allowed(luns[l], cdb, p, 24, first, last);
++			cdb[8] = 24;
++			cdb[1] = 1;
++			errors += a50_ufs_unmap_allowed(luns[l], cdb, p, 24, first, last);
++			cdb[1] = 0;
++			cdb[0] = 0x93;
++			errors += a50_ufs_unmap_allowed(luns[l], cdb, p, 24, first, last);
++		}
++	}
++	return errors;
++}
++
+ /*
+  * Exhaustive check of the two decisions above against an independent list of
+  * numeric values (deliberately not the symbolic names used above). Returns the
+@@ -3261,6 +3349,20 @@ static noinline int a50_ufs_guard_selftest(void)
+ #define A50_UD_LAST 0ULL
+ #endif
+ 
++/* The block layer's own discards only: user space can change a buffer it passed in. */
++static bool a50_ufs_unmap_cmd_allowed(struct scsi_cmnd *cmd)
++{
++	u8 p[A50_UFS_UNMAP_LEN];
++
++	if (cmd->cmnd[0] != UNMAP || blk_rq_is_passthrough(scsi_cmd_to_rq(cmd)) ||
++	    scsi_bufflen(cmd) != sizeof(p) ||
++	    scsi_sg_copy_to_buffer(cmd, p, sizeof(p)) != sizeof(p))
++		return false;
++
++	return a50_ufs_unmap_allowed(cmd->device->lun, cmd->cmnd, p, sizeof(p),
++				     A50_UD_FIRST, A50_UD_LAST);
++}
++
+ /* A blocked write reports success without reaching the device */
+ static noinline bool a50_ufs_query_blocked(struct ufs_hba *hba,
+ 					   enum query_opcode opcode, u8 idn)
+@@ -3298,14 +3400,16 @@ static int ufshcd_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *cmd)
+ 
+ #ifdef CONFIG_A50_UFS_SAFE
+ 	if (!a50_ufs_scsi_allowed(cmd->cmnd) &&
+-	    !a50_ufs_write_allowed(cmd->device->lun, cmd->cmnd, A50_UD_FIRST, A50_UD_LAST)) {
++	    !a50_ufs_write_allowed(cmd->device->lun, cmd->cmnd, A50_UD_FIRST, A50_UD_LAST) &&
++	    !a50_ufs_unmap_cmd_allowed(cmd)) {
+ 		dev_warn_ratelimited(hba->dev, "A50_UFS_SAFE: blocked SCSI opcode 0x%02x lun %llu\n",
+ 				     cmd->cmnd[0], cmd->device->lun);
+-		/* Denied ranges must not disable WRITE(10) for the whole LUN. */
+-		if (cmd->cmnd[0] == WRITE_10 || cmd->cmnd[0] == WRITE_16)
++		/* Denied ranges must not disable WRITE(10) or UNMAP for the whole LUN. */
++		if (cmd->cmnd[0] == WRITE_10 || cmd->cmnd[0] == WRITE_16 ||
++		    cmd->cmnd[0] == UNMAP)
+ 			scsi_build_sense(cmd, 0, DATA_PROTECT, 0x27, 0);
+ 		else
+-			/* Let sd disable unsupported UNMAP/WRITE SAME operations. */
++			/* Let sd disable unsupported WRITE SAME operations. */
+ 			scsi_build_sense(cmd, 0, ILLEGAL_REQUEST, 0x20, 0);
+ 		scsi_done(cmd);
+ 		return 0;
+@@ -11338,7 +11442,10 @@ int ufshcd_init(struct ufs_hba *hba, void __iomem *mmio_base, unsigned int irq)
+ 	err = a50_ufs_guard_selftest() +
+ 	      a50_ufs_write_selftest(0, 0) +		/* invalid range: nothing allowed */
+ 	      a50_ufs_write_selftest(0x1000, 0x1fff) +	/* fixed synthetic range */
+-	      a50_ufs_write_selftest(A50_UD_FIRST, A50_UD_LAST);
++	      a50_ufs_write_selftest(A50_UD_FIRST, A50_UD_LAST) +
++	      a50_ufs_unmap_selftest(0, 0) +
++	      a50_ufs_unmap_selftest(0x1000, 0x1fff) +
++	      a50_ufs_unmap_selftest(A50_UD_FIRST, A50_UD_LAST);
+ 	if (err) {
+ 		dev_err(hba->dev, "A50_UFS_SAFE: SELF-TEST FAILED (%d wrong decisions), refusing to start UFS\n",
+ 			err);

@@ -3,7 +3,7 @@
 The Galaxy A50 changes as one ordered series on top of the Android Common Kernel.
 
 To build the current kernel, use [reproduce/current/](../reproduce/current/README.md):
-`python3 -I tools/reproduce_a50.py --jobs 16`. It applies all 284 patches, checks the resulting tree and uses the
+`python3 -I tools/reproduce_a50.py --jobs 16`. It applies all 317 patches, checks the resulting tree and uses the
 complete tested configuration.
 
 For the **historical phone-tested M6 diagnostic build**, use
@@ -13,7 +13,7 @@ continues to hold the separate clean driver series.
 
 - **Base:** https://android.googlesource.com/kernel/common, branch `android17-6.18-lts`,
   commit `8591b9b10` (2026-12-22, Linux 6.18.70). The series before it, for 6.18.33, is in commit `f88fe3a` of this repository.
-- **Series:** `0001` to `0284`, the branch of the image `ryp` that runs on the phone. `0001`-`0070` are the clean stack up to M9:
+- **Series:** `0001` to `0317`, the branch of the image `rzl` that runs on the phone. `0001`-`0070` are the clean stack up to M9:
   - `0001`-`0035` (M2-M5): device tree and defconfig, Exynos 9610 clocks, pinctrl, UFS with the `A50_UFS_SAFE` write
     guard, USB PHY, ACPM, S2MPU09 regulators (read-only), thermal (read-only), and the userdata write allow-list;
   - `0036`-`0040` (M6): tracepoint and Rust build fixes, and the Exynos ION system-heap ABI on native DMA-BUF heaps;
@@ -50,7 +50,10 @@ continues to hold the separate clean driver series.
   - `0227`-`0257` (M17.2-M17.4): cameras, flash LED, MTP, JPEG encoder, image scaler.
   - `0258`-`0260`: what 6.18.70 needs. `0261`-`0284` (M13.6): idle blocks off, automatic clock gating, UFS protector, alarm.
     The deep sleep driver is not part of the series ([KI-01](../docs/13-known-issues.md)).
-- **Test patches:** those marked `TEST ONLY` belong to the tested build and stay until the clean-up in M18.
+  - `0285`-`0297`: headset jack, restart into Download mode, Wi-Fi interface, region and login methods, memory speed with the
+    screen off, sleeping storage, front camera start. `0298`-`0304`: test code removed.
+  - `0305`-`0312`: USB accessories (host role, 5 V output). `0313`-`0317`: touch, discards inside userdata, device-tree clean-up.
+- **Test patches:** some early patches are marked `TEST ONLY`; their test code is removed again by `0298`-`0304`.
   The Halium/Ubuntu Touch config flags are in `tools/m51/halium.flags`.
 
 ## Apply and build

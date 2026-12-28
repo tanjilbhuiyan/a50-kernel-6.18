@@ -1,0 +1,131 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 12:29:18 +0600
+Subject: [PATCH 292/317] media: fimc-is2, arm64: dts: exynos9610-a50: ask for
+ the camera's memory speed
+
+The driver's MIF requests were not connected to anything. With the panel
+off the memory now runs at 419 MHz, and a photo of the front camera had
+a failed capture. Pass the requests of stock's scenario table on to the
+MIF devfreq device.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I09d918f953490269962422d93e81003a611158af
+---
+ .../boot/dts/exynos/exynos9610-a50-gpu.dts    |  7 ++-
+ .../samsung/fimc-is2/compat/fimc-is-compat.c  | 43 ++++++++++++++++---
+ 2 files changed, 42 insertions(+), 8 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index f5797bbf5..abbf8473a 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -10,7 +10,8 @@ aliases {
+ 
+ 	/*
+ 	 * ACPM owns the MIF voltages. The display asks for 1014 MHz while the
+-	 * panel is on, so the levels below are only used with the panel off.
++	 * panel is on and the camera for what its scenario needs, so the levels
++	 * below are only used with the panel and the camera off.
+ 	 */
+ 	mif_opp_table: opp-table-mif {
+ 		compatible = "operating-points-v2";
+@@ -226,3 +227,7 @@ &mmc_2 {
+ &decon_f {
+ 	devfreq = <&bus_mif>;
+ };
++
++&fimc_is {
++	devfreq = <&bus_mif>;
++};
+diff --git a/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.c b/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.c
+index e69b04dd4..ff0c068e8 100644
+--- a/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.c
++++ b/drivers/media/platform/samsung/fimc-is2/compat/fimc-is-compat.c
+@@ -9,6 +9,7 @@
+ #include <linux/clk.h>
+ #include <linux/cpufreq.h>
+ #include <linux/namei.h>
++#include <linux/pm_qos.h>
+ #include <linux/smc.h>
+ 
+ /* ---- floating point registers ---- */
+@@ -70,12 +71,13 @@ bool fimc_is_file_exists(const char *name)
+  *
+  * As the PM QoS classes of the vendor kernel: the highest request of a class
+  * wins. The two camera clocks are DVFS clocks of the ACPM firmware. The memory
+- * and system bus stay at the level of the boot loader: no other driver of this
+- * kernel (display) votes for them, so the camera must not lower them.
++ * is a devfreq device that also serves the GPU and the display, so the camera
++ * asks it for a minimum. The system bus stays at the level of the boot loader.
+  */
+ static DEFINE_MUTEX(qos_lock);
+ static LIST_HEAD(qos_requests);
+ static struct clk *qos_clk[FIMC_IS_QOS_CLASSES];
++static struct dev_pm_qos_request qos_mif;
+ 
+ static void fimc_is_qos_apply(int class)
+ {
+@@ -83,13 +85,19 @@ static void fimc_is_qos_apply(int class)
+ 	s32 khz = 0;
+ 	int ret;
+ 
+-	if (IS_ERR_OR_NULL(qos_clk[class]))
+-		return;
+-
+ 	list_for_each_entry(req, &qos_requests, list)
+ 		if (req->class == class)
+ 			khz = max(khz, req->value);
+-	if (!khz)
++
++	if (class == PM_QOS_BUS_THROUGHPUT && dev_pm_qos_request_active(&qos_mif)) {
++		ret = dev_pm_qos_update_request(&qos_mif, khz);
++		if (ret < 0)
++			pr_err("fimc-is: memory speed request of %d kHz failed: %d\n",
++			       khz, ret);
++		return;
++	}
++
++	if (IS_ERR_OR_NULL(qos_clk[class]) || !khz)
+ 		return;
+ 
+ 	ret = clk_set_rate(qos_clk[class], khz * 1000UL);
+@@ -174,8 +182,17 @@ int fimc_is_qos_active(struct fimc_is_qos_request *req)
+ 	return req->list.next != NULL;
+ }
+ 
++static void fimc_is_qos_mif_remove(void *req)
++{
++	dev_pm_qos_remove_request(req);
++}
++
+ int fimc_is_qos_init(struct device *dev)
+ {
++	struct platform_device *mif;
++	struct device_node *np;
++	int ret;
++
+ 	qos_clk[PM_QOS_INTCAM_THROUGHPUT] = devm_clk_get(dev, "dvfs_intcam");
+ 	qos_clk[PM_QOS_CAM_THROUGHPUT] = devm_clk_get(dev, "dvfs_cam");
+ 	if (IS_ERR(qos_clk[PM_QOS_INTCAM_THROUGHPUT]))
+@@ -185,7 +202,19 @@ int fimc_is_qos_init(struct device *dev)
+ 		return dev_err_probe(dev, PTR_ERR(qos_clk[PM_QOS_CAM_THROUGHPUT]),
+ 				     "no cam clock\n");
+ 
+-	return 0;
++	np = of_parse_phandle(dev->of_node, "devfreq", 0);
++	mif = np ? of_find_device_by_node(np) : NULL;
++	of_node_put(np);
++	if (!mif)
++		return 0;
++
++	ret = dev_pm_qos_add_request(&mif->dev, &qos_mif,
++				     DEV_PM_QOS_MIN_FREQUENCY, 0);
++	put_device(&mif->dev);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "memory speed request\n");
++
++	return devm_add_action_or_reset(dev, fimc_is_qos_mif_remove, &qos_mif);
+ }
+ 
+ int fimc_is_link_sysmmu(struct device *dev)

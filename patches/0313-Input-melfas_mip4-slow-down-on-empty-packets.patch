@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 16:16:36 +0600
+Subject: [PATCH 313/317] Input: melfas_mip4: slow down on empty packets
+
+The controller of the Galaxy A50 holds its level interrupt low from power-on
+until the first touch without having anything to report: about 4000 interrupts
+and I2C transfers a second. Wait 10 ms after eight empty packets in a row.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ibf34550907dfc1e1ead91acc39f3def6f5b98cf3
+---
+ drivers/input/touchscreen/melfas_mip4.c | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/input/touchscreen/melfas_mip4.c b/drivers/input/touchscreen/melfas_mip4.c
+index e5490b1f8..f749f7674 100644
+--- a/drivers/input/touchscreen/melfas_mip4.c
++++ b/drivers/input/touchscreen/melfas_mip4.c
+@@ -125,6 +125,7 @@
+ 
+ #define MIP4_BUF_SIZE				128
+ #define MIP4_MAX_FINGERS			10
++#define MIP4_MAX_EMPTY_PACKETS		8
+ #define MIP4_MAX_KEYS				4
+ 
+ #define MIP4_TOUCH_MAJOR_MIN			0
+@@ -148,6 +149,7 @@ struct mip4_ts {
+ 	struct i2c_client *client;
+ 	struct input_dev *input;
+ 	struct gpio_desc *gpio_ce;
++	unsigned int empty_packets;	/* in a row */
+ 
+ 	char phys[32];
+ 	char product_name[16];
+@@ -650,9 +652,16 @@ static irqreturn_t mip4_interrupt(int irq, void *dev_id)
+ 	alert = ts->buf[0] & BIT(7);
+ 	dev_dbg(&client->dev, "packet size: %d, alert: %d\n", size, alert);
+ 
+-	/* Check size */
+-	if (!size)
++	/*
++	 * Some firmware holds the level interrupt with nothing to report from
++	 * power-on until the first touch. Do not let that run at full speed.
++	 */
++	if (!size) {
++		if (++ts->empty_packets > MIP4_MAX_EMPTY_PACKETS)
++			usleep_range(10 * 1000, 11 * 1000);
+ 		goto out;
++	}
++	ts->empty_packets = 0;
+ 
+ 	/* Read packet data */
+ 	cmd[0] = MIP4_R0_EVENT;

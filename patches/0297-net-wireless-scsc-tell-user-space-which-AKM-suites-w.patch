@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 14:20:00 +0600
+Subject: [PATCH 297/317] net: wireless: scsc: tell user space which AKM suites
+ work
+
+The driver sets NL80211_FEATURE_SAE but no list of AKM suites. wpa_supplicant
+then uses its default list, which has SAE only for drivers that send the
+authentication frames themselves. This firmware connects on its own and asks
+user space for the SAE exchange, so WPA3 was never offered to the user.
+
+Announce the suites. FT, SHA256, Suite B 192 and OWE are in the default list
+today and stay.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I1bcf3d3df09de4fb18e7718d11afc7f32adaa61c
+---
+ .../net/wireless/samsung/scsc/cfg80211_ops.c   | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/drivers/net/wireless/samsung/scsc/cfg80211_ops.c b/drivers/net/wireless/samsung/scsc/cfg80211_ops.c
+index 814b71877..0a7eca3b7 100644
+--- a/drivers/net/wireless/samsung/scsc/cfg80211_ops.c
++++ b/drivers/net/wireless/samsung/scsc/cfg80211_ops.c
+@@ -4072,6 +4072,21 @@ static struct cfg80211_wowlan slsi_wowlan_config = {
+ };
+ #endif
+ 
++static const u32 slsi_akm_suites[] = {
++	WLAN_AKM_SUITE_8021X,
++	WLAN_AKM_SUITE_PSK,
++	WLAN_AKM_SUITE_FT_8021X,
++	WLAN_AKM_SUITE_FT_PSK,
++	WLAN_AKM_SUITE_8021X_SHA256,
++	WLAN_AKM_SUITE_PSK_SHA256,
++	WLAN_AKM_SUITE_8021X_SUITE_B_192,
++	WLAN_AKM_SUITE_OWE,
++#ifdef CONFIG_SCSC_WLAN_SAE_CONFIG
++	WLAN_AKM_SUITE_SAE,
++	WLAN_AKM_SUITE_FT_OVER_SAE,
++#endif
++};
++
+ struct slsi_dev                           *slsi_cfg80211_new(struct device *dev)
+ {
+ 	struct wiphy    *wiphy;
+@@ -4210,6 +4225,9 @@ struct slsi_dev                           *slsi_cfg80211_new(struct device *dev)
+ #ifdef CONFIG_SCSC_WLAN_SAE_CONFIG
+ 	wiphy->features |= NL80211_FEATURE_SAE;
+ #endif
++	/* The firmware connects: without this list user space assumes no SAE. */
++	wiphy->akm_suites = slsi_akm_suites;
++	wiphy->n_akm_suites = ARRAY_SIZE(slsi_akm_suites);
+ #ifdef CONFIG_SCSC_WLAN_HE
+ 	/* 11ax related parameters */
+ 	wiphy->support_mbssid = 1;

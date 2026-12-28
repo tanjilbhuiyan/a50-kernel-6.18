@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 13:52:48 +0600
+Subject: [PATCH 293/317] scsi: ufs: exynos: 9610: let the idle UFS sleep
+
+Nothing ever put the UFS to sleep while the phone was awake: neither clock
+gating nor runtime autosuspend was enabled for this SoC. The link stayed in
+HS-G3 all the time.
+
+Allow runtime autosuspend, as the Qualcomm and MediaTek hosts do. After 2 s
+without a request the device goes to SLEEP, the link to HIBERN8 and the PHY
+off (rpm_lvl 3), the same steps as in a system suspend.
+
+Battery current with the panel off, same phone and image, runtime PM of the
+LUNs switched over sysfs: 159 mA always on, 79 to 90 mA with autosuspend.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I1e562cdf4c0a157c1198f46df2c3f18ac9590f20
+---
+ drivers/ufs/host/ufs-exynos.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/ufs/host/ufs-exynos.c b/drivers/ufs/host/ufs-exynos.c
+index 7d62f589d..27c14f420 100644
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -2301,6 +2301,9 @@ static int exynos9610_ufs_drv_init(struct exynos_ufs *ufs)
+ 		dev_err(ufs->hba->dev, "setting up the protector failed: %ld\n", (long)res.a0);
+ 	exynos9610_ufs_smu_log(ufs, "set up");
+ 
++	/* An idle UFS that stays active draws about 75 mA from the battery */
++	ufs->hba->caps |= UFSHCD_CAP_RPM_AUTOSUSPEND;
++
+ 	return exynos_ufs_shareability(ufs);
+ }
+ 

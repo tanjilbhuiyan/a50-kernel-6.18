@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 11:53:30 +0600
+Subject: [PATCH 289/317] wifi: scsc: do not register p2p0 by default
+
+p2p0 looks like a second station to NetworkManager, which then saves and
+joins networks on it. Every attempt fails with 'Association request to
+the driver failed'.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I70a040edc5f4c31a81c1d0048072fd5836040396
+---
+ drivers/net/wireless/samsung/scsc/Kconfig | 9 +++++++++
+ drivers/net/wireless/samsung/scsc/dev.c   | 4 +++-
+ 2 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/samsung/scsc/Kconfig b/drivers/net/wireless/samsung/scsc/Kconfig
+index 22c8f77c2..73a65118b 100644
+--- a/drivers/net/wireless/samsung/scsc/Kconfig
++++ b/drivers/net/wireless/samsung/scsc/Kconfig
+@@ -20,6 +20,15 @@ config SCSC_WLAN_MAX_INTERFACES
+ 	help
+ 	  wlan0, p2p0 and the AP interface, as on the stock kernel.
+ 
++config SCSC_WLAN_P2P_NETDEV
++	bool "Register p2p0"
++	help
++	  Android's wpa_supplicant uses p2p0 as its Wi-Fi Direct device.
++	  p2p0 says it is a station but refuses to connect, so a network
++	  manager that sees it may try to join networks there and fail.
++	  Say N unless Android's Wi-Fi HAL runs on this kernel. Access point
++	  mode and Wi-Fi Direct groups do not depend on this option.
++
+ config SCSC_WLAN_WES_NCHO
+ 	def_bool y
+ 	help
+diff --git a/drivers/net/wireless/samsung/scsc/dev.c b/drivers/net/wireless/samsung/scsc/dev.c
+index ab0bac334..66c451967 100644
+--- a/drivers/net/wireless/samsung/scsc/dev.c
++++ b/drivers/net/wireless/samsung/scsc/dev.c
+@@ -454,7 +454,9 @@ struct slsi_dev *slsi_dev_attach(struct device *dev, struct scsc_mx *core, struc
+ #ifdef CONFIG_SCSC_WLAN_STA_ONLY
+ 	SLSI_ERR(sdev, "CONFIG_SCSC_WLAN_STA_ONLY: not registering p2p netdev\n");
+ #else
+-	if (slsi_netif_register(sdev, sdev->netdev[SLSI_NET_INDEX_P2P]) != 0) {
++	/* Without p2p0 the driver still uses its private data internally. */
++	if (IS_ENABLED(CONFIG_SCSC_WLAN_P2P_NETDEV) &&
++	    slsi_netif_register(sdev, sdev->netdev[SLSI_NET_INDEX_P2P]) != 0) {
+ 		SLSI_ERR(sdev, "failed to register with p2p netdev\n");
+ 		goto err_wlan_registered;
+ 	}

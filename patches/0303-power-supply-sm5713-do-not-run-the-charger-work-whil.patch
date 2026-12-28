@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 14:35:22 +0600
+Subject: [PATCH 303/317] power: supply: sm5713: do not run the charger work
+ while the I2C bus sleeps
+
+The work polls the charger every few seconds, also between the suspend of the
+I2C controller and the end of the system sleep. The I2C core warns about that
+(i2c-core.h:56). Use the freezable work queue.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I609be1101c6c3265fa1e4a5362b40e1284efc30c
+---
+ drivers/power/supply/sm5713_battery.c | 11 ++++++-----
+ 1 file changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index 4c286c86b..9bc0ef3a0 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -374,9 +374,9 @@ static void sm5713_charger_work(struct work_struct *work)
+ 		power_supply_changed(bat->ac_psy);
+ 		power_supply_changed(bat->usb_psy);
+ 	}
+-	schedule_delayed_work(&bat->charger_work,
+-			      msecs_to_jiffies(atomic_read(&bat->plug_checks) ?
+-					       SM5713_CHG_RECHECK_MS : SM5713_CHG_KICK_MS));
++	queue_delayed_work(system_freezable_wq, &bat->charger_work,
++			   msecs_to_jiffies(atomic_read(&bat->plug_checks) ?
++					    SM5713_CHG_RECHECK_MS : SM5713_CHG_KICK_MS));
+ }
+ 
+ /* VBUS came or went: run the charger work now instead of at the next kick. */
+@@ -398,7 +398,7 @@ static irqreturn_t sm5713_irq_thread(int irq, void *data)
+ 		return IRQ_NONE;
+ 	if (vbus) {
+ 		atomic_set(&bat->plug_checks, 2);
+-		mod_delayed_work(system_percpu_wq, &bat->charger_work,
++		mod_delayed_work(system_freezable_wq, &bat->charger_work,
+ 				 msecs_to_jiffies(SM5713_CHG_PLUG_MS));
+ 	}
+ 
+@@ -669,7 +669,8 @@ static int sm5713_bat_probe(struct i2c_client *client)
+ 	if (ret)
+ 		return ret;
+ 	sm5713_chg_shared = bat;
+-	schedule_delayed_work(&bat->charger_work, msecs_to_jiffies(1000));
++	queue_delayed_work(system_freezable_wq, &bat->charger_work,
++			   msecs_to_jiffies(1000));
+ 	if (client->irq > 0) {
+ 		ret = sm5713_irq_setup(bat, client->irq);
+ 		if (ret)

@@ -24,6 +24,13 @@ query = (tree / 'include/ufs/ufs.h').read_text()
 
 decisions = ufs[ufs.index('/* A50-GUARD-BEGIN'):ufs.index('/* A50-GUARD-END */')]
 queue = ufs[ufs.index('static int ufshcd_queuecommand('):]
+# since rzk: discards inside userdata pass, others are DATA PROTECT like a write
+has_unmap = 'static bool a50_ufs_unmap_cmd_allowed(' in ufs
+if has_unmap:
+    cmd_check = ufs[ufs.index('static bool a50_ufs_unmap_cmd_allowed('):]
+    cmd_check = cmd_check[:cmd_check.index('\n}\n') + 3]
+else:
+    cmd_check = ''
 denial = queue[queue.index('#ifdef CONFIG_A50_UFS_SAFE'):
                queue.index('#endif') + len('#endif')]
 
@@ -83,7 +90,9 @@ enum {ACTION_FAIL, ACTION_REPREP, ACTION_DELAYED_REPREP,
 enum {BLK_STS_PROTECTION, BLK_STS_TARGET, BLK_STS_ZONE_OPEN_RESOURCE};
 struct device {u64 lun; int use_10_for_rw, removable, changed;};
 struct scsi_sense_hdr {int sense_key, asc, ascq;};
+struct request {unsigned rq_flags; int passthrough;};
 struct scsi_cmnd {u8 cmnd[16]; struct device *device;
+                 u8 param[64]; unsigned param_len; struct request rq;
                  struct scsi_sense_hdr sense; int completed;};
 static void scsi_build_sense(struct scsi_cmnd *cmd, int descriptor,
                              int key, int asc, int ascq) {
@@ -91,7 +100,14 @@ static void scsi_build_sense(struct scsi_cmnd *cmd, int descriptor,
 }
 static void scsi_done(struct scsi_cmnd *cmd) {cmd->completed++;}
 struct scsi_disk {int discard_enabled, write_same_enabled;};
-struct request {unsigned rq_flags;};
+static struct request *scsi_cmd_to_rq(struct scsi_cmnd *cmd) {return &cmd->rq;}
+static bool blk_rq_is_passthrough(struct request *rq) {return rq->passthrough;}
+static unsigned scsi_bufflen(struct scsi_cmnd *cmd) {return cmd->param_len;}
+static int scsi_sg_copy_to_buffer(struct scsi_cmnd *cmd, void *buf, int len) {
+    if ((unsigned)len > cmd->param_len) len = cmd->param_len;
+    memcpy(buf, cmd->param, len);
+    return len;
+}
 #define RQF_QUIET 1
 static int sd_completed_bytes(struct scsi_cmnd *cmd) {return 0;}
 static void sd_disable_discard(struct scsi_disk *disk) {disk->discard_enabled = 0;}
@@ -112,7 +128,7 @@ static int sd_features_after(struct scsi_cmnd *cmd) {
 struct scsi_cmnd *SCpnt = cmd;
 struct scsi_sense_hdr sshdr = cmd->sense;
 struct scsi_disk disk = {1, 1}, *sdkp = &disk;
-struct request request = {0}, *req = &request;
+struct request request = {0, 0}, *req = &request;
 int good_bytes = 0;
 switch (sshdr.sense_key) {
 %s
@@ -132,6 +148,17 @@ static void write10(struct scsi_cmnd *cmd, u32 lba, unsigned len) {
     cmd->cmnd[2] = lba >> 24; cmd->cmnd[3] = lba >> 16;
     cmd->cmnd[4] = lba >> 8; cmd->cmnd[5] = lba;
     cmd->cmnd[7] = len >> 8; cmd->cmnd[8] = len;
+}
+static void unmap(struct scsi_cmnd *cmd, u32 lba, u32 len) {
+    memset(cmd->cmnd, 0, sizeof(cmd->cmnd));
+    memset(cmd->param, 0, sizeof(cmd->param));
+    cmd->completed = 0; cmd->rq.passthrough = 0; cmd->param_len = 24;
+    cmd->cmnd[0] = UNMAP; cmd->cmnd[8] = 24;
+    cmd->param[1] = 22; cmd->param[3] = 16;
+    for (int i = 0; i < 4; i++) {
+        cmd->param[12 + i] = lba >> (24 - 8 * i);
+        cmd->param[16 + i] = len >> (24 - 8 * i);
+    }
 }
 int main(void) {
     struct device disk = {.lun = 0, .use_10_for_rw = 1};
@@ -165,8 +192,23 @@ int main(void) {
     CHECK(guard(&cmd) == 0 && completion(&cmd) == ACTION_FAIL);
     cmd.cmnd[0] = UNMAP;
     CHECK(guard(&cmd) == 0 && completion(&cmd) == ACTION_FAIL);
+#ifdef HAS_UNMAP
+    /* Refused discards keep the feature, as refused writes do. */
+    CHECK(cmd.sense.sense_key == DATA_PROTECT && cmd.sense.asc == 0x27);
+    CHECK(sd_features_after(&cmd) == 3);
+    unmap(&cmd, 0x1c8700, 1); CHECK(guard(&cmd) == 1 && cmd.completed == 0);
+    unmap(&cmd, 0xee42ff, 1); CHECK(guard(&cmd) == 1);
+    unmap(&cmd, 0x1c86ff, 1); CHECK(guard(&cmd) == 0 && sd_features_after(&cmd) == 3);
+    unmap(&cmd, 0xee42ff, 2); CHECK(guard(&cmd) == 0);
+    unmap(&cmd, 0x1000, 1); CHECK(guard(&cmd) == 0 && completion(&cmd) == ACTION_FAIL);
+    unmap(&cmd, 0x1c9572, 1); cmd.rq.passthrough = 1; CHECK(guard(&cmd) == 0);
+    unmap(&cmd, 0x1c9572, 1); cmd.param_len = 40; CHECK(guard(&cmd) == 0);
+    unmap(&cmd, 0x1c9572, 1); cmd.param_len = 16; CHECK(guard(&cmd) == 0);
+    unmap(&cmd, 0x1c9572, 1); disk.lun = 1; CHECK(guard(&cmd) == 0); disk.lun = 0;
+#else
     CHECK(cmd.sense.sense_key == ILLEGAL_REQUEST && cmd.sense.asc == 0x20);
     CHECK(sd_features_after(&cmd) == 2); /* sd disables discard. */
+#endif
     for (int i = 0; i < 2; i++) {
         cmd.cmnd[0] = i ? WRITE_SAME_16 : WRITE_SAME;
         cmd.cmnd[1] = 8;
@@ -187,10 +229,11 @@ int main(void) {
 '''
 
 
-def run(rejection):
+def run(rejection, check=cmd_check):
     with tempfile.TemporaryDirectory(prefix='a50-sense-') as tmp:
         src, binary = Path(tmp) / 'test.c', Path(tmp) / 'test'
-        src.write_text(head + '\n'.join(defs) + '\n' + decisions +
+        src.write_text(head + '\n'.join(defs) + '\n' + ('#define HAS_UNMAP 1\n' if has_unmap else '') +
+                       decisions + check +
                        wrapper.replace(denial, rejection) + main)
         subprocess.run(['gcc', '-std=gnu11', '-Wall', '-Wextra',
                         '-Wno-unused-parameter', '-Wno-unused-function',
@@ -211,6 +254,12 @@ print('Original unsupported-opcode response: regression caught')
 broad = denial.replace('ILLEGAL_REQUEST, 0x20, 0', 'DATA_PROTECT, 0x27, 0')
 assert broad != denial, 'unsupported-operation response not found'
 regression = run(broad)
-assert regression.returncode != 0 and 'FAIL: sd_features_after(&cmd) == 2' in regression.stdout
+assert regression.returncode != 0 and 'FAIL: sd_features_after(&cmd) == ' in regression.stdout
 print('Broad DATA_PROTECT response: repeated-discard regression caught')
+if has_unmap:
+    for name, old in (('user-space discard', 'blk_rq_is_passthrough(scsi_cmd_to_rq(cmd)) ||'),
+                      ('buffer length', 'scsi_bufflen(cmd) != sizeof(p) ||')):
+        assert old in cmd_check
+        assert run(denial, cmd_check.replace(old, '')).returncode != 0, name + ' check: mutant missed'
+    print('Discard: user-space and buffer length checks needed and tested')
 sys.exit(fixed.returncode)

@@ -1,0 +1,369 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 14:45:01 +0600
+Subject: [PATCH 307/317] power: supply: sm5713: supply VBUS for USB
+ accessories
+
+Add a regulator for VBUS: 5.1 V with a limit of 0.9 A, the values of the
+vendor kernel. It refuses to start while VBUS comes from outside and stops
+when the chip reports an overload. The phone does not report itself as being
+charged by its own supply.
+
+The boost converter also feeds the flash LED. The charger driver now chooses
+the operating mode for both, so that the LED cannot cut off an accessory.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ibb229d224e0d429230458eb428e8b15b1c0f7ac7
+---
+ drivers/leds/flash/leds-sm5713-torch.c |  15 +--
+ drivers/power/supply/sm5713_battery.c  | 159 +++++++++++++++++++++++--
+ include/linux/power/sm5713.h           |  12 ++
+ 3 files changed, 166 insertions(+), 20 deletions(-)
+ create mode 100644 include/linux/power/sm5713.h
+
+diff --git a/drivers/leds/flash/leds-sm5713-torch.c b/drivers/leds/flash/leds-sm5713-torch.c
+index e85e8c2f4..97addab56 100644
+--- a/drivers/leds/flash/leds-sm5713-torch.c
++++ b/drivers/leds/flash/leds-sm5713-torch.c
+@@ -19,10 +19,10 @@
+ #include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
++#include <linux/power/sm5713.h>
+ #include <linux/workqueue.h>
+ 
+ #define SM5713_CHG_REG_STATUS1		0x0d	/* [0] VBUS present */
+-#define SM5713_CHG_REG_CNTL2		0x14	/* [3:0] charger operation mode */
+ #define SM5713_CHG_REG_FLED1CNTL1	0x41	/* [1:0] mode: 0 off, 1 torch, 2 flash, 3 external */
+ #define SM5713_CHG_REG_FLED1CNTL2	0x42	/* [6:4] torch current, [3:0] flash current */
+ 
+@@ -36,16 +36,9 @@
+ #define SM5713_FLASH_CURRENT_MASK	0x0f	/* 600 mA + 50 mA per step */
+ #define SM5713_FLASH_STEP_MAX		15
+ 
+-#define SM5713_OP_MODE_CHG_ON_VBUS	0x5
+-#define SM5713_OP_MODE_FLASH_BOOST	0x8
+-#define SM5713_OP_MODE_MASK		0xf
+-
+ #define SM5713_BOOST_DELAY_MS		10	/* the switch to boost mode takes about 7 ms */
+ #define SM5713_FLASH_LIMIT_MS		1500	/* the camera driver ends a flash after 1 s at most */
+ 
+-int sm5713_chg_update_bits(u8 reg, u8 mask, u8 val);
+-int sm5713_chg_read(u8 reg);
+-
+ struct sm5713_fled {
+ 	struct led_classdev	cdev;
+ 	struct gpio_desc	*torch_en;
+@@ -70,8 +63,7 @@ static int sm5713_fled_off(struct sm5713_fled *fled)
+ 
+ 	ret = sm5713_chg_update_bits(SM5713_CHG_REG_FLED1CNTL1, SM5713_FLED_MODE_MASK,
+ 				     SM5713_FLED_MODE_OFF);
+-	err = sm5713_chg_update_bits(SM5713_CHG_REG_CNTL2, SM5713_OP_MODE_MASK,
+-				     SM5713_OP_MODE_CHG_ON_VBUS);
++	err = sm5713_chg_flash_boost(false);
+ 
+ 	return ret ?: err;
+ }
+@@ -99,8 +91,7 @@ static int sm5713_fled_on(struct sm5713_fled *fled, bool flash, u8 step)
+ 	if (ret)
+ 		return ret;
+ 
+-	ret = sm5713_chg_update_bits(SM5713_CHG_REG_CNTL2, SM5713_OP_MODE_MASK,
+-				     boost ? SM5713_OP_MODE_FLASH_BOOST : SM5713_OP_MODE_CHG_ON_VBUS);
++	ret = sm5713_chg_flash_boost(boost);
+ 	if (ret)
+ 		return ret;
+ 	if (flash)
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index 9bc0ef3a0..65aa21b71 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -15,7 +15,9 @@
+ #include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/of_platform.h>
++#include <linux/power/sm5713.h>
+ #include <linux/power_supply.h>
++#include <linux/regulator/driver.h>
+ #include <linux/slab.h>
+ 
+ /* charger/MFD block, 0x49 */
+@@ -27,11 +29,22 @@
+ #define SM5713_CHG_STATUS1		0x0D
+ #define SM5713_CHG_STATUS2		0x0E
+ #define SM5713_CHG_CNTL1		0x13	/* bit 3: charge (Q4) FET */
++#define SM5713_CHG_STATUS3		0x0F
++#define SM5713_CHG_CNTL2		0x14	/* [3:0] operating mode */
+ #define SM5713_CHG_VBUSCNTL		0x15	/* [6:0] input current limit */
+ #define SM5713_CHG_CHGCNTL2		0x18	/* [6:0] charge current */
+ #define SM5713_CHG_CHGCNTL4		0x1A	/* [5:0] float (BATREG) voltage */
+ #define SM5713_CHG_WDTCNTL		0x22	/* bit0 enable, [2:1] timer, bit3 kick, bit6 clear-expired */
++#define SM5713_CHG_BSTCNTL1		0x23	/* [3:0] boost voltage, [7:6] OTG current limit */
+ #define SM5713_CHG_CNTL1_CHG_FET	BIT(3)
++#define SM5713_CHG_MODE_MASK		0x0f
++#define SM5713_CHG_MODE_CHG_ON_VBUS	0x5
++#define SM5713_CHG_MODE_USB_OTG		0x7
++#define SM5713_CHG_MODE_FLASH_BOOST	0x8
++#define SM5713_CHG_BST_MASK		0xcf
++#define SM5713_CHG_BST_4500MV_500MA	0x01
++#define SM5713_CHG_BST_5100MV_900MA	0x46
++#define SM5713_CHG_INT3_OTGFAIL		BIT(2)	/* the same bit in STATUS3 */
+ #define SM5713_CHG_STATUS2_WDT_EXPIRED	BIT(7)
+ #define SM5713_CHG_WDT_ENABLE		BIT(0)
+ #define SM5713_CHG_WDT90S		(0x2 << 1)
+@@ -95,6 +108,11 @@ struct sm5713_bat {
+ 	u32 input_ma;
+ 	struct delayed_work charger_work;
+ 	atomic_t plug_checks;		/* reports still due after a plug event */
++
++	struct mutex mode_lock;		/* the two users of the boost converter */
++	struct regulator_dev *vbus;
++	bool flash_boost;
++	bool otg;			/* VBUS comes from the battery */
+ };
+ 
+ static int sm5713_fg_word(struct sm5713_bat *bat, u8 reg)
+@@ -142,7 +160,7 @@ static int sm5713_get_status(struct sm5713_bat *bat)
+ 		return POWER_SUPPLY_STATUS_FULL;
+ 	if (st2 & SM5713_CHG_STATUS2_CHG_ON)
+ 		return POWER_SUPPLY_STATUS_CHARGING;
+-	if (st1 & SM5713_CHG_STATUS1_VBUS_POK)
++	if ((st1 & SM5713_CHG_STATUS1_VBUS_POK) && !READ_ONCE(bat->otg))
+ 		return POWER_SUPPLY_STATUS_NOT_CHARGING;
+ 
+ 	return POWER_SUPPLY_STATUS_DISCHARGING;
+@@ -251,6 +269,106 @@ int sm5713_chg_read(u8 reg)
+ }
+ EXPORT_SYMBOL_GPL(sm5713_chg_read);
+ 
++/*
++ * One boost converter feeds the flash LED and VBUS. VBUS wins: the LED also
++ * works in that mode, as on the stock kernel. Called with mode_lock held.
++ */
++static int sm5713_apply_mode(struct sm5713_bat *bat)
++{
++	u8 mode = SM5713_CHG_MODE_CHG_ON_VBUS;
++
++	if (bat->otg)
++		mode = SM5713_CHG_MODE_USB_OTG;
++	else if (bat->flash_boost)
++		mode = SM5713_CHG_MODE_FLASH_BOOST;
++
++	return sm5713_chg_update(bat, SM5713_CHG_CNTL2, SM5713_CHG_MODE_MASK, mode);
++}
++
++int sm5713_chg_flash_boost(bool on)
++{
++	struct sm5713_bat *bat = sm5713_chg_shared;
++
++	if (!bat)
++		return -ENODEV;
++
++	guard(mutex)(&bat->mode_lock);
++	bat->flash_boost = on;
++
++	return sm5713_apply_mode(bat);
++}
++EXPORT_SYMBOL_GPL(sm5713_chg_flash_boost);
++
++static int sm5713_vbus_off(struct sm5713_bat *bat)
++{
++	int ret, err;
++
++	guard(mutex)(&bat->mode_lock);
++	if (!bat->otg)
++		return 0;
++
++	WRITE_ONCE(bat->otg, false);
++	ret = sm5713_apply_mode(bat);
++	err = sm5713_chg_update(bat, SM5713_CHG_BSTCNTL1, SM5713_CHG_BST_MASK,
++				SM5713_CHG_BST_4500MV_500MA);
++
++	return ret ?: err;
++}
++
++static int sm5713_vbus_enable(struct regulator_dev *rdev)
++{
++	struct sm5713_bat *bat = rdev_get_drvdata(rdev);
++	int ret;
++
++	guard(mutex)(&bat->mode_lock);
++	ret = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
++	if (ret < 0)
++		return ret;
++	/* never against another supply */
++	if (ret & SM5713_CHG_STATUS1_VBUS_POK)
++		return -EBUSY;
++
++	ret = sm5713_chg_update(bat, SM5713_CHG_BSTCNTL1, SM5713_CHG_BST_MASK,
++				SM5713_CHG_BST_5100MV_900MA);
++	if (ret)
++		return ret;
++
++	WRITE_ONCE(bat->otg, true);
++	ret = sm5713_apply_mode(bat);
++	if (ret)
++		WRITE_ONCE(bat->otg, false);
++
++	return ret;
++}
++
++static int sm5713_vbus_disable(struct regulator_dev *rdev)
++{
++	return sm5713_vbus_off(rdev_get_drvdata(rdev));
++}
++
++static int sm5713_vbus_is_enabled(struct regulator_dev *rdev)
++{
++	struct sm5713_bat *bat = rdev_get_drvdata(rdev);
++
++	return READ_ONCE(bat->otg);
++}
++
++static const struct regulator_ops sm5713_vbus_ops = {
++	.enable = sm5713_vbus_enable,
++	.disable = sm5713_vbus_disable,
++	.is_enabled = sm5713_vbus_is_enabled,
++};
++
++static const struct regulator_desc sm5713_vbus_desc = {
++	.name = "usb-vbus",
++	.of_match = "usb-vbus",
++	.type = REGULATOR_VOLTAGE,
++	.owner = THIS_MODULE,
++	.ops = &sm5713_vbus_ops,
++	.n_voltages = 1,
++	.fixed_uV = 5100000,
++};
++
+ /* Same encoding as the stock chg_set_batreg(). */
+ static u8 sm5713_batreg_offset(u32 mv)
+ {
+@@ -321,6 +439,10 @@ static void sm5713_charger_work(struct work_struct *work)
+ 	int ac = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
+ 	int st2, ret, temp = 0;
+ 
++	if (READ_ONCE(bat->otg)) {
++		sm5713_charger_off(bat, "the phone supplies VBUS");
++		goto rearm;
++	}
+ 	if (ac < 0) {
+ 		sm5713_charger_off(bat, "charger status unreadable");
+ 		goto rearm;
+@@ -383,7 +505,7 @@ static void sm5713_charger_work(struct work_struct *work)
+ static irqreturn_t sm5713_irq_thread(int irq, void *data)
+ {
+ 	struct sm5713_bat *bat = data;
+-	int i, val, vbus = 0;
++	int i, val, vbus = 0, otgfail = 0;
+ 
+ 	/* Read them all: a source left pending would hold the level interrupt. */
+ 	for (i = 0; i < SM5713_CHG_NUM_INT; i++) {
+@@ -392,6 +514,16 @@ static irqreturn_t sm5713_irq_thread(int irq, void *data)
+ 			return IRQ_NONE;
+ 		if (i == 0)
+ 			vbus = val & (SM5713_CHG_INT1_VBUSPOK | SM5713_CHG_INT1_VBUSUVLO);
++		if (i == 2)
++			otgfail = val & SM5713_CHG_INT3_OTGFAIL;
++	}
++	if (otgfail && READ_ONCE(bat->otg)) {
++		val = sm5713_chg_byte(bat, SM5713_CHG_STATUS3);
++		if (val < 0 || (val & SM5713_CHG_INT3_OTGFAIL)) {
++			dev_warn(bat->dev, "the USB accessory draws too much, VBUS is off\n");
++			sm5713_vbus_off(bat);
++			regulator_notifier_call_chain(bat->vbus, REGULATOR_EVENT_OVER_CURRENT, NULL);
++		}
+ 	}
+ 	/* The mask does not release an event that the fuel gauge already latched. */
+ 	if (sm5713_fg_word(bat, SM5713_FG_INTFG) < 0)
+@@ -407,18 +539,20 @@ static irqreturn_t sm5713_irq_thread(int irq, void *data)
+ 
+ /*
+  * The charger, the MUIC and the fuel gauge share one level-low line. Leave only
+- * the two VBUS events unmasked and clear what is pending. Charging also works
++ * the two VBUS events and the boost failure unmasked and clear what is pending. Charging also works
+  * without the interrupt, only with up to 30 s delay, so an error is not fatal.
+  */
+ static int sm5713_irq_setup(struct sm5713_bat *bat, int irq)
+ {
++	static const u8 mask[SM5713_CHG_NUM_INT] = {
++		0xff & ~(SM5713_CHG_INT1_VBUSPOK | SM5713_CHG_INT1_VBUSUVLO),
++		0xff, 0xff & ~SM5713_CHG_INT3_OTGFAIL, 0xff, 0xff, 0xff,
++	};
+ 	int i, ret, fg;
+ 
+ 	mutex_lock(&bat->lock);
+ 	for (i = 0, ret = 0; i < SM5713_CHG_NUM_INT && !ret; i++)
+-		ret = i2c_smbus_write_byte_data(bat->chg, SM5713_CHG_INTMSK1 + i, i ? 0xff :
+-						0xff & ~(SM5713_CHG_INT1_VBUSPOK |
+-							 SM5713_CHG_INT1_VBUSUVLO));
++		ret = i2c_smbus_write_byte_data(bat->chg, SM5713_CHG_INTMSK1 + i, mask[i]);
+ 	for (i = 0; i < SM5713_MUIC_NUM_INT && !ret; i++)
+ 		ret = i2c_smbus_write_byte_data(bat->muic, SM5713_MUIC_INTMASK1 + i, 0xff);
+ 	if (!ret) {
+@@ -510,7 +644,8 @@ static int sm5713_ac_get_property(struct power_supply *psy,
+ 		if (dt1 < 0)
+ 			return dt1;
+ 		/* A PC-class port (SDP/CDP) is USB, not mains: the UD7 fix at this level. */
+-		val->intval = !!(st1 & SM5713_CHG_STATUS1_VBUS_POK) && !(dt1 & SM5713_MUIC_DT1_USB_MASK);
++		val->intval = !!(st1 & SM5713_CHG_STATUS1_VBUS_POK) && !(dt1 & SM5713_MUIC_DT1_USB_MASK) &&
++			      !READ_ONCE(bat->otg);
+ 		return 0;
+ 	default:
+ 		return -EINVAL;
+@@ -549,7 +684,8 @@ static int sm5713_usb_get_property(struct power_supply *psy,
+ 		dt1 = sm5713_muic_byte(bat, SM5713_MUIC_DEVICETYPE1);
+ 		if (dt1 < 0)
+ 			return dt1;
+-		val->intval = !!(dt1 & (SM5713_MUIC_DT1_USB_MASK | SM5713_MUIC_DT1_DCD_OUT_SDP));
++		val->intval = !!(dt1 & (SM5713_MUIC_DT1_USB_MASK | SM5713_MUIC_DT1_DCD_OUT_SDP)) &&
++			      !READ_ONCE(bat->otg);
+ 		return 0;
+ 	case POWER_SUPPLY_PROP_STATUS:
+ 		val->intval = sm5713_get_status(bat);
+@@ -606,6 +742,7 @@ static void sm5713_charger_teardown(void *data)
+ 
+ static int sm5713_bat_probe(struct i2c_client *client)
+ {
++	struct regulator_config rcfg = { };
+ 	struct power_supply_config cfg = { };
+ 	struct sm5713_bat *bat;
+ 	int id, ret;
+@@ -616,6 +753,7 @@ static int sm5713_bat_probe(struct i2c_client *client)
+ 	bat->dev = &client->dev;
+ 	bat->chg = client;
+ 	mutex_init(&bat->lock);
++	mutex_init(&bat->mode_lock);
+ 
+ 	bat->fg = devm_i2c_new_dummy_device(&client->dev, client->adapter, SM5713_FG_ADDR);
+ 	if (IS_ERR(bat->fg))
+@@ -676,6 +814,11 @@ static int sm5713_bat_probe(struct i2c_client *client)
+ 		if (ret)
+ 			dev_warn(bat->dev, "no plug interrupt (%d), VBUS is polled\n", ret);
+ 	}
++	rcfg.dev = bat->dev;
++	rcfg.driver_data = bat;
++	bat->vbus = devm_regulator_register(bat->dev, &sm5713_vbus_desc, &rcfg);
++	if (IS_ERR(bat->vbus))
++		return dev_err_probe(bat->dev, PTR_ERR(bat->vbus), "no VBUS regulator\n");
+ 	/* The flash-LED cell is a non-i2c child node, so it needs an explicit populate. */
+ 	devm_of_platform_populate(bat->dev);
+ 
+diff --git a/include/linux/power/sm5713.h b/include/linux/power/sm5713.h
+new file mode 100644
+index 000000000..7c3f6c854
+--- /dev/null
++++ b/include/linux/power/sm5713.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/* Silicon Mitus SM5713: calls between the charger driver and the flash LED driver */
++#ifndef __LINUX_POWER_SM5713_H
++#define __LINUX_POWER_SM5713_H
++
++#include <linux/types.h>
++
++int sm5713_chg_update_bits(u8 reg, u8 mask, u8 val);
++int sm5713_chg_read(u8 reg);
++int sm5713_chg_flash_boost(bool on);
++
++#endif

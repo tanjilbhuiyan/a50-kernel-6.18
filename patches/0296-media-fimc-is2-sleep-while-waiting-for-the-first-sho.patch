@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 14:06:55 +0600
+Subject: [PATCH 296/317] media: fimc-is2: sleep while waiting for the first
+ shot
+
+fimc_is_itf_stream_on() spins with udelay() for up to 3 s until the shot
+thread has prepared the first frame. Without kernel preemption the thread
+cannot run if it was queued on the same CPU: the stream then starts 3 s late
+and without its first shot. Seen in 1 of 45 starts of the front camera, twice
+in a row in that start, with nothing in the log between the setfile of the
+first shot and the end of the wait.
+
+The function runs in process context and takes a mutex later on. Sleep.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ifa2836901fc51bd7fdb60ee1ad138354d9f856ac
+---
+ .../media/platform/samsung/fimc-is2/fimc-is-device-ischain.c   | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-device-ischain.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-device-ischain.c
+index d598e087f..eaf2f0f43 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-device-ischain.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-device-ischain.c
+@@ -1649,7 +1649,8 @@ int fimc_is_itf_stream_on(struct fimc_is_device_ischain *device)
+ 		}
+ 
+ 		while (--retry && (scount < init_shots)) {
+-			udelay(100);
++			/* sleep: the thread that prepares the shot may need this CPU */
++			usleep_range(100, 200);
+ 			scount = atomic_read(&group_leader->scount);
+ 		}
+ 	}

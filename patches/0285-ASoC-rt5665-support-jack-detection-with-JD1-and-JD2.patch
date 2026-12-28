@@ -1,0 +1,261 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 09:17:01 +0600
+Subject: [PATCH 285/317] ASoC: rt5665: support jack detection with JD1 and JD2
+
+The Galaxy A50 wires both detection lines and has its own thresholds for
+the headset microphone and the buttons. The register values are those of
+Samsung's 4.14 driver for this mode. Also check a jack that was plugged
+before the driver started, and stop waiting for the discharge when the
+plug is pulled meanwhile.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I386492dd81c0d8e9f14361683cd097a4d8f6ba76
+---
+ .../devicetree/bindings/sound/rt5665.txt      | 12 +++
+ include/sound/rt5665.h                        |  2 +
+ sound/soc/codecs/rt5665.c                     | 88 ++++++++++++++++---
+ 3 files changed, 91 insertions(+), 11 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/sound/rt5665.txt b/Documentation/devicetree/bindings/sound/rt5665.txt
+index f6ca96b4c..a035ac501 100644
+--- a/Documentation/devicetree/bindings/sound/rt5665.txt
++++ b/Documentation/devicetree/bindings/sound/rt5665.txt
+@@ -31,6 +31,18 @@ Optional properties:
+ - realtek,jd-src
+   0: No JD is used
+   1: using JD1 as JD source
++  2: using JD1 and JD2 together, the jack is in when both report it
++
++- realtek,sar-hs-type
++  Integer. Microphone voltage (raw SAR ADC value) above which a plugged
++  jack is a headset and not a headphone. Default: 729.
++
++- realtek,sar-pb-vth0
++- realtek,sar-pb-vth1
++- realtek,sar-pb-vth2
++- realtek,sar-pb-vth3
++  Integer. Thresholds of the four headset buttons (raw SAR ADC values).
++  Default: the reset value of the chip.
+ 
+ - realtek,ldo1-en-gpios : The GPIO that controls the CODEC's LDO1_EN pin.
+ 
+diff --git a/include/sound/rt5665.h b/include/sound/rt5665.h
+index e865f0419..e6231cda2 100644
+--- a/include/sound/rt5665.h
++++ b/include/sound/rt5665.h
+@@ -23,6 +23,7 @@ enum rt5665_dmic2_data_pin {
+ enum rt5665_jd_src {
+ 	RT5665_JD_NULL,
+ 	RT5665_JD1,
++	RT5665_JD1_JD2,
+ };
+ 
+ struct rt5665_platform_data {
+@@ -36,6 +37,7 @@ struct rt5665_platform_data {
+ 	enum rt5665_jd_src jd_src;
+ 
+ 	unsigned int sar_hs_type;
++	unsigned int sar_pb_vth[4];
+ };
+ 
+ #endif
+diff --git a/sound/soc/codecs/rt5665.c b/sound/soc/codecs/rt5665.c
+index 294025470..cc80e8629 100644
+--- a/sound/soc/codecs/rt5665.c
++++ b/sound/soc/codecs/rt5665.c
+@@ -1036,6 +1036,8 @@ static int rt5665_button_detect(struct snd_soc_component *component)
+ static void rt5665_enable_push_button_irq(struct snd_soc_component *component,
+ 	bool enable)
+ {
++	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
++
+ 	if (enable) {
+ 		snd_soc_component_write(component, RT5665_4BTN_IL_CMD_1, 0x0003);
+ 		snd_soc_component_update_bits(component, RT5665_SAR_IL_CMD_9, 0x1, 0x1);
+@@ -1045,6 +1047,9 @@ static void rt5665_enable_push_button_irq(struct snd_soc_component *component,
+ 				RT5665_4BTN_IL_EN | RT5665_4BTN_IL_NOR);
+ 		snd_soc_component_update_bits(component, RT5665_IRQ_CTRL_3,
+ 				RT5665_IL_IRQ_MASK, RT5665_IL_IRQ_EN);
++		if (rt5665->pdata.jd_src == RT5665_JD1_JD2)
++			snd_soc_component_update_bits(component,
++				RT5665_IRQ_CTRL_6, 0x100, 0x100);
+ 	} else {
+ 		snd_soc_component_update_bits(component, RT5665_IRQ_CTRL_3,
+ 				RT5665_IL_IRQ_MASK, RT5665_IL_IRQ_DIS);
+@@ -1055,6 +1060,18 @@ static void rt5665_enable_push_button_irq(struct snd_soc_component *component,
+ 	}
+ }
+ 
++/* Each detection line has its own "nothing plugged" status bit. */
++static bool rt5665_jack_out(struct snd_soc_component *component)
++{
++	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
++	unsigned int mask = 0x0010;
++
++	if (rt5665->pdata.jd_src == RT5665_JD1_JD2)
++		mask |= 0x1000;
++
++	return snd_soc_component_read(component, RT5665_AJD1_CTRL) & mask;
++}
++
+ /**
+  * rt5665_headset_detect - Detect headset.
+  * @component: SoC audio component device.
+@@ -1084,6 +1101,8 @@ static int rt5665_headset_detect(struct snd_soc_component *component, int jack_i
+ 
+ 			regmap_read(rt5665->regmap, RT5665_GPIO_STA, &val);
+ 			while (val & 0x4) {
++				if (rt5665_jack_out(component))
++					return rt5665_headset_detect(component, 0);
+ 				usleep_range(10000, 15000);
+ 				regmap_read(rt5665->regmap, RT5665_GPIO_STA,
+ 					&val);
+@@ -1145,7 +1164,7 @@ static void rt5665_jd_check_handler(struct work_struct *work)
+ 	struct rt5665_priv *rt5665 = container_of(work, struct rt5665_priv,
+ 		jd_check_work.work);
+ 
+-	if (snd_soc_component_read(rt5665->component, RT5665_AJD1_CTRL) & 0x0010) {
++	if (rt5665_jack_out(rt5665->component)) {
+ 		/* jack out */
+ 		rt5665->jack_type = rt5665_headset_detect(rt5665->component, 0);
+ 
+@@ -1164,6 +1183,25 @@ static int rt5665_set_jack_detect(struct snd_soc_component *component,
+ 	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
+ 
+ 	switch (rt5665->pdata.jd_src) {
++	case RT5665_JD1_JD2:
++		regmap_update_bits(rt5665->regmap, RT5665_GPIO_CTRL_1,
++			RT5665_GP1_PIN_MASK, RT5665_GP1_PIN_IRQ);
++		regmap_update_bits(rt5665->regmap, RT5665_RC_CLK_CTRL,
++				0xe000, 0xe000);
++		regmap_update_bits(rt5665->regmap, RT5665_PWR_ANLG_2,
++			RT5665_PWR_JD1 | RT5665_PWR_JD2,
++			RT5665_PWR_JD1 | RT5665_PWR_JD2);
++		regmap_update_bits(rt5665->regmap, RT5665_IRQ_CTRL_1, 0xb, 0xb);
++		regmap_update_bits(rt5665->regmap, RT5665_IRQ_CTRL_2, 0xc800,
++				0xc800);
++		regmap_update_bits(rt5665->regmap, RT5665_IRQ_CTRL_6, 0x2000,
++				0x2000);
++		/* The headphone output switches stay off while nothing plays */
++		regmap_update_bits(rt5665->regmap, RT5665_HP_CHARGE_PUMP_1,
++			RT5665_OSW_L_MASK | RT5665_OSW_R_MASK,
++			RT5665_OSW_L_DIS | RT5665_OSW_R_DIS);
++		break;
++
+ 	case RT5665_JD1:
+ 		regmap_update_bits(rt5665->regmap, RT5665_GPIO_CTRL_1,
+ 			RT5665_GP1_PIN_MASK, RT5665_GP1_PIN_IRQ);
+@@ -1184,6 +1222,12 @@ static int rt5665_set_jack_detect(struct snd_soc_component *component,
+ 
+ 	rt5665->hs_jack = hs_jack;
+ 
++	/* No interrupt comes for a jack that was plugged before. */
++	if (hs_jack && rt5665->pdata.jd_src == RT5665_JD1_JD2)
++		mod_delayed_work(system_power_efficient_wq,
++				 &rt5665->jack_detect_work,
++				 msecs_to_jiffies(250));
++
+ 	return 0;
+ }
+ 
+@@ -1191,7 +1235,7 @@ static void rt5665_jack_detect_handler(struct work_struct *work)
+ {
+ 	struct rt5665_priv *rt5665 =
+ 		container_of(work, struct rt5665_priv, jack_detect_work.work);
+-	int val, btn_type;
++	int btn_type;
+ 
+ 	while (!rt5665->component) {
+ 		pr_debug("%s codec = null\n", __func__);
+@@ -1210,8 +1254,7 @@ static void rt5665_jack_detect_handler(struct work_struct *work)
+ 
+ 	mutex_lock(&rt5665->calibrate_mutex);
+ 
+-	val = snd_soc_component_read(rt5665->component, RT5665_AJD1_CTRL) & 0x0010;
+-	if (!val) {
++	if (!rt5665_jack_out(rt5665->component)) {
+ 		/* jack in */
+ 		if (rt5665->jack_type == 0) {
+ 			/* jack was out, report jack type */
+@@ -1397,17 +1440,20 @@ static int rt5665_charge_pump_event(struct snd_soc_dapm_widget *w,
+ 	struct snd_kcontrol *kcontrol, int event)
+ {
+ 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
++	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
++	unsigned int osw = RT5665_OSW_L_MASK;
++
++	if (rt5665->pdata.jd_src == RT5665_JD1_JD2)
++		osw |= RT5665_OSW_R_MASK;
+ 
+ 	switch (event) {
+ 	case SND_SOC_DAPM_PRE_PMU:
+ 		snd_soc_component_update_bits(component, RT5665_HP_CHARGE_PUMP_1,
+-			RT5665_PM_HP_MASK | RT5665_OSW_L_MASK,
+-			RT5665_PM_HP_HV | RT5665_OSW_L_EN);
++			RT5665_PM_HP_MASK | osw, RT5665_PM_HP_HV | osw);
+ 		break;
+ 	case SND_SOC_DAPM_POST_PMD:
+ 		snd_soc_component_update_bits(component, RT5665_HP_CHARGE_PUMP_1,
+-			RT5665_PM_HP_MASK | RT5665_OSW_L_MASK,
+-			RT5665_PM_HP_LV | RT5665_OSW_L_DIS);
++			RT5665_PM_HP_MASK | osw, RT5665_PM_HP_LV);
+ 		break;
+ 	default:
+ 		return 0;
+@@ -4554,6 +4600,16 @@ static int rt5665_parse_dt(struct rt5665_priv *rt5665, struct device *dev)
+ 		&rt5665->pdata.dmic2_data_pin);
+ 	of_property_read_u32(dev->of_node, "realtek,jd-src",
+ 		&rt5665->pdata.jd_src);
++	of_property_read_u32(dev->of_node, "realtek,sar-hs-type",
++		&rt5665->pdata.sar_hs_type);
++	of_property_read_u32(dev->of_node, "realtek,sar-pb-vth0",
++		&rt5665->pdata.sar_pb_vth[0]);
++	of_property_read_u32(dev->of_node, "realtek,sar-pb-vth1",
++		&rt5665->pdata.sar_pb_vth[1]);
++	of_property_read_u32(dev->of_node, "realtek,sar-pb-vth2",
++		&rt5665->pdata.sar_pb_vth[2]);
++	of_property_read_u32(dev->of_node, "realtek,sar-pb-vth3",
++		&rt5665->pdata.sar_pb_vth[3]);
+ 
+ 	return 0;
+ }
+@@ -4655,7 +4711,8 @@ static int rt5665_i2c_probe(struct i2c_client *i2c)
+ {
+ 	struct rt5665_platform_data *pdata = dev_get_platdata(&i2c->dev);
+ 	struct rt5665_priv *rt5665;
+-	int ret;
++	unsigned long irq_flags = IRQF_TRIGGER_RISING;
++	int i, ret;
+ 	unsigned int val;
+ 
+ 	rt5665 = devm_kzalloc(&i2c->dev, sizeof(struct rt5665_priv),
+@@ -4796,6 +4853,12 @@ static int rt5665_i2c_probe(struct i2c_client *i2c)
+ 			RT5665_GP8_PF_MASK, RT5665_GP8_PF_IN);
+ 	}
+ 
++	/* Button thresholds: 0 in SAR_IL_CMD_8 down to 3 in SAR_IL_CMD_5 */
++	for (i = 0; i < ARRAY_SIZE(rt5665->pdata.sar_pb_vth); i++)
++		if (rt5665->pdata.sar_pb_vth[i])
++			regmap_write(rt5665->regmap, RT5665_SAR_IL_CMD_8 - i,
++				     rt5665->pdata.sar_pb_vth[i]);
++
+ 	/* Enhance performance*/
+ 	regmap_update_bits(rt5665->regmap, RT5665_PWR_ANLG_1,
+ 		RT5665_HP_DRIVER_MASK | RT5665_LDO1_DVO_MASK,
+@@ -4810,10 +4873,13 @@ static int rt5665_i2c_probe(struct i2c_client *i2c)
+ 
+ 	mutex_init(&rt5665->calibrate_mutex);
+ 
++	/* With JD1 and JD2 the chip sends one pulse per change. */
++	if (rt5665->pdata.jd_src != RT5665_JD1_JD2)
++		irq_flags |= IRQF_TRIGGER_FALLING;
++
+ 	if (i2c->irq) {
+ 		ret = devm_request_threaded_irq(&i2c->dev, i2c->irq, NULL,
+-			rt5665_irq, IRQF_TRIGGER_RISING | IRQF_TRIGGER_FALLING
+-			| IRQF_ONESHOT, "rt5665", rt5665);
++			rt5665_irq, irq_flags | IRQF_ONESHOT, "rt5665", rt5665);
+ 		if (ret)
+ 			dev_err(&i2c->dev, "Failed to request IRQ: %d\n", ret);
+ 
