@@ -1,0 +1,9 @@
+# as built: is the storage asleep when idle, floor with the screen off, wake-up time, 12 wake-ups with written and re-read data; from RAM
+B=/sys/class/power_supply/battery; O=/run/a50-ufs.txt; U=/sys/bus/platform/devices/13520000.ufs; D=/home/phablet/.a50cam; rm -f /userdata/a50-ufs.txt; echo "$(uname -r) up $(cut -d. -f1 /proc/uptime)" > $O
+log() { echo "$*" >> $O; }
+trap 'python3 -I /run/chg.py on >> $O; rm -f $D/.a50w.*; log "faults $(dmesg | grep -cE "SError|Unhandled fault|Oops:|ufshcd.*(err|fail|timed|timeout)|I/O error")"; log END; cp $O /userdata/' EXIT
+log "control $(cat $U/host0/target0:0:0/*/power/control | sort | uniq -c | tr '\n' ' ') delay $(cat $U/host0/target0:0:0/0:0:0:0/power/autosuspend_delay_ms)"
+bad=0; w=; for i in $(seq 12); do head -c 1048576 /dev/urandom > /run/w; h=$(md5sum < /run/w); cp /run/w $D/.a50w.$i; sync; echo 3 > /proc/sys/vm/drop_caches; for k in $(seq 25); do [ "$(cat $U/power/runtime_status)" = suspended ] && break; sleep 0.2; done; [ $k = 25 ] && w="$w busy"; t=$(date +%s%N); g=$(dd if=$D/.a50w.$i bs=1M iflag=direct 2>/dev/null | md5sum); w="$w $((($(date +%s%N)-t)/1000000))"; [ "$g" = "$h" ] || bad=$((bad+1)); done; log "12 wake-ups, 1 MB read back, wrong: $bad, ms each:$w"
+off() { n=0; for i in $(seq 40); do [ $((i%8)) = 3 ] && gdbus call --system --dest com.canonical.Unity.Screen --object-path /com/canonical/Unity/Screen --method com.canonical.Unity.Screen.setScreenPowerMode off 0 >/dev/null; if [ "$(cat /sys/class/graphics/fb0/blank)" = 4 ]; then n=$((n+1)); else n=0; fi; [ $n -ge 3 ] && break; sleep 1; done; }
+python3 -I /run/chg.py off >> $O; off; sleep 9; off; a=$(cat $U/power/runtime_suspended_time); s=; for i in 1 2 3 4 5 6 7; do sleep 3; s="$s $((-$(cat $B/current_now)/1000))"; done
+log "screen off, blank=$(cat /sys/class/graphics/fb0/blank) storage asleep $(($(cat $U/power/runtime_suspended_time)-a)) of 21000 ms, mA:$s"

@@ -72,3 +72,98 @@ Not a kernel fault. `ciborium` lists all storage when the desktop starts and rep
   74 % successful and 58 % of the time, and C3 was worth about 30 mA there.
 - Wakeups: no single source. 138 scheduler ticks/s, 32 delayed-work timers/s, 27 remote wakeups/s from idle; `secure_storage`, `wlbtd` and keymaster restart loops.
 - Next: Wi-Fi, modem, A73 cores and the restart loops switched off one at a time: `tools/m13/drain_parts.sh`.
+
+### One part off at a time (`ryv`, unplugged; the cable came back during the A73 phase)
+
+| Part off | mean | lowest |
+|---|---|---|
+| nothing (3 phases) | 173, 180, 418 mA | 149 mA |
+| Wi-Fi | 152 mA | 149 mA |
+| modem (both SIM slots offline) | 154 mA | 149 mA |
+| A73 cores (5 min mark, cable back) | not valid | 149 mA |
+
+- About 150 mA stay whatever is off, so it is a block that is always on, not activity. The meter is not the reason: conversion and slope registers (`0x887D`) are
+  as on stock, and stock's offset for a full battery is disabled for the A50.
+- **Measuring without unplugging:** charger operation mode 0 (register 0x14, stock's "buck off") runs the phone from the battery with the cable in:
+  `tools/m13/battery_only.py off|on`.
+- VIPX switched off by hand (`0x118640e0`): lowest 160 -> 158 mA. No gain worth mentioning.
+- **INT runs at its top level all the time:** `vdd_int` reads 812500 uV, which is level 0 (667 MHz) of the firmware's table. Stock's default is 100 MHz at
+  587500 uV, and users such as UFS ask for more (533 MHz). To be measured with `ryw` (test only, INT as a devfreq device, starts at 667 MHz).
+
+### INT levels and CPU cores (`ryw`, battery only with the cable in)
+
+`ryw` = ryv + INT as a devfreq device (kernel 00698061b, BOOT c068f7881a482e5f, DT a1af937fdddda1ad), test only. Normal checks pass, 0 faults.
+
+| INT | vdd_int | lowest / median of 6 |
+|---|---|---|
+| 667 MHz | 812.5 mV | 164 / 164 mA |
+| 533 MHz | 743.75 mV | 162 / 165 mA |
+| 400 MHz | 681.25 mV | 159 / 161 mA |
+| 667 MHz again | 812.5 mV | 165 / 171 mA |
+
+INT saves about 5 mA down to 400 MHz. 200 and 100 MHz are not tested.
+
+| Cores on | lowest of 5, screen off |
+|---|---|
+| all | 162 mA |
+| A55 only | 159 mA |
+| only CPU0 | 159 mA |
+| all again | 159 mA |
+
+- **The cores are not the reason**, so the refused cluster idle of the A73 is not either.
+- Two invalid runs before this: (1) charger mode 0 looks like an unplugged cable and lights the screen, the script now waits until it is off again; (2) binding the
+  touch driver with the screen dark leaves the controller on, it then floods interrupts (1542/s). In normal use the driver switches it off with the panel.
+- **Missing against stock: SICD**, the idle mode of the whole chip. Stock lists it (`sicd`, residency 3 ms, A55 cores) and enters it when all cores are down and
+  the blocks of its idle list are idle: I2C, SPI, UFS, SD card, USB, DSIM, and the power domains CAM, ISP, VIPX, G2D, G3D, MFC. 6.18 never enters it (left out in
+  M12.7a), and G3D and VIPX are never off. `ryx` (ryw + the sleep test driver, branch `a50-6.18.70-idletest`) measures what it is worth: `light=1` (CPU0 down) against
+  `light=2` (SICD), everything else equal.
+
+### Cause found: the internal storage never sleeps (`ryx`)
+
+`ryx` (ca1d541ad on `a50-6.18.70-idletest`, BOOT db880229ef3e6eb6, DT a1af937fdddda1ad): normal checks pass, 0 faults. Battery only with the cable in.
+
+| State | mA |
+|---|---|
+| awake, screen off | 158, 158, 236 |
+| system suspend up to the last step, only CPU0 powered down (`light=1`), 11.5 s and 15 s | 79 and 70 |
+| `pm_test=freezer` (apps frozen, sound DSP off), 13 s | 294 and 408 |
+| `pm_test=devices` (device drivers suspended), 13 s | 89 |
+
+- The drop comes with the suspend of the devices, not with the cores, the apps or the sound DSP (which runs all the time awake; stock has the same rule,
+  `ABOX_QUIRK_OFF_ON_SUSPEND`). The freezer values are higher than the awake ones; not looked into.
+- UFS: no clock gating, no runtime suspend, all LUNs `control=on`, link in HS-G3 FAST mode all the time. Left off in M3.5 ("hibern8 tables unported") and never
+  taken up again. Stock has clock gating with HIBERN8.
+- Runtime PM of the eight LUNs over sysfs (500 ms), screen off, 12 s each: may sleep 459, 108, 108, 131 (first value: still settling) / always on 159, 159, 159, 187 /
+  may sleep **84, 79, 79, 90**. No storage errors. Stock: about 72 mA (M13.1).
+- **Fix** d9512762b: `UFSHCD_CAP_RPM_AUTOSUSPEND` for the 9610 (after 2 s: device SLEEP, link HIBERN8, PHY off), as Qualcomm and MediaTek. Image `ryy` = ryv + this.
+- `light=2` (SICD) was refused by the firmware (-22) on ryx: 2d5567af2 (cluster power-down with its last core) was missing on 6.18.70; it is on the test branch
+  now, not tested. SICD stays an option for later, it is not needed for this step.
+- Test traps: the torch driver writes "charge" to the charger when it suspends (detach it for such a test); a stale result file looked like a new one (delete it first).
+
+### `ryy` = ryv + runtime autosuspend of the UFS (d9512762b, BOOT 2615a129fd497bb4)
+
+Normal checks pass except one video test ("no end in time", to be repeated). 12 wake-ups: 1 MB each read back correctly, 73 to 130 ms. Screen off: 89 mA while the
+storage sleeps, but it slept only 3.6 of 21 s (110 s after the start): each small write keeps it awake for 2 s.
+
+`ryz` = ryy + stock's way: HIBERN8 and clock gating between requests, with the PHY values of `ufs-cal-9610.c` (b2dc81a54, 5c1abedd6, BOOT 277d0b778affb292).
+
+`ryz`: all normal checks pass, 0 faults. The three methods on one image, switched over sysfs (`tools/m13/ufs_sleep_modes.sh`), screen off, 5 samples each:
+
+| Method | mA | wrong data (6 x 1 MB) | first 4 KB after a pause |
+|---|---|---|---|
+| none | 209, 209, 204, 204, 230 | 0 | 70 to 91 ms |
+| link sleep between requests (stock's way) | 83, 121, 130, 137, 139 | 0 | 68 to 83 ms |
+| runtime suspend after 2 s | 163, 162, 162, 89, 89 | 0 | 77 to 96 ms |
+| both | 140, 83, 83, 109, 109 | 0 | not measured |
+
+- Both stay on. Waking costs nothing measurable; the 70 to 90 ms are the start of `dd` itself. All error counters of the UFS host are 0.
+- The video failure on `ryy` was the 20 s limit of the test: the clip takes 12.1 to 20.6 s in every mode, also without any storage sleep. Why it varies so much is open.
+- "faults 3" of the script were the three `dme-set ... failed` lines of every start since M3.5; the pattern is corrected.
+
+## Front camera: the rare failure is a 3 s wait of our kernel
+
+45 starts in a row on `ryy`, 1 failed: first frame after 3.0 s, photo good. `fimc_is_itf_stream_on()` spins with `udelay(100)` for up to 3 s until the shot thread has
+prepared the first frame. In the failed start the log stops in the middle of that preparation and goes on 3.00 s later, after "stream on NOT ready". The kernel is
+built with `PREEMPT_NONE`, so a thread queued on the same CPU cannot run before the spinning ends. Stock has `CONFIG_PREEMPT=y`.
+Fix 3ea4db7df: sleep in the loop. Image `rza` = ryz + this. The older failures ("failed capture", few frames) may be the same fault; to be checked with a long run.
+`PREEMPT` itself (parity row G20) stays open; this fault is an argument for it.
