@@ -264,3 +264,24 @@ were logged at once. The headset has no buttons. 0 faults.
 
 Built from a clean clone with `tools/reproduce_a50.py`: source tree, start-up files, `dt.img` and `dtbo.img` are equal to `rzl`. BOOT 66595490be5d0aea (path in the
 configuration differs, as expected). On the phone as `rzp`: next step.
+
+## `rzp`: the public build on the phone
+
+BOOT 66595490be5d0aea, DT 99dff7280b50a4a8. All normal checks pass, 0 faults, `parity_check.sh` 27 of 28 (sleep, KI-01).
+**Open:** after this start the headset reads "nothing plugged" (AJD1_CTRL 0x0211: JD1 says out, JD2 does not). Not known whether it was still plugged in. If it was, a
+headset plugged before the start is not detected. Stopped here at the owner's request.
+
+## Drivers in use on `rzp`
+
+76 drivers bound on the platform, I2C and MMC buses, each matched to its source file and compared with the ACK base 8591b9b10:
+
+| Origin | Count |
+|---|---|
+| Mainline, unchanged | 13 |
+| Mainline, extended for the 9610 or the A50 | 19 |
+| From public kernel patches or later mainline (CMU, ACPM clocks, S2MPB03) | 3 |
+| Written new for this port (display, sound card, GNSS, temperature, S2MPU09, SM5713 battery, Type-C, torch) | 8 |
+| Samsung, ARM or NXP vendor source ported to 6.18 (camera, sound DSP, modem, Wi-Fi core, sensor hub, Mali, JPEG, scaler, amplifier, grip, USI) | 33 |
+
+Not on these buses, so not counted: Wi-Fi network part, Bluetooth, sensor drivers behind the hub (vendor source) and MTP. No closed code is linked into the kernel; it carries
+three firmware files (ACPM voltage plugin, two for the sensor hub), other firmware comes from the vendor partition.
