@@ -475,4 +475,5 @@ Flash checks: 0 faults, sound and JPEG pass. `tools/m17/viddec_compare.sh`, ever
 
 - **No memory left behind:** 24 decode runs on `sac` (12 on each path): 32 DMA buffers with 143.5 MB and 110 MB of kernel memory before and after; the video block is off afterwards.
 - Remaining work and the comparison with stock rewritten: `docs/14-remaining-work.md`.
-
+- **Public build refreshed to `sac`:** fresh clone of 27c37c1, `tools/reproduce_a50.py` passes, 332 patches. `dt.img`, `dtbo.img` and the start-up files are identical to the
+  images on the phone; `boot.img` (35f192bad9a6c414) differs by the folder path in the configuration, as expected. This `boot.img` itself was not flashed.

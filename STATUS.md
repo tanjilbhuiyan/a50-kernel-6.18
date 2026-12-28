@@ -9,7 +9,8 @@ Updated: 2026-12-29 01:08 (`sac` + Ubuntu Touch daily of 23 December)
 - **Memory speed for the video chip** (`sab`): it asked for nothing, so 4K ran at 27 to 34/s; now 47 to 58/s.
 - Two bugs of the mainline driver fixed on the way: a lost end-of-frame signal (2 s wait) and plane sizes of small pictures. Upstream candidate: the first.
 - **WPA3 with a real network works** since `rzu`; the phone reconnects by itself (parity G1).
-- Next: records and public build (still `rzp`), then M18.
+- **Public build = `sac`**, 332 patches, checked from a fresh clone. What remains: `docs/14-remaining-work.md`.
+- Next: watchdog (owner decides), hands-on tests, M18.
 
 ## Now, 2026-12-28
 
