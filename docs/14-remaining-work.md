@@ -1,52 +1,74 @@
-# Remaining work — the complete inventory (2026-12-14, after M14 closed)
+# Remaining work and comparison with stock
 
-Snapshot: 97 tickets, **65 done**, 19 todo, 1 in progress, 8 superseded/parked/moved, 2 dropped.
-M0–M14 are closed except the leftovers below. **12 of 22 parity rows are still short of "equal or better"**, and they map
-onto M15–M18. Sizing: S ≈ one session, M ≈ a few sessions, L ≈ a week+ of sessions, XL ≈ multi-week.
+State: 2026-12-29, image `sac` (Linux 6.18.70, 332 patches). Replaces the inventory of 2026-12-14 (in the git history).
+Evidence for each line: [parity register](11-parity.md). Deep sleep is parked as [KI-01](13-known-issues.md) and left out of A to C.
 
-## A. Kernel work that is still open (the port itself)
+## A. Kernel work
 
-| # | Item | Size | Why it matters | Blocked by |
+| # | What | Stock 4.14 | 6.18 now | Size |
 |---|---|---|---|---|
-| 1 | **G2 system suspend (`mem`) + wake sources** (M13.6) | XL | S9's 10-cycle suspend and the daily-use battery drain both depend on it. ACPM type-2 RTC read still returns `-ETIME`; wake mask `0x650` unproven; PSCI deep entry (`0x400`) not implemented | kernel only |
-| 2 | **G4 automatic suspend + G3 screen-off drain** (M13.8, M12.7) | M | `sleep.target`/autosuspend are still masked; needs #1 | #1 |
-| 3 | **M13.7 resume/call/SMS wake** | S | resume path for calls/SMS after suspend | #1 + a call/SMS in hand |
-| 4 | **M13.5 C3 integration** out of TEST-ONLY `cpd_cl1`, M13.1 bookkeeping | S | already measured (92–94 % A73 residency), just needs to be made permanent | kernel only |
-| 5 | **G14 microSD (`dwmmc2`)** (M15.3) | M | 6.18 has **no mmc host at all**; needs a DT node + `dw_mmc-exynos` 9610 data | card to verify |
-| 6 | **G16 flashlight (`sm5713-fled`)** (M15.5) | M | stock exposes only `/sys/class/camera/flash/rear_flash` (no LED class); vendor has a 703-line platform driver to adapt to a mainline LED-class-flash/V4L2-flash cell | torch toggle (a script can verify the fuel-gauge current jump) |
-| 7 | **G15 headset jack detect** (M15.4) | M | stock uses Samsung-only JD1+JD2 on the RT5665; UT expects routing through PulseAudio | **wired headset — owner has none** |
-| 8 | **P4 hall / cover** (M15.5) | S | `hall` + `certify_hall` input devices exist; only the SW_LID transition is unverified | **magnet — owner has none** (any magnet works: fridge/neodymium) |
-| 9 | **G17 NFC** (M15.6) | L or disposition | stock has the `sec-nfc` i2c shim bound but **no vendor HAL/firmware**; UT ships `nfcd` expecting an NCI device; 6.18 has no NFC node | owner approval for the disposition |
-| 10 | **G1 Wi-Fi autoconnect/WPA3, M12.10 profile hygiene, M15.2 `swlan0` migration** | S | association works; autoconnect/profile migration and one autoconnect boot remain | phone only |
-| 11 | **G9 sensors** (M16.2) | XL | `contexthub`/nanohub not ported: rotation, proximity-in-call, light | kernel + stock HAL |
-| 12 | **G10 GNSS** (M16.3) | L | `gnss_if` shdmem not ported | kernel + outdoor fix |
-| 13 | **G11 hardware video decode (MFC)** (M17.1) | XL | `vendor.media.omx` + MFC; ADR-0006 placeholder removal | kernel + codec firmware |
-| 14 | **G12/G13 camera (fimc-is2 + sensors + actuator + flash)** (M17.2, M17.3) | XL | 2×5, 4ha, gc5035, imx576, dw9808, sm5713 flash | kernel + camera HAL |
-| 15 | **M17.4 Waydroid** | M | needs #13/#14 for real parity, starts standalone | userspace |
-| 16 | **M0.5 microphone captures no voice** (tracked defect) | S | UT-image session artefact, not kernel | UT build |
-| 17 | **M4.3 S2MPB03 regulators / PL330 DMA** | S | the two PMIC/DMA bits left from M4 | kernel (low priority) |
+| A1 | Hardware watchdog (restarts a hung phone, G20) | on | off | small; owner decides |
+| A2 | Current with the screen off (G3) | about 72 mA | median 85 mA (`rzb`) | medium |
+| A3 | Speed of the system, display and audio buses (G8) | follows the load | stays at the level of the bootloader; memory speed follows GPU, camera and video | medium |
+| A4 | Four warnings of the IOMMU core at every start (`iommu.c:612`) | - | harmless so far, must go before anything is sent to mainline | small |
 
-## B. What is left of the finished milestones
+## B. Works or should work, needs a test by hand
 
-- **M12.9** (power integration/DoD): non-interactive part passed; S7 call/SMS and S8 A2DP, app-memory cycle outstanding.
-- **M12.10**: one autoconnect boot + phone-side Wi-Fi profile hygiene (needs #10 above).
-- **M13.1**: stock idle/suspend baseline bookkeeping only.
-- **M14** owner-side: interactive UI-smoothness scroll check, one call + SMS, one A2DP tone.
+| # | Test | Needs |
+|---|---|---|
+| B1 | GPS position (G10): 1 to 2 satellites at a window, no position yet; stock was never tested either | 15 to 20 min outdoors |
+| B2 | Headset plugged in before the start: is it detected (G15) | headset |
+| B3 | Headset buttons | headset with buttons |
+| B4 | Video recording at 30 pictures/s in good light (G22) | daylight |
+| B5 | File copy over USB (MTP, G19) | unlocked phone, laptop |
+| B6 | Another phone joins the hotspot | second phone |
+| B7 | Call, SMS, screen off at the ear on the final image (the last one fails on stock too, user space) | SIM, second phone |
+| B8 | Bluetooth headset in a call (P5) | Bluetooth headset |
+| B9 | Waydroid: sound, photo, wide and depth camera (G12, G13) | owner |
+| B10 | exFAT memory card (G14) | a card that may be formatted |
 
-## C. Closing the project (M18)
+## C. Finish (M18)
 
-| # | Item | Size | Notes |
+1. 10 cold starts with the power button, about 15 min (`tools/m18/cold_boots.sh`).
+2. Daily use for several days with measurements (`tools/m18/soak.sh`).
+3. Halium configuration checker once more; differences explained.
+4. Stock restore with full verification, then the final publication.
+
+## D. Blocked by deep sleep
+
+Automatic sleep (G4), wake by call or SMS (M13.7), and the review findings M10-R1 and M12-R3.
+
+## E. Stock 4.14 against 6.18
+
+| Area | Stock 4.14 | 6.18 | Verdict |
 |---|---|---|---|
-| 18 | **M18.1** published image + S1 (10/10 cold boots) | M | needs the clean export/publication of the final series |
-| 19 | **M18.2** full S3–S11 regression + multi-day daily-use soak (battery drain ≤ stock) | L | depends on #1–#3 (suspend) for the drain part |
-| 20 | **M18.3** final publication + handoff (Halium config checker revisit, owner request from M5) | M | doc/tooling |
+| Kernel | 4.14.194, no more updates | 6.18.70 LTS | better |
+| Processor, short test | reference | 4 to 7 % faster | better |
+| GPU | 375 pictures/s | 499 pictures/s | better |
+| Wi-Fi | 2.4 GHz only, about 6 Mbit/s | also 5 GHz, about 68 Mbit/s; WPA3 | better |
+| Memory card, reading | 43-67 MB/s | 79-81 MB/s | better |
+| Microphone | noise only | works | better |
+| USB with a laptop | taken for a charger | works | better |
+| USB mouse, keyboard, drive | not tested | works | better |
+| Camera app | crashed, froze when recording | photo and video work | better |
+| Screen, touch, keys, vibrator, brightness | works | works | equal |
+| Bluetooth music, speaker, earpiece, headset | works | works | equal |
+| LTE, calls, SMS | works | works | equal |
+| Rotation | works | works | equal |
+| Automatic brightness | no profile | works, with a file in Ubuntu Touch | better |
+| Charging, heat limits, compressed swap | works | works | equal |
+| Video chip | through Samsung's library | the same, and through the Linux interface | better |
+| Waydroid | works | starts, network and cameras seen | not fully tested |
+| GPS | position never tested | no position yet | open |
+| Current with the screen off, awake | about 72 mA | about 85 mA | worse |
+| Hardware watchdog | on | off | worse |
+| Deep sleep | works (4.1 % of the attempts failed) | does not wake, so it is off | **worse** |
 
-## D. Effect of the owner's missing accessories
+Comparison figures come from the project's own measurements, see the register for method and limits.
 
-- **No wired headset** → #7 (G15) cannot be **verified**; it can still be *implemented* by reading the stock JD1/JD2 code, but
-  the DoD demands evidence on both kernels, so the honest choice is either (a) borrow any 3.5 mm headset with a mic for 10
-  minutes, or (b) record an owner-approved disposition "unverifiable, jack detect deferred".
-- **No magnet/flip cover** → #8 (P4 hall) cannot be exercised physically; same two options (any magnet works, including a
-  fridge magnet or an old headphone driver magnet), otherwise disposition.
-- Everything else in this inventory needs no accessory the owner is missing (card: needs a microSD; torch: script-verifiable
-  through the fuel gauge; NFC: disposition; the rest is kernel/userspace work).
+## F. Not part of this kernel project
+
+Changes in Ubuntu Touch, collected in [10-after-kernel-plan.md](10-after-kernel-plan.md): video chip for apps (the Media Player decodes on the
+processor today), torch switch, recording frame rate, screen off at the ear.
+
+NFC, fingerprint, hall sensor and VoLTE are closed by the owner or do not work on stock, see the register.

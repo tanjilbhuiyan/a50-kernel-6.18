@@ -18,7 +18,7 @@ python3 -I tools/reproduce_a50.py --jobs 16
 
 It downloads the kernel and the toolchains at fixed revisions, two public files and three firmware files from Samsung's
 published 4.14 source, and checks every one of them against `sources.lock.json`. Then it applies `patches/`, checks that
-the source tree is the tested one (`e5caa65b4eba…`), runs the storage-guard tests and compiles.
+the source tree is the tested one (`290222bb9db3…`), runs the storage-guard tests and compiles.
 
 Results in `src/reproduce-current/`:
 
@@ -30,7 +30,7 @@ Results in `src/reproduce-current/`:
 | `dt.img`, `dtbo.img` | The two device-tree partitions, only with the option below | must equal the tested ones |
 
 The configuration is stored inside the kernel and contains the path of your folder, so `boot.img` gets another hash than
-ours (`0c4da3fc3b6e5ffb…`). Source, device tree, start-up and configuration are compared instead.
+ours (`124ee5aec599310c…`). Source, device tree, start-up and configuration are compared instead.
 
 ## The two device-tree partitions
 
@@ -54,21 +54,35 @@ The phone needs an unlocked bootloader, the unchanged vendor partition of A505FD
 A50. BOOT, DTB and DTBO are flashed together, in Download mode:
 
 ```sh
+cd src/reproduce-current
 heimdall flash --DTB dt.img --DTBO dtbo.img --BOOT boot.img
 ```
 
+Download mode: phone off, hold Volume up + Volume down and plug in the USB cable. `heimdall detect` must find the phone.
+
+## After flashing
+
+- The Ubuntu Touch desktop appears after about half a minute. `uname -r` in the Terminal app prints `6.18.70-a50-diag+`.
+- No picture after three minutes: hold Volume down + Power until the phone restarts, enter Download mode again and go back.
+- **Way back:** flash your own stock files the same way, all three together, because each kernel needs its own device tree:
+
+```sh
+heimdall flash --DTB stock-dt.img --DTBO stock-dtbo.img --BOOT previous-boot.img
+```
+
+`previous-boot.img` is the 4.14 kernel your Ubuntu Touch ran before. Flashing these three partitions does not touch the system image or your data.
+
 ## What works and what does not
 
-See [the parity register](../../docs/11-parity.md). Works: screen, touch, GPU, Wi-Fi, Bluetooth, sound, modem, storage, memory
-card, sensors, video codec, JPEG, front and rear camera, flash, Waydroid start. The main gaps: deep sleep does not wake up
-([KI-01](../../docs/13-known-issues.md), so sleep stays off and the battery drains faster with the screen off), no GPS position
-yet, the buttons on a wired headset are untested.
+What remains, and stock against 6.18 in one table: [remaining work](../../docs/14-remaining-work.md). Every feature in detail:
+[parity register](../../docs/11-parity.md). The main gaps: deep sleep does not wake up ([KI-01](../../docs/13-known-issues.md)), so
+sleep stays off and the battery drains faster with the screen off; no GPS position yet.
 
 A few fixes are files in Ubuntu Touch, not in the kernel. The first two are in the matching system image, see
 [our Ubuntu Touch repository](https://github.com/tanjilbhuiyan/a50-ubuntu-touch/tree/a50-618-daily):
 [automatic brightness](../../tools/m16/repowerd/), [memory card in the File Manager](../../tools/ut/media-link/) and the
 prepared [access to the video codec](../../tools/ut/video-codec/) (not installed on our phone yet).
 
-The patches marked `TEST ONLY` are part of what was tested and stay in until the clean-up in M18.
+Some early patches are marked `TEST ONLY`; `0298` to `0304` remove their test code again.
 `efs_modem_copy.sh` here is the version inside the tested image; `tools/m11/efs_modem_copy.sh` is newer and not yet
 tested on the phone.

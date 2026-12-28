@@ -8,8 +8,8 @@ Why: Samsung's 4.14.194 kernel is out of support, and every newer userspace need
 needs `openat2`, for example). Goal, success criteria and non-goals: [docs/00-goal.md](docs/00-goal.md).
 
 > [!WARNING]
-> **Experimental. Not for daily use.** Deep sleep, headset support and a GPS position are still missing, see
-> [what works](docs/11-parity.md). Testing flashes the BOOT and DTB/DTBO partitions, which can leave
+> **Experimental. Not for daily use.** Deep sleep and a GPS position are still missing, see
+> [what remains, and stock against 6.18](docs/14-remaining-work.md). Testing flashes the BOOT and DTB/DTBO partitions, which can leave
 > the phone unbootable until you restore it. The project never writes EFS, SEC_EFS, CPEFS, PARAM, the bootloader or the
 > vendor partition, and its UFS write guard (below) enforces that in the kernel, but you use this at your own risk.
 > SM-A505F only; no other A50 variant has been tested.
@@ -17,7 +17,8 @@ needs `openat2`, for example). Goal, success criteria and non-goals: [docs/00-go
 ## Status
 
 The phone runs Ubuntu Touch on 6.18: screen with GPU, touch, Wi-Fi, Bluetooth, sound, LTE, calls and SMS, charging,
-memory card, rotation, automatic brightness, front and rear camera, flash, hardware video codec, restart and power-off. Since
+memory card, wired headset, USB accessories, rotation, automatic brightness, front and rear camera, photo and video, flash, hardware
+video codec, restart and power-off. Since
 2026-12-28 it runs Linux 6.18.70. **To build this kernel yourself: [reproduce/current/](reproduce/current/README.md).** The matching
 Ubuntu Touch image: [a50-ubuntu-touch, branch a50-618-daily](https://github.com/tanjilbhuiyan/a50-ubuntu-touch/tree/a50-618-daily).
 
@@ -30,12 +31,13 @@ Ubuntu Touch image: [a50-ubuntu-touch, branch a50-618-daily](https://github.com/
 | M12 | Battery, USB, screen power, restart | mostly done; owner checks open |
 | M13 | Processor idle, deep sleep | idle works; **deep sleep parked** ([KI-01](docs/13-known-issues.md)) |
 | M14 | Processor and GPU speed | done, faster than stock in the measured tests |
-| M15 | Memory card, flashlight, Wi-Fi speed | done but for card checks; headset postponed |
+| M15 | Memory card, flashlight, Wi-Fi speed, headset | done; headset buttons untested |
 | M16 | Sensors, GPS | rotation and brightness work; **no GPS position yet** |
-| M17 | Video codec, camera, Waydroid | codec, JPEG, front and rear camera work; wide and depth cameras and video in apps open |
+| M17 | Video codec, camera, Waydroid | codec, JPEG, camera and video recording work; Waydroid sound and photo untested |
 | M18 | Final tests and publication | open |
 
-Every gap against the stock kernel: [docs/11-parity.md](docs/11-parity.md). Every ticket: [tasks/](tasks/README.md).
+**What remains, and stock against 6.18 in one table: [docs/14-remaining-work.md](docs/14-remaining-work.md).** Every gap in
+detail: [docs/11-parity.md](docs/11-parity.md). Every ticket: [tasks/](tasks/README.md).
 Current state and next action: [STATUS.md](STATUS.md).
 
 Full plan with each milestone's Definition of Done: [docs/05-plan.md](docs/05-plan.md). Tickets: [tasks/](tasks/README.md).

@@ -27,6 +27,7 @@ unchanged. Full definition: `docs/00-goal.md`.
 | `docs/10-after-kernel-plan.md` | plan after the kernel: our own UT build on 6.18 (P0 now, P1–P6 after "Project done") |
 | `docs/11-parity.md` | feature parity register: stock 4.14 vs 6.18; every gap has a ticket (S11, owner rule 2026-12-05) |
 | `docs/12-engineering-practices.md` | mainline-first checklist, patch/branch hygiene, rebase cadence, mainline tracker, testing practice |
+| `docs/14-remaining-work.md` | what remains besides deep sleep, and stock 4.14 against 6.18 in one table |
 | `docs/13-known-issues.md` | known issues parked for later (KI-01: deep sleep does not wake) |
 | `docs/decisions/` | ADRs (0001 base kernel, 0002 keep stock vendor, 0003 newer Halium — deferred, 0004 TEEGRIS runtime deferral, 0005 Android audio HAL deferral in PulseAudio — retired in M10.4, 0006 GStreamer hybris codec plugin deferral, 0007 CMU_PERI left to the bootloader with fixed PERI clocks, 0008 Bluetooth through a native BlueZ device instead of bluebinder, 0009 factory Wi-Fi/Bluetooth addresses from a transient read-only EFS mount, 0010 CMU_CMGP left to the bootloader with fixed HSI2C3 clocks, 0011 modem EFS files as a RAM copy from a transient read-only mount, 0012 hidden NV backup files added to that copy, 0013 ABOX fault-storm containment (A+D+E) — accepted 2026-12-01); a decision changes only through a new ADR |
 | `tasks/` | tickets (one file per task) for the current + next milestone; index in `tasks/README.md` |

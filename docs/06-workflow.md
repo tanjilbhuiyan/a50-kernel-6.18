@@ -15,7 +15,7 @@
 | Purpose | Container | Notes |
 |---|---|---|
 | Baseline 4.14 kernel (M1.1) | as in `sadatdaniel/a50-halium` (`build/`, Proton clang) | reproduce byte-identical `Image` |
-| ACK 6.18 kernel | Ubuntu 24.04+ with clang/LLVM + Rust (versions per ACK `build.config`) | Rust needed for ashmem |
+| 6.18 kernel | none; `tools/reproduce_a50.py` brings its own clang and Rust | public guide: [reproduce/current](../reproduce/current/README.md); Rust needed for ashmem |
 | Ubuntu Touch rootfs | `ubuntu:22.04` privileged + `mknod /dev/loopN b 7 N` | never 24.04+ (orphan_file); not needed unless rootfs changes |
 
 Host: Arch Linux. ARM64 binfmt is not persistent; re-register only if a
@@ -28,10 +28,8 @@ rootfs/chroot step needs it.
   test set and then restores stock DTB/DTBO and the baseline BOOT (owner approved 2026-11-14).
 - VENDOR / SYSTEM / any other DTB/DTBO change / anything ≥ 100 MB: TWRP → `adb push` →
   `dd` to `/dev/block/by-name/<part>` → read back sha256 must equal source.
-- During every 6.18 boot the screen stays on the boot warning screen: the panel keeps the last bootloader frame,
-  because 6.18 doesn't drive the display yet. While `tools/m32_run_test.sh` is inside its WAIT window, neither that
-  screen nor a missing USB device is a reason for manual key recovery. Wait for the runner's "NO Download mode"
-  message (M7.2 D0 lost its dump this way).
+- Since M7 the 6.18 kernel drives the display: the desktop should show within about a minute. No picture and no USB device after
+  three minutes means a failed start: hold Volume down + Power, then restore as below.
 - After a failed Heimdall session the phone needs re-entry into Download mode;
   the "emergency recovery" screen is still Download mode and is flashable.
 - Never flash RECOVERY unless replacing TWRP is the task.
@@ -51,7 +49,7 @@ SSID redaction list there).
 ## Getting logs from a failed boot
 
 - pstore/ramoops (once M1.5 verified): boot baseline or TWRP, read
-  `/sys/fs/pstore/*` (root).
+  `/sys/fs/pstore/*` (root). 6.18 itself leaves no crash log there: `console-ramoops-0` on the phone is an old 4.14 file.
 - UT journal (if rootfs mounted): `/data/system-data/var/log/journal` via TWRP
   adb; read with `journalctl -D`.
 - Halium initramfs telnet `192.168.2.15` when USB gadget works.

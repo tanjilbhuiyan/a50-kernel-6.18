@@ -86,10 +86,10 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M12.7 | System suspend/resume and automatic suspend (S9 suspend part) | yes | M12.1, M12.3, M12.4, M12.6 | parked → M13 (log/2026-12-03-m12.7-suspend-scoping.md) |
 | M12.8 | CPU DVFS (ACPM) and devfreq | build no / test yes | M12.2 (M12.7) | moved → M14.1–M14.3 (2026-12-05) |
 | M12.9 | Power integration, memory review and M12 DoD (S5, S9) | yes | M12.1–M12.8 | in-progress (m129r non-interactive part done; S7/S8/memory with the owner open) |
-| M12.10 | Wi-Fi regression: `wlan0` stays down on the M12 images (S4) | yes | M12.9 R | todo |
+| M12.10 | Wi-Fi regression: `wlan0` stays down on the M12 images (S4) | yes | M12.9 R | done 2026-12-29 (WPA2 and WPA3 reconnect by themselves) |
 | M12.11 | Restart and power-off through the PMU | yes (owner) | M12.9 | in progress (restart and power-off work on rvl; stock restore check open; log/2026-12-26-m12.11-restart-poweroff.md) |
 | M12.12 | 14 s lost at every start (MMC PLL wait, first-light heartbeat) | yes (owner) | M12.3, M15.3 | in progress (rvp; log/2026-12-26-m12.12-mmc-pll.md) |
-| M12.13 | File transfer over USB (MTP) | yes (owner) | M12.5 | driver in image rwm, not flashed (found 2026-12-27) |
+| M12.13 | File transfer over USB (MTP) | yes (owner) | M12.5 | driver works (rwt); file copy with an unlocked phone open |
 | M13.1 | Power-management contract and stock idle/suspend baseline | yes (read-only) | M12 | stock measurements recorded, ticket checks open |
 | M13.2 | Suspend-to-idle (s2idle) cycles, RTC wake and PMU binding | yes | M13.1 | s2idle dropped after lockup, PMU binding verified, RTC carried forward |
 | M13.3 | CPU power sequences in mainline `exynos-pmu` (gs101 model, inert) | build no / test yes | M13.1, M13.2 | inert boot passed, patch and DT validation open |
@@ -105,16 +105,16 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M15.1 | Stock parity audit (read-only on stock) | yes (read-only) | — (any time) | done (stock side; owner call/SMS + A2DP + UI checks pending) |
 | M15.2 | Wi-Fi performance, power save and profile migration | yes | M12.10, M15.1 | done (power save is the latency variable; 6.18 better than stock with PS off; ship PS on; wlan0 names match) |
 | M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | **reopened 2026-12-26**: long reads and speed fixed in rvu (about 80 MB/s), write test, card detect and mount passed (rvw); open: exFAT card, stock restore check (log/2026-12-26-m12.12-mmc-pll.md); before: done with limits (SDR104 1.8 V, 44-46 MB/s reads = stock parity, UT mount + 30 MB/s write ok; hotplug deferred) |
-| M15.4 | Wired headset (jack detect, audio, buttons) and Bluetooth HFP | yes | M15.1 | deferred post-port (owner: no headset) |
+| M15.4 | Wired headset (jack detect, audio, buttons) and Bluetooth HFP | yes | M15.1 | headset works (owner, 2026-12-28); buttons, plugged before the start and Bluetooth calls open |
 | M15.5 | Flashlight (`sm5713-fled`) and hall transitions | yes | M15.1, M12.4 | done (torch cell works; hall disposition - no magnet) |
 | M15.6 | NFC (`sec-nfc`) | yes | M15.1 | disposition (no NFC hardware path/consumer) |
 | M16.1 | Sensor hub and GNSS contract | yes (read-only) | M15 | done (contract + stock audit recorded; outdoor GNSS fix baseline pending) |
 | M16.2 | Sensor hub (CHUB/nanohub) | yes | M16.1 | in progress (rotation and automatic brightness passed by the owner 2026-12-26; proximity in calls and screen-off power open; log/2026-12-15-m16.2-sensor-hub-port.md) |
 | M16.3 | GNSS (`gnss_if`) | yes (outdoor) | M16.1 | in progress (satellites received on rvi, position fix and stock comparison pending; log/2026-12-26-m16.3-gnss.md) |
-| M17.1 | Hardware video codec (MFC) | yes | M16 | kernel part done 2026-12-27 (Samsung's OMX, VP8 rate, H.263 encoding open; user space → docs/10; log/2026-12-27-m17.1-mfc.md) |
+| M17.1 | Hardware video codec (MFC) | yes | M16 | done 2026-12-29 (Samsung's libraries work too, `sac`); H.263 untested; apps → docs/10 |
 | M17.2 | Camera core (fimc-is2) and the rear main sensor | yes | M17.1 | library check passed on the phone (rwf, 2026-12-27), live view works on the phone (rwu, rwv), freeze when the camera closes fixed (rww), JPEG encoder driver works (rwx), photos from the Camera app are saved; thumbnails need the scaler driver |
-| M17.3 | Remaining cameras, actuator, EEPROM and camera flash | yes | M17.2, M15.5 | front camera (rwx) and flash LED (rwp) work; wide and depth pictures open |
-| M17.4 | Waydroid on 6.18 | yes | M17.1 | kernel part in image rwj, not flashed |
+| M17.3 | Remaining cameras, actuator, EEPROM and camera flash | yes | M17.2, M15.5 | cameras, flash and video recording work; 30/s in good light open |
+| M17.4 | Waydroid on 6.18 | yes | M17.1 | starts on 6.18 (rwt); sound and photo open |
 | M18.1 | Published clean image on the phone and S1 cold boots | yes | M17 | todo |
 | M18.2 | Full parity regression and daily-use soak (S10, S11) | yes | M18.1 | todo |
 | M18.3 | Final publication and handoff | no | M18.2 | todo |

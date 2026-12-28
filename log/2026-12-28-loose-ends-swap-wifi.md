@@ -473,3 +473,6 @@ Flash checks: 0 faults, sound and JPEG pass. `tools/m17/viddec_compare.sh`, ever
   from 48.7 to 61.4 s. Old rule 1 hit, new rule 0 on the same log. `rzx` failed the same way once, probably the same reason (its log is gone).
 - Not tested: H.263, the protected (`.secure`) decoders, 10 bit pictures, a size change inside a clip, HEVC and VP9 at 4K.
 
+- **No memory left behind:** 24 decode runs on `sac` (12 on each path): 32 DMA buffers with 143.5 MB and 110 MB of kernel memory before and after; the video block is off afterwards.
+- Remaining work and the comparison with stock rewritten: `docs/14-remaining-work.md`.
+
