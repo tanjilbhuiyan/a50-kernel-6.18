@@ -279,8 +279,8 @@ headset plugged before the start is not detected. Stopped here at the owner's re
 |---|---|
 | Mainline, unchanged | 13 |
 | Mainline, extended for the 9610 or the A50 | 19 |
-| From public kernel patches or later mainline (CMU, ACPM clocks, S2MPB03) | 3 |
-| Written new for this port (display, sound card, GNSS, temperature, S2MPU09, SM5713 battery, Type-C, torch) | 8 |
+| From public kernel patches or later mainline (CMU, ACPM clocks) | 2 |
+| Written new for this port (display, sound card, GNSS, temperature, S2MPU09, S2MPB03, SM5713 battery, Type-C, torch) | 9 |
 | Samsung, ARM or NXP vendor source ported to 6.18 (camera, sound DSP, modem, Wi-Fi core, sensor hub, Mali, JPEG, scaler, amplifier, grip, USI) | 33 |
 
 Not on these buses, so not counted: Wi-Fi network part, Bluetooth, sensor drivers behind the hub (vendor source) and MTP. No closed code is linked into the kernel; it carries
