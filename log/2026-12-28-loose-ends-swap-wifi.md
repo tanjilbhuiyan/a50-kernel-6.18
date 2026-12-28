@@ -317,3 +317,12 @@ three firmware files (ACPM voltage plugin, two for the sensor hub), other firmwa
 | Plain V4L2 encoder, 720p | H.264 43.5 dB, HEVC 42.2 dB, 30 of 30 pictures |
 
 - Not covered: bit rate and frame rate changes during a recording (accepted, without effect), encoders other than H.264 in the library, the Camera app itself.
+
+### Camera app on `rzr`, recorded by the owner, 22:24
+
+- The app saved a complete file: H.264 3840x2160 and AAC sound, 8.09 s each, 173 pictures, 25 MB. No kernel fault. Before: 3232 bytes.
+- 21 pictures/s on average: the intervals are only 51 ms (100 times) and 41 ms (73 times), no doubled ones. So no picture was dropped; the app allows 8-30/s
+  and the camera chose longer exposure (evening, indoors). 30/s in bright light with the app is not tested yet.
+- What the owner saw and heard is still to be reported.
+- **New finding:** two seconds later `OMX.Exynos.avc.dec` was started for the new file and failed the same way as the encoder before:
+  `MFC_Decoder_Init: Failed to querycap`. Samsung's decoder library needs its interface too; the change so far covers only the encoder.
