@@ -1,12 +1,14 @@
 # STATUS
 
-Updated: 2026-12-28 (`ryq` + Ubuntu Touch daily of 23 December on the phone; `ryr` next)
+Updated: 2026-12-28 09:45 (`ryr` + Ubuntu Touch daily of 23 December on the phone)
 
 ## Now, 2026-12-28
 
-- **`ryq` runs on the phone** (= `ryp` + headset jack detection, kernel 2928c488b), all normal checks pass. Plugging is untested: the owner has no
-  wired headset now. Test later with `tools/m15/jack_watch.py`. Log: `log/2026-12-28-m15.4-headset-jack.md`.
-- Next: `ryr` (being built, = `ryq` + `reboot download`, so the owner no longer has to press keys before a flash), then loose ends, M18.
+- **`ryr` runs on the phone** (= `ryp` + headset jack detection + restart into Download mode by command, kernel 2ca09b903), normal checks pass.
+  Flashing no longer needs keys: `tools/m13/sleep-tests/flyk.sh TAG`. Jack plugging is untested, the owner has no wired headset now
+  (`tools/m15/jack_watch.py`). Log: `log/2026-12-28-m15.4-headset-jack.md`.
+- Loose ends: swap is fixed in our Ubuntu Touch branch, not on the phone yet. New rare fault: the desktop hung once at the start (85 s instead of 25 s).
+- Next: other loose ends, then M18.
 - **Public builds:** kernel `reproduce/current/` + `tools/reproduce_a50.py` (6.18.70, 284 patches; checked from a fresh clone: source, device tree, start-up files, `dt.img`, `dtbo.img` equal to `ryp`). Ubuntu Touch
   image: branch `a50-618-daily` of our a50-ubuntu-touch, `docs/kernel-6.18.md`; rebuilt from a fresh clone, all 67,248 files as on the phone but 4 install logs.
 - **09:05: Ubuntu Touch daily of 23 December runs on `ryp`**, automatic checks pass; the owner's own check is open. The daily of
