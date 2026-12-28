@@ -4,6 +4,11 @@ What changed for the phone, newest first. Details and measurements: [log/](log/)
 
 Versions: `v<Linux version>-a50-<beta or rc number>`. Every version ran on our phone before it was published. All are pre-releases until deep sleep is settled and the final tests (M18) are done.
 
+## Next version
+
+- The hardware watchdog is on: a hung phone restarts by itself after at most one minute.
+- After a kernel crash the phone restarts by itself instead of waiting in Download mode. The crash log is kept for reading.
+
 ## v6.18.70-a50-beta1 - 2026-12-29 (image `sac`)
 
 First published version. Linux 6.18.70 (`android17-6.18-lts`) with 332 patches for the SM-A505F.

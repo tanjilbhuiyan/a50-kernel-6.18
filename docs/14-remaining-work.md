@@ -7,7 +7,7 @@ Evidence for each line: [parity register](11-parity.md). Deep sleep is parked as
 
 | # | What | Stock 4.14 | 6.18 now | Size |
 |---|---|---|---|---|
-| A1 | Hardware watchdog (restarts a hung phone, G20) | on | off | small; owner decides |
+| A1 | Hardware watchdog (restarts a hung phone, G20) | on | **done** (`saf`, 2026-12-29) | |
 | A2 | Current with the screen off (G3) | about 72 mA | median 85 mA (`rzb`) | medium |
 | A3 | Speed of the system, display and audio buses (G8) | follows the load | stays at the level of the bootloader; memory speed follows GPU, camera and video | medium |
 | A4 | Four warnings of the IOMMU core at every start (`iommu.c:612`) | - | harmless so far, must go before anything is sent to mainline | small |
@@ -61,7 +61,7 @@ Automatic sleep (G4), wake by call or SMS (M13.7), and the review findings M10-R
 | Waydroid | works | starts, network and cameras seen | not fully tested |
 | GPS | position never tested | no position yet | open |
 | Current with the screen off, awake | about 72 mA | about 85 mA | worse |
-| Hardware watchdog | on | off | worse |
+| Hardware watchdog | on | on | equal |
 | Deep sleep | works (4.1 % of the attempts failed) | does not wake, so it is off | **worse** |
 
 Comparison figures come from the project's own measurements, see the register for method and limits.

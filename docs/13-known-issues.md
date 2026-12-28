@@ -2,7 +2,7 @@
 
 ## KI-01 Deep sleep (`mem`): the phone does not wake
 
-Decision of the owner, 2026-12-28: **parked for later R&D**; the port goes on without it. Affects M13.6, M13.7, M13.8 and parity G2 and G4.
+Decision of the owner, 2026-12-28: parked for later R&D; **taken up again on 2026-12-29**. Affects M13.6, M13.7, M13.8 and parity G2 and G4.
 
 **For the user:** the phone never enters deep sleep, so the battery drains faster with the screen off than on stock (164 mA on `rxj`). Everything else is not affected.
 Automatic sleep stays masked. `echo mem > /sys/power/state` on an image with `exynos9610-sleep` makes the phone dark until Volume down + Power.

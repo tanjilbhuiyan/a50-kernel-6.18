@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-29 01:08 (`sac` + Ubuntu Touch daily of 23 December)
+Updated: 2026-12-29 02:20 (`saf` + Ubuntu Touch daily of 23 December)
 
 ## Now, 2026-12-29
 
@@ -10,7 +10,10 @@ Updated: 2026-12-29 01:08 (`sac` + Ubuntu Touch daily of 23 December)
 - Two bugs of the mainline driver fixed on the way: a lost end-of-frame signal (2 s wait) and plane sizes of small pictures. Upstream candidate: the first.
 - **WPA3 with a real network works** since `rzu`; the phone reconnects by itself (parity G1).
 - **Public build = `sac`**, 332 patches, checked from a fresh clone. What remains: `docs/14-remaining-work.md`.
-- Next: watchdog (owner decides), hands-on tests, M18.
+- **First pre-release published:** `v6.18.70-a50-beta1` (= `sac`, source only). Every push is checked on GitHub.
+- **`saf` = best image now:** `sac` + hardware watchdog (60 s) + a crash restarts the phone (33 s) instead of Download mode. The crash log survives the restart:
+  `tools/m18/crashlog.py`. Details: `log/2026-12-29-release-watchdog.md`. The public build is still `sac`; `saf` goes into beta 2.
+- Now: deep sleep (KI-01 taken up again). Hands-on tests with the owner in the next days, then M18.
 
 ## Now, 2026-12-28
 

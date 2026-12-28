@@ -394,6 +394,9 @@ Touch 26.04 daily on the phone to its newest build. Loose ends last, then M18.
 
 Plan change 2026-12-28 (owner): M13.6 to M13.8 are parked as known issue KI-01 (`docs/13-known-issues.md`); the work goes on with 6.18.70.
 
+Plan change 2026-12-29 (owner): published pre-releases with a changelog and a check of every push, before M18.3; the hardware watchdog is switched on (G20);
+then M13.6 is taken up again. The hands-on tests of `docs/14-remaining-work.md` follow in the next days.
+
 ## M18 — Final parity and project completion
 DoD: S1 (10/10 cold boots on the published clean image), S10 and S11 met: the full `11-parity.md` checklist and the
 `02-baseline.md` checklist pass on one final image set; a multi-day daily-use soak with battery drain equal to or better

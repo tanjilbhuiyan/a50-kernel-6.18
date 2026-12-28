@@ -56,8 +56,15 @@ SSID redaction list there).
 
 `betaN` until the final tests start, `rcN` after 10 cold starts and the multi-day test, the final version after M18.
 
+## Crash and hang behaviour (since `saf`)
+
+- Crash: the phone restarts by itself. In the first 60 s after a start it goes to Download mode instead, so a broken image does not restart for ever.
+- Hang: the watchdog restarts the phone after at most 60 s.
+
 ## Getting logs from a failed boot
 
+- **After a crash of 6.18 (panic):** the whole kernel log stays in memory over the restart: `tools/m18/crashlog.py 100` as root on the phone. Not after a
+  hang without a panic, and not after the power was cut (key restart).
 - pstore/ramoops (once M1.5 verified): boot baseline or TWRP, read
   `/sys/fs/pstore/*` (root). 6.18 itself leaves no crash log there: `console-ramoops-0` on the phone is an old 4.14 file.
 - UT journal (if rootfs mounted): `/data/system-data/var/log/journal` via TWRP
