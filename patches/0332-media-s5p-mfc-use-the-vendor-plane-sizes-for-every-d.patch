@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 01:02:08 +0600
+Subject: [PATCH 332/332] media: s5p-mfc: use the vendor plane sizes for every
+ decoder user
+
+The vendor library asks for the format before it selects its dynamic
+buffers, so the sizes must not depend on that mode. The vendor driver
+uses them for all linear pictures of this chip as well.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: If164c95cc61d3c4c57ca2ca19b874a87ca8acf03
+---
+ drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c     | 2 +-
+ drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c | 3 ++-
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+index 9fc856ea9..28dcba592 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+@@ -519,7 +519,7 @@ static void s5p_mfc_dec_calc_dpb_size_v6(struct s5p_mfc_ctx *ctx)
+ 		ctx->chroma_size += S5P_FIMV_D_ALIGN_PLANE_SIZE_V8;
+ 		ctx->chroma_size_1 += S5P_FIMV_D_ALIGN_PLANE_SIZE_V8;
+ 	}
+-	if (ctx->vdec.dynamic_dpb)
++	if (dev->variant->vendor_abi)
+ 		s5p_mfc_vdec_plane_sizes(ctx);
+ 
+ 	if (ctx->codec_mode == S5P_MFC_CODEC_H264_DEC ||
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c
+index cc533a573..78775a25a 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c
+@@ -153,7 +153,8 @@ int s5p_mfc_vendor_flush(struct vb2_buffer *vb)
+ /*
+  * The vendor library passes the plane sizes of the driver as buffer lengths.
+  * The allocator does not round the height to an even number of macroblocks,
+- * so the sizes must not either.
++ * so the sizes must not either. The library asks for them before it selects
++ * its buffer mode, so they apply to every user.
+  */
+ void s5p_mfc_vdec_plane_sizes(struct s5p_mfc_ctx *ctx)
+ {

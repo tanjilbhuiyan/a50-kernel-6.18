@@ -1,0 +1,252 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 00:56:18 +0600
+Subject: [PATCH 331/332] media: s5p-mfc: request the memory speed the codec
+ needs
+
+The memory bus of the Exynos9610 follows the GPU, so during decoding it
+stayed at its lowest frequency of 419 MHz, and 4K ran at 27 to 33 pictures
+per second. Count the macroblocks of the frames given to the firmware and
+ask the bus for the frequency the vendor kernel uses for that load. The
+request goes away a quarter of a second after the last frame.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Id815558c5e557bdbda01bc12c924f858c5e1e449
+---
+ .../boot/dts/exynos/exynos9610-a50-gpu.dts    |  4 +
+ .../media/platform/samsung/s5p-mfc/s5p_mfc.c  | 12 +++
+ .../platform/samsung/s5p-mfc/s5p_mfc_common.h | 17 +++++
+ .../platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c |  2 +
+ .../platform/samsung/s5p-mfc/s5p_mfc_pm.c     | 74 ++++++++++++++++++-
+ .../platform/samsung/s5p-mfc/s5p_mfc_pm.h     |  1 +
+ 6 files changed, 108 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index abbf8473a..0b9198b05 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -231,3 +231,7 @@ &decon_f {
+ &fimc_is {
+ 	devfreq = <&bus_mif>;
+ };
++
++&mfc {
++	devfreq = <&bus_mif>;
++};
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index 6b4de709f..531ff8fc5 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -1760,6 +1760,17 @@ static struct s5p_mfc_buf_size buf_size_v12_9610 = {
+ 	.priv   = &mfc_buf_size_v12_9610,
+ };
+ 
++/* The levels of the vendor kernel */
++static const struct s5p_mfc_mem_level mem_levels_9610[] = {
++	{ 3099259, 2093000 },
++	{ 2343032, 1794000 },
++	{ 1686802, 1539000 },
++	{ 1080460, 1014000 },
++	{ 520087, 845000 },
++	{ 254973, 546000 },
++	{ }
++};
++
+ static struct s5p_mfc_variant mfc_drvdata_v12_9610 = {
+ 	.version        = MFC_VERSION_V12,
+ 	.version_bit    = MFC_V12_BIT,
+@@ -1770,6 +1781,7 @@ static struct s5p_mfc_variant mfc_drvdata_v12_9610 = {
+ 	.num_clocks	= 1,
+ 	.fw_below_buffers = true,
+ 	.vendor_abi	= true,
++	.mem_levels	= mem_levels_9610,
+ };
+ 
+ static const struct of_device_id exynos_mfc_match[] = {
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+index cf0b09277..9d1ea0d36 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+@@ -14,6 +14,7 @@
+ 
+ #include <linux/iosys-map.h>
+ #include <linux/platform_device.h>
++#include <linux/pm_qos.h>
+ #include <linux/videodev2.h>
+ #include <media/v4l2-ctrls.h>
+ #include <media/v4l2-device.h>
+@@ -204,6 +205,10 @@ struct s5p_mfc_pm {
+ 	bool		use_clock_gating;
+ 
+ 	struct device	*device;
++
++	struct dev_pm_qos_request mem_req;
++	struct delayed_work mem_work;
++	atomic_t	mem_load;
+ };
+ 
+ struct s5p_mfc_buf_size_v5 {
+@@ -228,6 +233,16 @@ struct s5p_mfc_buf_size {
+ 	const void *priv;
+ };
+ 
++/**
++ * struct s5p_mfc_mem_level - memory speed for a load
++ * @mbs:	macroblocks per second above which the level applies
++ * @khz:	lowest memory frequency
++ */
++struct s5p_mfc_mem_level {
++	unsigned int mbs;
++	s32 khz;
++};
++
+ struct s5p_mfc_variant {
+ 	unsigned int version;
+ 	unsigned int port_num;
+@@ -239,6 +254,8 @@ struct s5p_mfc_variant {
+ 	bool		use_clock_gating;
+ 	bool		fw_below_buffers;
+ 	bool		vendor_abi;
++	/* highest first, ends with an empty entry */
++	const struct s5p_mfc_mem_level *mem_levels;
+ };
+ 
+ /**
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+index 4331ad5b1..9fc856ea9 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+@@ -1857,6 +1857,7 @@ static int s5p_mfc_decode_one_frame_v6(struct s5p_mfc_ctx *ctx,
+ 	struct s5p_mfc_dev *dev = ctx->dev;
+ 	const struct s5p_mfc_regs *mfc_regs = dev->mfc_regs;
+ 
++	s5p_mfc_count_load(ctx);
+ 	if (dev->variant->vendor_abi) {
+ 		writel(ctx->vdec.dynamic_dpb ? ctx->vdec.set : 0,
+ 		       mfc_regs->d_dynamic_dpb_flag_lower);
+@@ -1948,6 +1949,7 @@ static int s5p_mfc_encode_one_frame_v6(struct s5p_mfc_ctx *ctx)
+ 	int cmd;
+ 
+ 	mfc_debug(2, "++\n");
++	s5p_mfc_count_load(ctx);
+ 
+ 	/* memory structure cur. frame */
+ 
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_pm.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_pm.c
+index ae4241408..9a773d4cb 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_pm.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_pm.c
+@@ -8,16 +8,76 @@
+ 
+ #include <linux/clk.h>
+ #include <linux/err.h>
++#include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
+ #include "s5p_mfc_common.h"
+ #include "s5p_mfc_debug.h"
+ #include "s5p_mfc_pm.h"
+ 
++#define MFC_LOAD_PERIOD_MS	250
++
++/*
++ * The memory frequency does not follow the traffic of the codec. Ask for what
++ * the frames of the last period need, and for nothing when there were none.
++ */
++static void s5p_mfc_mem_work(struct work_struct *work)
++{
++	struct s5p_mfc_pm *pm = container_of(work, struct s5p_mfc_pm,
++					     mem_work.work);
++	struct s5p_mfc_dev *dev = container_of(pm, struct s5p_mfc_dev, pm);
++	const struct s5p_mfc_mem_level *level = dev->variant->mem_levels;
++	unsigned int mbs;
++
++	mbs = atomic_xchg(&pm->mem_load, 0) * (MSEC_PER_SEC / MFC_LOAD_PERIOD_MS);
++	while (level->mbs && mbs <= level->mbs)
++		level++;
++	dev_pm_qos_update_request(&pm->mem_req, level->khz);
++
++	if (mbs)
++		schedule_delayed_work(&pm->mem_work,
++				      msecs_to_jiffies(MFC_LOAD_PERIOD_MS));
++}
++
++void s5p_mfc_count_load(struct s5p_mfc_ctx *ctx)
++{
++	struct s5p_mfc_pm *pm = &ctx->dev->pm;
++
++	if (!dev_pm_qos_request_active(&pm->mem_req))
++		return;
++	atomic_add(DIV_ROUND_UP(ctx->img_width, 16) *
++		   DIV_ROUND_UP(ctx->img_height, 16), &pm->mem_load);
++	schedule_delayed_work(&pm->mem_work,
++			      msecs_to_jiffies(MFC_LOAD_PERIOD_MS));
++}
++
++static int s5p_mfc_init_mem(struct s5p_mfc_dev *dev)
++{
++	struct s5p_mfc_pm *pm = &dev->pm;
++	struct platform_device *mem;
++	struct device_node *np;
++	int ret;
++
++	INIT_DELAYED_WORK(&pm->mem_work, s5p_mfc_mem_work);
++	if (!dev->variant->mem_levels)
++		return 0;
++
++	np = of_parse_phandle(pm->device->of_node, "devfreq", 0);
++	mem = np ? of_find_device_by_node(np) : NULL;
++	of_node_put(np);
++	if (!mem)
++		return 0;
++
++	ret = dev_pm_qos_add_request(&mem->dev, &pm->mem_req,
++				     DEV_PM_QOS_MIN_FREQUENCY, 0);
++	put_device(&mem->dev);
++	return ret < 0 ? ret : 0;
++}
++
+ int s5p_mfc_init_pm(struct s5p_mfc_dev *dev)
+ {
+ 	struct s5p_mfc_pm *pm = &dev->pm;
+-	int i;
++	int i, ret;
+ 
+ 	pm->num_clocks = dev->variant->num_clocks;
+ 	pm->clk_names = dev->variant->clk_names;
+@@ -42,13 +102,23 @@ int s5p_mfc_init_pm(struct s5p_mfc_dev *dev)
+ 	if (dev->variant->use_clock_gating)
+ 		pm->clock_gate = pm->clocks[0];
+ 
++	ret = s5p_mfc_init_mem(dev);
++	if (ret)
++		return ret;
++
+ 	pm_runtime_enable(pm->device);
+ 	return 0;
+ }
+ 
+ void s5p_mfc_final_pm(struct s5p_mfc_dev *dev)
+ {
+-	pm_runtime_disable(dev->pm.device);
++	struct s5p_mfc_pm *pm = &dev->pm;
++
++	if (dev_pm_qos_request_active(&pm->mem_req)) {
++		cancel_delayed_work_sync(&pm->mem_work);
++		dev_pm_qos_remove_request(&pm->mem_req);
++	}
++	pm_runtime_disable(pm->device);
+ }
+ 
+ int s5p_mfc_clock_on(struct s5p_mfc_dev *dev)
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_pm.h b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_pm.h
+index 9c71036f0..0a8ba348a 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_pm.h
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_pm.h
+@@ -16,5 +16,6 @@ int s5p_mfc_clock_on(struct s5p_mfc_dev *dev);
+ void s5p_mfc_clock_off(struct s5p_mfc_dev *dev);
+ int s5p_mfc_power_on(struct s5p_mfc_dev *dev);
+ int s5p_mfc_power_off(struct s5p_mfc_dev *dev);
++void s5p_mfc_count_load(struct s5p_mfc_ctx *ctx);
+ 
+ #endif /* S5P_MFC_PM_H_ */

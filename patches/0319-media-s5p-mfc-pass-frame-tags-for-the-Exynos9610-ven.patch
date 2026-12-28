@@ -1,0 +1,158 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 22:07:55 +0600
+Subject: [PATCH 319/332] media: s5p-mfc: pass frame tags for the Exynos9610
+ vendor library
+
+Samsung's encoder library gives every source buffer a tag and finds the
+timestamp and the end of the stream by the tag of the encoded picture.
+Without tags a recording has wrong timestamps and never ends. The
+firmware carries the tag from source to stream; hand it through.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I84ac573751299bbb13f0411798251287b65df729
+---
+ .../media/platform/samsung/s5p-mfc/s5p_mfc.c  |  3 +++
+ .../platform/samsung/s5p-mfc/s5p_mfc_common.h |  3 +++
+ .../platform/samsung/s5p-mfc/s5p_mfc_enc.c    | 25 ++++++++++++++++---
+ .../platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c |  2 ++
+ 4 files changed, 29 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index 4b4ede804..1651f9ec1 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -630,6 +630,9 @@ static void s5p_mfc_handle_stream_complete(struct s5p_mfc_ctx *ctx)
+ 									list);
+ 		list_del(&mb_entry->list);
+ 		ctx->dst_queue_cnt--;
++		if (ctx->type == MFCINST_ENCODER && dev->variant->vendor_enc_abi)
++			mb_entry->vendor_tag =
++				readl(dev->mfc_regs->e_ret_picture_tag);
+ 		vb2_set_plane_payload(&mb_entry->b->vb2_buf, 0, 0);
+ 		vb2_buffer_done(&mb_entry->b->vb2_buf, VB2_BUF_STATE_DONE);
+ 	}
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+index 62fef917f..82e60880c 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+@@ -188,6 +188,7 @@ struct s5p_mfc_buf {
+ 		size_t stream;
+ 	} cookie;
+ 	int flags;
++	u32 vendor_tag;
+ };
+ 
+ /*
+@@ -715,6 +716,8 @@ struct s5p_mfc_ctx {
+ 
+ 	enum v4l2_mpeg_mfc51_video_force_frame_type force_frame_type;
+ 	u32 vendor_src_flags;
++	u32 vendor_src_tag;
++	u32 vendor_dst_tag;
+ 
+ 	struct list_head ref_queue;
+ 	unsigned int ref_queue_cnt;
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
+index febd619a7..99d32fbdb 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
+@@ -1090,6 +1090,7 @@ static struct mfc_control controls[] = {
+  * vendor partition and cannot be changed.
+  */
+ #define MFC_VENDOR_CID(x)		((V4L2_CTRL_CLASS_CODEC | 0x2000) + (x))
++#define MFC_VENDOR_CID_FRAME_TAG	MFC_VENDOR_CID(6)
+ #define MFC_VENDOR_CID_H264_INTERLACE	MFC_VENDOR_CID(20)
+ #define MFC_VENDOR_CID_FRAME_RATE	MFC_VENDOR_CID(21)
+ #define MFC_VENDOR_CID_SRC_BUF_FLAG	MFC_VENDOR_CID(30)
+@@ -1126,6 +1127,10 @@ static const struct v4l2_ctrl_config vendor_controls[] = {
+ 			V4L2_CTRL_FLAG_READ_ONLY, NULL),
+ 	MFC_VENDOR_CTRL(MFC_VENDOR_CID_FRAME_RATE, "Frame Rate", 0, 0xffff, 0,
+ 			0, &s5p_mfc_enc_ctrl_ops),
++	/* Set for the next source buffer, read for the last stream buffer */
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_FRAME_TAG, "Frame Tag", INT_MIN, INT_MAX,
++			0, V4L2_CTRL_FLAG_VOLATILE |
++			V4L2_CTRL_FLAG_EXECUTE_ON_WRITE, &s5p_mfc_enc_ctrl_ops),
+ 	MFC_VENDOR_CTRL(MFC_VENDOR_CID_SRC_BUF_FLAG, "Source Buffer Flags",
+ 			INT_MIN, INT_MAX, 0, 0, &s5p_mfc_enc_ctrl_ops),
+ 	MFC_VENDOR_ANY(MFC_VENDOR_CID_DST_BUF_FLAG, "Stream Buffer Flags"),
+@@ -1399,6 +1404,9 @@ static int enc_post_frame_start(struct s5p_mfc_ctx *ctx)
+ 			mb_entry->b->flags |= V4L2_BUF_FLAG_BFRAME;
+ 			break;
+ 		}
++		if (dev->variant->vendor_enc_abi)
++			mb_entry->vendor_tag =
++				readl(dev->mfc_regs->e_ret_picture_tag);
+ 		vb2_set_plane_payload(&mb_entry->b->vb2_buf, 0, strm_size);
+ 		vb2_buffer_done(&mb_entry->b->vb2_buf, VB2_BUF_STATE_DONE);
+ 	}
+@@ -1718,14 +1726,15 @@ static int vidioc_querybuf(struct file *file, void *priv,
+ }
+ 
+ /* Queue a buffer */
+-/* The vendor library marks the end of the stream on the source buffer */
+-static void vendor_apply_src_flags(struct s5p_mfc_ctx *ctx,
+-				   struct v4l2_buffer *buf)
++/* The vendor library passes a tag and the end of the stream per buffer */
++static void vendor_apply_src_info(struct s5p_mfc_ctx *ctx,
++				  struct v4l2_buffer *buf)
+ {
+ 	unsigned int i;
+ 
+ 	if (buf->index >= MFC_MAX_BUFFERS)
+ 		return;
++	ctx->src_bufs[buf->index].vendor_tag = ctx->vendor_src_tag;
+ 	if (ctx->vendor_src_flags & MFC_VENDOR_FLAG_LAST_FRAME)
+ 		ctx->src_bufs[buf->index].flags |= MFC_BUF_FLAG_EOS;
+ 	else
+@@ -1749,7 +1758,7 @@ static int vidioc_qbuf(struct file *file, void *priv, struct v4l2_buffer *buf)
+ 			return -EIO;
+ 		}
+ 		if (ctx->dev->variant->vendor_enc_abi)
+-			vendor_apply_src_flags(ctx, buf);
++			vendor_apply_src_info(ctx, buf);
+ 		return vb2_qbuf(&ctx->vq_src, NULL, buf);
+ 	} else if (buf->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+ 		return vb2_qbuf(&ctx->vq_dst, NULL, buf);
+@@ -1774,6 +1783,8 @@ static int vidioc_dqbuf(struct file *file, void *priv, struct v4l2_buffer *buf)
+ 		ret = vb2_dqbuf(&ctx->vq_src, buf, file->f_flags & O_NONBLOCK);
+ 	} else if (buf->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+ 		ret = vb2_dqbuf(&ctx->vq_dst, buf, file->f_flags & O_NONBLOCK);
++		if (!ret)
++			ctx->vendor_dst_tag = ctx->dst_bufs[buf->index].vendor_tag;
+ 		if (ret == 0 && ctx->state == MFCINST_FINISHED
+ 					&& list_empty(&ctx->vq_dst.done_list))
+ 			v4l2_event_queue_fh(&ctx->fh, &ev);
+@@ -1956,6 +1967,9 @@ static int s5p_mfc_enc_s_ctrl(struct v4l2_ctrl *ctrl)
+ 			p->rc_framerate_denom = 1;
+ 		}
+ 		break;
++	case MFC_VENDOR_CID_FRAME_TAG:
++		ctx->vendor_src_tag = ctrl->val;
++		break;
+ 	case MFC_VENDOR_CID_SRC_BUF_FLAG:
+ 		ctx->vendor_src_flags = ctrl->val;
+ 		break;
+@@ -2368,6 +2382,9 @@ static int s5p_mfc_enc_g_v_ctrl(struct v4l2_ctrl *ctrl)
+ 	struct s5p_mfc_dev *dev = ctx->dev;
+ 
+ 	switch (ctrl->id) {
++	case MFC_VENDOR_CID_FRAME_TAG:
++		ctrl->val = ctx->vendor_dst_tag;
++		break;
+ 	case V4L2_CID_MIN_BUFFERS_FOR_OUTPUT:
+ 		if (ctx->state >= MFCINST_HEAD_PARSED &&
+ 		    ctx->state < MFCINST_ABORT) {
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+index 9bd4f4ab1..33b970900 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+@@ -2023,6 +2023,8 @@ static inline int s5p_mfc_run_enc_frame(struct s5p_mfc_ctx *ctx)
+ 	} else {
+ 		src_mb = list_entry(ctx->src_queue.next, struct s5p_mfc_buf, list);
+ 		src_mb->flags |= MFC_BUF_FLAG_USED;
++		if (dev->variant->vendor_enc_abi)
++			writel(src_mb->vendor_tag, dev->mfc_regs->e_picture_tag);
+ 		if (src_mb->b->vb2_buf.planes[0].bytesused == 0) {
+ 			s5p_mfc_set_enc_frame_buffer_v6(ctx, 0, 0, 0);
+ 			ctx->state = MFCINST_FINISHING;

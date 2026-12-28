@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 00:49:24 +0600
+Subject: [PATCH 330/332] media: s5p-mfc: use the vendor library's plane sizes
+ for its buffers
+
+The library passes the plane sizes of the driver as the lengths of its
+dma-bufs. The driver rounds the height of small pictures up to an even
+number of macroblocks, the vendor allocator does not, so vb2 refused the
+buffers of 1280x720 with -EFAULT. Use the sizes of the vendor driver.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I1a5c6d4050089f248508fe5b90374d692a5aec89
+---
+ .../platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c      |  2 ++
+ .../platform/samsung/s5p-mfc/s5p_mfc_vendor.h      |  1 +
+ .../platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c  | 14 ++++++++++++++
+ 3 files changed, 17 insertions(+)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+index 9bc0fd404..4331ad5b1 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+@@ -519,6 +519,8 @@ static void s5p_mfc_dec_calc_dpb_size_v6(struct s5p_mfc_ctx *ctx)
+ 		ctx->chroma_size += S5P_FIMV_D_ALIGN_PLANE_SIZE_V8;
+ 		ctx->chroma_size_1 += S5P_FIMV_D_ALIGN_PLANE_SIZE_V8;
+ 	}
++	if (ctx->vdec.dynamic_dpb)
++		s5p_mfc_vdec_plane_sizes(ctx);
+ 
+ 	if (ctx->codec_mode == S5P_MFC_CODEC_H264_DEC ||
+ 			ctx->codec_mode == S5P_MFC_CODEC_H264_MVC_DEC) {
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor.h b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor.h
+index 47a79557f..5eaf74c15 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor.h
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor.h
+@@ -56,6 +56,7 @@
+ 
+ int s5p_mfc_vendor_flush(struct vb2_buffer *vb);
+ int s5p_mfc_vdec_ctrls_setup(struct s5p_mfc_ctx *ctx);
++void s5p_mfc_vdec_plane_sizes(struct s5p_mfc_ctx *ctx);
+ void s5p_mfc_vdec_reset(struct s5p_mfc_ctx *ctx);
+ void s5p_mfc_vdec_release(struct s5p_mfc_ctx *ctx);
+ void s5p_mfc_vdec_src_info(struct s5p_mfc_ctx *ctx, struct v4l2_buffer *buf);
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c
+index 237d0659d..cc533a573 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c
+@@ -150,6 +150,20 @@ int s5p_mfc_vendor_flush(struct vb2_buffer *vb)
+ 	return 0;
+ }
+ 
++/*
++ * The vendor library passes the plane sizes of the driver as buffer lengths.
++ * The allocator does not round the height to an even number of macroblocks,
++ * so the sizes must not either.
++ */
++void s5p_mfc_vdec_plane_sizes(struct s5p_mfc_ctx *ctx)
++{
++	size_t luma = ALIGN(ctx->img_width, 16) * ALIGN(ctx->img_height, 16);
++
++	ctx->luma_size = luma + 256;
++	ctx->chroma_size = luma / 2 + 256;
++	ctx->chroma_size_1 = luma / 2 + 256;
++}
++
+ static u32 vdec_addr(struct s5p_mfc_buf *buf)
+ {
+ 	return vb2_dma_contig_plane_dma_addr(&buf->b->vb2_buf, 0);

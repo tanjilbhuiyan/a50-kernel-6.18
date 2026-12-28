@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 00:36:06 +0600
+Subject: [PATCH 327/332] media: s5p-mfc: flush the stream of the vendor
+ decoder library
+
+The library writes the stream into a cached dma-buf without a sync. In
+4.14, vb2 mapped a dma-buf again for each buffer, and the exporter
+flushed the cache then. The mapping stays now, so the firmware read stale
+data: lost pictures and wrong blocks, only when the processor did not
+happen to evict the data in time.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I4d3ce1faebc2c3293c15b822136cf3f8f2a1a82c
+---
+ .../media/platform/samsung/s5p-mfc/s5p_mfc_dec.c | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+index 56913c429..68bec56af 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+@@ -8,6 +8,7 @@
+  */
+ 
+ #include <linux/clk.h>
++#include <linux/dma-buf.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
+ #include <linux/module.h>
+@@ -1211,9 +1212,24 @@ static void s5p_mfc_buf_queue(struct vb2_buffer *vb)
+ 	s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
+ }
+ 
++/*
++ * The vendor library writes the stream through the cache and leaves the flush
++ * to the driver.
++ */
++static int s5p_mfc_buf_prepare(struct vb2_buffer *vb)
++{
++	struct s5p_mfc_ctx *ctx = vb2_get_drv_priv(vb->vb2_queue);
++
++	if (!ctx->dev->variant->vendor_abi || vb->memory != VB2_MEMORY_DMABUF ||
++	    !V4L2_TYPE_IS_OUTPUT(vb->type))
++		return 0;
++	return dma_buf_end_cpu_access(vb->planes[0].dbuf, DMA_TO_DEVICE);
++}
++
+ static const struct vb2_ops s5p_mfc_dec_qops = {
+ 	.queue_setup		= s5p_mfc_queue_setup,
+ 	.buf_init		= s5p_mfc_buf_init,
++	.buf_prepare		= s5p_mfc_buf_prepare,
+ 	.start_streaming	= s5p_mfc_start_streaming,
+ 	.stop_streaming		= s5p_mfc_stop_streaming,
+ 	.buf_queue		= s5p_mfc_buf_queue,

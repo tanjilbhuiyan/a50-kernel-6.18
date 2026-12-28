@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 23:59:43 +0600
+Subject: [PATCH 322/332] net: wireless: scsc: join WPA3 networks with current
+ user space
+
+wpa_supplicant 2.11 reports NL80211_WPA_VERSION_3 for SAE. The driver
+passes the RSN element to the firmware only for exactly
+NL80211_WPA_VERSION_2, so the firmware refuses the join with result 0x28,
+invalid information element. Test the version as the bit mask that it is.
+
+NetworkManager also asks for open authentication when a profile allows
+both PSK and SAE. Take the authentication type from the selected key
+management suite then, as brcmfmac does.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I333243c04ef95a3391928ab128d6e9c1db06efb7
+---
+ drivers/net/wireless/samsung/scsc/mlme.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/samsung/scsc/mlme.c b/drivers/net/wireless/samsung/scsc/mlme.c
+index 782af2f17..650a1037a 100644
+--- a/drivers/net/wireless/samsung/scsc/mlme.c
++++ b/drivers/net/wireless/samsung/scsc/mlme.c
+@@ -2177,7 +2177,8 @@ static const u8 *slsi_mlme_connect_get_sec_ie(struct cfg80211_connect_params *sm
+ 				return NULL;
+ 			}
+ 		}
+-	} else if (sme->crypto.wpa_versions == 2) {
++	} else if (sme->crypto.wpa_versions &
++		   (NL80211_WPA_VERSION_2 | NL80211_WPA_VERSION_3)) {
+ 		/* RSN */
+ 		ptr = cfg80211_find_ie(WLAN_EID_RSN, sme->ie, sme->ie_len);
+ 
+@@ -2374,6 +2375,12 @@ int slsi_mlme_connect(struct slsi_dev *sdev, struct net_device *dev, struct cfg8
+ 	if (WARN(!sme->ssid_len, "SSID is Null"))
+ 		return -EINVAL;
+ 
++	/* User space may ask for open authentication when it also allows PSK */
++	if (sme->crypto.n_akm_suites &&
++	    (sme->crypto.akm_suites[0] == WLAN_AKM_SUITE_SAE ||
++	     sme->crypto.akm_suites[0] == WLAN_AKM_SUITE_FT_OVER_SAE))
++		auth_type = NL80211_AUTHTYPE_SAE;
++
+ 	switch (auth_type) {
+ 	case NL80211_AUTHTYPE_OPEN_SYSTEM:
+ 	case NL80211_AUTHTYPE_SHARED_KEY:

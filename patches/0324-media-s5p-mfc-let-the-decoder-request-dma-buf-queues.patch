@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 00:03:27 +0600
+Subject: [PATCH 324/332] media: s5p-mfc: let the decoder request dma-buf
+ queues
+
+The queues of the Exynos9610 decoder accept dma-bufs, but
+vidioc_reqbufs() still refused everything except MMAP.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I9ca05009f33fb9c0297afd2f42fa39eb05e1aa92
+---
+ drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+index 4976351e5..56913c429 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+@@ -616,8 +616,10 @@ static int vidioc_reqbufs(struct file *file, void *priv,
+ 	struct s5p_mfc_dev *dev = video_drvdata(file);
+ 	struct s5p_mfc_ctx *ctx = file_to_ctx(file);
+ 
+-	if (reqbufs->memory != V4L2_MEMORY_MMAP) {
+-		mfc_debug(2, "Only V4L2_MEMORY_MMAP is supported\n");
++	if (reqbufs->memory != V4L2_MEMORY_MMAP &&
++	    !(dev->variant->vendor_abi &&
++	      reqbufs->memory == V4L2_MEMORY_DMABUF)) {
++		mfc_debug(2, "Memory type is not supported\n");
+ 		return -EINVAL;
+ 	}
+ 

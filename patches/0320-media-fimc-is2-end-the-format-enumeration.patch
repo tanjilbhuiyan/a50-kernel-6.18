@@ -1,0 +1,298 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 23:43:31 +0600
+Subject: [PATCH 320/332] media: fimc-is2: end the format enumeration
+
+The VIDIOC_ENUM_FMT handlers are stubs that return 0 for every index
+without filling in a format. A program that enumerates until it gets
+-EINVAL never finishes, and the V4L2 core warns about the unknown pixel
+format 0 on each call. On the phone this filled the kernel log with
+several hundred megabytes of warnings.
+
+Return -EINVAL, which means that there are no (more) formats.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ib4727ed18a3bb089a14ae8e76785032ffab42c21
+---
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aa.c     | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aac.c    | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aaf.c    | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aag.c    | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aap.c    | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-dis.c     | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-disc.c    | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-isp.c     | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispc.c    | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispp.c    | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcs.c     | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcsp.c    | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-mec.c     | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-pafrdma.c | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-sensor.c  | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc0.c   | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc1.c   | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc2.c   | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc3.c   | 2 +-
+ drivers/media/platform/samsung/fimc-is2/fimc-is-video-vra.c     | 2 +-
+ 20 files changed, 20 insertions(+), 20 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aa.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aa.c
+index 4f737285e..7262dddec 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aa.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aa.c
+@@ -318,7 +318,7 @@ static int fimc_is_3aa_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	/* Todo : add to enumerate format code */
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_3aa_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aac.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aac.c
+index 8c291d4a3..f5b3b3bb2 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aac.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aac.c
+@@ -277,7 +277,7 @@ static int fimc_is_3xc_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_3xc_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aaf.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aaf.c
+index 90c54c599..95fd0cc0f 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aaf.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aaf.c
+@@ -277,7 +277,7 @@ static int fimc_is_3xf_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_3xf_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aag.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aag.c
+index ab1059089..0ebe787ae 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aag.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aag.c
+@@ -277,7 +277,7 @@ static int fimc_is_3xg_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_3xg_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aap.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aap.c
+index b6c478360..86e37aebf 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aap.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-3aap.c
+@@ -311,7 +311,7 @@ static int fimc_is_3xp_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_3xp_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-dis.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-dis.c
+index 2de97803f..fe2d465cd 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-dis.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-dis.c
+@@ -286,7 +286,7 @@ static int fimc_is_dxs_video_enum_fmt_mplane(struct file *file, void *priv,
+ 
+ 	mdbgv_isp("%s\n", vctx, __func__);
+ 
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_dxs_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-disc.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-disc.c
+index a54ca10c8..db90deb93 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-disc.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-disc.c
+@@ -277,7 +277,7 @@ static int fimc_is_dxc_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_dxc_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-isp.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-isp.c
+index 879734810..8fdcef28c 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-isp.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-isp.c
+@@ -284,7 +284,7 @@ static int fimc_is_ixs_video_enum_fmt_mplane(struct file *file, void *priv,
+ 
+ 	mdbgv_isp("%s\n", vctx, __func__);
+ 
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_ixs_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispc.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispc.c
+index 4b980d1f2..ff57527ab 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispc.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispc.c
+@@ -277,7 +277,7 @@ static int fimc_is_ixc_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_ixc_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispp.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispp.c
+index 76a594558..0989ae211 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispp.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ispp.c
+@@ -277,7 +277,7 @@ static int fimc_is_ixp_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_ixp_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcs.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcs.c
+index 33d590d35..5e7dfec86 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcs.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcs.c
+@@ -284,7 +284,7 @@ static int fimc_is_mcs_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	/* Todo : add to enumerate format code */
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_mcs_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcsp.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcsp.c
+index bd37c3f67..3f107d2f8 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcsp.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mcsp.c
+@@ -411,7 +411,7 @@ static int fimc_is_mxp_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_mxp_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mec.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mec.c
+index 4dd698623..5d0118fe3 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mec.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-mec.c
+@@ -277,7 +277,7 @@ static int fimc_is_mexc_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_mexc_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-pafrdma.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-pafrdma.c
+index b49dcbd98..4ae68faa9 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-pafrdma.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-pafrdma.c
+@@ -284,7 +284,7 @@ static int fimc_is_paf_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	/* Todo : add to enumerate format code */
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_paf_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-sensor.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-sensor.c
+index 88f3ca37b..641b5d4b2 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-sensor.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-sensor.c
+@@ -264,7 +264,7 @@ static int fimc_is_ssx_video_enum_fmt_mplane(struct file *file, void *priv,
+ 				    struct v4l2_fmtdesc *f)
+ {
+ 	/* Todo : add to enumerate format code */
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_ssx_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc0.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc0.c
+index 1f622743d..04bbd04c8 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc0.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc0.c
+@@ -294,7 +294,7 @@ static int fimc_is_ssxvc0_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_ssxvc0_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc1.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc1.c
+index 3ef1eb5ec..e86fa5a7c 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc1.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc1.c
+@@ -286,7 +286,7 @@ static int fimc_is_ssxvc1_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_ssxvc1_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc2.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc2.c
+index 09a9af002..8eae4d102 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc2.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc2.c
+@@ -286,7 +286,7 @@ static int fimc_is_ssxvc2_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_ssxvc2_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc3.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc3.c
+index 685965933..5458696a2 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc3.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-ssvc3.c
+@@ -286,7 +286,7 @@ static int fimc_is_ssxvc3_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	dbg("%s\n", __func__);
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_ssxvc3_video_get_format_mplane(struct file *file, void *fh,
+diff --git a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-vra.c b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-vra.c
+index 17b5a2163..e979d160c 100644
+--- a/drivers/media/platform/samsung/fimc-is2/fimc-is-video-vra.c
++++ b/drivers/media/platform/samsung/fimc-is2/fimc-is-video-vra.c
+@@ -235,7 +235,7 @@ static int fimc_is_vra_video_enum_fmt_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+ 	/* Todo: add enum format control code */
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ static int fimc_is_vra_video_get_format_mplane(struct file *file, void *fh,

@@ -1,0 +1,285 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 21:59:50 +0600
+Subject: [PATCH 318/332] media: s5p-mfc: accept the Exynos9610 vendor encoder
+ library
+
+Samsung's Android encoder library drives the encoder through the V4L2
+interface of the vendor kernel. It gives up at VIDIOC_QUERYCAP, and it
+sets about 90 controls in one call, which fails as a whole when one of
+them is unknown. Video recording with the stock vendor partition
+therefore produces an empty file.
+
+On Exynos9610 report the plain capture and output capabilities as well,
+add the missing controls and take the end of the stream from the source
+buffer flag control. Features the driver lacks can only be set to off.
+Size the NV12M chroma plane like Android allocates it, which differs at
+2160 lines. Accept H.264 levels up to 5.1 on MFC v12.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ib6e75efa327b96dd6d31f07f16046cf73848ae8a
+---
+ .../media/platform/samsung/s5p-mfc/s5p_mfc.c  |   1 +
+ .../platform/samsung/s5p-mfc/s5p_mfc_common.h |   2 +
+ .../platform/samsung/s5p-mfc/s5p_mfc_enc.c    | 134 +++++++++++++++++-
+ .../platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c |   4 +
+ 4 files changed, 139 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index f2653e797..4b4ede804 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -1747,6 +1747,7 @@ static struct s5p_mfc_variant mfc_drvdata_v12_9610 = {
+ 	.clk_names	= {"mfc"},
+ 	.num_clocks	= 1,
+ 	.fw_below_buffers = true,
++	.vendor_enc_abi	= true,
+ };
+ 
+ static const struct of_device_id exynos_mfc_match[] = {
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+index dca976558..62fef917f 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+@@ -235,6 +235,7 @@ struct s5p_mfc_variant {
+ 	int		num_clocks;
+ 	bool		use_clock_gating;
+ 	bool		fw_below_buffers;
++	bool		vendor_enc_abi;
+ };
+ 
+ /**
+@@ -713,6 +714,7 @@ struct s5p_mfc_ctx {
+ 	size_t tmv_buffer_size;
+ 
+ 	enum v4l2_mpeg_mfc51_video_force_frame_type force_frame_type;
++	u32 vendor_src_flags;
+ 
+ 	struct list_head ref_queue;
+ 	unsigned int ref_queue_cnt;
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
+index a82d22954..febd619a7 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
+@@ -1082,6 +1082,86 @@ static struct mfc_control controls[] = {
+ };
+ 
+ #define NUM_CTRLS ARRAY_SIZE(controls)
++
++/*
++ * Controls of the vendor driver that Samsung's Android encoder library
++ * (OMX.Exynos.AVC.Encoder) needs. It sets about 90 controls in one call,
++ * and an unknown one fails all of them. The library is part of the stock
++ * vendor partition and cannot be changed.
++ */
++#define MFC_VENDOR_CID(x)		((V4L2_CTRL_CLASS_CODEC | 0x2000) + (x))
++#define MFC_VENDOR_CID_H264_INTERLACE	MFC_VENDOR_CID(20)
++#define MFC_VENDOR_CID_FRAME_RATE	MFC_VENDOR_CID(21)
++#define MFC_VENDOR_CID_SRC_BUF_FLAG	MFC_VENDOR_CID(30)
++#define MFC_VENDOR_CID_DST_BUF_FLAG	MFC_VENDOR_CID(31)
++#define MFC_VENDOR_CID_VERSION		MFC_VENDOR_CID(91)
++#define MFC_VENDOR_CID_EXT_INFO		MFC_VENDOR_CID(97)
++#define MFC_VENDOR_CID_VUI_RESTRICTION	MFC_VENDOR_CID(106)
++#define MFC_VENDOR_CID_CACHEABLE	((V4L2_CTRL_CLASS_USER | 0x2000) + 10)
++
++/* Buffer flags travel in the two BUF_FLAG controls, not in v4l2_buffer */
++#define MFC_VENDOR_EXT_BUF_FLAG_CTRL	BIT(16)
++#define MFC_VENDOR_FLAG_LAST_FRAME	BIT(31)
++#define MFC_VENDOR_FLAG_EMPTY_DATA	BIT(30)
++
++static const struct v4l2_ctrl_ops s5p_mfc_enc_ctrl_ops;
++
++#define MFC_VENDOR_CTRL(_id, _name, _min, _max, _def, _flags, _ops) {	\
++	.ops = _ops, .id = _id, .name = _name,				\
++	.type = V4L2_CTRL_TYPE_INTEGER, .min = _min, .max = _max,	\
++	.step = 1, .def = _def, .flags = _flags }
++/* The driver lacks the feature: only "off" can be set */
++#define MFC_VENDOR_OFF(_id, _name) MFC_VENDOR_CTRL(_id, _name, 0, 0, 0, 0, NULL)
++/* A detail of a feature that is always off: any value, without effect */
++#define MFC_VENDOR_ANY(_id, _name) \
++	MFC_VENDOR_CTRL(_id, _name, INT_MIN, INT_MAX, 0, 0, NULL)
++
++static const struct v4l2_ctrl_config vendor_controls[] = {
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_VERSION, "MFC Version", 0x1202, 0x1202,
++			0x1202, V4L2_CTRL_FLAG_READ_ONLY, NULL),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_EXT_INFO, "Encoder Features",
++			MFC_VENDOR_EXT_BUF_FLAG_CTRL,
++			MFC_VENDOR_EXT_BUF_FLAG_CTRL,
++			MFC_VENDOR_EXT_BUF_FLAG_CTRL,
++			V4L2_CTRL_FLAG_READ_ONLY, NULL),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_FRAME_RATE, "Frame Rate", 0, 0xffff, 0,
++			0, &s5p_mfc_enc_ctrl_ops),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_SRC_BUF_FLAG, "Source Buffer Flags",
++			INT_MIN, INT_MAX, 0, 0, &s5p_mfc_enc_ctrl_ops),
++	MFC_VENDOR_ANY(MFC_VENDOR_CID_DST_BUF_FLAG, "Stream Buffer Flags"),
++	MFC_VENDOR_ANY(MFC_VENDOR_CID_CACHEABLE, "Cacheable MMAP Buffers"),
++	MFC_VENDOR_ANY(MFC_VENDOR_CID_VUI_RESTRICTION, "H264 VUI Restriction"),
++	MFC_VENDOR_OFF(MFC_VENDOR_CID_H264_INTERLACE, "H264 Interlace"),
++	MFC_VENDOR_OFF(V4L2_CID_MPEG_VIDEO_H264_HIERARCHICAL_CODING,
++		       "H264 Hierarchical Coding"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_HIERARCHICAL_CODING_TYPE,
++		       "H264 Hierarchical Coding Type"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_HIERARCHICAL_CODING_LAYER,
++		       "H264 Number of HC Layers"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_HIERARCHICAL_CODING_LAYER_QP,
++		       "H264 HC Layer QP"),
++	MFC_VENDOR_OFF(V4L2_CID_MPEG_VIDEO_H264_SEI_FRAME_PACKING,
++		       "H264 Frame Packing SEI"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_SEI_FP_CURRENT_FRAME_0,
++		       "H264 FP SEI Current Frame 0"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_SEI_FP_ARRANGEMENT_TYPE,
++		       "H264 FP SEI Arrangement Type"),
++	MFC_VENDOR_OFF(V4L2_CID_MPEG_VIDEO_H264_FMO, "H264 FMO"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_FMO_MAP_TYPE,
++		       "H264 FMO Map Type"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_FMO_SLICE_GROUP,
++		       "H264 FMO Slice Groups"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_FMO_CHANGE_DIRECTION,
++		       "H264 FMO Change Direction"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_FMO_CHANGE_RATE,
++		       "H264 FMO Change Rate"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_FMO_RUN_LENGTH,
++		       "H264 FMO Run Length"),
++	MFC_VENDOR_OFF(V4L2_CID_MPEG_VIDEO_H264_ASO, "H264 ASO"),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_ASO_SLICE_ORDER,
++		       "H264 ASO Slice Order"),
++};
++
+ static const char * const *mfc51_get_menu(u32 id)
+ {
+ 	static const char * const mfc51_video_frame_skip[] = {
+@@ -1349,6 +1429,10 @@ static int vidioc_querycap(struct file *file, void *priv,
+ 
+ 	strscpy(cap->driver, S5P_MFC_NAME, sizeof(cap->driver));
+ 	strscpy(cap->card, dev->vfd_enc->name, sizeof(cap->card));
++	/* The vendor library looks for these two instead of M2M_MPLANE */
++	if (dev->variant->vendor_enc_abi)
++		cap->capabilities |= V4L2_CAP_VIDEO_CAPTURE |
++				     V4L2_CAP_VIDEO_OUTPUT;
+ 	return 0;
+ }
+ 
+@@ -1634,6 +1718,23 @@ static int vidioc_querybuf(struct file *file, void *priv,
+ }
+ 
+ /* Queue a buffer */
++/* The vendor library marks the end of the stream on the source buffer */
++static void vendor_apply_src_flags(struct s5p_mfc_ctx *ctx,
++				   struct v4l2_buffer *buf)
++{
++	unsigned int i;
++
++	if (buf->index >= MFC_MAX_BUFFERS)
++		return;
++	if (ctx->vendor_src_flags & MFC_VENDOR_FLAG_LAST_FRAME)
++		ctx->src_bufs[buf->index].flags |= MFC_BUF_FLAG_EOS;
++	else
++		ctx->src_bufs[buf->index].flags &= ~MFC_BUF_FLAG_EOS;
++	if (ctx->vendor_src_flags & MFC_VENDOR_FLAG_EMPTY_DATA)
++		for (i = 0; i < buf->length; i++)
++			buf->m.planes[i].bytesused = 0;
++}
++
+ static int vidioc_qbuf(struct file *file, void *priv, struct v4l2_buffer *buf)
+ {
+ 	struct s5p_mfc_ctx *ctx = file_to_ctx(file);
+@@ -1647,6 +1748,8 @@ static int vidioc_qbuf(struct file *file, void *priv, struct v4l2_buffer *buf)
+ 			mfc_err("Call on QBUF after EOS command\n");
+ 			return -EIO;
+ 		}
++		if (ctx->dev->variant->vendor_enc_abi)
++			vendor_apply_src_flags(ctx, buf);
+ 		return vb2_qbuf(&ctx->vq_src, NULL, buf);
+ 	} else if (buf->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+ 		return vb2_qbuf(&ctx->vq_dst, NULL, buf);
+@@ -1722,7 +1825,7 @@ static int vidioc_streamoff(struct file *file, void *priv,
+ 
+ static inline int h264_level(enum v4l2_mpeg_video_h264_level lvl)
+ {
+-	static unsigned int t[V4L2_MPEG_VIDEO_H264_LEVEL_4_0 + 1] = {
++	static unsigned int t[V4L2_MPEG_VIDEO_H264_LEVEL_5_1 + 1] = {
+ 		/* V4L2_MPEG_VIDEO_H264_LEVEL_1_0   */ 10,
+ 		/* V4L2_MPEG_VIDEO_H264_LEVEL_1B    */ 9,
+ 		/* V4L2_MPEG_VIDEO_H264_LEVEL_1_1   */ 11,
+@@ -1735,6 +1838,10 @@ static inline int h264_level(enum v4l2_mpeg_video_h264_level lvl)
+ 		/* V4L2_MPEG_VIDEO_H264_LEVEL_3_1   */ 31,
+ 		/* V4L2_MPEG_VIDEO_H264_LEVEL_3_2   */ 32,
+ 		/* V4L2_MPEG_VIDEO_H264_LEVEL_4_0   */ 40,
++		/* V4L2_MPEG_VIDEO_H264_LEVEL_4_1   */ 41,
++		/* V4L2_MPEG_VIDEO_H264_LEVEL_4_2   */ 42,
++		/* V4L2_MPEG_VIDEO_H264_LEVEL_5_0   */ 50,
++		/* V4L2_MPEG_VIDEO_H264_LEVEL_5_1   */ 51,
+ 	};
+ 	return t[lvl];
+ }
+@@ -1843,6 +1950,15 @@ static int s5p_mfc_enc_s_ctrl(struct v4l2_ctrl *ctrl)
+ 	int ret = 0;
+ 
+ 	switch (ctrl->id) {
++	case MFC_VENDOR_CID_FRAME_RATE:
++		if (ctrl->val) {
++			p->rc_framerate_num = ctrl->val;
++			p->rc_framerate_denom = 1;
++		}
++		break;
++	case MFC_VENDOR_CID_SRC_BUF_FLAG:
++		ctx->vendor_src_flags = ctrl->val;
++		break;
+ 	case V4L2_CID_MPEG_VIDEO_GOP_SIZE:
+ 		p->gop_size = ctrl->val;
+ 		break;
+@@ -2680,6 +2796,7 @@ const struct v4l2_ioctl_ops *get_enc_v4l2_ioctl_ops(void)
+ int s5p_mfc_enc_ctrls_setup(struct s5p_mfc_ctx *ctx)
+ {
+ 	struct v4l2_ctrl_config cfg;
++	s64 max;
+ 	int i;
+ 
+ 	v4l2_ctrl_handler_init(&ctx->ctrl_handler, NUM_CTRLS);
+@@ -2713,10 +2830,14 @@ int s5p_mfc_enc_ctrls_setup(struct s5p_mfc_ctx *ctx)
+ 			if ((controls[i].type == V4L2_CTRL_TYPE_MENU) ||
+ 				(controls[i].type ==
+ 					V4L2_CTRL_TYPE_INTEGER_MENU)) {
++				max = controls[i].maximum;
++				if (controls[i].id == V4L2_CID_MPEG_VIDEO_H264_LEVEL &&
++				    IS_MFCV12(ctx->dev))
++					max = V4L2_MPEG_VIDEO_H264_LEVEL_5_1;
+ 				ctx->ctrls[i] = v4l2_ctrl_new_std_menu(
+ 					&ctx->ctrl_handler,
+ 					&s5p_mfc_enc_ctrl_ops, controls[i].id,
+-					controls[i].maximum, 0,
++					max, 0,
+ 					controls[i].default_value);
+ 			} else {
+ 				ctx->ctrls[i] = v4l2_ctrl_new_std(
+@@ -2734,6 +2855,15 @@ int s5p_mfc_enc_ctrls_setup(struct s5p_mfc_ctx *ctx)
+ 		if (controls[i].is_volatile && ctx->ctrls[i])
+ 			ctx->ctrls[i]->flags |= V4L2_CTRL_FLAG_VOLATILE;
+ 	}
++	if (ctx->dev->variant->vendor_enc_abi) {
++		for (i = 0; i < ARRAY_SIZE(vendor_controls); i++)
++			v4l2_ctrl_new_custom(&ctx->ctrl_handler,
++					     &vendor_controls[i], NULL);
++		if (ctx->ctrl_handler.error) {
++			mfc_err("Adding vendor controls failed\n");
++			return ctx->ctrl_handler.error;
++		}
++	}
+ 	v4l2_ctrl_handler_setup(&ctx->ctrl_handler);
+ 	return 0;
+ }
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+index b96927326..9bd4f4ab1 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+@@ -552,6 +552,10 @@ static void s5p_mfc_enc_calc_src_size_v6(struct s5p_mfc_ctx *ctx)
+ 			ctx->luma_size = ALIGN(ctx->stride[0] * ALIGN(ctx->img_height, 16), 256);
+ 			ctx->chroma_size = ALIGN(ctx->stride[0] * ALIGN(ctx->img_height / 2, 16),
+ 					256);
++			/* Half of the luma lines, as Android allocates them */
++			if (ctx->dev->variant->vendor_enc_abi)
++				ctx->chroma_size = ALIGN(ctx->stride[0] *
++						ALIGN(ctx->img_height, 16) / 2, 256);
+ 			break;
+ 		case V4L2_PIX_FMT_YUV420M:
+ 		case V4L2_PIX_FMT_YVU420M:

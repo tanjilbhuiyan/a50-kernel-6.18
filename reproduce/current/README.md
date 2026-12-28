@@ -1,6 +1,6 @@
-# Build the current A50 kernel (image `rzl`)
+# Build the current A50 kernel (image `sac`)
 
-This is the kernel that runs on the project's phone since 2026-12-28: Linux 6.18.70 (ACK `android17-6.18-lts`) with all 317
+This is the kernel that runs on the project's phone since 2026-12-29: Linux 6.18.70 (ACK `android17-6.18-lts`) with all 332
 A50 patches, the full configuration and the embedded Halium start-up. This folder always holds the newest published kernel.
 The builder needs no private file and never touches a phone.
 

@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 23:59:43 +0600
+Subject: [PATCH 323/332] net: wireless: scsc: clear the external
+ authentication request
+
+struct cfg80211_external_auth_params has gained mld_addr since 4.14.
+cfg80211 reports it to user space when it is not zero, and here it held
+what was on the stack.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I5ce0510a6a7b6f94ad764d980c30dcbee8528200
+---
+ drivers/net/wireless/samsung/scsc/rx.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/net/wireless/samsung/scsc/rx.c b/drivers/net/wireless/samsung/scsc/rx.c
+index ee297c339..5c0e8c8f6 100644
+--- a/drivers/net/wireless/samsung/scsc/rx.c
++++ b/drivers/net/wireless/samsung/scsc/rx.c
+@@ -2350,7 +2350,7 @@ void slsi_rx_buffered_frames(struct slsi_dev *sdev, struct net_device *dev, stru
+ void slsi_rx_synchronised_ind(struct slsi_dev *sdev, struct net_device *dev, struct sk_buff *skb)
+ {
+ 	struct netdev_vif *ndev_vif = netdev_priv(dev);
+-	struct cfg80211_external_auth_params auth_request;
++	struct cfg80211_external_auth_params auth_request = {};
+ 	int r;
+ 
+ 	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
+@@ -2804,7 +2804,7 @@ void slsi_rx_connect_ind(struct slsi_dev *sdev, struct net_device *dev, struct s
+ 		    (fw_result_code == FAPI_RESULTCODE_AUTH_TIMEOUT || fw_result_code == FAPI_RESULTCODE_AUTH_NO_ACK ||
+ 		     fw_result_code == FAPI_RESULTCODE_AUTH_TX_FAIL)) {
+ 			int r;
+-			struct cfg80211_external_auth_params auth_request;
++			struct cfg80211_external_auth_params auth_request = {};
+ 
+ 			auth_request.action = NL80211_EXTERNAL_AUTH_ABORT;
+ 			memcpy(auth_request.bssid, ndev_vif->sta.bssid, ETH_ALEN);
+@@ -2874,7 +2874,7 @@ void slsi_rx_connect_ind(struct slsi_dev *sdev, struct net_device *dev, struct s
+ 			    fw_result_code == FAPI_RESULTCODE_AUTH_NO_ACK ||
+ 			    fw_result_code == FAPI_RESULTCODE_AUTH_TX_FAIL) {
+ 				int r;
+-				struct cfg80211_external_auth_params auth_request;
++				struct cfg80211_external_auth_params auth_request = {};
+ 
+ 				auth_request.action = NL80211_EXTERNAL_AUTH_ABORT;
+ 				memcpy(auth_request.bssid, ndev_vif->sta.bssid, ETH_ALEN);

@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 00:44:34 +0600
+Subject: [PATCH 328/332] media: s5p-mfc: do not lose the end of an aborted
+ frame
+
+stop_streaming waits for the frame that is being processed. Its interrupt
+sets the wait condition and then calls try_run. With the work bit still
+set, try_run picks the same context and clears the condition before the
+waiter has seen it, so the wait runs into its timeout of two seconds.
+Clear the work bit first; queueing buffers sets it again.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Id26d2b14f80adc00ab61fb20c8adb74fec668665
+---
+ drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c | 2 ++
+ drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+index 68bec56af..6078bf449 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+@@ -1140,6 +1140,8 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+ 		ctx->state ==  MFCINST_RUNNING) &&
+ 		dev->curr_ctx == ctx->num && dev->hw_lock) {
+ 		ctx->state = MFCINST_ABORT;
++		/* A new try_run would clear the wait condition again */
++		clear_work_bit(ctx);
+ 		spin_unlock_irqrestore(&dev->irqlock, flags);
+ 		s5p_mfc_wait_for_done_ctx(ctx,
+ 					S5P_MFC_R2H_CMD_FRAME_DONE_RET, 0);
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
+index dfdf6efa6..8d4b09e48 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
+@@ -2703,6 +2703,8 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+ 		ctx->state == MFCINST_RUNNING) &&
+ 		dev->curr_ctx == ctx->num && dev->hw_lock) {
+ 		ctx->state = MFCINST_ABORT;
++		/* A new try_run would clear the wait condition again */
++		clear_work_bit_irqsave(ctx);
+ 		s5p_mfc_wait_for_done_ctx(ctx, S5P_MFC_R2H_CMD_FRAME_DONE_RET,
+ 					  0);
+ 	}

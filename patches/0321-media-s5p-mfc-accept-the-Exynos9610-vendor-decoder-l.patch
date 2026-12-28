@@ -1,0 +1,1292 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 23:51:31 +0600
+Subject: [PATCH 321/332] media: s5p-mfc: accept the Exynos9610 vendor decoder
+ libraries
+
+Samsung's Android decoders (libOMX.Exynos.*.Decoder) expect the
+interface of the vendor driver. They queue a dma-buf per picture in up
+to 32 slots after decoding has been set up, change the dma-buf of a slot
+once it is no longer a reference, and learn that from a table in shared
+memory. They also pass a tag and the end of the stream with controls and
+read the display status of each picture back.
+
+Add this as a second mode of the decoder, in its own file. It is entered
+only when a client sets the dynamic picture buffer control, so other
+programs keep the stateful decoder interface. Both queues of the variant
+accept dma-bufs now; the picture queue only in the new mode.
+
+The definitions shared with the encoder move to a header.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Iba5bfd7ed67e66927b075a1c17223896dd0c6997
+---
+ .../media/platform/samsung/s5p-mfc/Makefile   |   2 +-
+ .../platform/samsung/s5p-mfc/regs-mfc-v8.h    |   7 +
+ .../media/platform/samsung/s5p-mfc/s5p_mfc.c  |  29 +-
+ .../platform/samsung/s5p-mfc/s5p_mfc_common.h |  32 +-
+ .../platform/samsung/s5p-mfc/s5p_mfc_dec.c    |  82 ++-
+ .../platform/samsung/s5p-mfc/s5p_mfc_enc.c    |  35 +-
+ .../platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c |  48 +-
+ .../platform/samsung/s5p-mfc/s5p_mfc_vendor.h |  75 +++
+ .../samsung/s5p-mfc/s5p_mfc_vendor_dec.c      | 487 ++++++++++++++++++
+ 9 files changed, 737 insertions(+), 60 deletions(-)
+ create mode 100644 drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor.h
+ create mode 100644 drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c
+
+diff --git a/drivers/media/platform/samsung/s5p-mfc/Makefile b/drivers/media/platform/samsung/s5p-mfc/Makefile
+index 0b324af2a..4c2319abd 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/Makefile
++++ b/drivers/media/platform/samsung/s5p-mfc/Makefile
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0
+ obj-$(CONFIG_VIDEO_SAMSUNG_S5P_MFC) += s5p-mfc.o
+ s5p-mfc-y += s5p_mfc.o s5p_mfc_intr.o
+-s5p-mfc-y += s5p_mfc_dec.o s5p_mfc_enc.o
++s5p-mfc-y += s5p_mfc_dec.o s5p_mfc_enc.o s5p_mfc_vendor_dec.o
+ s5p-mfc-y += s5p_mfc_ctrl.o s5p_mfc_pm.o
+ s5p-mfc-y += s5p_mfc_opr.o s5p_mfc_opr_v5.o s5p_mfc_opr_v6.o
+ s5p-mfc-y += s5p_mfc_cmd.o s5p_mfc_cmd_v5.o s5p_mfc_cmd_v6.o
+diff --git a/drivers/media/platform/samsung/s5p-mfc/regs-mfc-v8.h b/drivers/media/platform/samsung/s5p-mfc/regs-mfc-v8.h
+index 0ef9eb2df..54e536133 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/regs-mfc-v8.h
++++ b/drivers/media/platform/samsung/s5p-mfc/regs-mfc-v8.h
+@@ -31,6 +31,8 @@
+ 
+ #define S5P_FIMV_D_NUM_MV_V8			0xf134
+ #define S5P_FIMV_D_INIT_BUFFER_OPTIONS_V8	0xf154
++#define S5P_FIMV_D_INIT_BUF_OPT_DYNAMIC_DPB_V8	BIT(3)
++#define S5P_FIMV_D_OPT_IDR_DECODING_V8		BIT(6)
+ 
+ #define S5P_FIMV_D_SCRATCH_BUFFER_ADDR_V8	0xf560
+ #define S5P_FIMV_D_SCRATCH_BUFFER_SIZE_V8	0xf564
+@@ -40,7 +42,10 @@
+ #define S5P_FIMV_D_AVAILABLE_DPB_FLAG_LOWER_V8	0xf5bc
+ #define S5P_FIMV_D_CPB_BUFFER_OFFSET_V8		0xf5c0
+ #define S5P_FIMV_D_SLICE_IF_ENABLE_V8		0xf5c4
++#define S5P_FIMV_D_PICTURE_TAG_V8		0xf5c8
+ #define S5P_FIMV_D_STREAM_DATA_SIZE_V8		0xf5d0
++#define S5P_FIMV_D_DYNAMIC_DPB_FLAG_UPPER_V8	0xf5d4
++#define S5P_FIMV_D_DYNAMIC_DPB_FLAG_LOWER_V8	0xf5d8
+ 
+ /* Display information register */
+ #define S5P_FIMV_D_DISPLAY_FRAME_WIDTH_V8	0xf600
+@@ -73,6 +78,8 @@
+ /* SEI related information */
+ #define S5P_FIMV_D_FRAME_PACK_SEI_AVAIL_V8	0xf6dc
+ 
++#define S5P_FIMV_D_USED_DPB_FLAG_LOWER_V8	0xf724
++
+ /* Encoder Registers */
+ #define S5P_FIMV_E_FIXED_PICTURE_QP_V8		0xf794
+ #define S5P_FIMV_E_RC_CONFIG_V8			0xf798
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index 1651f9ec1..ca3fcc601 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -31,6 +31,7 @@
+ #include "s5p_mfc_opr.h"
+ #include "s5p_mfc_cmd.h"
+ #include "s5p_mfc_pm.h"
++#include "s5p_mfc_vendor.h"
+ 
+ #define S5P_MFC_DEC_NAME	"s5p-mfc-dec"
+ #define S5P_MFC_ENC_NAME	"s5p-mfc-enc"
+@@ -226,6 +227,7 @@ static void s5p_mfc_handle_frame_all_extracted(struct s5p_mfc_ctx *ctx)
+ {
+ 	struct s5p_mfc_buf *dst_buf;
+ 	struct s5p_mfc_dev *dev = ctx->dev;
++	bool first = true;
+ 
+ 	ctx->state = MFCINST_FINISHED;
+ 	ctx->sequence++;
+@@ -238,6 +240,11 @@ static void s5p_mfc_handle_frame_all_extracted(struct s5p_mfc_ctx *ctx)
+ 		vb2_set_plane_payload(&dst_buf->b->vb2_buf, 1, 0);
+ 		list_del(&dst_buf->list);
+ 		dst_buf->flags |= MFC_BUF_FLAG_EOS;
++		/* The first one ends the stream for the vendor library */
++		dst_buf->vendor_tag = first ? ctx->vdec.src_tag :
++					      MFC_VENDOR_DEFAULT_TAG;
++		dst_buf->vendor_status = S5P_FIMV_DEC_STATUS_DECODING_EMPTY;
++		first = false;
+ 		ctx->dst_queue_cnt--;
+ 		dst_buf->b->sequence = (ctx->sequence++);
+ 
+@@ -419,12 +426,15 @@ static void s5p_mfc_handle_frame(struct s5p_mfc_ctx *ctx,
+ 		}
+ 	}
+ 
+-	if (dec_frame_status == S5P_FIMV_DEC_STATUS_DECODING_DISPLAY)
++	if (dec_frame_status == S5P_FIMV_DEC_STATUS_DECODING_DISPLAY &&
++	    !ctx->vdec.dynamic_dpb)
+ 		s5p_mfc_handle_frame_copy_time(ctx);
+ 
+ 	/* A frame has been decoded and is in the buffer  */
+-	if (dst_frame_status == S5P_FIMV_DEC_STATUS_DISPLAY_ONLY ||
+-	    dst_frame_status == S5P_FIMV_DEC_STATUS_DECODING_DISPLAY) {
++	if (ctx->vdec.dynamic_dpb) {
++		s5p_mfc_vdec_handle_picture(ctx, dst_frame_status, err);
++	} else if (dst_frame_status == S5P_FIMV_DEC_STATUS_DISPLAY_ONLY ||
++		   dst_frame_status == S5P_FIMV_DEC_STATUS_DECODING_DISPLAY) {
+ 		s5p_mfc_handle_frame_new(ctx, err);
+ 	} else {
+ 		mfc_debug(2, "No frame decode\n");
+@@ -460,7 +470,7 @@ static void s5p_mfc_handle_frame(struct s5p_mfc_ctx *ctx,
+ 	}
+ leave_handle_frame:
+ 	if ((ctx->src_queue_cnt == 0 && ctx->state != MFCINST_FINISHING)
+-				    || ctx->dst_queue_cnt < ctx->pb_count)
++				    || !s5p_mfc_dec_dst_ready(ctx))
+ 		clear_work_bit(ctx);
+ 	s5p_mfc_hw_call(dev->mfc_ops, clear_int_flags, dev);
+ 	wake_up_ctx(ctx, reason, err);
+@@ -630,7 +640,7 @@ static void s5p_mfc_handle_stream_complete(struct s5p_mfc_ctx *ctx)
+ 									list);
+ 		list_del(&mb_entry->list);
+ 		ctx->dst_queue_cnt--;
+-		if (ctx->type == MFCINST_ENCODER && dev->variant->vendor_enc_abi)
++		if (ctx->type == MFCINST_ENCODER && dev->variant->vendor_abi)
+ 			mb_entry->vendor_tag =
+ 				readl(dev->mfc_regs->e_ret_picture_tag);
+ 		vb2_set_plane_payload(&mb_entry->b->vb2_buf, 0, 0);
+@@ -828,6 +838,8 @@ static int s5p_mfc_open(struct file *file)
+ 	if (vdev == dev->vfd_dec) {
+ 		ctx->type = MFCINST_DECODER;
+ 		ctx->c_ops = get_dec_codec_ops();
++		INIT_LIST_HEAD(&ctx->ref_queue);
++		s5p_mfc_vdec_reset(ctx);
+ 		s5p_mfc_dec_init(ctx);
+ 		/* Setup ctrl handler */
+ 		ret = s5p_mfc_dec_ctrls_setup(ctx);
+@@ -883,6 +895,8 @@ static int s5p_mfc_open(struct file *file)
+ 	q->lock = &dev->mfc_mutex;
+ 	if (vdev == dev->vfd_dec) {
+ 		q->io_modes = VB2_MMAP;
++		if (dev->variant->vendor_abi)
++			q->io_modes |= VB2_DMABUF;
+ 		q->ops = get_dec_queue_ops();
+ 	} else if (vdev == dev->vfd_enc) {
+ 		q->io_modes = VB2_MMAP | VB2_USERPTR | VB2_DMABUF;
+@@ -910,6 +924,8 @@ static int s5p_mfc_open(struct file *file)
+ 	q->lock = &dev->mfc_mutex;
+ 	if (vdev == dev->vfd_dec) {
+ 		q->io_modes = VB2_MMAP;
++		if (dev->variant->vendor_abi)
++			q->io_modes |= VB2_DMABUF;
+ 		q->ops = get_dec_queue_ops();
+ 	} else if (vdev == dev->vfd_enc) {
+ 		q->io_modes = VB2_MMAP | VB2_USERPTR | VB2_DMABUF;
+@@ -981,6 +997,7 @@ static int s5p_mfc_release(struct file *file)
+ 		mutex_lock(&dev->mfc_mutex);
+ 	vb2_queue_release(&ctx->vq_src);
+ 	vb2_queue_release(&ctx->vq_dst);
++	s5p_mfc_vdec_release(ctx);
+ 	if (dev) {
+ 		s5p_mfc_clock_on(dev);
+ 
+@@ -1750,7 +1767,7 @@ static struct s5p_mfc_variant mfc_drvdata_v12_9610 = {
+ 	.clk_names	= {"mfc"},
+ 	.num_clocks	= 1,
+ 	.fw_below_buffers = true,
+-	.vendor_enc_abi	= true,
++	.vendor_abi	= true,
+ };
+ 
+ static const struct of_device_id exynos_mfc_match[] = {
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+index 82e60880c..cf0b09277 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+@@ -12,6 +12,7 @@
+ #ifndef S5P_MFC_COMMON_H_
+ #define S5P_MFC_COMMON_H_
+ 
++#include <linux/iosys-map.h>
+ #include <linux/platform_device.h>
+ #include <linux/videodev2.h>
+ #include <media/v4l2-ctrls.h>
+@@ -189,6 +190,7 @@ struct s5p_mfc_buf {
+ 	} cookie;
+ 	int flags;
+ 	u32 vendor_tag;
++	u32 vendor_status;
+ };
+ 
+ /*
+@@ -236,7 +238,7 @@ struct s5p_mfc_variant {
+ 	int		num_clocks;
+ 	bool		use_clock_gating;
+ 	bool		fw_below_buffers;
+-	bool		vendor_enc_abi;
++	bool		vendor_abi;
+ };
+ 
+ /**
+@@ -547,6 +549,32 @@ struct s5p_mfc_codec_ops {
+ 	(((c)->c_ops->op) ?					\
+ 		((c)->c_ops->op(args)) : 0)
+ 
++/**
++ * struct s5p_mfc_vdec - decoder state for Samsung's Android codec libraries
++ * @dynamic_dpb:	picture buffers are given one by one while decoding
++ * @idr_decoding:	decode only IDR pictures
++ * @used:		slots that the firmware uses as references
++ * @set:		slot given for the running picture
++ * @released_unseen:	slots released since the last returned buffer
++ * @fd:			file descriptor of the buffer in each slot
++ * @src_tag:		tag of the source buffer decoded last
++ * @dst_status:		display status of the last dequeued buffer
++ * @shared:		dma-buf with the table of released buffers
++ * @shared_map:		mapping of @shared
++ */
++struct s5p_mfc_vdec {
++	bool dynamic_dpb;
++	bool idr_decoding;
++	u32 used;
++	u32 set;
++	u32 released_unseen;
++	s32 fd[MFC_MAX_BUFFERS];
++	u32 src_tag;
++	u32 dst_status;
++	struct dma_buf *shared;
++	struct iosys_map shared_map;
++};
++
+ /**
+  * struct s5p_mfc_ctx - This struct contains the instance context
+  *
+@@ -719,6 +747,8 @@ struct s5p_mfc_ctx {
+ 	u32 vendor_src_tag;
+ 	u32 vendor_dst_tag;
+ 
++	struct s5p_mfc_vdec vdec;
++
+ 	struct list_head ref_queue;
+ 	unsigned int ref_queue_cnt;
+ 
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+index afd28beab..4976351e5 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
+@@ -26,6 +26,7 @@
+ #include "s5p_mfc_intr.h"
+ #include "s5p_mfc_opr.h"
+ #include "s5p_mfc_pm.h"
++#include "s5p_mfc_vendor.h"
+ 
+ static const struct s5p_mfc_fmt formats[] = {
+ 	{
+@@ -264,11 +265,11 @@ static int s5p_mfc_ctx_ready(struct s5p_mfc_ctx *ctx)
+ 	/* Context is to decode a frame */
+ 	if (ctx->src_queue_cnt >= 1 &&
+ 	    ctx->state == MFCINST_RUNNING &&
+-	    ctx->dst_queue_cnt >= ctx->pb_count)
++	    s5p_mfc_dec_dst_ready(ctx))
+ 		return 1;
+ 	/* Context is to return last frame */
+ 	if (ctx->state == MFCINST_FINISHING &&
+-	    ctx->dst_queue_cnt >= ctx->pb_count)
++	    s5p_mfc_dec_dst_ready(ctx))
+ 		return 1;
+ 	/* Context is to set buffers */
+ 	if (ctx->src_queue_cnt >= 1 &&
+@@ -278,7 +279,7 @@ static int s5p_mfc_ctx_ready(struct s5p_mfc_ctx *ctx)
+ 	/* Resolution change */
+ 	if ((ctx->state == MFCINST_RES_CHANGE_INIT ||
+ 		ctx->state == MFCINST_RES_CHANGE_FLUSH) &&
+-		ctx->dst_queue_cnt >= ctx->pb_count)
++		s5p_mfc_dec_dst_ready(ctx))
+ 		return 1;
+ 	if (ctx->state == MFCINST_RES_CHANGE_END &&
+ 		ctx->src_queue_cnt >= 1)
+@@ -302,6 +303,10 @@ static int vidioc_querycap(struct file *file, void *priv,
+ 
+ 	strscpy(cap->driver, S5P_MFC_NAME, sizeof(cap->driver));
+ 	strscpy(cap->card, dev->vfd_dec->name, sizeof(cap->card));
++	/* The vendor library looks for these two instead of M2M_MPLANE */
++	if (dev->variant->vendor_abi)
++		cap->capabilities |= V4L2_CAP_VIDEO_CAPTURE |
++				     V4L2_CAP_VIDEO_OUTPUT;
+ 	return 0;
+ }
+ 
+@@ -394,6 +399,9 @@ static int vidioc_g_fmt(struct file *file, void *priv, struct v4l2_format *f)
+ 		pix_mp->pixelformat = ctx->src_fmt->fourcc;
+ 		pix_mp->num_planes = ctx->src_fmt->num_planes;
+ 	} else {
++		/* The vendor library sends more of the header then */
++		if (ctx->vendor_src_tag && ctx->state == MFCINST_GOT_INST)
++			return -EAGAIN;
+ 		mfc_err("Format could not be read\n");
+ 		mfc_debug(2, "%s-- with error\n", __func__);
+ 		return -EINVAL;
+@@ -555,6 +563,11 @@ static int reqbufs_capture(struct s5p_mfc_dev *dev, struct s5p_mfc_ctx *ctx,
+ 		ctx->dst_bufs_cnt = 0;
+ 	} else if (ctx->capture_state == QUEUE_FREE) {
+ 		WARN_ON(ctx->dst_bufs_cnt != 0);
++		if ((reqbufs->memory == V4L2_MEMORY_DMABUF) !=
++		    ctx->vdec.dynamic_dpb) {
++			ret = -EINVAL;
++			goto out;
++		}
+ 		mfc_debug(2, "Allocating %d buffers for CAPTURE queue\n",
+ 				reqbufs->count);
+ 		ret = vb2_reqbufs(&ctx->vq_dst, reqbufs);
+@@ -574,14 +587,17 @@ static int reqbufs_capture(struct s5p_mfc_dev *dev, struct s5p_mfc_ctx *ctx,
+ 			goto out;
+ 		}
+ 
+-		WARN_ON(ctx->dst_bufs_cnt != ctx->total_dpb_count);
++		WARN_ON(!ctx->vdec.dynamic_dpb &&
++			ctx->dst_bufs_cnt != ctx->total_dpb_count);
+ 		ctx->capture_state = QUEUE_BUFS_MMAPED;
+ 
+-		if (s5p_mfc_ctx_ready(ctx))
++		if (ctx->vdec.dynamic_dpb || s5p_mfc_ctx_ready(ctx))
+ 			set_work_bit_irqsave(ctx);
+ 		s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
+ 		s5p_mfc_wait_for_done_ctx(ctx, S5P_MFC_R2H_CMD_INIT_BUFFERS_RET,
+ 					  0);
++		if (ctx->vdec.dynamic_dpb && ctx->state != MFCINST_RUNNING)
++			ret = -EIO;
+ 	} else {
+ 		mfc_err("Buffers have already been requested\n");
+ 		ret = -EINVAL;
+@@ -648,15 +664,24 @@ static int vidioc_querybuf(struct file *file, void *priv,
+ static int vidioc_qbuf(struct file *file, void *priv, struct v4l2_buffer *buf)
+ {
+ 	struct s5p_mfc_ctx *ctx = file_to_ctx(file);
++	int ret;
+ 
+ 	if (ctx->state == MFCINST_ERROR) {
+ 		mfc_err("Call on QBUF after unrecoverable error\n");
+ 		return -EIO;
+ 	}
+-	if (buf->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
++	if (buf->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
++		if (ctx->dev->variant->vendor_abi)
++			s5p_mfc_vdec_src_info(ctx, buf);
+ 		return vb2_qbuf(&ctx->vq_src, NULL, buf);
+-	else if (buf->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE)
++	} else if (buf->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
++		if (ctx->vdec.dynamic_dpb) {
++			ret = s5p_mfc_vdec_check_dst(ctx, buf);
++			if (ret)
++				return ret;
++		}
+ 		return vb2_qbuf(&ctx->vq_dst, NULL, buf);
++	}
+ 	return -EINVAL;
+ }
+ 
+@@ -682,6 +707,8 @@ static int vidioc_dqbuf(struct file *file, void *priv, struct v4l2_buffer *buf)
+ 		if (ret)
+ 			return ret;
+ 
++		ctx->vendor_dst_tag = ctx->dst_bufs[buf->index].vendor_tag;
++		ctx->vdec.dst_status = ctx->dst_bufs[buf->index].vendor_status;
+ 		if (ctx->state == MFCINST_FINISHED &&
+ 		    (ctx->dst_bufs[buf->index].flags & MFC_BUF_FLAG_EOS))
+ 			v4l2_event_queue_fh(&ctx->fh, &ev);
+@@ -966,7 +993,8 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
+ 		/* Setup buffer count */
+ 		if (*buf_count < ctx->pb_count)
+ 			*buf_count = ctx->pb_count;
+-		if (*buf_count > ctx->pb_count + MFC_MAX_EXTRA_DPB)
++		if (*buf_count > ctx->pb_count + MFC_MAX_EXTRA_DPB &&
++		    !ctx->vdec.dynamic_dpb)
+ 			*buf_count = ctx->pb_count + MFC_MAX_EXTRA_DPB;
+ 		if (*buf_count > MFC_MAX_BUFFERS)
+ 			*buf_count = MFC_MAX_BUFFERS;
+@@ -1010,7 +1038,8 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
+ 	unsigned int i;
+ 
+ 	if (vq->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+-		if (ctx->capture_state == QUEUE_BUFS_MMAPED)
++		if (ctx->capture_state == QUEUE_BUFS_MMAPED &&
++		    !ctx->vdec.dynamic_dpb)
+ 			return 0;
+ 		for (i = 0; i < ctx->dst_fmt->num_planes; i++) {
+ 			if (IS_ERR_OR_NULL(ERR_PTR(
+@@ -1066,18 +1095,32 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
+ 	return 0;
+ }
+ 
++/* The interrupt handler may be moving buffers between the queues */
++static void s5p_mfc_dec_schedule(struct s5p_mfc_ctx *ctx)
++{
++	unsigned long flags;
++	bool ready;
++
++	spin_lock_irqsave(&ctx->dev->irqlock, flags);
++	ready = s5p_mfc_ctx_ready(ctx);
++	spin_unlock_irqrestore(&ctx->dev->irqlock, flags);
++	if (ready)
++		set_work_bit_irqsave(ctx);
++}
++
+ static int s5p_mfc_start_streaming(struct vb2_queue *q, unsigned int count)
+ {
+ 	struct s5p_mfc_ctx *ctx = vb2_get_drv_priv(q);
+ 	struct s5p_mfc_dev *dev = ctx->dev;
+ 
+-	v4l2_ctrl_handler_setup(&ctx->ctrl_handler);
++	/* It would overwrite the tag set for the next buffer */
++	if (!ctx->vdec.dynamic_dpb)
++		v4l2_ctrl_handler_setup(&ctx->ctrl_handler);
+ 	if (ctx->state == MFCINST_FINISHING ||
+ 		ctx->state == MFCINST_FINISHED)
+ 		ctx->state = MFCINST_RUNNING;
+ 	/* If context is ready then dev = work->data;schedule it to run */
+-	if (s5p_mfc_ctx_ready(ctx))
+-		set_work_bit_irqsave(ctx);
++	s5p_mfc_dec_schedule(ctx);
+ 	s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
+ 	return 0;
+ }
+@@ -1104,6 +1147,10 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+ 		s5p_mfc_cleanup_queue(&ctx->dst_queue, &ctx->vq_dst);
+ 		INIT_LIST_HEAD(&ctx->dst_queue);
+ 		ctx->dst_queue_cnt = 0;
++		if (ctx->vdec.dynamic_dpb) {
++			s5p_mfc_cleanup_queue(&ctx->ref_queue, &ctx->vq_dst);
++			ctx->ref_queue_cnt = 0;
++		}
+ 		ctx->dpb_flush_flag = 1;
+ 		ctx->dec_dst_flag = 0;
+ 		if (IS_MFCV6_PLUS(dev) && (ctx->state == MFCINST_RUNNING)) {
+@@ -1116,6 +1163,7 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+ 				mfc_err("Err flushing buffers\n");
+ 			spin_lock_irqsave(&dev->irqlock, flags);
+ 		}
++		s5p_mfc_vdec_reset(ctx);
+ 	} else if (q->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+ 		s5p_mfc_cleanup_queue(&ctx->src_queue, &ctx->vq_src);
+ 		INIT_LIST_HEAD(&ctx->src_queue);
+@@ -1147,15 +1195,17 @@ static void s5p_mfc_buf_queue(struct vb2_buffer *vb)
+ 		mfc_buf->flags &= ~MFC_BUF_FLAG_USED;
+ 		/* Mark destination as available for use by MFC */
+ 		spin_lock_irqsave(&dev->irqlock, flags);
+-		set_bit(vb->index, &ctx->dec_dst_flag);
++		if (ctx->vdec.dynamic_dpb)
++			ctx->vdec.fd[vb->index] = vb->planes[0].m.fd;
++		else
++			set_bit(vb->index, &ctx->dec_dst_flag);
+ 		list_add_tail(&mfc_buf->list, &ctx->dst_queue);
+ 		ctx->dst_queue_cnt++;
+ 		spin_unlock_irqrestore(&dev->irqlock, flags);
+ 	} else {
+ 		mfc_err("Unsupported buffer type (%d)\n", vq->type);
+ 	}
+-	if (s5p_mfc_ctx_ready(ctx))
+-		set_work_bit_irqsave(ctx);
++	s5p_mfc_dec_schedule(ctx);
+ 	s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
+ }
+ 
+@@ -1226,6 +1276,8 @@ int s5p_mfc_dec_ctrls_setup(struct s5p_mfc_ctx *ctx)
+ 		if (controls[i].is_volatile && ctx->ctrls[i])
+ 			ctx->ctrls[i]->flags |= V4L2_CTRL_FLAG_VOLATILE;
+ 	}
++	if (ctx->dev->variant->vendor_abi)
++		return s5p_mfc_vdec_ctrls_setup(ctx);
+ 	return 0;
+ }
+ 
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
+index 99d32fbdb..dfdf6efa6 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_enc.c
+@@ -26,6 +26,7 @@
+ #include "s5p_mfc_enc.h"
+ #include "s5p_mfc_intr.h"
+ #include "s5p_mfc_opr.h"
++#include "s5p_mfc_vendor.h"
+ 
+ #define DEF_SRC_FMT_ENC	V4L2_PIX_FMT_NV12M
+ #define DEF_DST_FMT_ENC	V4L2_PIX_FMT_H264
+@@ -1089,34 +1090,8 @@ static struct mfc_control controls[] = {
+  * and an unknown one fails all of them. The library is part of the stock
+  * vendor partition and cannot be changed.
+  */
+-#define MFC_VENDOR_CID(x)		((V4L2_CTRL_CLASS_CODEC | 0x2000) + (x))
+-#define MFC_VENDOR_CID_FRAME_TAG	MFC_VENDOR_CID(6)
+-#define MFC_VENDOR_CID_H264_INTERLACE	MFC_VENDOR_CID(20)
+-#define MFC_VENDOR_CID_FRAME_RATE	MFC_VENDOR_CID(21)
+-#define MFC_VENDOR_CID_SRC_BUF_FLAG	MFC_VENDOR_CID(30)
+-#define MFC_VENDOR_CID_DST_BUF_FLAG	MFC_VENDOR_CID(31)
+-#define MFC_VENDOR_CID_VERSION		MFC_VENDOR_CID(91)
+-#define MFC_VENDOR_CID_EXT_INFO		MFC_VENDOR_CID(97)
+-#define MFC_VENDOR_CID_VUI_RESTRICTION	MFC_VENDOR_CID(106)
+-#define MFC_VENDOR_CID_CACHEABLE	((V4L2_CTRL_CLASS_USER | 0x2000) + 10)
+-
+-/* Buffer flags travel in the two BUF_FLAG controls, not in v4l2_buffer */
+-#define MFC_VENDOR_EXT_BUF_FLAG_CTRL	BIT(16)
+-#define MFC_VENDOR_FLAG_LAST_FRAME	BIT(31)
+-#define MFC_VENDOR_FLAG_EMPTY_DATA	BIT(30)
+-
+ static const struct v4l2_ctrl_ops s5p_mfc_enc_ctrl_ops;
+ 
+-#define MFC_VENDOR_CTRL(_id, _name, _min, _max, _def, _flags, _ops) {	\
+-	.ops = _ops, .id = _id, .name = _name,				\
+-	.type = V4L2_CTRL_TYPE_INTEGER, .min = _min, .max = _max,	\
+-	.step = 1, .def = _def, .flags = _flags }
+-/* The driver lacks the feature: only "off" can be set */
+-#define MFC_VENDOR_OFF(_id, _name) MFC_VENDOR_CTRL(_id, _name, 0, 0, 0, 0, NULL)
+-/* A detail of a feature that is always off: any value, without effect */
+-#define MFC_VENDOR_ANY(_id, _name) \
+-	MFC_VENDOR_CTRL(_id, _name, INT_MIN, INT_MAX, 0, 0, NULL)
+-
+ static const struct v4l2_ctrl_config vendor_controls[] = {
+ 	MFC_VENDOR_CTRL(MFC_VENDOR_CID_VERSION, "MFC Version", 0x1202, 0x1202,
+ 			0x1202, V4L2_CTRL_FLAG_READ_ONLY, NULL),
+@@ -1404,7 +1379,7 @@ static int enc_post_frame_start(struct s5p_mfc_ctx *ctx)
+ 			mb_entry->b->flags |= V4L2_BUF_FLAG_BFRAME;
+ 			break;
+ 		}
+-		if (dev->variant->vendor_enc_abi)
++		if (dev->variant->vendor_abi)
+ 			mb_entry->vendor_tag =
+ 				readl(dev->mfc_regs->e_ret_picture_tag);
+ 		vb2_set_plane_payload(&mb_entry->b->vb2_buf, 0, strm_size);
+@@ -1438,7 +1413,7 @@ static int vidioc_querycap(struct file *file, void *priv,
+ 	strscpy(cap->driver, S5P_MFC_NAME, sizeof(cap->driver));
+ 	strscpy(cap->card, dev->vfd_enc->name, sizeof(cap->card));
+ 	/* The vendor library looks for these two instead of M2M_MPLANE */
+-	if (dev->variant->vendor_enc_abi)
++	if (dev->variant->vendor_abi)
+ 		cap->capabilities |= V4L2_CAP_VIDEO_CAPTURE |
+ 				     V4L2_CAP_VIDEO_OUTPUT;
+ 	return 0;
+@@ -1757,7 +1732,7 @@ static int vidioc_qbuf(struct file *file, void *priv, struct v4l2_buffer *buf)
+ 			mfc_err("Call on QBUF after EOS command\n");
+ 			return -EIO;
+ 		}
+-		if (ctx->dev->variant->vendor_enc_abi)
++		if (ctx->dev->variant->vendor_abi)
+ 			vendor_apply_src_info(ctx, buf);
+ 		return vb2_qbuf(&ctx->vq_src, NULL, buf);
+ 	} else if (buf->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+@@ -2872,7 +2847,7 @@ int s5p_mfc_enc_ctrls_setup(struct s5p_mfc_ctx *ctx)
+ 		if (controls[i].is_volatile && ctx->ctrls[i])
+ 			ctx->ctrls[i]->flags |= V4L2_CTRL_FLAG_VOLATILE;
+ 	}
+-	if (ctx->dev->variant->vendor_enc_abi) {
++	if (ctx->dev->variant->vendor_abi) {
+ 		for (i = 0; i < ARRAY_SIZE(vendor_controls); i++)
+ 			v4l2_ctrl_new_custom(&ctx->ctrl_handler,
+ 					     &vendor_controls[i], NULL);
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+index 33b970900..9bc0fd404 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+@@ -29,6 +29,7 @@
+ #include "s5p_mfc_debug.h"
+ #include "s5p_mfc_opr.h"
+ #include "s5p_mfc_opr_v6.h"
++#include "s5p_mfc_vendor.h"
+ 
+ /* #define S5P_MFC_DEBUG_REGWRITE  */
+ #ifdef S5P_MFC_DEBUG_REGWRITE
+@@ -553,7 +554,7 @@ static void s5p_mfc_enc_calc_src_size_v6(struct s5p_mfc_ctx *ctx)
+ 			ctx->chroma_size = ALIGN(ctx->stride[0] * ALIGN(ctx->img_height / 2, 16),
+ 					256);
+ 			/* Half of the luma lines, as Android allocates them */
+-			if (ctx->dev->variant->vendor_enc_abi)
++			if (ctx->dev->variant->vendor_abi)
+ 				ctx->chroma_size = ALIGN(ctx->stride[0] *
+ 						ALIGN(ctx->img_height, 16) / 2, 256);
+ 			break;
+@@ -658,7 +659,19 @@ static int s5p_mfc_set_dec_frame_buffer_v6(struct s5p_mfc_ctx *ctx)
+ 	mfc_debug(2, "Frame size: %d ch: %d mv: %d\n",
+ 			frame_size, frame_size_ch, frame_size_mv);
+ 
+-	for (i = 0; i < ctx->total_dpb_count; i++) {
++	if (dev->variant->vendor_abi) {
++		/* Another instance may have changed it since the header */
++		unsigned int reg = 0;
++
++		if (ctx->codec_mode == S5P_MFC_CODEC_MPEG4_DEC)
++			reg |= ctx->loop_filter_mpeg4 <<
++				S5P_FIMV_D_OPT_LF_CTRL_SHIFT_V6;
++		if (ctx->vdec.dynamic_dpb)
++			reg |= S5P_FIMV_D_INIT_BUF_OPT_DYNAMIC_DPB_V8;
++		writel(reg, mfc_regs->d_init_buffer_options);
++	}
++
++	for (i = 0; i < ctx->total_dpb_count && !ctx->vdec.dynamic_dpb; i++) {
+ 		/* Bank2 */
+ 		mfc_debug(2, "Luma %d: %zx\n", i,
+ 					ctx->dst_bufs[i].cookie.raw.luma);
+@@ -1777,6 +1790,8 @@ static int s5p_mfc_init_decode_v6(struct s5p_mfc_ctx *ctx)
+ 		reg |= (0x1 << S5P_FIMV_D_OPT_DDELAY_EN_SHIFT_V6);
+ 		writel(ctx->display_delay, mfc_regs->d_display_delay);
+ 	}
++	if (ctx->vdec.idr_decoding)
++		reg |= S5P_FIMV_D_OPT_IDR_DECODING_V8;
+ 
+ 	if (IS_MFCV7_PLUS(dev) || IS_MFCV6_V2(dev)) {
+ 		writel(reg, mfc_regs->d_dec_options);
+@@ -1840,6 +1855,11 @@ static int s5p_mfc_decode_one_frame_v6(struct s5p_mfc_ctx *ctx,
+ 	struct s5p_mfc_dev *dev = ctx->dev;
+ 	const struct s5p_mfc_regs *mfc_regs = dev->mfc_regs;
+ 
++	if (dev->variant->vendor_abi) {
++		writel(ctx->vdec.dynamic_dpb ? ctx->vdec.set : 0,
++		       mfc_regs->d_dynamic_dpb_flag_lower);
++		writel(0, mfc_regs->d_dynamic_dpb_flag_upper);
++	}
+ 	writel(ctx->dec_dst_flag, mfc_regs->d_available_dpb_flag_lower);
+ 	writel(ctx->slice_interface & 0x1, mfc_regs->d_slice_if_enable);
+ 
+@@ -1947,13 +1967,17 @@ static int s5p_mfc_encode_one_frame_v6(struct s5p_mfc_ctx *ctx)
+ 	return 0;
+ }
+ 
+-static inline void s5p_mfc_run_dec_last_frames(struct s5p_mfc_ctx *ctx)
++static inline int s5p_mfc_run_dec_last_frames(struct s5p_mfc_ctx *ctx)
+ {
+ 	struct s5p_mfc_dev *dev = ctx->dev;
+ 
++	if (ctx->vdec.dynamic_dpb && s5p_mfc_vdec_set_dst(ctx))
++		return -EAGAIN;
++
+ 	s5p_mfc_set_dec_stream_buffer_v6(ctx, 0, 0, 0);
+ 	dev->curr_ctx = ctx->num;
+ 	s5p_mfc_decode_one_frame_v6(ctx, MFC_DEC_LAST_FRAME);
++	return 0;
+ }
+ 
+ static inline int s5p_mfc_run_dec_frame(struct s5p_mfc_ctx *ctx)
+@@ -1976,9 +2000,15 @@ static inline int s5p_mfc_run_dec_frame(struct s5p_mfc_ctx *ctx)
+ 		mfc_debug(2, "No src buffers.\n");
+ 		return -EAGAIN;
+ 	}
++	if (ctx->vdec.dynamic_dpb && s5p_mfc_vdec_set_dst(ctx))
++		return -EAGAIN;
+ 	/* Get the next source buffer */
+ 	temp_vb = list_entry(ctx->src_queue.next, struct s5p_mfc_buf, list);
+ 	temp_vb->flags |= MFC_BUF_FLAG_USED;
++	if (ctx->vdec.dynamic_dpb) {
++		ctx->vdec.src_tag = temp_vb->vendor_tag;
++		writel(temp_vb->vendor_tag, dev->mfc_regs->d_picture_tag);
++	}
+ 	s5p_mfc_set_dec_stream_buffer_v6(ctx,
+ 		vb2_dma_contig_plane_dma_addr(&temp_vb->b->vb2_buf, 0),
+ 			ctx->consumed_stream,
+@@ -2023,7 +2053,7 @@ static inline int s5p_mfc_run_enc_frame(struct s5p_mfc_ctx *ctx)
+ 	} else {
+ 		src_mb = list_entry(ctx->src_queue.next, struct s5p_mfc_buf, list);
+ 		src_mb->flags |= MFC_BUF_FLAG_USED;
+-		if (dev->variant->vendor_enc_abi)
++		if (dev->variant->vendor_abi)
+ 			writel(src_mb->vendor_tag, dev->mfc_regs->e_picture_tag);
+ 		if (src_mb->b->vb2_buf.planes[0].bytesused == 0) {
+ 			s5p_mfc_set_enc_frame_buffer_v6(ctx, 0, 0, 0);
+@@ -2181,7 +2211,7 @@ static void s5p_mfc_try_run_v6(struct s5p_mfc_dev *dev)
+ 	if (ctx->type == MFCINST_DECODER) {
+ 		switch (ctx->state) {
+ 		case MFCINST_FINISHING:
+-			s5p_mfc_run_dec_last_frames(ctx);
++			ret = s5p_mfc_run_dec_last_frames(ctx);
+ 			break;
+ 		case MFCINST_RUNNING:
+ 			ret = s5p_mfc_run_dec_frame(ctx);
+@@ -2204,10 +2234,10 @@ static void s5p_mfc_try_run_v6(struct s5p_mfc_dev *dev)
+ 			s5p_mfc_set_flush(ctx, ctx->dpb_flush_flag);
+ 			break;
+ 		case MFCINST_RES_CHANGE_INIT:
+-			s5p_mfc_run_dec_last_frames(ctx);
++			ret = s5p_mfc_run_dec_last_frames(ctx);
+ 			break;
+ 		case MFCINST_RES_CHANGE_FLUSH:
+-			s5p_mfc_run_dec_last_frames(ctx);
++			ret = s5p_mfc_run_dec_last_frames(ctx);
+ 			break;
+ 		case MFCINST_RES_CHANGE_END:
+ 			mfc_debug(2, "Finished remaining frames after resolution change.\n");
+@@ -2607,6 +2637,10 @@ const struct s5p_mfc_regs *s5p_mfc_init_regs_v6_plus(struct s5p_mfc_dev *dev)
+ 	R(d_init_buffer_options, S5P_FIMV_D_INIT_BUFFER_OPTIONS_V8);
+ 	R(d_available_dpb_flag_lower, S5P_FIMV_D_AVAILABLE_DPB_FLAG_LOWER_V8);
+ 	R(d_slice_if_enable, S5P_FIMV_D_SLICE_IF_ENABLE_V8);
++	R(d_picture_tag, S5P_FIMV_D_PICTURE_TAG_V8);
++	R(d_dynamic_dpb_flag_upper, S5P_FIMV_D_DYNAMIC_DPB_FLAG_UPPER_V8);
++	R(d_dynamic_dpb_flag_lower, S5P_FIMV_D_DYNAMIC_DPB_FLAG_LOWER_V8);
++	R(d_used_dpb_flag_lower, S5P_FIMV_D_USED_DPB_FLAG_LOWER_V8);
+ 	R(d_display_first_plane_addr, S5P_FIMV_D_DISPLAY_FIRST_PLANE_ADDR_V8);
+ 	R(d_display_second_plane_addr, S5P_FIMV_D_DISPLAY_SECOND_PLANE_ADDR_V8);
+ 	R(d_decoded_first_plane_addr, S5P_FIMV_D_DECODED_FIRST_PLANE_ADDR_V8);
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor.h b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor.h
+new file mode 100644
+index 000000000..4d5c5450e
+--- /dev/null
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor.h
+@@ -0,0 +1,75 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Interface of Samsung's vendor MFC driver, as far as the Android codec
++ * libraries (libOMX.Exynos.*) of the Exynos9610 vendor partition need it.
++ * The libraries cannot be changed.
++ */
++#ifndef S5P_MFC_VENDOR_H_
++#define S5P_MFC_VENDOR_H_
++
++#include "s5p_mfc_common.h"
++
++#define MFC_VENDOR_CID(x)		((V4L2_CTRL_CLASS_CODEC | 0x2000) + (x))
++#define MFC_VENDOR_CID_H264_FP_AVAIL	MFC_VENDOR_CID(1)
++#define MFC_VENDOR_CID_PACKED_PB	MFC_VENDOR_CID(5)
++#define MFC_VENDOR_CID_FRAME_TAG	MFC_VENDOR_CID(6)
++#define MFC_VENDOR_CID_CHECK_STATE	MFC_VENDOR_CID(13)
++#define MFC_VENDOR_CID_DISPLAY_STATUS	MFC_VENDOR_CID(14)
++#define MFC_VENDOR_CID_H264_INTERLACE	MFC_VENDOR_CID(20)
++#define MFC_VENDOR_CID_FRAME_RATE	MFC_VENDOR_CID(21)
++#define MFC_VENDOR_CID_SRC_BUF_FLAG	MFC_VENDOR_CID(30)
++#define MFC_VENDOR_CID_DST_BUF_FLAG	MFC_VENDOR_CID(31)
++#define MFC_VENDOR_CID_IDR_DECODING	MFC_VENDOR_CID(44)
++#define MFC_VENDOR_CID_QOS_RATIO	MFC_VENDOR_CID(50)
++#define MFC_VENDOR_CID_VERSION		MFC_VENDOR_CID(91)
++#define MFC_VENDOR_CID_DYNAMIC_DPB	MFC_VENDOR_CID(95)
++#define MFC_VENDOR_CID_SHARED_HANDLE	MFC_VENDOR_CID(96)
++#define MFC_VENDOR_CID_EXT_INFO		MFC_VENDOR_CID(97)
++#define MFC_VENDOR_CID_10BIT_INFO	MFC_VENDOR_CID(99)
++#define MFC_VENDOR_CID_VUI_RESTRICTION	MFC_VENDOR_CID(106)
++#define MFC_VENDOR_CID_CACHEABLE	((V4L2_CTRL_CLASS_USER | 0x2000) + 10)
++
++/* Pictures come in buffers that are not known before decoding starts */
++#define MFC_VENDOR_EXT_DYNAMIC_DPB	BIT(1)
++/* Buffer flags travel in the two BUF_FLAG controls, not in v4l2_buffer */
++#define MFC_VENDOR_EXT_BUF_FLAG_CTRL	BIT(16)
++#define MFC_VENDOR_FLAG_LAST_FRAME	BIT(31)
++#define MFC_VENDOR_FLAG_EMPTY_DATA	BIT(30)
++
++/* Values of CHECK_STATE */
++#define MFC_VENDOR_STATE_PROCESSING	0
++#define MFC_VENDOR_STATE_RES_CHANGE	1
++#define MFC_VENDOR_STATE_TERMINATING	2
++
++/* Tag of a buffer that is returned without a picture */
++#define MFC_VENDOR_DEFAULT_TAG		0xe05
++
++#define MFC_VENDOR_CTRL(_id, _name, _min, _max, _def, _flags, _ops) {	\
++	.ops = _ops, .id = _id, .name = _name,				\
++	.type = V4L2_CTRL_TYPE_INTEGER, .min = _min, .max = _max,	\
++	.step = 1, .def = _def, .flags = _flags }
++/* The driver lacks the feature: only "off" can be set */
++#define MFC_VENDOR_OFF(_id, _name) MFC_VENDOR_CTRL(_id, _name, 0, 0, 0, 0, NULL)
++/* A detail of a feature that is always off: any value, without effect */
++#define MFC_VENDOR_ANY(_id, _name) \
++	MFC_VENDOR_CTRL(_id, _name, INT_MIN, INT_MAX, 0, 0, NULL)
++
++int s5p_mfc_vdec_ctrls_setup(struct s5p_mfc_ctx *ctx);
++void s5p_mfc_vdec_reset(struct s5p_mfc_ctx *ctx);
++void s5p_mfc_vdec_release(struct s5p_mfc_ctx *ctx);
++void s5p_mfc_vdec_src_info(struct s5p_mfc_ctx *ctx, struct v4l2_buffer *buf);
++int s5p_mfc_vdec_check_dst(struct s5p_mfc_ctx *ctx, struct v4l2_buffer *buf);
++struct s5p_mfc_buf *s5p_mfc_vdec_next_dst(struct s5p_mfc_ctx *ctx);
++int s5p_mfc_vdec_set_dst(struct s5p_mfc_ctx *ctx);
++void s5p_mfc_vdec_handle_picture(struct s5p_mfc_ctx *ctx, unsigned int status,
++				 unsigned int err);
++
++/* Can the decoder be given a buffer for the next picture? */
++static inline bool s5p_mfc_dec_dst_ready(struct s5p_mfc_ctx *ctx)
++{
++	if (ctx->vdec.dynamic_dpb)
++		return s5p_mfc_vdec_next_dst(ctx);
++	return ctx->dst_queue_cnt >= ctx->pb_count;
++}
++
++#endif /* S5P_MFC_VENDOR_H_ */
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c
+new file mode 100644
+index 000000000..38d6ec245
+--- /dev/null
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_vendor_dec.c
+@@ -0,0 +1,487 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Decoding for Samsung's Android codec libraries (libOMX.Exynos.*.Decoder).
++ *
++ * The stateful V4L2 decoder interface wants all picture buffers before it
++ * starts. The libraries instead queue a dma-buf per picture, in up to 32
++ * slots, and may put another dma-buf in a slot once the firmware no longer
++ * refers to it. They learn that from a table in shared memory: for each
++ * returned buffer, the file descriptors of the buffers released with it.
++ *
++ * A buffer waits in dst_queue, moves to ref_queue when a picture has been
++ * decoded into it, and is returned when that picture is to be displayed. It
++ * can still be a reference then; vdec.used has the slots in use.
++ */
++
++#include <linux/dma-buf.h>
++#include <linux/iosys-map.h>
++#include <linux/module.h>
++#include <media/v4l2-ctrls.h>
++#include <media/videobuf2-dma-contig.h>
++#include "s5p_mfc_debug.h"
++#include "s5p_mfc_opr.h"
++#include "s5p_mfc_vendor.h"
++
++/* The shared table has one of these for each slot */
++struct vdec_released {
++	s32 index;
++	struct {
++		s32 fd[3];
++	} buf[MFC_MAX_BUFFERS];
++};
++
++void s5p_mfc_vdec_reset(struct s5p_mfc_ctx *ctx)
++{
++	struct s5p_mfc_vdec *vdec = &ctx->vdec;
++	unsigned int i;
++
++	vdec->used = 0;
++	vdec->set = 0;
++	vdec->released_unseen = 0;
++	for (i = 0; i < MFC_MAX_BUFFERS; i++)
++		vdec->fd[i] = -1;
++}
++
++static int vdec_map_shared(struct s5p_mfc_ctx *ctx, int fd)
++{
++	struct s5p_mfc_vdec *vdec = &ctx->vdec;
++	struct dma_buf *dbuf;
++	int ret;
++
++	/* The value is set again with all others when streaming starts */
++	if (fd <= 0 || vdec->shared)
++		return 0;
++
++	dbuf = dma_buf_get(fd);
++	if (IS_ERR(dbuf))
++		return PTR_ERR(dbuf);
++	if (dbuf->size < sizeof(struct vdec_released) * MFC_MAX_BUFFERS) {
++		ret = -EINVAL;
++		goto put;
++	}
++	ret = dma_buf_vmap_unlocked(dbuf, &vdec->shared_map);
++	if (ret)
++		goto put;
++	if (vdec->shared_map.is_iomem) {
++		dma_buf_vunmap_unlocked(dbuf, &vdec->shared_map);
++		ret = -EINVAL;
++		goto put;
++	}
++	vdec->shared = dbuf;
++	return 0;
++put:
++	dma_buf_put(dbuf);
++	return ret;
++}
++
++void s5p_mfc_vdec_release(struct s5p_mfc_ctx *ctx)
++{
++	struct s5p_mfc_vdec *vdec = &ctx->vdec;
++
++	if (!vdec->shared)
++		return;
++	dma_buf_vunmap_unlocked(vdec->shared, &vdec->shared_map);
++	dma_buf_put(vdec->shared);
++	vdec->shared = NULL;
++}
++
++/* A tag and the end of the stream come in controls before each buffer */
++void s5p_mfc_vdec_src_info(struct s5p_mfc_ctx *ctx, struct v4l2_buffer *buf)
++{
++	struct s5p_mfc_buf *src;
++
++	if (buf->index >= MFC_MAX_BUFFERS || !buf->length)
++		return;
++	src = &ctx->src_bufs[buf->index];
++	src->vendor_tag = ctx->vendor_src_tag;
++	src->flags &= ~MFC_BUF_FLAG_EOS;
++	/* An empty buffer ends the stream by itself */
++	if (ctx->vendor_src_flags & MFC_VENDOR_FLAG_EMPTY_DATA)
++		buf->m.planes[0].bytesused = 0;
++	else if (ctx->vendor_src_flags & MFC_VENDOR_FLAG_LAST_FRAME)
++		src->flags |= MFC_BUF_FLAG_EOS;
++}
++
++/*
++ * vb2 unmaps the old dma-buf when a slot gets another one. The firmware must
++ * not refer to it any more.
++ */
++int s5p_mfc_vdec_check_dst(struct s5p_mfc_ctx *ctx, struct v4l2_buffer *buf)
++{
++	struct vb2_buffer *vb = vb2_get_buffer(&ctx->vq_dst, buf->index);
++	struct dma_buf *dbuf;
++	unsigned int i;
++	int ret = 0;
++
++	if (!vb || buf->memory != V4L2_MEMORY_DMABUF ||
++	    !(READ_ONCE(ctx->vdec.used) & BIT(buf->index)))
++		return 0;
++	for (i = 0; i < min(buf->length, vb->num_planes) && !ret; i++) {
++		dbuf = dma_buf_get(buf->m.planes[i].m.fd);
++		if (IS_ERR(dbuf))
++			return PTR_ERR(dbuf);
++		if (dbuf != vb->planes[i].dbuf)
++			ret = -EBUSY;
++		dma_buf_put(dbuf);
++	}
++	if (ret)
++		mfc_err_limited("slot %u is still a reference\n", buf->index);
++	return ret;
++}
++
++static u32 vdec_addr(struct s5p_mfc_buf *buf)
++{
++	return vb2_dma_contig_plane_dma_addr(&buf->b->vb2_buf, 0);
++}
++
++static struct s5p_mfc_buf *vdec_find_addr(struct list_head *queue, u32 addr)
++{
++	struct s5p_mfc_buf *buf;
++
++	list_for_each_entry(buf, queue, list)
++		if (vdec_addr(buf) == addr)
++			return buf;
++	return NULL;
++}
++
++static struct s5p_mfc_buf *vdec_find_slot(struct list_head *queue,
++					  unsigned int slot)
++{
++	struct s5p_mfc_buf *buf;
++
++	list_for_each_entry(buf, queue, list)
++		if (buf->b->vb2_buf.index == slot)
++			return buf;
++	return NULL;
++}
++
++/* A decoded picture that is not going to be displayed: use its buffer again */
++static void vdec_recycle(struct s5p_mfc_ctx *ctx, struct s5p_mfc_buf *buf)
++{
++	unsigned int slot = buf->b->vb2_buf.index;
++
++	list_move_tail(&buf->list, &ctx->dst_queue);
++	ctx->ref_queue_cnt--;
++	ctx->dst_queue_cnt++;
++	buf->flags &= ~MFC_BUF_FLAG_USED;
++	clear_bit(slot, &ctx->dec_dst_flag);
++}
++
++struct s5p_mfc_buf *s5p_mfc_vdec_next_dst(struct s5p_mfc_ctx *ctx)
++{
++	unsigned int enough = ctx->pb_count + MFC_MAX_EXTRA_DPB;
++	struct s5p_mfc_buf *buf;
++
++	list_for_each_entry(buf, &ctx->dst_queue, list)
++		if (!(ctx->vdec.used & BIT(buf->b->vb2_buf.index)))
++			return buf;
++
++	/*
++	 * The firmware refers to every buffer although there are enough. As
++	 * in the vendor driver, name one again so that it can go on.
++	 */
++	if (ctx->dst_queue_cnt > 1 &&
++	    ctx->dst_queue_cnt + ctx->ref_queue_cnt >= enough)
++		return list_first_entry(&ctx->dst_queue, struct s5p_mfc_buf,
++					list);
++	if (!ctx->dst_queue_cnt && ctx->ref_queue_cnt == enough)
++		return list_first_entry(&ctx->ref_queue, struct s5p_mfc_buf,
++					list);
++	return NULL;
++}
++
++/* Give the firmware the buffer for the next picture */
++int s5p_mfc_vdec_set_dst(struct s5p_mfc_ctx *ctx)
++{
++	const struct s5p_mfc_regs *regs = ctx->dev->mfc_regs;
++	struct s5p_mfc_buf *buf = s5p_mfc_vdec_next_dst(ctx);
++	struct vb2_buffer *vb;
++
++	if (!buf)
++		return -EAGAIN;
++	vb = &buf->b->vb2_buf;
++	buf->flags |= MFC_BUF_FLAG_USED;
++	set_bit(vb->index, &ctx->dec_dst_flag);
++	ctx->vdec.set = BIT(vb->index);
++
++	writel(ctx->luma_size, regs->d_first_plane_dpb_size);
++	writel(ctx->chroma_size, regs->d_second_plane_dpb_size);
++	writel(vb2_dma_contig_plane_dma_addr(vb, 0),
++	       regs->d_first_plane_dpb + vb->index * 4);
++	writel(vb2_dma_contig_plane_dma_addr(vb, 1),
++	       regs->d_second_plane_dpb + vb->index * 4);
++	if (vb->num_planes > 2) {
++		writel(ctx->chroma_size_1, regs->d_third_plane_dpb_size);
++		writel(vb2_dma_contig_plane_dma_addr(vb, 2),
++		       regs->d_third_plane_dpb + vb->index * 4);
++	}
++	return 0;
++}
++
++/* The firmware's current references; returns the slots it let go */
++static u32 vdec_update_used(struct s5p_mfc_ctx *ctx)
++{
++	u32 before = ctx->vdec.used;
++
++	ctx->vdec.used = readl(ctx->dev->mfc_regs->d_used_dpb_flag_lower);
++	return before & ~ctx->vdec.used;
++}
++
++static void vdec_picture_decoded(struct s5p_mfc_ctx *ctx)
++{
++	struct s5p_mfc_dev *dev = ctx->dev;
++	struct s5p_mfc_buf *dst, *src;
++
++	dst = vdec_find_addr(&ctx->dst_queue,
++			     s5p_mfc_hw_call(dev->mfc_ops, get_dec_y_adr, dev));
++	if (!dst || !(dst->flags & MFC_BUF_FLAG_USED))
++		return;
++
++	list_move_tail(&dst->list, &ctx->ref_queue);
++	ctx->dst_queue_cnt--;
++	ctx->ref_queue_cnt++;
++	if (!(readl(dev->mfc_regs->d_used_dpb_flag_lower) & ctx->vdec.set))
++		ctx->vdec.used |= ctx->vdec.set;
++
++	src = list_first_entry_or_null(&ctx->src_queue, struct s5p_mfc_buf,
++				       list);
++	if (src) {
++		dst->b->timecode = src->b->timecode;
++		dst->b->vb2_buf.timestamp = src->b->vb2_buf.timestamp;
++	}
++}
++
++static void vdec_release_undisplayed(struct s5p_mfc_ctx *ctx)
++{
++	unsigned long released = vdec_update_used(ctx);
++	struct s5p_mfc_buf *buf;
++	unsigned int slot;
++
++	for_each_set_bit(slot, &released, MFC_MAX_BUFFERS) {
++		buf = vdec_find_slot(&ctx->ref_queue, slot);
++		if (buf) {
++			vdec_recycle(ctx, buf);
++			continue;
++		}
++		/* The table can only be passed on with a returned buffer */
++		ctx->vdec.released_unseen |= BIT(slot);
++		clear_bit(slot, &ctx->dec_dst_flag);
++	}
++}
++
++/* Tell the library which slots it may use for other buffers */
++static void vdec_publish_released(struct s5p_mfc_ctx *ctx, unsigned int index,
++				  unsigned long released)
++{
++	unsigned long unseen = ctx->vdec.released_unseen;
++	struct s5p_mfc_vdec *vdec = &ctx->vdec;
++	struct vdec_released *table = NULL;
++	struct s5p_mfc_buf *buf;
++	unsigned int slot, n = 0;
++
++	if (vdec->shared)
++		table = (struct vdec_released *)vdec->shared_map.vaddr + index;
++
++	vdec->released_unseen = 0;
++	for_each_set_bit(slot, &unseen, MFC_MAX_BUFFERS)
++		if (table)
++			table->buf[n++].fd[0] = vdec->fd[slot];
++
++	for_each_set_bit(slot, &released, MFC_MAX_BUFFERS) {
++		buf = vdec_find_slot(&ctx->ref_queue, slot);
++		if (buf) {
++			vdec_recycle(ctx, buf);
++			continue;
++		}
++		if (table && n < MFC_MAX_BUFFERS)
++			table->buf[n++].fd[0] = vdec->fd[slot];
++		/* Queued again already, while it was still a reference */
++		buf = vdec_find_slot(&ctx->dst_queue, slot);
++		if (buf)
++			clear_bit(slot, &ctx->dec_dst_flag);
++		vdec->fd[slot] = buf ? buf->b->vb2_buf.planes[0].m.fd : -1;
++	}
++	if (table && n < MFC_MAX_BUFFERS)
++		table->buf[n].fd[0] = -1;
++}
++
++static void vdec_picture_displayed(struct s5p_mfc_ctx *ctx, unsigned int status,
++				   unsigned int err)
++{
++	struct s5p_mfc_dev *dev = ctx->dev;
++	unsigned int frame_type;
++	struct s5p_mfc_buf *dst;
++	struct vb2_buffer *vb;
++	u32 released;
++
++	ctx->sequence++;
++	frame_type = s5p_mfc_hw_call(dev->mfc_ops, get_disp_frame_type, ctx);
++	/* Same picture as the previous one */
++	if (frame_type == S5P_FIMV_DECODE_FRAME_SKIPPED)
++		return;
++
++	released = vdec_update_used(ctx);
++	dst = vdec_find_addr(&ctx->ref_queue,
++			     s5p_mfc_hw_call(dev->mfc_ops, get_dspl_y_adr, dev));
++	if (!dst) {
++		ctx->vdec.released_unseen |= released;
++		return;
++	}
++	vb = &dst->b->vb2_buf;
++	list_del(&dst->list);
++	ctx->ref_queue_cnt--;
++	clear_bit(vb->index, &ctx->dec_dst_flag);
++
++	dst->b->sequence = ctx->sequence;
++	if (s5p_mfc_hw_call(dev->mfc_ops, get_pic_type_top, ctx) ==
++	    s5p_mfc_hw_call(dev->mfc_ops, get_pic_type_bot, ctx))
++		dst->b->field = V4L2_FIELD_NONE;
++	else
++		dst->b->field = V4L2_FIELD_INTERLACED;
++	dst->b->flags &= ~(V4L2_BUF_FLAG_KEYFRAME | V4L2_BUF_FLAG_PFRAME |
++			   V4L2_BUF_FLAG_BFRAME);
++	if (frame_type == S5P_FIMV_DECODE_FRAME_I_FRAME)
++		dst->b->flags |= V4L2_BUF_FLAG_KEYFRAME;
++	else if (frame_type == S5P_FIMV_DECODE_FRAME_P_FRAME)
++		dst->b->flags |= V4L2_BUF_FLAG_PFRAME;
++	else if (frame_type == S5P_FIMV_DECODE_FRAME_B_FRAME)
++		dst->b->flags |= V4L2_BUF_FLAG_BFRAME;
++	vb2_set_plane_payload(vb, 0, ctx->luma_size);
++	vb2_set_plane_payload(vb, 1, ctx->chroma_size);
++	if (vb->num_planes > 2)
++		vb2_set_plane_payload(vb, 2, ctx->chroma_size_1);
++	dst->vendor_tag = readl(dev->mfc_regs->d_ret_picture_tag_top);
++	dst->vendor_status = status;
++
++	vdec_publish_released(ctx, vb->index, released);
++	vb2_buffer_done(vb, err ? VB2_BUF_STATE_ERROR : VB2_BUF_STATE_DONE);
++}
++
++void s5p_mfc_vdec_handle_picture(struct s5p_mfc_ctx *ctx, unsigned int status,
++				 unsigned int err)
++{
++	if (status == S5P_FIMV_DEC_STATUS_DECODING_ONLY ||
++	    status == S5P_FIMV_DEC_STATUS_DECODING_DISPLAY)
++		vdec_picture_decoded(ctx);
++	if (status == S5P_FIMV_DEC_STATUS_DECODING_ONLY)
++		vdec_release_undisplayed(ctx);
++	if (status == S5P_FIMV_DEC_STATUS_DISPLAY_ONLY ||
++	    status == S5P_FIMV_DEC_STATUS_DECODING_DISPLAY)
++		vdec_picture_displayed(ctx, status, err);
++}
++
++static struct s5p_mfc_ctx *vdec_ctrl_to_ctx(struct v4l2_ctrl *ctrl)
++{
++	return container_of(ctrl->handler, struct s5p_mfc_ctx, ctrl_handler);
++}
++
++static int vdec_s_ctrl(struct v4l2_ctrl *ctrl)
++{
++	struct s5p_mfc_ctx *ctx = vdec_ctrl_to_ctx(ctrl);
++
++	switch (ctrl->id) {
++	case MFC_VENDOR_CID_FRAME_TAG:
++		ctx->vendor_src_tag = ctrl->val;
++		return 0;
++	case MFC_VENDOR_CID_SRC_BUF_FLAG:
++		ctx->vendor_src_flags = ctrl->val;
++		return 0;
++	case MFC_VENDOR_CID_IDR_DECODING:
++		ctx->vdec.idr_decoding = ctrl->val;
++		return 0;
++	case MFC_VENDOR_CID_DYNAMIC_DPB:
++		if (ctx->vdec.dynamic_dpb == ctrl->val)
++			return 0;
++		if (vb2_is_busy(&ctx->vq_dst))
++			return -EBUSY;
++		ctx->vdec.dynamic_dpb = ctrl->val;
++		return 0;
++	case MFC_VENDOR_CID_SHARED_HANDLE:
++		return vdec_map_shared(ctx, ctrl->val);
++	}
++	return -EINVAL;
++}
++
++static int vdec_g_volatile_ctrl(struct v4l2_ctrl *ctrl)
++{
++	struct s5p_mfc_ctx *ctx = vdec_ctrl_to_ctx(ctrl);
++
++	switch (ctrl->id) {
++	case MFC_VENDOR_CID_FRAME_TAG:
++		ctrl->val = ctx->vendor_dst_tag;
++		return 0;
++	case MFC_VENDOR_CID_DISPLAY_STATUS:
++		ctrl->val = ctx->vdec.dst_status;
++		return 0;
++	case MFC_VENDOR_CID_CHECK_STATE:
++		switch (ctx->state) {
++		case MFCINST_RES_CHANGE_FLUSH:
++		case MFCINST_RES_CHANGE_END:
++		case MFCINST_HEAD_PARSED:
++			ctrl->val = MFC_VENDOR_STATE_RES_CHANGE;
++			break;
++		case MFCINST_FINISHING:
++			ctrl->val = MFC_VENDOR_STATE_TERMINATING;
++			break;
++		default:
++			ctrl->val = MFC_VENDOR_STATE_PROCESSING;
++		}
++		return 0;
++	}
++	return -EINVAL;
++}
++
++static const struct v4l2_ctrl_ops vdec_ctrl_ops = {
++	.s_ctrl = vdec_s_ctrl,
++	.g_volatile_ctrl = vdec_g_volatile_ctrl,
++};
++
++#define VDEC_EXT_INFO (MFC_VENDOR_EXT_DYNAMIC_DPB | MFC_VENDOR_EXT_BUF_FLAG_CTRL)
++#define VDEC_RO V4L2_CTRL_FLAG_READ_ONLY
++#define VDEC_VOLATILE V4L2_CTRL_FLAG_VOLATILE
++
++static const struct v4l2_ctrl_config vdec_controls[] = {
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_VERSION, "MFC Version", 0x1202, 0x1202,
++			0x1202, VDEC_RO, NULL),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_EXT_INFO, "Decoder Features",
++			VDEC_EXT_INFO, VDEC_EXT_INFO, VDEC_EXT_INFO, VDEC_RO,
++			NULL),
++	/* Set for the next source buffer, read for the last picture */
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_FRAME_TAG, "Frame Tag", INT_MIN, INT_MAX,
++			0, VDEC_VOLATILE | V4L2_CTRL_FLAG_EXECUTE_ON_WRITE,
++			&vdec_ctrl_ops),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_SRC_BUF_FLAG, "Source Buffer Flags",
++			INT_MIN, INT_MAX, 0, 0, &vdec_ctrl_ops),
++	MFC_VENDOR_ANY(MFC_VENDOR_CID_DST_BUF_FLAG, "Picture Buffer Flags"),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_DISPLAY_STATUS, "Display Status", 0, 7,
++			0, VDEC_RO | VDEC_VOLATILE, &vdec_ctrl_ops),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_CHECK_STATE, "Decoder State", 0, 7,
++			0, VDEC_RO | VDEC_VOLATILE, &vdec_ctrl_ops),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_DYNAMIC_DPB, "Dynamic Picture Buffers",
++			0, 1, 0, 0, &vdec_ctrl_ops),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_SHARED_HANDLE, "Released Buffer Table",
++			-1, INT_MAX, 0, 0, &vdec_ctrl_ops),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_IDR_DECODING, "Only IDR Pictures", 0, 1,
++			0, 0, &vdec_ctrl_ops),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_10BIT_INFO, "10 Bit Stream", 0, 0, 0,
++			VDEC_RO, NULL),
++	MFC_VENDOR_CTRL(MFC_VENDOR_CID_H264_FP_AVAIL, "H264 FP SEI Available",
++			0, 0, 0, VDEC_RO, NULL),
++	MFC_VENDOR_ANY(V4L2_CID_MPEG_VIDEO_H264_SEI_FRAME_PACKING,
++		       "H264 Frame Packing SEI"),
++	MFC_VENDOR_ANY(MFC_VENDOR_CID_PACKED_PB, "Packed PB"),
++	MFC_VENDOR_ANY(MFC_VENDOR_CID_QOS_RATIO, "QoS Ratio"),
++	MFC_VENDOR_ANY(MFC_VENDOR_CID_CACHEABLE, "Cacheable MMAP Buffers"),
++};
++
++int s5p_mfc_vdec_ctrls_setup(struct s5p_mfc_ctx *ctx)
++{
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(vdec_controls); i++)
++		v4l2_ctrl_new_custom(&ctx->ctrl_handler, &vdec_controls[i],
++				     NULL);
++	return ctx->ctrl_handler.error;
++}
++
++MODULE_IMPORT_NS("DMA_BUF");

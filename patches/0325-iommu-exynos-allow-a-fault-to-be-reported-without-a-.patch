@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 00:12:27 +0600
+Subject: [PATCH 325/332] iommu/exynos: allow a fault to be reported without a
+ panic
+
+There is no crash log on this phone, so a panic hides the address that
+caused it. Add a parameter to go on after the report; the default stays.
+A master that keeps faulting is stopped by the existing storm limit.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I8971fb6a8c7ed33edc1884f8ed21bae5d890f36d
+---
+ drivers/iommu/exynos-iommu.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
+index b5cfabf68..a5c2976a1 100644
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -16,6 +16,7 @@
+ #include <linux/interrupt.h>
+ #include <linux/kmemleak.h>
+ #include <linux/list.h>
++#include <linux/moduleparam.h>
+ #include <linux/of.h>
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+@@ -597,6 +598,10 @@ static void show_fault_information(struct sysmmu_drvdata *data,
+ 		fault->name, fault->addr, &data->pgtable, lv1, lv2);
+ }
+ 
++static bool panic_on_fault = true;
++module_param(panic_on_fault, bool, 0644);
++MODULE_PARM_DESC(panic_on_fault, "Stop the system after a fault that no driver handles");
++
+ static irqreturn_t exynos_sysmmu_irq(int irq, void *dev_id)
+ {
+ 	struct sysmmu_drvdata *data = dev_id;
+@@ -638,7 +643,7 @@ static irqreturn_t exynos_sysmmu_irq(int irq, void *dev_id)
+ 		ret = report_iommu_fault(&data->domain->domain, data->master,
+ 					 fault.addr, fault.type);
+ 	}
+-	if (ret)
++	if (ret && panic_on_fault)
+ 		panic("Unrecoverable System MMU Fault!");
+ 
+ out:
