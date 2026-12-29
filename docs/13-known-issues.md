@@ -26,8 +26,9 @@ Not a cure: stock's regulator durations, DVFS tables with the sleep message, CMU
 - A marker without new code: the firmware writes its memory step to PMU 0x118609ac, bits 23 to 16 (function 0x11458). First check that the AP may read this register.
 - Function pointers in the APM SRAM are probably loaded again at a restart, so a marker placed there would not survive one.
 
-**Full sleep, 2026-12-30** (`log/2026-12-30-m13.6-marks.md`, two runs): the first trace. The chip wakes, CPU0 runs, rings the APM and gets its answer. The PLL waits above are
-therefore not the cause in the full sleep. In the second run CPU0 had not finished the boot firmware's clock steps for CMU_FSYS 0.2 s later: the stop lies there or just before, not in Linux.
+**Full sleep, 2026-12-30** (`log/2026-12-30-m13.6-marks.md`, three runs): the first trace. The chip wakes, CPU0 runs, rings the APM and gets its answer. The PLL waits above are
+therefore not the cause in the full sleep. Third run: 0.2 s after the answer CPU0 had not even written the 7th register of the
+boot firmware's clock steps (0x12101850). The stop lies between the ring and that write, not in Linux.
 
 **Tests of 2026-12-29** (`log/2026-12-29-m13.6-callers.md`): the firmware really takes its deep path when the regulator signals are 0. The stop is not always in the plug-in; in 3 of 5
 readable runs the chip woke completely and CPU0 did not come back although the APM was alive (best lead). Supplies and the APM's clock switch are not the cause. The light test with the regulator signals off is probably no
