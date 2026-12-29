@@ -9,7 +9,8 @@ Updated: 2026-12-30 01:05 (`sag` + Ubuntu Touch daily of 23 December)
 - **Deep sleep, not fixed, but the first trace of a full sleep** (`log/2026-12-30-m13.6-marks.md`): marks in the clock chip survive the key restart. The chip wakes, CPU0 runs
   and gets its answer from the APM; the stop lies behind that answer and before Linux. In a light sleep the APM can restart the phone by itself with the marks intact.
 - Sleep test code now on 6.18.70 (`sah`, test only, Wi-Fi works); light sleep with self-restart works there, 1 of 2 runs. The full sleep stayed dark:
-  CPU0 stops in the boot firmware between ringing the APM and the 7th clock register (0x12101850). Next: read the APM's steps between ring and answer (laptop only).
+  CPU0 stops in the boot firmware between ringing the APM and the 7th clock register (0x12101850). New lead: stock lowers
+  the clusters to 1053/1456 MHz before the sleep, our tests ran at the maximum, and the APM restores that speed exactly there. Next: `full4` with stock's speeds (owner at the keys).
 - Open from the review: M12-R4 (high), then M10-R2, M12-R5, M13-R5, M15-R1, M16-R2, M17-R1.
 
 ## Now, 2026-12-29

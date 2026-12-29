@@ -10,6 +10,7 @@ N={0:'armed',1:'SoC state 2f',2:'SoC state 4f (down)',3:'SoC state 82 (up)',4:'S
  44:'TOP 1850 bit 0 (boot firmware 0, kernel 1)',45:'TOP 1850 bit 1 (boot firmware 1, kernel 0)',46:'TOP 1048 bit 0 (boot firmware 1, kernel 0)',
  21:'TOP 1048 bit 1 (boot firmware 0, kernel 1)',48:'CMU_TOP read',49:'PERI 1818 bit 0 (boot firmware 0, kernel 1)',50:'PERI 800 bit 28 (always 1 unless reset)',
  51:'CMU_PERI read',28:'FSYS 100 switched',29:'FSYS 160 switched',30:'FSYS 800 set',52:'CMU_FSYS read',
+ 6:'small cluster: PLL stable',22:'small cluster: switch input from CMU_TOP',38:'PMU: CPU0 status bit 0',53:'small cluster: runs from the switch input',54:'small cluster read',
  37:'APM restarts the phone'}
 BASE=0x9800; RM='/sys/kernel/debug/regmap/firmware:power-management:pmic-rtc/registers'
 f=os.open('/dev/mem',os.O_RDWR|os.O_SYNC); m=mmap.mmap(f,0x12000,mmap.MAP_SHARED,mmap.PROT_READ|mmap.PROT_WRITE,offset=0x203c000)

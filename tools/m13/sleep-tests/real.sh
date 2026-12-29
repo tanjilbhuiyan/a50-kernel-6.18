@@ -7,6 +7,9 @@ echo 0 > $P/light; echo 0 > $P/light_groups; echo 2 > $P/stage; echo $2 > $P/usb
 [ "$6" = 0 ] || sh /home/phablet/.a50cam/lpmset.sh $6 > /run/lpm.txt
 { echo "== real sleep, alarm $A usb_on $2 pd_off $3 dvfs $4 pmic $5 lpm $6, up $(cut -d. -f1 /proc/uptime), mailbox to AP $(busybox devmem 0x1190002c)"; } > $O; sync
 [ ! -s /run/a50-pad ] || python3 -I /run/pad.py $(cat /run/a50-pad) >> $O 2>&1; sync
+# stock lowers both clusters to resume_freq before the sleep (ECT MINMAX_dvfs_cpucl0/1: 1053 and 1456 MHz); pad.py leaves them at the maximum. /run/a50-cpufreq: "1053000 1456000"
+[ ! -s /run/a50-cpufreq ] || { read -r a b < /run/a50-cpufreq; for x in 0:$a 4:$b; do p=/sys/devices/system/cpu/cpufreq/policy${x%:*}; cat $p/cpuinfo_max_freq > $p/scaling_max_freq; echo userspace > $p/scaling_governor; echo ${x#*:} > $p/scaling_setspeed; done; sleep 0.2; }
+echo "processor speed $(cat /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq | tr '\n' ' ')kHz" >> $O; sync
 M="real-sh-$(cut -d" " -f1 /proc/uptime)"; echo "$M" > /dev/kmsg
 echo 0 > /sys/class/rtc/rtc0/wakealarm; echo +$A > /sys/class/rtc/rtc0/wakealarm; r0=$(cat /sys/class/rtc/rtc0/since_epoch)
 { [ ! -s /run/a50-apmwdt ] || python3 -I /run/apmarm.py on $(cat /run/a50-apmwdt); } >> $O 2>&1; echo mem > $S/state 2>> $O; rc=$?; { [ ! -s /run/a50-apmwdt ] || python3 -I /run/apmarm.py off; } >> $O 2>&1; r1=$(cat /sys/class/rtc/rtc0/since_epoch)

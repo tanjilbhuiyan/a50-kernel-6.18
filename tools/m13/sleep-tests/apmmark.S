@@ -199,6 +199,11 @@ h_entry: mov r5, lr
 	BITOF 0xa3400160, 4, 29
 	BITOF 0xa3400800, 28, 30
 	DONE 52
+	BITOF 0xa0900140, 29, 6		@ PLL of the small cluster stable
+	BITOF 0xa0900120, 4, 22		@ small cluster fed by CMU_TOP instead of OSCCLK
+	BITOF 0xa1862004, 0, 38		@ PMU: CPU0 on
+	BITOF 0xa0901000, 0, 53		@ small cluster runs from the switch clock, not its PLL
+	DONE 54
 	ldr r3, =restart
 	ldr r3, [r3]
 	cmp r3, #0
