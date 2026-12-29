@@ -7,8 +7,9 @@ Updated: 2026-12-30 01:05 (`sag` + Ubuntu Touch daily of 23 December)
 - **`sag` = best image now, on the phone** (6.18.70): `saf` + the three fixes the second review asks for before beta 2 (lengths of the sensor hub's packets, modem copy
   script, Android mount script). Start, modem, Android, sensors, Wi-Fi and sound checked, 0 faults. The M18 check scripts are repaired too. `log/2026-12-30-review-fixes.md`
 - **Deep sleep, not fixed, but the first trace of a full sleep** (`log/2026-12-30-m13.6-marks.md`): marks in the clock chip survive the key restart. The chip wakes, CPU0 runs
-  and gets its answer from the APM; the stop lies between that answer and Linux. In a light sleep the APM can restart the phone by itself with the marks intact.
-- Sleep test code now on 6.18.70 (`sah`, test only, Wi-Fi works); light sleep with self-restart works there, 1 of 2 runs. The full sleep stayed dark; its marks are next.
+  and gets its answer from the APM; the stop lies behind that answer and before Linux. In a light sleep the APM can restart the phone by itself with the marks intact.
+- Sleep test code now on 6.18.70 (`sah`, test only, Wi-Fi works); light sleep with self-restart works there, 1 of 2 runs. The full sleep stayed dark:
+  CPU0 stops in the boot firmware's clock steps, at or before CMU_FSYS. Next: `sah`, light sleep, then full sleep with the third report (owner at the keys).
 - Open from the review: M12-R4 (high), then M10-R2, M12-R5, M13-R5, M15-R1, M16-R2, M17-R1.
 
 ## Now, 2026-12-29

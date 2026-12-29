@@ -6,8 +6,11 @@ N={0:'armed',1:'SoC state 2f',2:'SoC state 4f (down)',3:'SoC state 82 (up)',4:'S
  10:'down plug-in called',11:'down plug-in back',12:'light up plug-in called',13:'light up plug-in back',14:'power chip call started',16:'power chip call 1 back',
  17:'power chip call 2 back',18:'deep up (4,2) called',19:'deep up (4,2) back',20:'deep up (4,3) called',24:'deep up (4,3) back',25:'power chip call 3 back',
  26:'CPU0 rang (ipc_h 80)',27:'CPU0 answered',32:'before PLL wait 1',33:'PLL 1 locked',34:'PLL 2 locked',35:'PLL 3 locked',40:'before memory PLLs',41:'memory PLLs locked',
- 36:'report 0.2 s after the answer',42:'CMU_TOP read',43:'CMU_TOP written by CPU0',44:'CMU_PERI read',48:'CMU_PERI written by CPU0',49:'CL0 watchdog read',
- 52:'KERNEL ENTRY ran (watchdog started)',50:'CMU_FSYS read',51:'CMU_FSYS written by CPU0',37:'APM restarts the phone'}
+ 36:'report 0.2 s after the answer',42:'TOP 1848 bit 0 (boot firmware 1, kernel 0)',43:'TOP 1848 bit 4 (boot firmware 1, kernel 0)',
+ 44:'TOP 1850 bit 0 (boot firmware 0, kernel 1)',45:'TOP 1850 bit 1 (boot firmware 1, kernel 0)',46:'TOP 1048 bit 0 (boot firmware 1, kernel 0)',
+ 21:'TOP 1048 bit 1 (boot firmware 0, kernel 1)',48:'CMU_TOP read',49:'PERI 1818 bit 0 (boot firmware 0, kernel 1)',50:'PERI 800 bit 28 (always 1 unless reset)',
+ 51:'CMU_PERI read',28:'FSYS 100 switched',29:'FSYS 160 switched',30:'FSYS 800 set',52:'CMU_FSYS read',
+ 37:'APM restarts the phone'}
 BASE=0x9800; RM='/sys/kernel/debug/regmap/firmware:power-management:pmic-rtc/registers'
 f=os.open('/dev/mem',os.O_RDWR|os.O_SYNC); m=mmap.mmap(f,0x12000,mmap.MAP_SHARED,mmap.PROT_READ|mmap.PROT_WRITE,offset=0x203c000)
 def r(a): return struct.unpack('<I',m[a-0x3000:a-0x2ffc])[0]          # a = address of the APM

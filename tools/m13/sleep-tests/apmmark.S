@@ -158,7 +158,9 @@ h_entry: mov r5, lr
 	movs r1, #0x80
 	pop {pc}
 
-@ CPU0 gets its answer here. Then, 0.2 s later: how far did it come? A mark before and after each block which could hang the bus.
+@ CPU0 gets its answer here. Then, 0.2 s later: how far did it come? Bits of registers for which the boot firmware writes another value than the
+@ running kernel uses (12101848: 13/00, 12101850: 2/1, 12101048: 1/2, 10031818: 0/1), so a kept value cannot pass for a written one. CL0 watchdog and
+@ the other CMU registers hold the value of the boot firmware before the sleep already and prove nothing. TOP, PERI, then FSYS: it may hang the bus.
 	MARK h_ipchend, 27
 	movs r2, #0
 	ldr r3, =0xa190008c
@@ -170,24 +172,33 @@ h_entry: mov r5, lr
 	blx r3
 	movs r0, #36
 	bl mark
-	.macro SEEN addr, mask, value, nread, nset
+	.macro BITOF addr, bit, n
 	ldr r3, =\addr
-	ldr r4, [r3]
-	movs r0, #\nread
-	bl mark
-	ldr r3, =\mask
-	ands r4, r3
-	ldr r3, =\value
-	cmp r4, r3
-	bne 1f
-	movs r0, #\nset
+	ldr r3, [r3]
+	lsls r3, r3, #(31 - \bit)
+	bpl 1f
+	movs r0, #\n
 	bl mark
 1:
 	.endm
-	SEEN 0xa210108c, 0x7, 1, 42, 43			@ CMU_TOP, last value of the boot firmware
-	SEEN 0xa0030800, 0x30000000, 0x30000000, 44, 48	@ CMU_PERI, the last register before the secure firmware
-	SEEN 0xa0050000, 0xffff, 0xff39, 49, 52		@ CL0 watchdog as e9610_resume_entry starts it
-	SEEN 0xa3400800, 0x30000000, 0x30000000, 50, 51	@ CMU_FSYS
+	.macro DONE n
+	movs r0, #\n
+	bl mark
+	.endm
+	BITOF 0xa2101848, 0, 42
+	BITOF 0xa2101848, 4, 43
+	BITOF 0xa2101850, 0, 44
+	BITOF 0xa2101850, 1, 45
+	BITOF 0xa2101048, 0, 46
+	BITOF 0xa2101048, 1, 21
+	DONE 48
+	BITOF 0xa0031818, 0, 49
+	BITOF 0xa0030800, 28, 50
+	DONE 51
+	BITOF 0xa3400100, 4, 28
+	BITOF 0xa3400160, 4, 29
+	BITOF 0xa3400800, 28, 30
+	DONE 52
 	ldr r3, =restart
 	ldr r3, [r3]
 	cmp r3, #0
