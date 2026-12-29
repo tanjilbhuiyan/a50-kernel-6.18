@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Wed, 30 Dec 2026 02:15:13 +0600
+Subject: [PATCH 7/7] sensorhub: tc3xxk: request the grip interrupt disabled
+
+Between request_threaded_irq() and disable_irq() the starting chip could
+raise the interrupt. The read failed, and tc3xxk_reset() enabled the
+interrupt and its wakeup for good although the sensor is off. The phone
+then left every system sleep after one or two seconds.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I9f523c42fd9ab1e5cedaf365feb8cd90bc4044ec
+---
+ drivers/sensorhub/tc3xxk.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/sensorhub/tc3xxk.c b/drivers/sensorhub/tc3xxk.c
+index abd3e7c11..8a7e2c3eb 100644
+--- a/drivers/sensorhub/tc3xxk.c
++++ b/drivers/sensorhub/tc3xxk.c
+@@ -2150,13 +2150,13 @@ static int tc3xxk_probe(struct i2c_client *client)
+ 			       VBUS_NOTIFY_DEV_CHARGER);
+ #endif
+ 	ret = request_threaded_irq(client->irq, NULL, tc3xxk_interrupt,
+-		IRQF_TRIGGER_FALLING | IRQF_ONESHOT, MODEL_NAME, data);
++		IRQF_TRIGGER_FALLING | IRQF_ONESHOT | IRQF_NO_AUTOEN,
++		MODEL_NAME, data);
+ 	if (ret < 0) {
+ 		SENSOR_ERR("fail to request irq (%d).\n",
+ 			pdata->gpio_int);
+ 		goto err_request_irq;
+ 	}
+-	disable_irq(client->irq);
+ 	
+ 	data->irq = pdata->gpio_int;
+ 	data->irq_check = false;

@@ -1,0 +1,332 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Wed, 30 Dec 2026 00:47:51 +0600
+Subject: [PATCH 4/7] sensorhub: check the lengths of the sensor hub's packets
+
+The sensor hub writes the length of a packet, the length of the message in
+it and the counts of a data frame. None of them was checked: a wrong value
+made the driver write behind an array on the stack and read and copy
+behind the packet. Reject such packets and log them. Also check three
+allocations, end the debug text of a frame with a zero, and do the size
+check of a command before its copy.
+
+Tested on the host with the driver's own parser under AddressSanitizer:
+valid, truncated, oversized and random frames.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I0bb359858679836edd0fccfe827ce11e77ddc3ef
+---
+ drivers/sensorhub/ssp_comm.c   | 27 +++++++---
+ drivers/sensorhub/ssp_data.c   | 92 +++++++++++++++++++++++++++++-----
+ drivers/sensorhub/ssp_debug.c  |  4 +-
+ drivers/staging/nanohub/chub.c |  2 +-
+ 4 files changed, 102 insertions(+), 23 deletions(-)
+
+diff --git a/drivers/sensorhub/ssp_comm.c b/drivers/sensorhub/ssp_comm.c
+index bd24c2db4..228df1dc8 100644
+--- a/drivers/sensorhub/ssp_comm.c
++++ b/drivers/sensorhub/ssp_comm.c
+@@ -18,7 +18,7 @@ void handle_packet(struct ssp_data *data, char *packet, int packet_size)
+ 	char *buffer;
+ 
+ 	if(packet_size < SSP_MSG_HEADER_SIZE) {
+-		ssp_infof("nanohub packet size is small/(%s)", packet);
++		ssp_infof("nanohub packet size is small (%d)", packet_size);
+ 		return;
+ 	}
+ 
+@@ -35,6 +35,11 @@ void handle_packet(struct ssp_data *data, char *packet, int packet_size)
+ 		ssp_errf("lengh is zero %d %d %d", msg_cmd, msg_type, msg_subcmd);
+ 		return;
+ 	}
++	if (msg_length > packet_size - SSP_MSG_HEADER_SIZE) {
++		ssp_errf("length %d of %d %d %d exceeds the packet (%d)", msg_length,
++			 msg_cmd, msg_type, msg_subcmd, packet_size);
++		return;
++	}
+ 
+ 	if (msg_cmd <= CMD_GETVALUE) {
+ 		bool found = false;
+@@ -64,9 +69,12 @@ void handle_packet(struct ssp_data *data, char *packet, int packet_size)
+ 					if (msg->buffer != NULL) {
+ 						kfree(msg->buffer);
+ 					}
+-					msg->buffer = kzalloc(msg->length, GFP_KERNEL);
+-					memcpy(msg->buffer, packet + SSP_MSG_HEADER_SIZE, msg->length);
+-
++					msg->buffer = kmemdup(packet + SSP_MSG_HEADER_SIZE,
++							      msg->length, GFP_KERNEL);
++					if (!msg->buffer) {
++						msg->length = 0;
++						msg->res = -ENOMEM;
++					}
+ 				} else {
+ 					msg->res = 0;
+ 				}
+@@ -83,7 +91,10 @@ void handle_packet(struct ssp_data *data, char *packet, int packet_size)
+ 		mutex_unlock(&data->pending_mutex);
+ 	} else if (msg_cmd == CMD_REPORT) {
+ 
+-	    buffer = kzalloc(msg_length, GFP_KERNEL);
++		/* the debug text in a frame is printed as a string */
++		buffer = kzalloc(msg_length + 1, GFP_KERNEL);
++		if (!buffer)
++			return;
+ 		memcpy(buffer, &packet[SSP_MSG_HEADER_SIZE], msg_length);
+ 		parse_dataframe(data, buffer, msg_length);
+ 		kfree(buffer);
+@@ -111,12 +122,12 @@ static int do_transfer(struct ssp_data *data, struct ssp_msg *msg, int timeout)
+ 
+ 	msg->timestamp = get_current_timestamp();
+ 	memcpy(ssp_cmd_data, msg, SSP_MSG_HEADER_SIZE);
+-	if (msg->length > 0) {
+-		memcpy(&ssp_cmd_data[SSP_MSG_HEADER_SIZE], msg->buffer, msg->length);
+-	} else if (msg->length > (SSP_CMD_SIZE - SSP_MSG_HEADER_SIZE)) {
++	if (msg->length > (SSP_CMD_SIZE - SSP_MSG_HEADER_SIZE)) {
+ 		ssp_errf("command size over !");
+ 		mutex_unlock(&data->comm_mutex);
+ 		return -EINVAL;
++	} else if (msg->length > 0) {
++		memcpy(&ssp_cmd_data[SSP_MSG_HEADER_SIZE], msg->buffer, msg->length);
+ 	}
+ 
+ 	if (msg->done != NULL) {
+diff --git a/drivers/sensorhub/ssp_data.c b/drivers/sensorhub/ssp_data.c
+index 2bf062888..5f2663615 100644
+--- a/drivers/sensorhub/ssp_data.c
++++ b/drivers/sensorhub/ssp_data.c
+@@ -94,7 +94,7 @@ void get_sensordata(struct ssp_data *data, char *dataframe,
+ 	memcpy(&data->buf[type], (char *)event, data->info[type].get_data_len);
+ }
+ 
+-void show_system_info(char *dataframe, int *idx)
++static int show_system_info(char *dataframe, int *idx, int left)
+ {
+ 	typedef struct _sensor_debug_info {
+ 		uint8_t uid;
+@@ -128,10 +128,17 @@ void show_system_info(char *dataframe, int *idx)
+ 	sensor_debug_info *info = 0;
+ 	system_debug_info *s_info = 0;
+ 	int i;
+-	int count = *dataframe;
++	int count, size;
++
++	if (left < 1)
++		return -EINVAL;
++	count = *dataframe;
++	size = 1 + sizeof(sensor_debug_info) * count + sizeof(system_debug_info);
++	if (size > left)
++		return -EINVAL;
+ 
+ 	++dataframe;
+-	*idx += (1 + sizeof(sensor_debug_info) * count + sizeof(system_debug_info));
++	*idx += size;
+ 
+ 	ssp_info("==system info ===");
+ 	for (i = 0; i < count; ++i) {
+@@ -144,25 +151,36 @@ void show_system_info(char *dataframe, int *idx)
+ 	s_info = (system_debug_info *)dataframe;
+ 	ssp_info("version(%d), rate(%d), ap_state(%s), time(%d:%d:%d.%d), base_ts_k(%lld), base_ts_hub(%lld)",
+ 		 s_info->version, s_info->rate, s_info->ap_state == 0 ? "run" : "suspend", s_info->time.nHour, s_info->time.nMinute, s_info->time.nSecond, s_info->time.nMilliSecond, s_info->timestamp.kernel_base, s_info->timestamp.hub_base);
++	return 0;
+ }
+ 
+-void handle_sensor_spec(struct ssp_data *data, char *dataframe, int *idx)
++static int handle_sensor_spec(struct ssp_data *data, char *dataframe, int *idx, int left)
+ {
+ 	struct sensor_spec_t *spec = 0;
+ 	int i = 0, prev_size = data->sensor_spec_size;
+-	int count = *dataframe;
+-	int size = (sizeof(struct sensor_spec_t) * count);
++	int count, size;
+ 	char *prev_sensor_spec = data->sensor_spec;
++	char *sensor_spec;
++
++	if (left < 1)
++		return -EINVAL;
++	count = *dataframe;
++	size = sizeof(struct sensor_spec_t) * count;
++	if (size + 1 > left)
++		return -EINVAL;
+ 	++dataframe;
+ 	*idx += (size + 1);
+ 	if (size == 0)
+-		return;
++		return 0;
+ 
+-	data->sensor_spec = kzalloc(size + prev_size, GFP_KERNEL);
++	sensor_spec = kzalloc(size + prev_size, GFP_KERNEL);
++	if (!sensor_spec)
++		return -ENOMEM;
+ 	if (prev_sensor_spec != NULL) { // prev_size != 0
+-		memcpy(data->sensor_spec, prev_sensor_spec, prev_size);
++		memcpy(sensor_spec, prev_sensor_spec, prev_size);
+ 		kfree(prev_sensor_spec);
+ 	}
++	data->sensor_spec = sensor_spec;
+ 	memcpy(data->sensor_spec + prev_size, dataframe, size);
+ 	data->sensor_spec_size = size + prev_size;
+ 
+@@ -197,6 +215,16 @@ void handle_sensor_spec(struct ssp_data *data, char *dataframe, int *idx)
+ 			select_prox_ops(data, spec->name);
+ #endif
+ 	}
++	return 0;
++}
++
++/* does the frame still hold size bytes from index on? */
++static bool frame_has(int index, int frame_len, int size)
++{
++	if (size <= frame_len - index)
++		return true;
++	ssp_errf("frame too short, %d bytes wanted at %d of %d", size, index, frame_len);
++	return false;
+ }
+ 
+ int parse_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+@@ -226,6 +254,10 @@ int parse_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ 			}
+ 			break;
+ 		case SSP2AP_BYPASS_DATA:
++			if (!frame_has(index, frame_len, 3)) {
++				parsing_error = true;
++				break;
++			}
+ 			type = dataframe[index++];
+ 			if ((type < 0) || (type >= SENSOR_TYPE_MAX)) {
+ 				ssp_errf("Mcu bypass dataframe err %d", type);
+@@ -238,6 +270,10 @@ int parse_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ 			batch_event_count = length;
+ 
+ 			do {
++				if (!frame_has(index, frame_len, data->info[type].get_data_len + 8)) {
++					parsing_error = true;
++					break;
++				}
+ 				get_sensordata(data, dataframe, &index, type, &event);
+ 				get_timestamp(data, dataframe, &index, &event, type);
+ 				report_sensor_data(data, type, &event);
+@@ -249,13 +285,25 @@ int parse_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ 				ssp_errf("batch count error (%d)", batch_event_count);
+ 			break;
+ 		case SSP2AP_LIBRARY_DATA:
++			if (!frame_has(index, frame_len, 2)) {
++				parsing_error = true;
++				break;
++			}
+ 			memcpy(&length, dataframe + index, 2);
+ 			index += 2;
++			if (!frame_has(index, frame_len, length)) {
++				parsing_error = true;
++				break;
++			}
+ 			report_scontext_data(data, dataframe + index, length);
+ 			index += length;
+ 			break;
+ 
+ 		case SSP2AP_META_DATA:
++			if (!frame_has(index, frame_len, 2)) {
++				parsing_error = true;
++				break;
++			}
+ 			event.meta_data.what = dataframe[index++];
+ 			event.meta_data.sensor = dataframe[index++];
+ 			if ((event.meta_data.sensor < 0) || (event.meta_data.sensor >= SENSOR_TYPE_MAX)) {
+@@ -276,7 +324,13 @@ int parse_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ 				ssp_infof("skip reset msg");
+ 			break;
+ 		case SSP2AP_REQ_RESET: {
+-			int reset_type = dataframe[index++];
++			int reset_type;
++
++			if (!frame_has(index, frame_len, 2)) {
++				parsing_error = true;
++				break;
++			}
++			reset_type = dataframe[index++];
+ 			//if (reset_type == HUB_RESET_REQ_NO_EVENT) {
+ 			ssp_infof("Hub request reset[0x%x] No Event type %d", reset_type, dataframe[index++]);
+ 			reset_mcu(data, RESET_TYPE_HUB_NO_EVENT);
+@@ -287,6 +341,10 @@ int parse_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ 		case SSP2AP_GYRO_CAL: {
+ 			s16 caldata[3] = {0, };
+ 
++			if (!frame_has(index, frame_len, sizeof(caldata))) {
++				parsing_error = true;
++				break;
++			}
+ 			ssp_infof("Gyro caldata received from MCU\n");
+ 			memcpy(caldata, dataframe + index, sizeof(caldata));
+ 
+@@ -305,6 +363,10 @@ int parse_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ 			u8 caldata[13] = {0,};
+ #endif
+ 
++			if (!frame_has(index, frame_len, sizeof(caldata))) {
++				parsing_error = true;
++				break;
++			}
+ 			ssp_infof("Mag caldata received from MCU(%d)\n", sizeof(caldata));
+ 			memcpy(caldata, dataframe + index, sizeof(caldata));
+ 
+@@ -319,6 +381,10 @@ int parse_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ #ifdef CONFIG_SENSROS_SSP_PROXIMITY_THRESH_CAL
+ 		case SSP2AP_PROX_THRESH: {
+ 			u16 thresh[2] = {0, };
++			if (!frame_has(index, frame_len, sizeof(thresh))) {
++				parsing_error = true;
++				break;
++			}
+ 			memcpy(thresh, dataframe + index, sizeof(thresh));
+ 			data->prox_thresh[0] = thresh[0];
+ 			data->prox_thresh[1] = thresh[1];
+@@ -329,10 +395,12 @@ int parse_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ #endif // CONFIG_SENSROS_SSP_PROXIMITY_THRESH_CAL
+ #endif // CONFIG_SENSORS_SSP_PROXIMITY
+ 		case SSP2AP_SYSTEM_INFO:
+-			show_system_info(dataframe + index, &index);
++			if (show_system_info(dataframe + index, &index, frame_len - index))
++				parsing_error = true;
+ 			break;
+ 		case SSP2AP_SENSOR_SPEC:
+-			handle_sensor_spec(data, dataframe + index, &index);
++			if (handle_sensor_spec(data, dataframe + index, &index, frame_len - index))
++				parsing_error = true;
+ 			break;
+ 		default :
+ 			ssp_errf("0x%x cmd doesn't support", dataframe[index - 1]);
+diff --git a/drivers/sensorhub/ssp_debug.c b/drivers/sensorhub/ssp_debug.c
+index 20a82b8b4..8fc9c7c85 100644
+--- a/drivers/sensorhub/ssp_debug.c
++++ b/drivers/sensorhub/ssp_debug.c
+@@ -336,7 +336,7 @@ int print_mcu_debug(char *dataframe, int *index, int dataframe_length)
+ #define SSP_LOG_MAX_BYTE	200
+ void print_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ {
+-	char raw_data[SSP_LOG_MAX_BYTE*4];
++	char raw_data[SSP_LOG_MAX_BYTE*4 + 1];
+ 	int i = 0, cur = 0;
+ 
+ 	while ((frame_len - cur) > 0) {
+@@ -345,7 +345,7 @@ void print_dataframe(struct ssp_data *data, char *dataframe, int frame_len)
+ 
+ 		memset(raw_data, 0, sizeof(raw_data));
+ 		for (i = 0; i < pr_size; i++)
+-			size += snprintf(raw_data + size, PAGE_SIZE, "%d ", *(dataframe + cur++));
++			size += scnprintf(raw_data + size, sizeof(raw_data) - size, "%d ", *(dataframe + cur++));
+ 
+ 		ssp_info("%s", raw_data);
+ 	}
+diff --git a/drivers/staging/nanohub/chub.c b/drivers/staging/nanohub/chub.c
+index 1ebbe4d8b..938892ef4 100644
+--- a/drivers/staging/nanohub/chub.c
++++ b/drivers/staging/nanohub/chub.c
+@@ -1082,7 +1082,7 @@ static void handle_irq(struct contexthub_ipc_info *ipc, enum irq_evt_chub evt)
+ 			char rx_buf[PACKET_SIZE_MAX] = {0,};
+ 			void *raw_rx_buf = 0;
+  			raw_rx_buf = ipc_read_data(IPC_DATA_C2A, &size);
+- 			if (size > 0 && raw_rx_buf) {
++			if (size > 0 && size <= sizeof(rx_buf) && raw_rx_buf) {
+ 				memcpy_fromio(rx_buf, (void *)raw_rx_buf, size);
+ 				ssp_handle_recv_packet(ipc->ssp_data, rx_buf, size);
+ 			}

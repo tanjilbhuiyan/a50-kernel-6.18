@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Wed, 30 Dec 2026 01:49:16 +0600
+Subject: [PATCH 25/28] arm64: dts: exynos9610: Add the suspend frequency of
+ both CPU clusters
+
+At a wakeup from system sleep the power firmware brings the cluster of the
+boot CPU back at the last frequency it knows. At the maximum frequency the
+CPU stopped there and the phone stayed dark. The vendor kernel lowers both
+clusters to the resume_freq of its ECT table first: 1053 and 1456 MHz.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I8a2fc03b53d69e57ade554599002973df5d12cb1
+---
+ arch/arm64/boot/dts/exynos/exynos9610.dtsi | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610.dtsi b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+index 2ffef5357..2179654c9 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610.dtsi
+@@ -235,6 +235,7 @@ opp-1053000000 {
+ 			opp-microvolt = <793750>;
+ 			opp-microwatt = <298544>;
+ 			clock-latency-ns = <5000000>;
++			opp-suspend;
+ 		};
+ 
+ 		opp-1118000000 {
+@@ -330,6 +331,7 @@ opp-1456000000 {
+ 			opp-microvolt = <812500>;
+ 			opp-microwatt = <836233>;
+ 			clock-latency-ns = <5000000>;
++			opp-suspend;
+ 		};
+ 
+ 		opp-1508000000 {

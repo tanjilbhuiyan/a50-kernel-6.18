@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Wed, 30 Dec 2026 01:49:17 +0600
+Subject: [PATCH 6/7] scsi: ufs: exynos: 9610: Survive the power loss of a
+ system sleep
+
+The UFS block and its system registers lose power in a system sleep. The
+link was left in HIBERN8 and could not be woken any more, and after the
+reset the controller's DMA was no longer coherent, so the first command
+returned with its initial status. As the vendor driver, switch link and
+device off for the system sleep and set the coherency again at resume.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I6a7bd007e377254a4798cae5148abd18760da433
+---
+ drivers/ufs/host/ufs-exynos.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/ufs/host/ufs-exynos.c b/drivers/ufs/host/ufs-exynos.c
+index 589fdc2df..31135fd7a 100644
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -2293,6 +2293,8 @@ static int exynos9610_ufs_drv_init(struct exynos_ufs *ufs)
+ 	ufs->hba->caps |= UFSHCD_CAP_RPM_AUTOSUSPEND;
+ 	/* As the vendor driver: link in HIBERN8 and clocks off between requests */
+ 	ufs->hba->caps |= UFSHCD_CAP_CLK_GATING | UFSHCD_CAP_HIBERN8_WITH_CLK_GATING;
++	/* The host loses power in a system sleep, so a link in HIBERN8 could not be woken again */
++	ufs->hba->spm_lvl = UFS_PM_LVL_5;
+ 
+ 	return exynos_ufs_shareability(ufs);
+ }
+@@ -2304,7 +2306,9 @@ static int exynos9610_ufs_system_resume(struct exynos_ufs *ufs)
+ 	arm_smccc_smc(EXYNOS9610_SMC_FMP_SMU_RESUME, 0, 0, 0, 0, 0, 0, 0, &res);
+ 	if (res.a0)
+ 		dev_err(ufs->hba->dev, "restoring the protector failed: %ld\n", (long)res.a0);
+-	return 0;
++
++	/* The block loses power in a system sleep, and SYSREG_FSYS with it */
++	return exynos_ufs_shareability(ufs);
+ }
+ 
+ static const struct exynos_ufs_drv_data exynos9610_ufs_drvs = {

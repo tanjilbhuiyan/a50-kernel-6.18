@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 01:52:50 +0600
+Subject: [PATCH 22/28] soc: samsung: exynos9610-sleep: print the APM log of
+ the last run (TEST ONLY)
+
+The log in the APM SRAM shows whether the firmware's wake request arrived
+and how far its handling got. Print it at core_initcall, before the mailbox
+and ACPM drivers fill it again.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ib1e245d9956258d9ffbe04634943b5b295e6b22a
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 40 ++++++++++++++++++++++++++
+ 1 file changed, 40 insertions(+)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index a29ac4316..74d18cf9e 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -1472,6 +1472,46 @@ static const struct platform_suspend_ops e9610_suspend_ops = {
+ 	.enter = e9610_suspend_enter,
+ };
+ 
++/*
++ * TEST ONLY: the event log of the power processor (APM) as the last run left it, printed before the
++ * mailbox and ACPM drivers start to fill it again. The address is inside the area which the stock
++ * kernel declares as dump area (0x203c000, 72 KiB); 250 entries of 16 bytes follow 16 bytes of
++ * front and rear pointers.
++ */
++#define E9610_APM_LOG_PHYS	0x02040700
++#define E9610_APM_LOG_WORDS	(4 + 250 * 4)
++
++static int __init e9610_apm_log_early(void)
++{
++	void __iomem *log, *mb;
++	unsigned int i;
++
++	if (!of_machine_is_compatible("samsung,exynos9610"))
++		return 0;
++	mb = ioremap(0x11900000, SZ_4K);
++	if (mb) {
++		pr_info("A50APML mbox INTSR0 %08x INTSR1 %08x SR0 %08x SR1 %08x SR2 %08x SR3 %08x\n",
++			__raw_readl(mb + 0x14), __raw_readl(mb + 0x28), __raw_readl(mb + 0x80),
++			__raw_readl(mb + 0x84), __raw_readl(mb + 0x88), __raw_readl(mb + 0x8c));
++		iounmap(mb);
++	}
++	log = ioremap(E9610_APM_LOG_PHYS, E9610_APM_LOG_WORDS * 4);
++	if (!log)
++		return 0;
++	for (i = 0; i < E9610_APM_LOG_WORDS; i += 4) {
++		u32 w[4] = {
++			__raw_readl(log + i * 4), __raw_readl(log + i * 4 + 4),
++			__raw_readl(log + i * 4 + 8), __raw_readl(log + i * 4 + 12),
++		};
++
++		if (!i || w[0] || w[1] || w[2] || w[3])
++			pr_info("A50APML %03x %08x %08x %08x %08x\n", i / 4, w[0], w[1], w[2], w[3]);
++	}
++	iounmap(log);
++	return 0;
++}
++core_initcall(e9610_apm_log_early);
++
+ static int __init e9610_sleep_init(void)
+ {
+ 	unsigned int i;

@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Wed, 30 Dec 2026 01:58:33 +0600
+Subject: [PATCH 27/28] soc: samsung: exynos9610-sleep: restore the access
+ control before the clocks (TEST ONLY)
+
+The clock driver resumes first and wrote to CMU_DISPAUD while the domain
+was still closed for Linux: SError in samsung_clk_resume().
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Ic80de342d7146426969a3899be2d22bceca5ab34
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index d28c2b0ec..1701483f7 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -1214,6 +1214,12 @@ static int e9610_suspend_enter(suspend_state_t state)
+ 	e9610_ckpt("psci-ret", (u32)ret);
+ 	pr_info("exynos9610-sleep: PSCI SYS_SLEEP returned %d\n", ret);
+ 	e9610_woke_early = ret != 0;	/* 0: resumed through cpu_resume after a real sleep */
++	/*
++	 * Not in the syscore resume: the clock driver registered first, so it resumes first, and its writes to
++	 * CMU_DISPAUD end in an SError while the access control of the domain is not restored.
++	 */
++	if (!ret)
++		e9610_dtzpc_restore(0);
+ 	return 0;	/* stock returns the early-wakeup flag only for logging; resume runs either way */
+ }
+ 

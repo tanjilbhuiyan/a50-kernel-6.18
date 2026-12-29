@@ -1,0 +1,110 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 17:56:01 +0600
+Subject: [PATCH 13/28] soc: samsung: exynos9610-sleep: log and set the PMIC
+ sleep modes of stock
+
+Stock programs at boot which supplies follow PWREN or PWREN_MIF during
+sleep (regulator-initial-mode, SELMIF0/1). 6.18 never did. TEST ONLY
+parameter: pmic=1 logs the registers, pmic=2 writes the stock values.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I940f39546cf26c1205504d47209a176bab120dbe
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 83 ++++++++++++++++++++++++++
+ 1 file changed, 83 insertions(+)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 6181e25d6..77cff23cd 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -860,6 +860,89 @@ static int e9610_dvfs_send_tables(void)
+ 	return 0;
+ }
+ 
++/*
++ * What the PMIC does with each supply during sleep. Stock sets it at boot from regulator-initial-mode of
++ * exynos9610-a50_common.dtsi (always-on supplies only) and s2mpu09_pmic_probe(); 6.18 does not.
++ * Mode, bits 7:6 of the control register: 1 = follows PWREN, 2 = follows PWREN_MIF, 3 = always on, 0 = off.
++ * echo 1 > /sys/module/exynos9610_sleep/parameters/pmic: only log the registers, 2: write the stock values and log.
++ */
++#define E9610_PMIC_CHAN			2	/* stock DT acpm-ipc-channel of s2mpu09mfd */
++#define E9610_PMIC_BANK			1	/* I2C_ADDR_PMIC */
++#define E9610_PMIC_MODE_MASK		0xc0
++
++static const struct {
++	const char *name;
++	u8 reg, mask, val;	/* mask 0: only logged */
++} e9610_pmic_regs[] = {
++	{ "BUCK1 mif", 0x18, E9610_PMIC_MODE_MASK, 0x80 },
++	{ "BUCK2 cpucl1", 0x1a, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "BUCK3 cpucl0", 0x1c, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "BUCK4 int", 0x1e, E9610_PMIC_MODE_MASK, 0x80 },
++	{ "BUCK5 g3d", 0x20, E9610_PMIC_MODE_MASK, 0x80 },
++	{ "BUCK6 cam_vipx", 0x22, E9610_PMIC_MODE_MASK, 0x80 },
++	{ "BUCK7 vdd2_mem", 0x24, E9610_PMIC_MODE_MASK, 0xc0 },
++	{ "BUCK8 lldo", 0x26, E9610_PMIC_MODE_MASK, 0xc0 },
++	{ "BUCK9 mldo", 0x29, E9610_PMIC_MODE_MASK, 0xc0 },
++	{ "LDO1", 0x39, E9610_PMIC_MODE_MASK, 0xc0 },
++	{ "LDO2 vqmmc", 0x3a },
++	{ "LDO3", 0x3c, E9610_PMIC_MODE_MASK, 0xc0 },
++	{ "LDO4", 0x3d, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "LDO5", 0x3e, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "LDO6", 0x3f, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "LDO7", 0x40, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "LDO8", 0x41, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "LDO9", 0x42, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "LDO10", 0x43, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "LDO11", 0x44, E9610_PMIC_MODE_MASK, 0xc0 },
++	{ "LDO12", 0x45 },
++	{ "LDO13", 0x46 },
++	{ "LDO14", 0x47 },
++	{ "LDO33", 0x5a },
++	{ "LDO34", 0x5b },
++	{ "LDO35 vmmc", 0x5c },
++	{ "LDO36", 0x5d, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "LDO43", 0x64, E9610_PMIC_MODE_MASK, 0x40 },
++	{ "SELMIF0", 0xa7, 0xff, 0xbf },
++	{ "SELMIF1", 0xa8, 0xc7, 0xc7 },
++	{ "RTCBUF", 0x0f, 0x04, 0x04 },
++};
++
++static int e9610_pmic_set(const char *arg, const struct kernel_param *kp)
++{
++	const struct acpm_pmic_ops *ops;
++	unsigned int i, what;
++	u8 old, now;
++	int ret;
++
++	ret = kstrtouint(arg, 0, &what);
++	if (ret || what < 1 || what > 2)
++		return -EINVAL;
++	ret = e9610_dvfs_get();
++	if (ret)
++		return ret;
++	ops = &e9610_acpm->ops.pmic_ops;
++	for (i = 0; i < ARRAY_SIZE(e9610_pmic_regs); i++) {
++		u8 reg = e9610_pmic_regs[i].reg, mask = e9610_pmic_regs[i].mask, val = e9610_pmic_regs[i].val;
++
++		ret = ops->read_reg(e9610_acpm, E9610_PMIC_CHAN, E9610_PMIC_BANK, reg, 0, &old);
++		if (!ret && what == 2 && (old & mask) != val)
++			ret = ops->update_reg(e9610_acpm, E9610_PMIC_CHAN, E9610_PMIC_BANK, reg, 0, val, mask);
++		if (!ret)
++			ret = ops->read_reg(e9610_acpm, E9610_PMIC_CHAN, E9610_PMIC_BANK, reg, 0, &now);
++		if (ret) {
++			pr_err("exynos9610-sleep: pmic %s 0x%02x: %d\n", e9610_pmic_regs[i].name, reg, ret);
++			return ret;
++		}
++		pr_info("exynos9610-sleep: pmic %s 0x%02x %02x -> %02x, stock %02x mask %02x%s\n",
++			e9610_pmic_regs[i].name, reg, old, now, val, mask,
++			(now & mask) == val ? "" : " DIFFERENT");
++	}
++	return 0;
++}
++
++static const struct kernel_param_ops e9610_pmic_param_ops = { .set = e9610_pmic_set };
++module_param_cb(pmic, &e9610_pmic_param_ops, NULL, 0200);
++
+ /* after all devices are suspended, before the late phase; interrupts are on */
+ static int e9610_suspend_prepare(void)
+ {

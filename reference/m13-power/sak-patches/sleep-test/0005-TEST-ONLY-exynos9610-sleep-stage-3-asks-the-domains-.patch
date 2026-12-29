@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 11:58:37 +0600
+Subject: [PATCH 05/28] TEST ONLY: exynos9610-sleep: stage 3 asks the domains
+ to switch off
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I6fcd2ebaeae117d469e794c45a6000fb2bcde04f
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 40 ++++++++++++++++++++++++++
+ 1 file changed, 40 insertions(+)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 5a20f8845..b9c913545 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -419,6 +419,44 @@ static void e9610_show_pending(const char *when)
+ 	pr_info("exynos9610-sleep: %s: %u interrupts pending\n", when, n);
+ }
+ 
++/*
++ * TEST ONLY, stage 3: ask every power domain which is still on to switch off and log its answer.
++ * Their registers are lost, so this does not come back: the watchdog restarts the phone and the
++ * log is read from the checkpoint.
++ */
++static void e9610_probe_domains(void)
++{
++	static const struct {
++		const char *name;
++		u16 off;
++	} pd[] = {
++		{ "VIPX", 0x40e0 }, { "G3D", 0x4060 }, { "USB", 0x40c0 }, { "DISPAUD", 0x4000 },
++	};
++	unsigned int i, t;
++	u32 st;
++
++	for (i = 0; i < ARRAY_SIZE(pd); i++) {
++		st = __raw_readl(e9610_pmu(pd[i].off + 4));
++		pr_info("exynos9610-sleep: probe %s: status %#010x\n", pd[i].name, st);
++		if (!(st & 0xf))
++			continue;
++		e9610_ckpt("probe-off", pd[i].off);
++		__raw_writel(0, e9610_pmu(pd[i].off));
++		for (t = 0; t < 5000; t++) {
++			st = __raw_readl(e9610_pmu(pd[i].off + 4));
++			if (!(st & 0xf))
++				break;
++			udelay(1);
++		}
++		pr_info("exynos9610-sleep: probe %s: %s after %u us, status %#010x\n", pd[i].name,
++			st & 0xf ? "REFUSED" : "off", t, st);
++		e9610_ckpt("probe-done", pd[i].off);
++	}
++	e9610_wdt_arm_count(4000);
++	while (1)
++		cpu_relax();
++}
++
+ static int e9610_syscore_suspend(void)
+ {
+ 	unsigned int i;
+@@ -439,6 +477,8 @@ static int e9610_syscore_suspend(void)
+ 		e9610_woke_early = true;
+ 		return 0;
+ 	}
++	if (e9610_stage == 3)
++		e9610_probe_domains();
+ 	ret = e9610_handle(e9610_enter, ARRAY_SIZE(e9610_enter));
+ 	e9610_ckpt("enter-seq-done", 0);
+ 	a50_slp_dump("enter");

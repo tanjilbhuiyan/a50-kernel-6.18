@@ -1,0 +1,129 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 13:14:07 +0600
+Subject: [PATCH 01/28] TEST ONLY: arm64: dts: exynos9610-a50: internal bus as
+ a devfreq device
+
+It stays at 667 MHz, as the bootloader leaves it. max_freq in sysfs can
+lower it to measure what stock's low levels save.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I8328170a0a83bfff1bd3d8fb9ff1eb9b0ad062e1
+---
+ .../boot/dts/exynos/exynos9610-a50-gpu.dts    | 56 +++++++++++++++----
+ 1 file changed, 45 insertions(+), 11 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+index 0b9198b05..17196fae3 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dts
+@@ -48,6 +48,40 @@ mif_2093: opp-2093000000 {
+ 		};
+ 	};
+ 
++	/*
++	 * Internal bus. Stock idles at 100 MHz and lets its users ask for more;
++	 * no driver asks here yet, so all GPU levels keep the top speed.
++	 */
++	int_opp_table: opp-table-int {
++		compatible = "operating-points-v2";
++
++		opp-100000000 {
++			opp-hz = /bits/ 64 <100000000>;
++		};
++		opp-200000000 {
++			opp-hz = /bits/ 64 <200000000>;
++		};
++		opp-400000000 {
++			opp-hz = /bits/ 64 <400000000>;
++		};
++		opp-533000000 {
++			opp-hz = /bits/ 64 <533000000>;
++		};
++		int_667: opp-667000000 {
++			opp-hz = /bits/ 64 <667000000>;
++		};
++	};
++
++	bus_int: bus-int {
++		compatible = "samsung,exynos-bus";
++		clocks = <&acpm_ipc 1>;
++		clock-names = "bus";
++		assigned-clocks = <&acpm_ipc 1>;
++		assigned-clock-rates = <667000000>;
++		operating-points-v2 = <&int_opp_table>;
++		devfreq = <&gpu>;
++	};
++
+ 	bus_mif: bus-mif {
+ 		compatible = "samsung,exynos-bus";
+ 		clocks = <&acpm_ipc 0>;
+@@ -70,57 +104,57 @@ gpu_opp_table: opp-table-gpu {
+ 			opp-1053 {
+ 				opp-hz = /bits/ 64 <1053000000>;
+ 				opp-microvolt = <993750>;
+-				required-opps = <&mif_2093>;
++				required-opps = <&mif_2093>, <&int_667>;
+ 			};
+ 			opp-949 {
+ 				opp-hz = /bits/ 64 <949000000>;
+ 				opp-microvolt = <900000>;
+-				required-opps = <&mif_2093>;
++				required-opps = <&mif_2093>, <&int_667>;
+ 			};
+ 			opp-839 {
+ 				opp-hz = /bits/ 64 <839000000>;
+ 				opp-microvolt = <818750>;
+-				required-opps = <&mif_2093>;
++				required-opps = <&mif_2093>, <&int_667>;
+ 			};
+ 			opp-764 {
+ 				opp-hz = /bits/ 64 <764000000>;
+ 				opp-microvolt = <775000>;
+-				required-opps = <&mif_1794>;
++				required-opps = <&mif_1794>, <&int_667>;
+ 			};
+ 			opp-683 {
+ 				opp-hz = /bits/ 64 <683000000>;
+ 				opp-microvolt = <737500>;
+-				required-opps = <&mif_1539>;
++				required-opps = <&mif_1539>, <&int_667>;
+ 			};
+ 			opp-572 {
+ 				opp-hz = /bits/ 64 <572000000>;
+ 				opp-microvolt = <687500>;
+-				required-opps = <&mif_1539>;
++				required-opps = <&mif_1539>, <&int_667>;
+ 			};
+ 			opp-546 {
+ 				opp-hz = /bits/ 64 <546000000>;
+ 				opp-microvolt = <681250>;
+-				required-opps = <&mif_1539>;
++				required-opps = <&mif_1539>, <&int_667>;
+ 			};
+ 			opp-455 {
+ 				opp-hz = /bits/ 64 <455000000>;
+ 				opp-microvolt = <643750>;
+-				required-opps = <&mif_845>;
++				required-opps = <&mif_845>, <&int_667>;
+ 			};
+ 			opp-385 {
+ 				opp-hz = /bits/ 64 <385000000>;
+ 				opp-microvolt = <618750>;
+-				required-opps = <&mif_546>;
++				required-opps = <&mif_546>, <&int_667>;
+ 			};
+ 			opp-338 {
+ 				opp-hz = /bits/ 64 <338000000>;
+ 				opp-microvolt = <606250>;
+-				required-opps = <&mif_419>;
++				required-opps = <&mif_419>, <&int_667>;
+ 			};
+ 			opp-260 {
+ 				opp-hz = /bits/ 64 <260000000>;
+ 				opp-microvolt = <581250>;
+-				required-opps = <&mif_419>;
++				required-opps = <&mif_419>, <&int_667>;
+ 			};
+ 		};
+ 

@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 02:09:27 +0600
+Subject: [PATCH 3/7] arm64: a50_diag: restart normally after a crash
+
+Every panic ended in Download mode, on purpose: during the first boots
+that was the only way to get the phone back. Now a crash restarts the
+phone. Only in the first minute it still waits in Download mode, so that
+an image which crashes at its start does not restart for ever.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I276b1185870ac17f582cd11b6a24111e8e7a56c7
+---
+ arch/arm64/kernel/a50_diag.c | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/kernel/a50_diag.c b/arch/arm64/kernel/a50_diag.c
+index edcc20913..57e9186b4 100644
+--- a/arch/arm64/kernel/a50_diag.c
++++ b/arch/arm64/kernel/a50_diag.c
+@@ -22,6 +22,7 @@
+ #include <linux/workqueue.h>
+ #include <linux/atomic.h>
+ #include <linux/syscalls.h>
++#include <linux/sched/clock.h>
+ 
+ #define FB_PHYS		0xca000000UL
+ #define ROW_BYTES	4320UL
+@@ -144,8 +145,8 @@ static void a50_mark(unsigned long off, const char *s)
+  * Readout (validated with the baseline on 2026-11-07): append the whole printk
+  * log to the debug-snapshot log_kernel buffer at the end pointer the bootloader
+  * keeps in the DSS header (0xf9000000 + 0x200, 4.14 lib/debug-snapshot-log.h),
+- * update the pointer, then reboot to Download mode by software (PMU INFORM3 =
+- * 0x12345671, 4.14 drivers/samsung/sec_reboot.c; then SWRESET). S-Boot appends
++ * update the pointer, then restart by software (PMU INFORM3 = 0x12345670, or
++ * 0x12345671 for Download mode, 4.14 drivers/samsung/sec_reboot.c; then SWRESET). S-Boot appends
+  * after the pointer on a software reset, and the baseline's /proc/last_kmsg
+  * shows it after "heimdall flash" with reboot.
+  */
+@@ -155,6 +156,7 @@ static void a50_mark(unsigned long off, const char *s)
+ #define LOGK_SIZE		0x200000UL
+ #define LKMSG_MAGIC		0x0000000a6c6c7546ULL	/* "Full\n", 4.14 sec_debug.h */
+ #define PMU_INFORM3		0x080c
++#define SEC_RESET_NORMAL	0x12345670
+ #define SEC_RESET_DOWNLOAD	0x12345671
+ 
+ static size_t a50_put(char *log, size_t off, const char *src, size_t len, bool *wrapped)
+@@ -212,8 +214,10 @@ static void a50_dss_dump(const char *why)
+ 			dcache_clean_inval_poc((unsigned long)a50_hdr, (unsigned long)a50_hdr + 0x1000);
+ 		dsb(sy);	/* our DT: no-map -> ioremap_wc (Normal-NC); drain before the reset */
+ 	}
++	/* a crash right after the start would only repeat itself: wait in Download mode for another image */
+ 	if (a50_pmu)
+-		writel(SEC_RESET_DOWNLOAD, a50_pmu + PMU_INFORM3);
++		writel(local_clock() < 60 * NSEC_PER_SEC ? SEC_RESET_DOWNLOAD : SEC_RESET_NORMAL,
++		       a50_pmu + PMU_INFORM3);
+ 	a50_reset_now(a50_pmu);
+ }
+ 

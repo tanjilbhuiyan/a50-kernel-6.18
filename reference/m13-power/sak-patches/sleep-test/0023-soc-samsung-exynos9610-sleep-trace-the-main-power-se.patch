@@ -1,0 +1,104 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 02:07:19 +0600
+Subject: [PATCH 23/28] soc: samsung: exynos9610-sleep: trace the main power
+ sequencer (TEST ONLY)
+
+light_soc_states selects the sequencer states which raise an interrupt of
+the APM. The APM notes them in its event log, which survives a watchdog
+restart, so the last state of a sleep without return can be read. light_wdt
+sets a shorter watchdog so that the log is not overwritten before.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I5783d186bf4e1aa62e601ac5d0c29e09b4f8bfe9
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 48 +++++++++++++++++++++++++-
+ 1 file changed, 47 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 74d18cf9e..be209e934 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -701,6 +701,7 @@ static void e9610_show_wakeup(void);
+ #define E9610_GRP_MIF	BIT(3)	/* memory interface */
+ #define E9610_GRP_TOP	BIT(4)	/* bus, CMU_TOP, resets, everything else */
+ #define E9610_GRP_OSC	BIT(5)	/* oscillator and external regulators */
++static void __iomem *e9610_apm_log;	/* TEST ONLY: event log of the APM */
+ static unsigned int e9610_light_groups;
+ module_param_named(light_groups, e9610_light_groups, uint, 0644);
+ /* of these groups only the PMU registers with an offset from light_lo to light_hi */
+@@ -748,6 +749,46 @@ static unsigned int e9610_enter_group(const struct e9610_seq *s)
+ 	}
+ }
+ 
++/*
++ * TEST ONLY: trace of the main power sequencer in the light modes. Bit b of the PMU registers 0x8204,
++ * 0x8208 and 0x8210 (words 1, 2 and 4) raises an interrupt of the power processor (APM) when the
++ * sequencer enters state word * 32 + b. The APM notes each one in its event log, which survives a
++ * watchdog restart: the last state reached can be read afterwards.
++ */
++static unsigned int e9610_soc_states[3];
++module_param_array_named(light_soc_states, e9610_soc_states, uint, NULL, 0644);
++/* watchdog count of the light modes: 16 bits, about 800 per second */
++static unsigned int e9610_light_wdt = E9610_WDT_COUNT;
++module_param_named(light_wdt, e9610_light_wdt, uint, 0644);
++static u32 e9610_soc_states_saved[3];
++
++static const u16 e9610_soc_state_regs[3] = { 0x8204, 0x8208, 0x8210 };
++
++static void e9610_soc_trace(bool on)
++{
++	void __iomem *grp7 = e9610_reg(0x11870000, 0x0700);
++	unsigned int i;
++
++	if (!grp7 || !(e9610_soc_states[0] | e9610_soc_states[1] | e9610_soc_states[2]))
++		return;
++	for (i = 0; i < 3; i++) {
++		void __iomem *r = e9610_pmu(e9610_soc_state_regs[i]);
++
++		if (on) {
++			e9610_soc_states_saved[i] = __raw_readl(r);
++			__raw_writel(e9610_soc_states[i], r);
++		} else {
++			__raw_writel(e9610_soc_states_saved[i], r);
++		}
++	}
++	__raw_writel((__raw_readl(grp7) & ~3) | (on ? 3 : 0), grp7);
++	if (on)
++		pr_info("exynos9610-sleep: sequencer trace %08x %08x %08x, group 7 %08x, APM log at %u\n",
++			__raw_readl(e9610_pmu(0x8204)), __raw_readl(e9610_pmu(0x8208)),
++			__raw_readl(e9610_pmu(0x8210)), __raw_readl(grp7),
++			e9610_apm_log ? __raw_readl(e9610_apm_log + 0xc) : ~0);
++}
++
+ static int e9610_handle_groups(void)
+ {
+ 	unsigned int i, changed = 0;
+@@ -1091,7 +1132,9 @@ static int e9610_light_enter(void)
+ 		return ret;
+ 	e9610_show_pending("before light call");
+ 	e9610_ckpt("light-call", e9610_light);
+-	e9610_wdt_arm();
++	if (e9610_light >= 2)
++		e9610_soc_trace(true);
++	e9610_wdt_arm_count(min(e9610_light_wdt, 0xffffU));
+ 	e9610_mct_wake(e9610_light_ms);
+ 	t = arch_timer_read_counter();
+ 	/*
+@@ -1108,6 +1151,8 @@ static int e9610_light_enter(void)
+ 	e9610_wdt_arm();
+ 	cstat = __raw_readl(e9610_mct + 0x244);
+ 	e9610_mct_stop();
++	if (e9610_light >= 2)
++		e9610_soc_trace(false);
+ 	e9610_ckpt("light-ret", (u32)ret);
+ 	pr_info("exynos9610-sleep: light %u returned %d after %llu us, timer %#x, entry mark %08x count %u, memory down %u -> %u\n",
+ 		e9610_light, ret, div_u64(t, 26), cstat, __raw_readl(e9610_mark + 1024),
+@@ -1540,6 +1585,7 @@ static int __init e9610_sleep_init(void)
+ 	e9610_mifdn = ioremap(E9610_MIFDN_COUNT, 4);
+ 	e9610_g3d_sysreg = ioremap(0x11410000, SZ_4K);
+ 	e9610_g3d_cmu = ioremap(0x11430000, SZ_16K);
++	e9610_apm_log = ioremap(E9610_APM_LOG_PHYS, 16);
+ 	register_syscore_ops(&e9610_syscore_ops);
+ 	suspend_set_ops(&e9610_suspend_ops);
+ 	register_pm_notifier(&e9610_pm_nb);

@@ -1,0 +1,214 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 12:52:56 +0600
+Subject: [PATCH 07/28] soc: samsung: exynos9610-sleep: switch G3D and VIPX off
+ for the sleep
+
+The first real sleep returned, but restoring the G3D registers afterwards
+ended in an SError. Stock enters system sleep with both domains off. Save
+the G3D registers, switch the domain off, and switch it on and restore it
+after the sleep. VIPX has no user and stays off. Selected with the pd_off
+parameter, off by default. Log the wakeup source right after the sleep.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I49868d099eb58c20e4ec4e8a9cabee8bbf90a990
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 142 ++++++++++++++++++++++++-
+ 1 file changed, 141 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 30af90224..3bc0f3366 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -277,6 +277,7 @@ static void e9610_save_regs(void)
+ 
+ 	for (i = 0; i < ARRAY_SIZE(e9610_save); i++) {
+ 		s = &e9610_save[i];
++		e9610_need_restore[i] = false;
+ 		if (!i || s->base != e9610_save[i - 1].base)
+ 			e9610_ckpt("save", s->base);
+ 		switch (s->type) {
+@@ -471,6 +472,139 @@ static void e9610_probe_domains(void)
+ 		cpu_relax();
+ }
+ 
++/*
++ * Stock enters system sleep with these domains off (genpd). Here they have no driver for their switch, so do it at
++ * the last moment. After the sleep G3D reports on, but an access to its registers ends in an SError. Bits:
++ * 1 = G3D (registers saved, switched on again after the sleep), 2 = VIPX (no user, stays off).
++ * /sys/module/exynos9610_sleep/parameters/pd_off
++ */
++static unsigned int e9610_pd_off;
++module_param_named(pd_off, e9610_pd_off, uint, 0644);
++
++#define E9610_PD_G3D		0x4060
++#define E9610_PD_VIPX		0x40e0
++#define E9610_PD_TIMEOUT_US	10000
++
++/* Stock g3d_off without its last two steps, the switch itself */
++static const struct e9610_seq e9610_g3d_pre_off[] = {
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x13cc, 0x3, 0x3 },	/* CLKSTOP_OPEN_CMU_G3D */
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x144c, 0x1, 0x0 },	/* FORCE_AUTOCLKGATE_CMU_G3D */
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x148c, 0x1, 0x1 },	/* CLKSTOP_CMU_G3D */
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x14cc, 0x1, 0x0 },	/* DISABLE_PLL_CMU_G3D */
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x150c, 0x3, 0x0 },	/* RESET_LOGIC_G3D */
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x154c, 0x3, 0x0 },	/* MEMORY_G3D */
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x158c, 0x3, 0x0 },	/* RESET_CMU_G3D */
++	{ E9610_SEQ_WRITE, E9610_PMU_BASE, 0x160c, 0x1, 0x0 },	/* LPI_RESIDUAL_CMU_G3D */
++};
++
++/* Stock g3d_save (pmucal_local_exynos9610.h) without the reads of debug registers */
++static const struct e9610_seq e9610_g3d_regs[] = {
++	{ E9610_SEQ_SAVE_RESTORE, 0x11410000, 0x0300, 0x00000007, 0x00000000 },	/* LPP_MCS */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11410000, 0x0304, 0x00000007, 0x00000000 },	/* LPP_MCSW */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11410000, 0x0308, 0x00000007, 0x00000000 },	/* LPP_MCSRD */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x0000, 0xffffffff, 0x00000000 },	/* PLL_LOCKTIME_PLL_G3D */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x0124, 0xffffffff, 0x00000000 },	/* PLL_CON1_PLL_G3D */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x0130, 0xffffffff, 0x00000000 },	/* PLL_CON4_PLL_G3D */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x0120, 0xffffffef, 0x00000000 },	/* PLL_CON0_PLL_G3D */
++	{ E9610_SEQ_WRITE, 0x11430000, 0x0120, 0x00000010, 0x00000000 },	/* PLL_CON0_PLL_G3D */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x1804, 0xffffffff, 0x00000000 },	/* CLK_CON_DIV_DIV_CLK_G3D_BUSP */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x1004, 0xffffffff, 0x00000000 },	/* CLK_CON_MUX_MUX_CLK_G3D_BUSD */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x0100, 0xffffffff, 0x00000000 },	/* PLL_CON0_MUX_CLKCMU_G3D_SWITCH_USER */
++	{ E9610_SEQ_WAIT, 0x11430000, 0x0120, 0x20000000, 0x20000000 },	/* PLL_CON0_PLL_G3D */
++	{ E9610_SEQ_WRITE, 0x11430000, 0x0120, 0x00000010, 0x00000010 },	/* PLL_CON0_PLL_G3D */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x0128, 0xffffffff, 0x00000000 },	/* PLL_CON2_PLL_G3D */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x0820, 0xffffffff, 0x00000000 },	/* G3D_SHORTSTOP */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x3034, 0xffffffff, 0x00000000 },	/* QCH_CON_SYSREG_G3D_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x3030, 0xffffffff, 0x00000000 },	/* QCH_CON_PGEN_LITE_G3D_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x302c, 0xffffffff, 0x00000000 },	/* QCH_CON_LHS_AXI_G3DSFR_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x3028, 0xffffffff, 0x00000000 },	/* QCH_CON_LHS_AXI_D_G3D_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x3024, 0xffffffff, 0x00000000 },	/* QCH_CON_LHM_AXI_P_G3D_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x3020, 0xffffffff, 0x00000000 },	/* QCH_CON_LHM_AXI_G3DSFR_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x301c, 0xffffffff, 0x00000000 },	/* QCH_CON_G3D_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x3018, 0xffffffff, 0x00000000 },	/* QCH_CON_G3D_CMU_G3D_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x3014, 0xffffffff, 0x00000000 },	/* QCH_CON_BUSIF_HPMG3D_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x3010, 0xffffffff, 0x00000000 },	/* QCH_CON_BTM_G3D_QCH */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11430000, 0x0800, 0x70000000, 0x00000000 },	/* G3D_CMU_G3D_CONTROLLER_OPTION */
++	{ E9610_SEQ_SAVE_RESTORE, 0x11410000, 0x0104, 0xffffffff, 0x00000000 },	/* BUS_COMPONENT_DRCG_EN */
++};
++static u32 e9610_g3d_saved[ARRAY_SIZE(e9610_g3d_regs)];
++static void __iomem *e9610_g3d_sysreg, *e9610_g3d_cmu;
++static bool e9610_g3d_was_on;
++
++static void __iomem *e9610_g3d_va(const struct e9610_seq *s)
++{
++	return (s->base == 0x11410000 ? e9610_g3d_sysreg : e9610_g3d_cmu) + s->off;
++}
++
++static bool e9610_pd_switch(const char *name, u16 off, bool on)
++{
++	u32 want = on ? 0xf : 0, st;
++	unsigned int t;
++
++	__raw_writel((__raw_readl(e9610_pmu(off)) & ~0xf) | want, e9610_pmu(off));
++	for (t = 0; t < E9610_PD_TIMEOUT_US; t++) {
++		st = __raw_readl(e9610_pmu(off + 4));
++		if ((st & 0xf) == want)
++			break;
++		udelay(1);
++	}
++	pr_info("exynos9610-sleep: %s %s: %s after %u us, status %#010x\n", name, on ? "on" : "off",
++		(st & 0xf) == want ? "done" : "REFUSED", t, st);
++	return (st & 0xf) == want;
++}
++
++static void e9610_pd_suspend(void)
++{
++	const struct e9610_seq *s;
++	unsigned int i;
++
++	if ((e9610_pd_off & 2) && (__raw_readl(e9610_pmu(E9610_PD_VIPX + 4)) & 0xf))
++		e9610_pd_switch("VIPX", E9610_PD_VIPX, false);
++	e9610_g3d_was_on = (e9610_pd_off & 1) && e9610_g3d_cmu && e9610_g3d_sysreg &&
++			   (__raw_readl(e9610_pmu(E9610_PD_G3D + 4)) & 0xf) == 0xf;
++	if (!e9610_g3d_was_on)
++		return;
++	e9610_ckpt("g3d-save", 0);
++	for (i = 0; i < ARRAY_SIZE(e9610_g3d_regs); i++) {
++		s = &e9610_g3d_regs[i];
++		if (s->type == E9610_SEQ_SAVE_RESTORE)
++			e9610_g3d_saved[i] = __raw_readl(e9610_g3d_va(s)) & s->mask;
++	}
++	e9610_handle(e9610_g3d_pre_off, ARRAY_SIZE(e9610_g3d_pre_off));
++	e9610_ckpt("g3d-off", 0);
++	e9610_pd_switch("G3D", E9610_PD_G3D, false);
++}
++
++static void e9610_pd_resume(void)
++{
++	const struct e9610_seq *s;
++	void __iomem *r;
++	unsigned int i, t;
++
++	if (!e9610_g3d_was_on)
++		return;
++	e9610_g3d_was_on = false;
++	pr_info("exynos9610-sleep: G3D status before switch on %#010x\n", __raw_readl(e9610_pmu(E9610_PD_G3D + 4)));
++	e9610_ckpt("g3d-on", 0);
++	if (!e9610_pd_switch("G3D", E9610_PD_G3D, true))
++		return;
++	e9610_ckpt("g3d-restore", 0);
++	for (i = 0; i < ARRAY_SIZE(e9610_g3d_regs); i++) {
++		s = &e9610_g3d_regs[i];
++		r = e9610_g3d_va(s);
++		if (s->type == E9610_SEQ_WAIT) {
++			for (t = 0; t < 1000 && (__raw_readl(r) & s->mask) != s->val; t++)
++				udelay(1);
++			if (t == 1000)
++				pr_err("exynos9610-sleep: G3D wait timed out at %#x\n", s->off);
++			continue;
++		}
++		__raw_writel((__raw_readl(r) & ~s->mask) |
++			     (s->type == E9610_SEQ_SAVE_RESTORE ? e9610_g3d_saved[i] : s->val), r);
++	}
++	e9610_ckpt("g3d-restored", 0);
++}
++
+ static int e9610_syscore_suspend(void)
+ {
+ 	unsigned int i;
+@@ -484,6 +618,8 @@ static int e9610_syscore_suspend(void)
+ 			     e9610_pmu(e9610_sleep_wakeup_mask[i].off));
+ 	e9610_ckpt("masks-written", 0);
+ 
++	if (e9610_stage == 2)
++		e9610_pd_suspend();
+ 	e9610_save_regs();
+ 	e9610_ckpt("saved", 0);
+ 	if (e9610_stage < 2) {
+@@ -505,6 +641,7 @@ static int e9610_syscore_suspend(void)
+ 		pr_err("exynos9610-sleep: enter sequence failed (%d), sleep cancelled\n", ret);
+ 		e9610_handle(e9610_early_wakeup, ARRAY_SIZE(e9610_early_wakeup));
+ 		e9610_restore_regs();
++		e9610_pd_resume();
+ 		e9610_wdt_disarm();
+ 		return ret;
+ 	}
+@@ -535,6 +672,7 @@ static void e9610_syscore_resume(void)
+ 	if (!e9610_entered)
+ 		return;
+ 	e9610_entered = false;
++	e9610_show_wakeup();
+ 	e9610_ckpt(e9610_woke_early ? "resume-early" : "resume-slept", 0);
+ 	if (e9610_stage >= 2) {
+ 		if (e9610_woke_early)
+@@ -545,8 +683,8 @@ static void e9610_syscore_resume(void)
+ 	}
+ 	e9610_restore_regs();
+ 	e9610_ckpt("restored", 0);
++	e9610_pd_resume();
+ 	e9610_wdt_disarm();
+-	e9610_show_wakeup();
+ }
+ 
+ static struct syscore_ops e9610_syscore_ops = {
+@@ -620,6 +758,8 @@ static int __init e9610_sleep_init(void)
+ 	if (!e9610_wdt)
+ 		pr_warn("exynos9610-sleep: watchdog not mapped, syscore hangs stay undetected\n");
+ 	e9610_gicd = ioremap(E9610_GICD_BASE, SZ_4K);
++	e9610_g3d_sysreg = ioremap(0x11410000, SZ_4K);
++	e9610_g3d_cmu = ioremap(0x11430000, SZ_16K);
+ 	register_syscore_ops(&e9610_syscore_ops);
+ 	suspend_set_ops(&e9610_suspend_ops);
+ 	pr_info("exynos9610-sleep: SYS_SLEEP registered (enter %zu, save %zu, exit %zu, early %zu, PSCI %#x)\n",

@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Sun, 27 Dec 2026 10:34:05 +0600
+Subject: [PATCH 03/28] TEST ONLY: a50_diag: checkpoints of the log for the
+ sleep tests
+
+From 703e3d021 of the M13.6 test branch: copies the log without a reset,
+so the last step before a hang can be read afterwards.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I590c3b48deaafc6da8d6bb82eff654631d6f66d5
+---
+ arch/arm64/kernel/a50_diag.c | 41 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 41 insertions(+)
+
+diff --git a/arch/arm64/kernel/a50_diag.c b/arch/arm64/kernel/a50_diag.c
+index 57e9186b4..cb097146c 100644
+--- a/arch/arm64/kernel/a50_diag.c
++++ b/arch/arm64/kernel/a50_diag.c
+@@ -221,6 +221,47 @@ static void a50_dss_dump(const char *why)
+ 	a50_reset_now(a50_pmu);
+ }
+ 
++/*
++ * M13.6: non-resetting checkpoint for hangs no watchdog can catch (syscore runs with only CPU0 and
++ * IRQs off). Each call copies the current printk log into log_kernel at the same start offset, so the
++ * last checkpoint survives a forced reset; INFORM3 is set to the download magic so that reset goes
++ * straight to Download mode (the 6.18 test kernel does not boot again and overwrite the buffer).
++ */
++static size_t a50_ckpt_start = SIZE_MAX;
++
++void a50_diag_checkpoint(const char *tag)
++{
++	static const char end[] = "===== A50 6.18 DMESG END (checkpoint) =====\n";
++	char begin[96];
++	struct kmsg_dump_iter iter;
++	bool wrapped = false;
++	size_t len = 0, off;
++	u32 ptr;
++
++	if (!a50_buf || !a50_hdr || !a50_log || atomic_read(&a50_dumping))
++		return;
++	if (a50_ckpt_start == SIZE_MAX) {
++		ptr = READ_ONCE(a50_hdr[DSS_LAST_LOGBUF / 4]);
++		a50_ckpt_start = (ptr >= LOGK_PHYS && ptr < LOGK_PHYS + LOGK_SIZE) ? ptr - LOGK_PHYS : 0;
++	}
++	snprintf(begin, sizeof(begin), "\n===== A50 6.18 DMESG BEGIN (checkpoint %s) =====\n", tag);
++	kmsg_dump_rewind(&iter);
++	kmsg_dump_get_buffer(&iter, false, a50_buf, SZ_1M, &len);
++	off = a50_put(a50_log, a50_ckpt_start, begin, strlen(begin), &wrapped);
++	off = a50_put(a50_log, off, a50_buf, len, &wrapped);
++	off = a50_put(a50_log, off, end, sizeof(end) - 1, &wrapped);
++	if (wrapped)
++		*(u64 *)(a50_log + LOGK_SIZE - 8) = LKMSG_MAGIC;
++	WRITE_ONCE(a50_hdr[DSS_LAST_LOGBUF / 4], (u32)(LOGK_PHYS + off));
++	if (a50_log_lin)
++		dcache_clean_inval_poc((unsigned long)a50_log, (unsigned long)a50_log + LOGK_SIZE);
++	if (a50_hdr_lin)
++		dcache_clean_inval_poc((unsigned long)a50_hdr, (unsigned long)a50_hdr + 0x1000);
++	dsb(sy);
++	if (a50_pmu)
++		writel(SEC_RESET_DOWNLOAD, a50_pmu + PMU_INFORM3);
++}
++
+ /* dump on panic: kmsg_dump(KMSG_DUMP_PANIC) runs after the panic text is in the log */
+ static void a50_kmsg_dump(struct kmsg_dumper *d, struct kmsg_dump_detail *detail)
+ {

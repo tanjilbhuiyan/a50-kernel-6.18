@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Mon, 28 Dec 2026 01:23:51 +0600
+Subject: [PATCH 21/28] soc: samsung: exynos9610-sleep: light_lo and light_hi
+ limit the register groups
+
+TEST ONLY code, to split a group which does not come back.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Iaf58c0f303117ee0fb0f6a9bc9c58034d992db55
+---
+ drivers/soc/samsung/exynos9610-sleep.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/soc/samsung/exynos9610-sleep.c b/drivers/soc/samsung/exynos9610-sleep.c
+index 3af091029..a29ac4316 100644
+--- a/drivers/soc/samsung/exynos9610-sleep.c
++++ b/drivers/soc/samsung/exynos9610-sleep.c
+@@ -703,6 +703,11 @@ static void e9610_show_wakeup(void);
+ #define E9610_GRP_OSC	BIT(5)	/* oscillator and external regulators */
+ static unsigned int e9610_light_groups;
+ module_param_named(light_groups, e9610_light_groups, uint, 0644);
++/* of these groups only the PMU registers with an offset from light_lo to light_hi */
++static unsigned int e9610_light_lo;
++static unsigned int e9610_light_hi = 0xffff;
++module_param_named(light_lo, e9610_light_lo, uint, 0644);
++module_param_named(light_hi, e9610_light_hi, uint, 0644);
+ 
+ static unsigned int e9610_enter_group(const struct e9610_seq *s)
+ {
+@@ -750,7 +755,8 @@ static int e9610_handle_groups(void)
+ 
+ 	for (i = 0; i < ARRAY_SIZE(e9610_enter); i++) {
+ 		const struct e9610_seq *s = &e9610_enter[i];
+-		bool use = e9610_light_groups & e9610_enter_group(s);
++		bool use = (e9610_light_groups & e9610_enter_group(s)) &&
++			   s->off >= e9610_light_lo && s->off <= e9610_light_hi;
+ 
+ 		if (i >= ARRAY_SIZE(e9610_sicd_enter)) {
+ 			if (!use)
