@@ -1,16 +1,16 @@
 # STATUS
 
-Updated: 2026-12-30 01:05 (`sag` + Ubuntu Touch daily of 23 December)
+Updated: 2026-12-30 02:15 (`sag` + Ubuntu Touch daily of 23 December)
 
 ## Now, 2026-12-30
 
-- **`sag` = best image now, on the phone** (6.18.70): `saf` + the three fixes the second review asks for before beta 2 (lengths of the sensor hub's packets, modem copy
+- **`sag` = best image for daily use** (6.18.70; the phone has the sleep test image `saj` at the moment): `saf` + the three fixes the second review asks for before beta 2 (lengths of the sensor hub's packets, modem copy
   script, Android mount script). Start, modem, Android, sensors, Wi-Fi and sound checked, 0 faults. The M18 check scripts are repaired too. `log/2026-12-30-review-fixes.md`
-- **Deep sleep, not fixed, but the first trace of a full sleep** (`log/2026-12-30-m13.6-marks.md`): marks in the clock chip survive the key restart. The chip wakes, CPU0 runs
-  and gets its answer from the APM; the stop lies behind that answer and before Linux. In a light sleep the APM can restart the phone by itself with the marks intact.
-- Sleep test code now on 6.18.70 (`sah`, test only, Wi-Fi works); light sleep with self-restart works there, 1 of 2 runs. The full sleep stayed dark:
-  CPU0 stops in the boot firmware between ringing the APM and the 7th clock register (0x12101850). New lead: stock lowers
-  the clusters to 1053/1456 MHz before the sleep, our tests ran at the maximum, and the APM restores that speed exactly there. Next: `full4` with stock's speeds (owner at the keys).
+- **Deep sleep works on the test image `saj`** (6.18.70, `log/2026-12-30-m13.6-marks.md`, KI-01): three complete sleeps of 6 s in a row, woken by the clock alarm, storage whole,
+  0 faults; Wi-Fi, sound and one SIM slot checked after them. Causes: processor speed before the sleep, storage link and its coherency, access control of the display/audio block.
+- The first two are in the kernel branch `a50-6.18.70` (c87ce20f7, 4ed888645), the third in the test driver (`a50-6.18.70-sleeptest`, cf0bcd902). Not in `sag` and not in a release.
+- **Next for M13.6:** sleep with Wi-Fi, modem and sensors running; longer sleeps and ten cycles; wake by power key (owner) and by call; current in the sleep; then the clean driver
+  without test code, and only then the automatic sleep. Second SIM slot after the sleep gave no answer in the check: compare with a run without sleep.
 - Open from the review: M12-R4 (high), then M10-R2, M12-R5, M13-R5, M15-R1, M16-R2, M17-R1.
 
 ## Now, 2026-12-29

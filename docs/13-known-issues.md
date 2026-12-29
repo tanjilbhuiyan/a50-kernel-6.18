@@ -1,6 +1,19 @@
 # Known issues
 
-## KI-01 Deep sleep (`mem`): the phone does not wake
+## KI-01 Deep sleep (`mem`): wakes on the test image, not in a release yet
+
+**2026-12-30, solved in the test image `saj`** (`log/2026-12-30-m13.6-marks.md`): three complete sleeps in a row, woken by the clock alarm, storage whole. Three causes, one after the other:
+
+| Cause | Change |
+|---|---|
+| Both processor clusters went to sleep at their highest speed; the boot processor stopped at the wake-up | `opp-suspend` 1053 and 1456 MHz in the device tree, as stock |
+| Storage link was left in HIBERN8 although the block loses power; DMA coherency was not set again | UFS level 5 for the system sleep, coherency at resume, as stock |
+| Clock driver wrote to the display/audio block before the secure firmware had opened it again | access control restored directly after the firmware call |
+
+Open: sleep with Wi-Fi, modem and sensors running, wake by key and call, long sleeps, many cycles, current, a clean driver without the test code. Until then sleep stays masked and
+the released images still have the problem below.
+
+**Before 2026-12-30:**
 
 Decision of the owner, 2026-12-28: parked for later R&D; **taken up again on 2026-12-29**. Affects M13.6, M13.7, M13.8 and parity G2 and G4.
 
