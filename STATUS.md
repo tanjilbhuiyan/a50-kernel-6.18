@@ -1,15 +1,18 @@
 # STATUS
 
-Updated: 2026-12-30 02:15 (`sag` + Ubuntu Touch daily of 23 December)
+Updated: 2026-12-30 03:10 (`sag` + Ubuntu Touch daily of 23 December)
 
 ## Now, 2026-12-30
 
-- **`sag` = best image for daily use** (6.18.70; the phone has the sleep test image `saj` at the moment): `saf` + the three fixes the second review asks for before beta 2 (lengths of the sensor hub's packets, modem copy
+- **`sag` = best image for daily use** (6.18.70; the phone has the sleep test image `sak` at the moment): `saf` + the three fixes the second review asks for before beta 2 (lengths of the sensor hub's packets, modem copy
   script, Android mount script). Start, modem, Android, sensors, Wi-Fi and sound checked, 0 faults. The M18 check scripts are repaired too. `log/2026-12-30-review-fixes.md`
 - **Deep sleep works on the test image `saj`** (6.18.70, `log/2026-12-30-m13.6-marks.md`, KI-01): three complete sleeps of 6 s in a row, woken by the clock alarm, storage whole,
   0 faults; Wi-Fi, sound and the modem (slot 2; slot 1 is empty) checked after them. Causes: processor speed before the sleep, storage link and its coherency, access control of the display/audio block.
 - The first two are in the kernel branch `a50-6.18.70` (c87ce20f7, 4ed888645), the third in the test driver (`a50-6.18.70-sleeptest`, cf0bcd902). Not in `sag` and not in a release.
-- **Next for M13.6:** sleep with Wi-Fi, modem and sensors running; longer sleeps and ten cycles; wake by power key (owner) and by call; current in the sleep; then the clean driver
+- **Open fault, reproducible:** with Wi-Fi or the modem on, the phone does not come back from a sleep in which the memory went down (`sp1-wifi`, `sp1-modem`, `ten-1`, `full10`);
+  the guard restarts it. With both off it does. Supposition: they bring the memory up for themselves and the later wake-up of the processor is lost in the APM.
+- Grip sensor no longer wakes the phone while it is off (fe70e8405 in `a50-6.18.70`, image `sak` = `saj` + this; the same gap is in stock).
+- **Next for M13.6:** ordered trace of the APM's events for that fault, then sleep with Wi-Fi, modem and sensors running; longer sleeps and ten cycles; wake by power key (owner) and by call; current in the sleep; then the clean driver
   without test code, and only then the automatic sleep.
 - Open from the review: M12-R4 (high), then M10-R2, M12-R5, M13-R5, M15-R1, M16-R2, M17-R1.
 
