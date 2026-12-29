@@ -1,11 +1,13 @@
 # apmmark.py load HEX | poke REG VALUE | arm | show: TEST ONLY, progress marks of a sleep in the clock chip, see apmmark.S
 # load: writes the routine into unused memory of the APM and hooks it in, only if every place holds the expected instruction.
-# poke: one write to a clock chip register 0x13-0x19 or 0x02. arm: clears the marks and sets mark 0. show: the registers and their marks.
+# poke: one write to a clock chip register 0x13-0x19 or 0x02. arm [restart]: clears the marks, sets mark 0; the APM restarts the phone after its report. show: the registers and their marks.
 import mmap,os,struct,sys
 N={0:'armed',1:'SoC state 2f',2:'SoC state 4f (down)',3:'SoC state 82 (up)',4:'SoC state 84 (up)',5:'SoC state other',8:'memory-up event',9:'memory-down event',
  10:'down plug-in called',11:'down plug-in back',12:'light up plug-in called',13:'light up plug-in back',14:'power chip call started',16:'power chip call 1 back',
  17:'power chip call 2 back',18:'deep up (4,2) called',19:'deep up (4,2) back',20:'deep up (4,3) called',24:'deep up (4,3) back',25:'power chip call 3 back',
- 26:'CPU0 rang (ipc_h 80)',27:'CPU0 answered',32:'before PLL wait 1',33:'PLL 1 locked',34:'PLL 2 locked',35:'PLL 3 locked',40:'before memory PLLs',41:'memory PLLs locked'}
+ 26:'CPU0 rang (ipc_h 80)',27:'CPU0 answered',32:'before PLL wait 1',33:'PLL 1 locked',34:'PLL 2 locked',35:'PLL 3 locked',40:'before memory PLLs',41:'memory PLLs locked',
+ 36:'report 0.2 s after the answer',42:'CMU_TOP read',43:'CMU_TOP written by CPU0',44:'CMU_PERI read',48:'CMU_PERI written by CPU0',49:'CL0 watchdog read',
+ 52:'KERNEL ENTRY ran (watchdog started)',50:'CMU_FSYS read',51:'CMU_FSYS written by CPU0',37:'APM restarts the phone'}
 BASE=0x9800; RM='/sys/kernel/debug/regmap/firmware:power-management:pmic-rtc/registers'
 f=os.open('/dev/mem',os.O_RDWR|os.O_SYNC); m=mmap.mmap(f,0x12000,mmap.MAP_SHARED,mmap.PROT_READ|mmap.PROT_WRITE,offset=0x203c000)
 def r(a): return struct.unpack('<I',m[a-0x3000:a-0x2ffc])[0]          # a = address of the APM
@@ -24,7 +26,7 @@ def poke(reg,v):
 c=sys.argv[1]
 if c=='load':
     b=bytes.fromhex(sys.argv[2]); b+=b'\0'*(-len(b)%4); n=struct.unpack('<I',b[:4])[0]
-    H=[struct.unpack('<III',b[16+12*i:28+12*i]) for i in range(n)]; req=struct.unpack('<I',b[8:12])[0]
+    H=[struct.unpack('<III',b[20+12*i:32+12*i]) for i in range(n)]; req=struct.unpack('<I',b[8:12])[0]
     if all(r2(a)==bl(a,t) for a,old,t in H): print('APM marks: %d hooks already in place'%n); sys.exit(0)
     if any(r(a) for a in range(BASE,BASE+len(b),4)): sys.exit('APM marks: memory not empty (loaded already?), nothing changed')
     for a,old,t in H+[(0x58c0,0x4cc4,0)]:
@@ -37,6 +39,7 @@ if c=='load':
     print('APM marks loaded: %d bytes, %d hooks'%(len(b),0 if len(sys.argv)>3 else n))
 elif c=='poke': poke(int(sys.argv[2],0),int(sys.argv[3],0)); poke(2,0x10); print(' '.join('%02x'%regs()[i] for i in range(0x13,0x1a)))
 elif c=='arm':
+    w(r(BASE+16),int(sys.argv[2:]==['restart']))
     s=r(BASE+4); w(s,1); w(s+4,0)
     for i in range(0x13,0x1a): poke(i,int(i==0x13))
     poke(2,0x10); g=regs(); v=[g[i] for i in range(0x13,0x1a)]; print('marks armed:',' '.join('%02x'%x for x in v))

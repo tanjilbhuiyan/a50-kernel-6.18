@@ -10,7 +10,7 @@
 	.macro HOOK site, old, stub
 	.word \site, \old, \stub
 	.endm
-base:	.word (hooks_end - hooks) / 12, shadow, req, reqword
+base:	.word (hooks_end - hooks) / 12, shadow, req, reqword, restart
 hooks:	HOOK 0xbc46, 0x2807b094, h_entry
 	HOOK 0xbd56, 0x000447a0, h_down
 	HOOK 0xbcb4, 0x000447a0, h_light
@@ -31,6 +31,7 @@ hooks_end:
 shadow:	.space 8
 save:	.word 0
 reqword: .word 0
+restart: .word 0			@ 1: the APM restarts the phone after its report
 
 @ mark(r0 = n): keeps r4-r11
 	.thumb_func
@@ -156,7 +157,50 @@ h_entry: mov r5, lr
 	movs r2, #0
 	movs r1, #0x80
 	pop {pc}
+
+@ CPU0 gets its answer here. Then, 0.2 s later: how far did it come? A mark before and after each block which could hang the bus.
 	MARK h_ipchend, 27
+	movs r2, #0
+	ldr r3, =0xa190008c
+	str r2, [r3]
+	push {r4, r5}
+	ldr r0, =200000
+	ldr r3, =0x6154			@ pointer: delay in microseconds
+	ldr r3, [r3]
+	blx r3
+	movs r0, #36
+	bl mark
+	.macro SEEN addr, mask, value, nread, nset
+	ldr r3, =\addr
+	ldr r4, [r3]
+	movs r0, #\nread
+	bl mark
+	ldr r3, =\mask
+	ands r4, r3
+	ldr r3, =\value
+	cmp r4, r3
+	bne 1f
+	movs r0, #\nset
+	bl mark
+1:
+	.endm
+	SEEN 0xa210108c, 0x7, 1, 42, 43			@ CMU_TOP, last value of the boot firmware
+	SEEN 0xa0030800, 0x30000000, 0x30000000, 44, 48	@ CMU_PERI, the last register before the secure firmware
+	SEEN 0xa0050000, 0xffff, 0xff39, 49, 52		@ CL0 watchdog as e9610_resume_entry starts it
+	SEEN 0xa3400800, 0x30000000, 0x30000000, 50, 51	@ CMU_FSYS
+	ldr r3, =restart
+	ldr r3, [r3]
+	cmp r3, #0
+	beq 2f
+	movs r0, #37
+	bl mark
+	ldr r3, =0xa186080c		@ INFORM3: a normal start
+	ldr r2, =0x12345670
+	str r2, [r3]
+	ldr r3, =0xa1860400		@ SWRESET
+	movs r2, #1
+	str r2, [r3]
+2:	pop {r4, r5}
 	movs r2, #0
 	ldr r3, =0xa190008c
 	pop {pc}
