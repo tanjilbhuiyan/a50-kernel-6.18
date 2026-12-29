@@ -10,7 +10,7 @@
 | Storage link was left in HIBERN8 although the block loses power; DMA coherency was not set again | UFS level 5 for the system sleep, coherency at resume, as stock |
 | Clock driver wrote to the display/audio block before the secure firmware had opened it again | access control restored directly after the firmware call |
 
-**Still wrong:** with Wi-Fi or the modem on, the phone does not wake once the memory has been down in the sleep (4 of 4 runs); it restarts by the test guard.
+**Still wrong:** with Wi-Fi or the modem on, the phone does not wake once the memory has been down in the sleep (7 of 7 runs, also with USB off in the sleep); it restarts by the test guard.
 
 Open besides that: wake by key and call, long sleeps, many cycles, current, a clean driver without the test code. Until then sleep stays masked and
 the released images still have the problem below.
