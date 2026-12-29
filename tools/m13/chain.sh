@@ -55,10 +55,12 @@ test)
     boot=src/m10/boot-$tag.img; dt=src/m10/dt-$tag.img; col=tools/m12/collect_$tag.sh
     raw=src/m12/$tag-raw; prefix=reference/m13-power/$tag
     [ ! -e "$raw/run.txt" ] || { log "$tag already ran ($raw/run.txt); choose a new tag"; exit 1; }
-    python3 -I - "$tag" <<'PY'
+    python3 -I - "$tag" "$boot" "$dt" "$TDTBO" "$col" <<'PY'
 from pathlib import Path
 import hashlib, json, sys
 d = json.loads(Path('reference/m13-power/%s-inputs.json' % sys.argv[1]).read_text())
+missing = [name for name in sys.argv[2:] if name not in d['files']]   # review M3-R5: every file used below must be pinned
+assert not missing, 'not in the record: %s' % missing
 for name, v in d['files'].items():
     if name.startswith('tools/m12/run_'):
         continue                     # chain mode does not use the per-test runner

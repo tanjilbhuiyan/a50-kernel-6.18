@@ -10,8 +10,9 @@ Source: Codex's review of M1 to M18 (`log/2026-12-30-m1-m18-review.md`). Its thr
 | M18-R1: cold boot series accepts incomplete answers | every field needed and checked, same image in every round, a lost answer is a failure | nine answers, right verdict for all |
 | M18-R2: parity check passes without evidence | sleep setting and kernel log must be readable; "USB network" renamed to what is checked | on the phone |
 | M18-R3, R4: drain report across restarts, log in the user's folder | a restart, a gap or a jump of the clock starts a new stretch; root-only folder, one file per image | made-up log with a hidden restart |
+| M3-R5: `chain.sh` does not ask whether its files are in the record | BOOT, DTB, DTBO and collector must be pinned, checked before the phone is touched | `tools/review/chain_inputs_unittest.py`: six cases, right verdict for all |
 
-Open from the review: M12-R4 and M12-R5 (charger, accessory power), M13-R5, M15-R1, M16-R2, M17-R1, M3-R5, M10-R2.
+Open from the review: M12-R4 and M12-R5 (charger, accessory power), M13-R5, M15-R1, M16-R2, M17-R1, M10-R2.
 The public build under `reproduce/current/` still holds the old scripts: it reproduces beta 1. It changes with beta 2.
 
 **Wi-Fi "not working" (owner, 00:45):** the phone was on the sleep test image `ryn` (6.18.33), which has no WPA3; the network offers WPA2 and WPA3 since 2026-12-28 and the saved
