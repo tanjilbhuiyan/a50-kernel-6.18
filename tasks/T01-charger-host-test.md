@@ -1,5 +1,5 @@
 # T01 — Charger tests on the laptop run again
-Status: done, 2026-12-31 (the second half of the last point is checked in T02) · Group: A (Small fixes, then beta 2) · Size: S · Needs: laptop · From: M12-R5
+Status: done, 2026-12-31 · Group: A (Small fixes, then beta 2) · Size: S · Needs: laptop · From: M12-R5
 
 ## Goal
 The seven charger checks run again on the laptop.
@@ -11,7 +11,7 @@ The seven charger checks run again on the laptop.
 ## Done when
 - [x] All seven old checks pass (kernel fe70e8405).
 - [x] The new failure cases fail before T02: `usb_off_fail`, `overload_off_fail`; the other five USB cases pass.
-- [ ] They pass after T02.
+- [x] They pass after T02 (14 of 14).
 
 ## Result
 `python3 -I tools/review/sm5713_unittest.py KERNEL_TREE`: 12 of 14 pass. The two failures are the bug of T02: after a refused "off" the driver reports the USB supply as off

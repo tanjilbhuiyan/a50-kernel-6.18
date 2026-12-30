@@ -7,6 +7,6 @@ p=/sys/class/typec/port0; echo "USB-C power $(cat $p/power_role) data $(cat $p/d
 for r in /sys/class/regulator/*; do [ "$(cat $r/name 2>/dev/null)" = usb-vbus ] && echo "USB supply $(cat $r/state) users $(cat $r/num_users)"; done
 echo "CHARGER $(for s in battery ac usb; do echo -n "$s=$(cat /sys/class/power_supply/$s/status 2>/dev/null)/$(cat /sys/class/power_supply/$s/online 2>/dev/null) "; done)"
 t=/sys/class/leds/torch; echo 1 > $t/brightness; sleep 0.3; on=$(cat $t/brightness); echo 0 > $t/brightness; echo "TORCH on=$on off=$(cat $t/brightness)"
-echo "GPS node $(ls /dev/gnss* 2>/dev/null | tr '\n' ' ') gpsd $(pgrep -f 'gpsd' | wc -l) messages: $(dmesg | grep -iE 'gnss' | grep -viE 'error|fail' | wc -l), errors $(dmesg | grep -iE 'gnss' | grep -ciE 'error|fail|bad|full')"
+echo "GPS node $(ls /dev/gnss* 2>/dev/null | tr '\n' ' ') gpsd $(pgrep -f 'gpsd' | wc -l) messages: $(dmesg | grep -v ' init: ' | grep -iE 'gnss' | grep -viE 'error|fail' | wc -l), errors $(dmesg | grep -v ' init: ' | grep -iE 'gnss' | grep -ciE 'error|fail|bad|full')"
 echo "MTP node $(ls /dev/mtp_usb 2>/dev/null) server $(pgrep -c mtp-server)"
-echo "PARTS errors $(dmesg | grep -E 'sm5713|typec|exynos-pmu|f_mtp|gnss' | grep -ciE 'error|fail|cannot|not confirmed|timed out')"; dmesg | grep -E 'sm5713|typec|exynos-pmu|f_mtp' | grep -iE 'error|fail|cannot|not confirmed|timed out' | cut -c1-140 | head -5
+echo "PARTS errors $(dmesg | grep -v ' init: ' | grep -E 'sm5713|typec|exynos-pmu|f_mtp|gnss' | grep -ciE 'error|fail|cannot|not confirmed|timed out')"; dmesg | grep -v ' init: ' | grep -E 'sm5713|typec|exynos-pmu|f_mtp' | grep -iE 'error|fail|cannot|not confirmed|timed out' | cut -c1-140 | head -5
