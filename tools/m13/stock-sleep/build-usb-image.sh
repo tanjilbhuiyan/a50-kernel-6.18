@@ -4,7 +4,7 @@
 # The changed /init is a second archive behind the original ramdisk; the kernel unpacks both, the later file wins.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-base=baseline/ut-26.04-2026-10-19-aa17rf2/boot.img; out=src/m13/boot-stock-usb.img
+base=baseline/ut-26.04-2026-10-19-aa17rf2/boot.img; kernel=${1:--} out=${2:-src/m13/boot-stock-usb.img}  # with a KERNEL file: that one instead of the stock kernel
 printf '%s  %s\n' 7d5855efd34e01f09659c7d47ecb0773c30f2acc7443ee87181a0536804086c5 "$base" | sha256sum -c --quiet
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 python3 -I - "$base" "$w" <<'P'
@@ -23,4 +23,4 @@ P
 sh -n "$w/x/init"; touch -d @0 "$w/x/init"
 (cd "$w/x" && echo init | cpio -o -H newc -R 0:0 --reproducible --quiet | gzip -9n) > "$w/add"
 truncate -s %4 "$w/ramdisk"; cat "$w/ramdisk" "$w/add" > "$w/new"
-python3 -I src/a50-halium/build/pack-boot-image.py "$base" - "$w/new" "$out" | grep -E "size|sha256"
+python3 -I src/a50-halium/build/pack-boot-image.py "$base" "$kernel" "$w/new" "$out" | grep -E "size|sha256"

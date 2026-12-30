@@ -1,0 +1,70 @@
+diff -ru a/drivers/soc/samsung/acpm/acpm_ipc.c b/drivers/soc/samsung/acpm/acpm_ipc.c
+--- a/drivers/soc/samsung/acpm/acpm_ipc.c	2026-12-31 03:06:12.126148597 +0600
++++ b/drivers/soc/samsung/acpm/acpm_ipc.c	2026-12-31 03:31:13.144096717 +0600
+@@ -45,9 +45,40 @@
+ 	acpm_ipc->w_mode = mode;
+ }
+ 
++/* TEST ONLY: the log is stopped for ever in this tree; debugfs log_level starts and stops it, every write of 1 prints what is there */
+ void acpm_fw_log_level(unsigned int on)
+ {
+ 	acpm_debug->debug_log_level = on;
++	is_acpm_stop_log = !on;
++	if (on)
++		acpm_log_print();
++}
++
++/* TEST ONLY: next entry the firmware writes */
++u32 a50_apm_ring_front(void)
++{
++	return acpm_debug ? __raw_readl(acpm_debug->log_buff_front) : 0;
++}
++
++/* TEST ONLY: the whole event memory, raw, right after the sleep call returned; line 000 = front before, rear, length, front now */
++void a50_apm_ring_dump(u32 before)
++{
++	u32 i, n, sz;
++	void __iomem *p;
++
++	if (!acpm_debug)
++		return;
++	n = acpm_debug->log_buff_len;
++	sz = acpm_debug->log_buff_size;
++	pr_info("A50APML 000 %08x %08x %08x %08x\n", before, __raw_readl(acpm_debug->log_buff_rear), n,
++		__raw_readl(acpm_debug->log_buff_front));
++	if (sz != 16 || n > 1024)
++		return;
++	for (i = 0; i < n; i++) {
++		p = acpm_debug->log_buff_base + sz * i;
++		pr_info("A50APML %03x %08x %08x %08x %08x\n", i + 1, __raw_readl(p), __raw_readl(p + 4),
++			__raw_readl(p + 8), __raw_readl(p + 12));
++	}
+ }
+ 
+ u32 acpm_get_mifdn_count(void)
+diff -ru a/drivers/soc/samsung/exynos-pm.c b/drivers/soc/samsung/exynos-pm.c
+--- a/drivers/soc/samsung/exynos-pm.c	2026-12-31 03:31:13.143931503 +0600
++++ b/drivers/soc/samsung/exynos-pm.c	2026-12-31 03:31:13.144180646 +0600
+@@ -366,8 +366,12 @@
+ extern void gpio_dvs_check_sleepgpio(void);
+ #endif
+ 
++extern u32 a50_apm_ring_front(void);
++extern void a50_apm_ring_dump(u32 before);
++
+ static int exynos_pm_enter(suspend_state_t state)
+ {
++	u32 a50_front;	/* TEST ONLY */
+ 	unsigned int psci_index;
+ 	unsigned int prev_mif = 0, post_mif = 0;
+ 	unsigned int prev_req;
+@@ -398,7 +402,9 @@
+ 	/* This will also act as our return point when
+ 	 * we resume as it saves its own register state and restores it
+ 	 * during the resume. */
++	a50_front = a50_apm_ring_front();
+ 	pm_info->is_early_wakeup = (bool)arm_cpuidle_suspend(psci_index);
++	a50_apm_ring_dump(a50_front);
+ 	if (pm_info->is_early_wakeup)
+ 		pr_info("%s %s: return to originator\n",
+ 				EXYNOS_PM_PREFIX, __func__);

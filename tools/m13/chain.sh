@@ -13,7 +13,7 @@
 # flash is approved right before it runs (that rule is unchanged).
 set -euo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
-SDT=reference/stock-images/dt.img; SDTBO=reference/stock-images/dtbo.img; BASE=baseline/ut-26.04-2026-10-19-aa17rf2/boot.img
+SDT=reference/stock-images/dt.img; SDTBO=reference/stock-images/dtbo.img; BASE=${CHAIN_BASE:-baseline/ut-26.04-2026-10-19-aa17rf2/boot.img}  # CHAIN_BASE: stock kernel with USB access (tools/m13/stock-sleep/build-usb-image.sh)
 TDTBO=reference/dt-6.18/images/dtbo.img
 USB618=root@10.15.19.82
 SSHO=(-o BatchMode=yes -o ConnectTimeout=6 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=yes -o HostKeyAlias=192.168.0.171)
