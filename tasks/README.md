@@ -39,7 +39,7 @@ Order: A, B, C, F. Group E whenever the owner has time, before F.
 | [T04](T04-mtp-short-read.md) | USB file copy loses no bytes | S | laptop, one flash | M17-R1 | todo |
 | [T05](T05-gnss-queue.md) | GPS queue uses one checked position | S | laptop, one flash | M16-R2 | todo |
 | [T06](T06-pmu-probe-error.md) | Power driver cleans up after a failed start | S | laptop, one flash | M13-R5 | todo |
-| [T07](T07-restore-runner-test.md) | Tests of the restore script run again | S | laptop | M10-R2 | todo |
+| [T07](T07-restore-runner-test.md) | Tests of the restore script run again | S | laptop | M10-R2 | done 2026-12-31 |
 | [T08](T08-charger-detect-delay.md) | Charger is detected at once | M | laptop, one flash | M12.5 | todo |
 | [T10](T10-release-config.md) | Release kernel without test code | M | laptop, one flash | docs/12 part 2 | todo |
 | [T11](T11-beta2.md) | Publish beta 2 | M | laptop, one flash | M18.3 | todo |

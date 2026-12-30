@@ -62,7 +62,8 @@ static int errs, wakes, irqs;
 #define kzalloc(n, f) calloc(1, n)
 #define kfree free
 #define copy_from_user(d, s, n) (memcpy(d, s, n), 0)
-#define read_poll_timeout(op, val, cond, s, t, b, arg) ({ (val) = op(arg); (cond) ? 0 : -ETIMEDOUT; })
+static void (*after_check)(void);	/* the other side changes something right after the check */
+#define read_poll_timeout(op, val, cond, s, t, b, arg...) ({ (val) = op(arg); if (after_check) after_check(); (cond) ? 0 : -ETIMEDOUT; })
 struct sk_buff { u32 len; u8 *data; struct sk_buff *next; };
 struct sk_buff_head { struct sk_buff *head, **tail; int n; };
 static struct sk_buff *alloc_skb(u32 n, int f) { struct sk_buff *s = calloc(1, sizeof(*s)); s->data = malloc(n); return s; }
@@ -96,6 +97,7 @@ static void peer_send(const u8 *d, u32 n)
 		((u8 *)g.rxq)[(head + i) % GNSS_RXQ_SIZE] = i < sizeof(h) ? ((u8 *)&h)[i] : i < sizeof(h) + n ? d[i - sizeof(h)] : 0xee;
 	g.regs[SHM_RX_HEAD] = (head + total) % GNSS_RXQ_SIZE;
 }
+static u32 wild; static void change_head(void) { g.regs[SHM_TX_HEAD] = wild; }
 static void expect(const u8 *d, u32 n)
 {
 	struct sk_buff *s = skb_dequeue(&g.rx_skbs);
@@ -149,6 +151,12 @@ int main(void)
 	g.regs[SHM_TX_TAIL] = g.regs[SHM_TX_HEAD]; assert(gnss_write(&f, (char *)d, 1000, NULL) == 1000);
 	assert(gnss_write(&f, (char *)d, 0, NULL) == -EINVAL && gnss_write(&f, (char *)d, 65524, NULL) == -EINVAL);
 	assert(gnss_write(&f, (char *)d, 65523, NULL) == 65523);
+	/* TX: the head changes between the check and the copy: the checked position counts */
+	for (i = 0; i < 2; i++) {
+		reset(0, 100); wild = i ? 0xfffffff0 : 8; after_check = change_head;
+		assert(gnss_write(&f, (char *)d, 40, NULL) == 40); after_check = NULL;
+		assert(g.regs[SHM_TX_HEAD] == 152 && !memcmp((u8 *)g.txq + 112, d, 40));
+	}
 	for (i = 0; i < 4096; i++) assert(area[GNSS_IPC_SIZE + i] == 0x5a);
 	puts("gnss queue tests passed"); return 0;
 }

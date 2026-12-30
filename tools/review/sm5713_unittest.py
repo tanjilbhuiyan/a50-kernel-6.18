@@ -68,7 +68,7 @@ struct sm5713_bat {
 	void *dev; struct i2c_client *chg, *fg, *muic; struct mutex lock; bool limits_ok;
 	struct power_supply *bat_psy, *ac_psy, *usb_psy;
 	u32 float_mv, charge_ma, input_ma; struct delayed_work charger_work; atomic_t plug_checks;
-	struct mutex mode_lock; struct regulator_dev *vbus; bool flash_boost, otg;
+	struct mutex mode_lock; struct regulator_dev *vbus; bool flash_boost, otg, overload;
 };
 static struct i2c_client cl, fg_cl, muic_cl;
 static u8 reg[256], muic[256]; static int read_fail[256], write_fail[256], muic_fail[256], temp_fail, temp_val = 250, rearms, cancels;
@@ -202,12 +202,13 @@ static void c_overload(void)
 	reset_host(); assert(ON() == 0); reg[SM5713_CHG_INT1 + 2] = reg[SM5713_CHG_STATUS3] = SM5713_CHG_INT3_OTGFAIL;
 	assert(sm5713_irq_thread(1, &b) == IRQ_HANDLED && !IS_ON() && oc_events == 1 && MODE == SM5713_CHG_MODE_CHG_ON_VBUS);
 }
-/* CASE overload_off_fail: the same, but the "off" fails: the log must not say that the supply is off */
+/* CASE overload_off_fail: the same, but the "off" fails: the log must not say that the supply is off, the work tries again */
 static void c_overload_off_fail(void)
 {
 	reset_host(); assert(ON() == 0); reg[SM5713_CHG_INT1 + 2] = reg[SM5713_CHG_STATUS3] = SM5713_CHG_INT3_OTGFAIL;
 	write_fail[SM5713_CHG_CNTL2] = 1; assert(sm5713_irq_thread(1, &b) == IRQ_HANDLED);
 	assert(MODE == SM5713_CHG_MODE_USB_OTG); assert(IS_ON()); assert(logs_err + logs_warn > 0 && !strstr(last, "VBUS is off"));
+	RUN(); assert(!IS_ON() && MODE == SM5713_CHG_MODE_CHG_ON_VBUS && !LINES);
 }
 int main(int argc, char **argv)
 {

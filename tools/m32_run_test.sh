@@ -18,7 +18,7 @@ echo "[$(date +%T)] test image $IMG $(sha256sum "$IMG" | cut -c1-16)"
 # Review M3-R1: both entry modes verify the local rollback images and the exact test inputs before anything is flashed.
 # Each test input must be pinned by its build record (tools/verify_test_inputs.py); ALLOW_UNPINNED=1 overrides that
 # second check only, never the rollback check.
-tools/m24_preflight.sh > /dev/null 2>&1 || { tools/m24_preflight.sh | grep -E "^FAIL|PRE-FLIGHT"; echo "local pre-flight (rollback images) FAILED, stop (nothing flashed)"; exit 1; }
+tools/m24_preflight.sh > /dev/null 2>&1 || { tools/m24_preflight.sh | grep -E "^FAIL|PRE-FLIGHT" || true; echo "local pre-flight (rollback images) FAILED, stop (nothing flashed)"; exit 1; }
 if ! python3 -I tools/verify_test_inputs.py "$IMG" "$DT" "$DTBO"; then
   [ "${ALLOW_UNPINNED:-}" = 1 ] || { echo "test inputs not verified against a build record, stop (nothing flashed)"; exit 1; }
   echo "[$(date +%T)] ALLOW_UNPINNED=1: flashing unpinned test inputs"
