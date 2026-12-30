@@ -95,7 +95,7 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M13.3 | CPU power sequences in mainline `exynos-pmu` (gs101 model, inert) | build no / test yes | M13.1, M13.2 | inert boot passed, patch and DT validation open |
 | M13.4 | ADR: idle/suspend route (mainline model vs downstream cpupm/PMUCAL) | no | M13.1, M13.3 | done (ADR-0015 accepted) |
 | M13.5 | Deep idle: C2 and C3 | yes | M13.3, M13.4 | interim integration in validation; screen-off drain parity open |
-| M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | **parked 2026-12-28, KI-01 (docs/13-known-issues.md)** (2026-12-27: sleep is entered since rxu, rxv and rxx do not wake; log/2026-12-27-m13.6-sleep-restart.md); G2 stays open. Clock (RTC) works on rvx (2026-12-26, log/2026-12-26-m13.6-rtc.md), alarm open |
+| M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | **in progress again since 2026-12-29, KI-01 (docs/13-known-issues.md): wakes with Wi-Fi and modem off, not with one of them on (log/2026-12-30-m13.6-marks.md)** (2026-12-27: sleep is entered since rxu, rxv and rxx do not wake; log/2026-12-27-m13.6-sleep-restart.md); G2 stays open. Clock (RTC) works on rvx (2026-12-26, log/2026-12-26-m13.6-rtc.md), alarm open |
 | M13.7 | Device resume and call/SMS wake | yes | M13.6 | blocked by KI-01 |
 | M13.8 | Automatic suspend, screen-off drain and M13 DoD | yes | M13.2–M13.7 | blocked by KI-01 |
 | M14.1 | ACPM DVFS: firmware tables and boot rates (read-only) | yes (read-only) | M13.3 | done (2026-12-08) |
