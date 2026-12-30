@@ -1,0 +1,130 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 31 Dec 2026 00:52:55 +0600
+Subject: [PATCH 340/345] power: supply: sm5713: keep VBUS marked as on until
+ it is off
+
+sm5713_vbus_off() cleared the cached state before it wrote the mode. If
+that write failed, VBUS was still supplied but reported as off, the next
+disable did nothing, and an overload was logged as switched off.
+
+Change the state after the write, write every step again when the call
+is repeated, and let the charger work repeat a failed switch-off after
+an overload.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I0eb756bf8be9206c3c38f10e9ec9045cb909d9ab
+---
+ drivers/power/supply/sm5713_battery.c | 42 ++++++++++++++++++---------
+ 1 file changed, 28 insertions(+), 14 deletions(-)
+
+diff --git a/drivers/power/supply/sm5713_battery.c b/drivers/power/supply/sm5713_battery.c
+index 85ed09d93..0884e7c5e 100644
+--- a/drivers/power/supply/sm5713_battery.c
++++ b/drivers/power/supply/sm5713_battery.c
+@@ -118,6 +118,7 @@ struct sm5713_bat {
+ 	struct regulator_dev *vbus;
+ 	bool flash_boost;
+ 	bool otg;			/* VBUS comes from the battery */
++	bool overload;			/* switch VBUS off until that succeeded */
+ };
+ 
+ static int sm5713_fg_word(struct sm5713_bat *bat, u8 reg)
+@@ -278,11 +279,11 @@ EXPORT_SYMBOL_GPL(sm5713_chg_read);
+  * One boost converter feeds the flash LED and VBUS. VBUS wins: the LED also
+  * works in that mode, as on the stock kernel. Called with mode_lock held.
+  */
+-static int sm5713_apply_mode(struct sm5713_bat *bat)
++static int sm5713_apply_mode(struct sm5713_bat *bat, bool otg)
+ {
+ 	u8 mode = SM5713_CHG_MODE_CHG_ON_VBUS;
+ 
+-	if (bat->otg)
++	if (otg)
+ 		mode = SM5713_CHG_MODE_USB_OTG;
+ 	else if (bat->flash_boost)
+ 		mode = SM5713_CHG_MODE_FLASH_BOOST;
+@@ -300,7 +301,7 @@ int sm5713_chg_flash_boost(bool on)
+ 	guard(mutex)(&bat->mode_lock);
+ 	bat->flash_boost = on;
+ 
+-	return sm5713_apply_mode(bat);
++	return sm5713_apply_mode(bat, bat->otg);
+ }
+ EXPORT_SYMBOL_GPL(sm5713_chg_flash_boost);
+ 
+@@ -328,19 +329,23 @@ static int sm5713_data_lines(struct sm5713_bat *bat, bool accessory)
+ 	return ret ?: i2c_smbus_write_byte_data(bat->muic, SM5713_MUIC_CFG1, cfg);
+ }
+ 
++/*
++ * VBUS counts as on until the chip took the new mode. A caller that got an
++ * error can repeat the call: every step is written again.
++ */
+ static int sm5713_vbus_off(struct sm5713_bat *bat)
+ {
+ 	int ret, err;
+ 
+ 	guard(mutex)(&bat->mode_lock);
+-	if (!bat->otg)
+-		return 0;
++	ret = sm5713_apply_mode(bat, false);
++	if (ret)
++		return ret;
+ 
+ 	WRITE_ONCE(bat->otg, false);
+-	ret = sm5713_apply_mode(bat);
+-	err = sm5713_chg_update(bat, SM5713_CHG_BSTCNTL1, SM5713_CHG_BST_MASK,
++	WRITE_ONCE(bat->overload, false);
++	ret = sm5713_chg_update(bat, SM5713_CHG_BSTCNTL1, SM5713_CHG_BST_MASK,
+ 				SM5713_CHG_BST_4500MV_500MA);
+-	ret = ret ?: err;
+ 	err = sm5713_data_lines(bat, false);
+ 
+ 	return ret ?: err;
+@@ -368,14 +373,14 @@ static int sm5713_vbus_enable(struct regulator_dev *rdev)
+ 	if (ret)
+ 		return ret;
+ 
+-	WRITE_ONCE(bat->otg, true);
+-	ret = sm5713_apply_mode(bat);
++	ret = sm5713_apply_mode(bat, true);
+ 	if (ret) {
+-		WRITE_ONCE(bat->otg, false);
+ 		sm5713_data_lines(bat, false);
++		return ret;
+ 	}
++	WRITE_ONCE(bat->otg, true);
+ 
+-	return ret;
++	return 0;
+ }
+ 
+ static int sm5713_vbus_disable(struct regulator_dev *rdev)
+@@ -476,6 +481,8 @@ static void sm5713_charger_work(struct work_struct *work)
+ 	int ac = sm5713_chg_byte(bat, SM5713_CHG_STATUS1);
+ 	int st2, ret, temp = 0;
+ 
++	if (READ_ONCE(bat->overload) && sm5713_vbus_off(bat))
++		atomic_set(&bat->plug_checks, 2);	/* again in a second */
+ 	if (READ_ONCE(bat->otg)) {
+ 		sm5713_charger_off(bat, "the phone supplies VBUS");
+ 		goto rearm;
+@@ -557,8 +564,15 @@ static irqreturn_t sm5713_irq_thread(int irq, void *data)
+ 	if (otgfail && READ_ONCE(bat->otg)) {
+ 		val = sm5713_chg_byte(bat, SM5713_CHG_STATUS3);
+ 		if (val < 0 || (val & SM5713_CHG_INT3_OTGFAIL)) {
+-			dev_warn(bat->dev, "the USB accessory draws too much, VBUS is off\n");
+-			sm5713_vbus_off(bat);
++			WRITE_ONCE(bat->overload, true);
++			val = sm5713_vbus_off(bat);
++			if (val) {
++				dev_err(bat->dev, "USB accessory overload, cannot switch VBUS off: %d\n",
++					val);
++				vbus = 1;	/* the charger work tries again */
++			} else {
++				dev_warn(bat->dev, "the USB accessory draws too much, VBUS is off\n");
++			}
+ 			regulator_notifier_call_chain(bat->vbus, REGULATOR_EVENT_OVER_CURRENT, NULL);
+ 		}
+ 	}

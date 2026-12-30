@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 01:43:01 +0600
+Subject: [PATCH 333/345] watchdog: s3c2410_wdt: Add support for Exynos9610
+
+The first of the two CPU watchdogs of the Exynos9610 uses the PMU
+registers and the bit of the Exynos7: AUTOMATIC_WDT_RESET_DISABLE,
+MASK_WDT_RESET_REQUEST and RST_STAT, bit 23. Unlike there, the counter
+runs from the 26 MHz oscillator and not from the bus clock, so the
+device tree has to name both clocks.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I612808eb9a95c536ad8c8617f259db587f1ca016
+---
+ .../bindings/watchdog/samsung-wdt.yaml        | 33 +++++++++++++++----
+ drivers/watchdog/s3c2410_wdt.c                |  2 ++
+ 2 files changed, 28 insertions(+), 7 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/watchdog/samsung-wdt.yaml b/Documentation/devicetree/bindings/watchdog/samsung-wdt.yaml
+index 53fc64f5b..7a2073ed7 100644
+--- a/Documentation/devicetree/bindings/watchdog/samsung-wdt.yaml
++++ b/Documentation/devicetree/bindings/watchdog/samsung-wdt.yaml
+@@ -26,6 +26,7 @@ properties:
+           - samsung,exynos7-wdt                   # for Exynos7
+           - samsung,exynos850-wdt                 # for Exynos850
+           - samsung,exynos990-wdt                 # for Exynos990
++          - samsung,exynos9610-wdt                # for Exynos9610
+           - samsung,exynosautov9-wdt              # for Exynosautov9
+           - samsung,exynosautov920-wdt            # for Exynosautov920
+       - items:
+@@ -57,7 +58,7 @@ properties:
+     $ref: /schemas/types.yaml#/definitions/phandle
+     description:
+       Phandle to the PMU system controller node (in case of Exynos5250,
+-      Exynos5420, Exynos7, Exynos850, Exynos990 and gs101).
++      Exynos5420, Exynos7, Exynos850, Exynos990, Exynos9610 and gs101).
+ 
+ required:
+   - compatible
+@@ -79,6 +80,7 @@ allOf:
+               - samsung,exynos7-wdt
+               - samsung,exynos850-wdt
+               - samsung,exynos990-wdt
++              - samsung,exynos9610-wdt
+               - samsung,exynosautov9-wdt
+               - samsung,exynosautov920-wdt
+     then:
+@@ -109,13 +111,30 @@ allOf:
+       required:
+         - samsung,cluster-index
+     else:
++      if:
++        properties:
++          compatible:
++            contains:
++              const: samsung,exynos9610-wdt
++      then:
++        properties:
++          clocks:
++            items:
++              - description: Bus clock, used for register interface
++              - description: Source clock (driving watchdog counter)
++          clock-names:
++            items:
++              - const: watchdog
++              - const: watchdog_src
++      else:
++        properties:
++          clocks:
++            items:
++              - description: Bus clock, which is also a source clock
++          clock-names:
++            items:
++              - const: watchdog
+       properties:
+-        clocks:
+-          items:
+-            - description: Bus clock, which is also a source clock
+-        clock-names:
+-          items:
+-            - const: watchdog
+         samsung,cluster-index: false
+ 
+ unevaluatedProperties: false
+diff --git a/drivers/watchdog/s3c2410_wdt.c b/drivers/watchdog/s3c2410_wdt.c
+index b77447719..5fc1ac545 100644
+--- a/drivers/watchdog/s3c2410_wdt.c
++++ b/drivers/watchdog/s3c2410_wdt.c
+@@ -392,6 +392,8 @@ static const struct of_device_id s3c2410_wdt_match[] = {
+ 	  .data = &drv_data_exynos850_cl0 },
+ 	{ .compatible = "samsung,exynos990-wdt",
+ 	  .data = &drv_data_exynos990_cl0 },
++	{ .compatible = "samsung,exynos9610-wdt",
++	  .data = &drv_data_exynos7 },
+ 	{ .compatible = "samsung,exynosautov9-wdt",
+ 	  .data = &drv_data_exynosautov9_cl0 },
+ 	{ .compatible = "samsung,exynosautov920-wdt",

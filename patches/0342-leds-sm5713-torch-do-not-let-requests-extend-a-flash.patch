@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 31 Dec 2026 00:59:49 +0600
+Subject: [PATCH 342/345] leds: sm5713-torch: do not let requests extend a
+ flash
+
+Every flash request moved the 1.5 s limit, so overlapping requests could
+keep the LED at the flash current for any length of time.
+
+Count from the first request, and after the limit has ended a flash,
+require an "off" before the next one. The chip is used in its external
+mode, where a GPIO lights the LED; the stock driver sets no hardware
+timeout there either.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I76a3fb2346d29b287da51a189486bd23d81d9483
+---
+ drivers/leds/flash/leds-sm5713-torch.c | 19 +++++++++++++++----
+ 1 file changed, 15 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/leds/flash/leds-sm5713-torch.c b/drivers/leds/flash/leds-sm5713-torch.c
+index 97addab56..cacba7679 100644
+--- a/drivers/leds/flash/leds-sm5713-torch.c
++++ b/drivers/leds/flash/leds-sm5713-torch.c
+@@ -45,7 +45,9 @@ struct sm5713_fled {
+ 	struct gpio_desc	*flash_en;
+ 	struct mutex		lock;
+ 	struct delayed_work	flash_limit;
++	unsigned long		flash_end;	/* jiffies, counts from the first request */
+ 	bool			flash_lit;
++	bool			flash_expired;	/* no new flash before the next "off" */
+ 	u32			torch_step;
+ 	u32			flash_step;
+ };
+@@ -114,9 +116,11 @@ static void sm5713_fled_flash_limit(struct work_struct *work)
+ 
+ 	guard(mutex)(&fled->lock);
+ 
+-	if (fled->flash_lit) {
++	/* a run that waited here for the lock may belong to an earlier flash */
++	if (fled->flash_lit && time_after_eq(jiffies, fled->flash_end)) {
+ 		pr_warn("sm5713-torch: flash left on, turned off\n");
+ 		sm5713_fled_off(fled);
++		fled->flash_expired = true;
+ 	}
+ }
+ 
+@@ -127,19 +131,26 @@ static int sm5713_fled_apply(struct sm5713_fled *fled, enum sm5713_fled_state st
+ 
+ 	guard(mutex)(&fled->lock);
+ 
+-	if (state == SM5713_FLED_OFF)
++	if (state == SM5713_FLED_OFF) {
++		fled->flash_expired = false;
+ 		return sm5713_fled_off(fled);
++	}
+ 
+ 	if (flash && !fled->flash_en)
+ 		return -EOPNOTSUPP;
++	if (flash && fled->flash_expired)
++		return -EBUSY;
+ 
+ 	if (step < 0)
+ 		step = flash ? fled->flash_step : fled->torch_step;
+ 	step = min(step, flash ? SM5713_FLASH_STEP_MAX : SM5713_TORCH_STEP_MAX);
+ 
+-	fled->flash_lit = flash;
+-	if (flash)
++	/* Requests during a flash must not make it longer. */
++	if (flash && !fled->flash_lit) {
++		fled->flash_end = jiffies + msecs_to_jiffies(SM5713_FLASH_LIMIT_MS);
+ 		mod_delayed_work(system_wq, &fled->flash_limit, msecs_to_jiffies(SM5713_FLASH_LIMIT_MS));
++	}
++	fled->flash_lit = flash;
+ 
+ 	ret = sm5713_fled_on(fled, flash, step);
+ 	if (ret)

@@ -1,0 +1,170 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 31 Dec 2026 01:05:49 +0600
+Subject: [PATCH 343/345] usb: gadget: f_mtp: keep the rest of a packet for the
+ next read
+
+The OUT request is rounded up to whole packets. A read with a smaller
+buffer got its part and the rest of the packet was dropped without an
+error.
+
+Keep the rest for the next read or MTP_RECEIVE_FILE, and drop it when
+the transfer is canceled or the connection or the server is new. Return
+an error when the host sends more than the length it announced.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I0c664bfe76f290b6b74c4efefa25c5128f547c2b
+---
+ drivers/usb/gadget/function/f_mtp.c | 60 +++++++++++++++++++++++------
+ 1 file changed, 49 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/usb/gadget/function/f_mtp.c b/drivers/usb/gadget/function/f_mtp.c
+index 5c2c52cc6..825a1e0f6 100644
+--- a/drivers/usb/gadget/function/f_mtp.c
++++ b/drivers/usb/gadget/function/f_mtp.c
+@@ -63,11 +63,15 @@ struct mtp_dev {
+ 	unsigned long		opened;
+ 
+ 	struct mutex		io_lock;	/* bulk transfers, held until they end */
++	unsigned int		rx_pos;		/* data in rx_req that nobody read yet */
++	unsigned int		rx_left;
++	bool			rx_short;	/* rx_req ended with a short packet */
+ 	struct mutex		event_lock;	/* events, may run beside a bulk transfer */
+ 
+ 	spinlock_t		lock;		/* the members below */
+ 	enum mtp_state		state;
+ 	bool			rx_done;
++	bool			rx_drop;	/* rx_left belongs to an earlier connection */
+ 	struct list_head	tx_idle;
+ 	struct list_head	event_idle;
+ 	wait_queue_head_t	wait;
+@@ -272,6 +276,9 @@ static void mtp_complete_out(struct usb_ep *ep, struct usb_request *req)
+ static int mtp_begin(struct mtp_dev *dev)
+ {
+ 	guard(spinlock_irq)(&dev->lock);
++	if (dev->rx_drop || dev->state == MTP_CANCELED)
++		dev->rx_left = 0;
++	dev->rx_drop = false;
+ 	switch (dev->state) {
+ 	case MTP_OFFLINE:
+ 		return -ENODEV;
+@@ -330,12 +337,29 @@ static int mtp_tx_queue(struct mtp_dev *dev, struct usb_request *req, unsigned i
+ 	return ret ? -EIO : 0;
+ }
+ 
+-/* Receive up to len bytes into rx_req, returns how many came. Empty packets, left from the end of a transfer, too. */
+-static int mtp_receive(struct mtp_dev *dev, unsigned int len)
++/* Hand out up to len bytes of rx_req. */
++static int mtp_rx_take(struct mtp_dev *dev, unsigned int len, void **data)
++{
++	len = min(len, dev->rx_left);
++	*data = dev->rx_req->buf + dev->rx_pos;
++	dev->rx_pos += len;
++	dev->rx_left -= len;
++
++	return len;
++}
++
++/*
++ * Receive up to len bytes, returns how many came. Empty packets, left from the end of a transfer, too.
++ * USB delivers whole packets: what is more than len stays for the next call.
++ */
++static int mtp_receive(struct mtp_dev *dev, unsigned int len, void **data)
+ {
+ 	struct usb_request *req = dev->rx_req;
+ 	int ret;
+ 
++	if (dev->rx_left)
++		return mtp_rx_take(dev, len, data);
++
+ 	req->length = roundup(len, dev->ep_out->maxpacket);
+ 	scoped_guard(spinlock_irq, &dev->lock)
+ 		dev->rx_done = false;
+@@ -348,8 +372,12 @@ static int mtp_receive(struct mtp_dev *dev, unsigned int len)
+ 		usb_ep_dequeue(dev->ep_out, req);
+ 		wait_event(dev->wait, READ_ONCE(dev->rx_done));
+ 	}
+-	if (!req->status)
+-		return min(req->actual, len);
++	if (!req->status) {
++		dev->rx_pos = 0;
++		dev->rx_left = req->actual;
++		dev->rx_short = req->actual < req->length;
++		return mtp_rx_take(dev, len, data);
++	}
+ 
+ 	return ret ?: -EIO;
+ }
+@@ -357,6 +385,7 @@ static int mtp_receive(struct mtp_dev *dev, unsigned int len)
+ static ssize_t mtp_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
+ {
+ 	struct mtp_dev *dev = file->private_data;
++	void *data;
+ 	ssize_t ret;
+ 
+ 	if (!count)
+@@ -372,9 +401,9 @@ static ssize_t mtp_read(struct file *file, char __user *buf, size_t count, loff_
+ 	ret = mtp_begin(dev);
+ 	if (!ret) {
+ 		do {
+-			ret = mtp_receive(dev, min(count, MTP_BULK_LEN));
++			ret = mtp_receive(dev, min(count, MTP_BULK_LEN), &data);
+ 		} while (!ret);
+-		if (ret > 0 && copy_to_user(buf, dev->rx_req->buf, ret))
++		if (ret > 0 && copy_to_user(buf, data, ret))
+ 			ret = -EFAULT;
+ 		ret = mtp_end(dev, ret);
+ 	}
+@@ -480,22 +509,27 @@ static int mtp_receive_file(struct mtp_dev *dev, struct file *file, const struct
+ 	while (left) {
+ 		unsigned int want = min_t(s64, left, MTP_BULK_LEN);
+ 		unsigned int done = 0;
+-		int len = mtp_receive(dev, want);
++		void *data;
++		int len = mtp_receive(dev, want, &data);
+ 
+ 		if (len < 0)
+ 			return len;
+ 
+ 		while (done < len) {
+-			ssize_t n = kernel_write(file, dev->rx_req->buf + done, len - done, &offset);
++			ssize_t n = kernel_write(file, data + done, len - done, &offset);
+ 
+ 			if (n <= 0)
+ 				return n ?: -EIO;
+ 			done += n;
+ 		}
+-		if (len < want)		/* short packet, the host is done */
+-			break;
+ 		if (!unknown)
+ 			left -= len;
++		if (!left && dev->rx_left) {	/* more than the host announced */
++			dev->rx_left = 0;
++			return -EOVERFLOW;
++		}
++		if (!dev->rx_left && dev->rx_short)	/* the host is done */
++			break;
+ 	}
+ 
+ 	return 0;
+@@ -597,6 +631,8 @@ static int mtp_release(struct inode *inode, struct file *file)
+ {
+ 	struct mtp_dev *dev = file->private_data;
+ 
++	scoped_guard(spinlock_irq, &dev->lock)
++		dev->rx_drop = true;
+ 	clear_bit(0, &dev->opened);
+ 	kref_put(&dev->ref, mtp_dev_release);
+ 
+@@ -786,8 +822,10 @@ static int mtp_set_alt(struct usb_function *f, unsigned int intf, unsigned int a
+ 		return ret;
+ 	}
+ 
+-	scoped_guard(spinlock_irqsave, &dev->lock)
++	scoped_guard(spinlock_irqsave, &dev->lock) {
++		dev->rx_drop = true;
+ 		dev->state = MTP_READY;
++	}
+ 	wake_up(&dev->wait);
+ 
+ 	return 0;

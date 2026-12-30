@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 31 Dec 2026 01:12:09 +0600
+Subject: [PATCH 344/345] misc: gnss_if: write at the TX head that was checked
+
+gnss_write() read the head again after the space check. The head is in
+memory shared with the GNSS, so the second value could be a different,
+unchecked one.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I7c5236b937f6346e0bd27b7969fec8d3e1e86821
+---
+ drivers/misc/gnss_if/exynos9610-gnss.c | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/misc/gnss_if/exynos9610-gnss.c b/drivers/misc/gnss_if/exynos9610-gnss.c
+index 95d3e5cbd..cbd9f6888 100644
+--- a/drivers/misc/gnss_if/exynos9610-gnss.c
++++ b/drivers/misc/gnss_if/exynos9610-gnss.c
+@@ -680,12 +680,16 @@ static void gnss_rx_work(struct work_struct *work)
+ 		wake_up(&gnss->wq);
+ }
+ 
+-/* Free bytes in the TX queue, 0 when the pointers make no sense. */
+-static u32 gnss_tx_space(struct gnss *gnss)
++/*
++ * Free bytes in the TX queue, 0 when the pointers make no sense. The GNSS can
++ * write to the head as well, so the caller uses the value checked here.
++ */
++static u32 gnss_tx_space(struct gnss *gnss, u32 *headp)
+ {
+ 	u32 head = gnss_reg_read(gnss, SHM_TX_HEAD);
+ 	u32 tail = gnss_reg_read(gnss, SHM_TX_TAIL);
+ 
++	*headp = head;
+ 	if (head >= GNSS_TXQ_SIZE || tail >= GNSS_TXQ_SIZE)
+ 		return 0;
+ 	return head < tail ? tail - head - 1 : GNSS_TXQ_SIZE + tail - head - 1;
+@@ -715,7 +719,7 @@ static ssize_t gnss_write(struct file *file, const char __user *buf, size_t coun
+ 
+ 	mutex_lock(&gnss->tx_lock);
+ 	ret = read_poll_timeout(gnss_tx_space, space, space >= total, 1000, 1000000, false,
+-				gnss);
++				gnss, &head);
+ 	if (ret) {
+ 		dev_err_ratelimited(gnss->dev, "TX queue full (%u of %u bytes free)\n", space,
+ 				    total);
+@@ -724,7 +728,6 @@ static ssize_t gnss_write(struct file *file, const char __user *buf, size_t coun
+ 	hdr->frame_seq = cpu_to_le16(++gnss->frame_seq);
+ 	hdr->ch_seq = ++gnss->ch_seq;
+ 
+-	head = gnss_reg_read(gnss, SHM_TX_HEAD);
+ 	gnss_ring_write(gnss->txq, hdr, GNSS_TXQ_SIZE, head, total);
+ 	dma_wmb();	/* the data before the head that covers it */
+ 	gnss_reg_write(gnss, SHM_TX_HEAD, (head + total) % GNSS_TXQ_SIZE);

@@ -1,0 +1,108 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 31 Dec 2026 01:18:33 +0600
+Subject: [PATCH 345/345] soc: samsung: exynos-pmu: 9610: undo the CPU PM setup
+ on a failed probe
+
+Deep idle was announced and the hotplug, CPU PM and reboot callbacks were
+registered before the MFD children. When adding those failed, the
+callbacks stayed and used the freed context.
+
+Allow deep idle as the last step, and take the callbacks back when a
+later step fails.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I8038ef2de2e10e0a7284e39360089edef4136e09
+---
+ drivers/soc/samsung/exynos-pmu.c | 37 ++++++++++++++++++++++++++++++--
+ drivers/soc/samsung/exynos-pmu.h |  2 ++
+ 2 files changed, 37 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index 93e08aea9..4f8649dd1 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -556,6 +556,8 @@ static int exynos9610_cpupm_setup(struct device *dev)
+ 	struct device_node *np;
+ 	void __iomem *base;
+ 
++	pmu_context->cpuhp_prepare_state = CPUHP_INVALID;
++	pmu_context->cpuhp_online_state = CPUHP_INVALID;
+ 	pmu_context->in_cpuhp = devm_bitmap_zalloc(dev, num_possible_cpus(), GFP_KERNEL);
+ 	if (!pmu_context->in_cpuhp)
+ 		return -ENOMEM;
+@@ -602,8 +604,8 @@ static int exynos9610_cpupm_setup(struct device *dev)
+ 	if (ret)
+ 		goto err_cpu_pm;
+ 
+-	smp_store_release(&exynos9610_idle_ready, true);
+-	dev_info(dev, "Exynos9610 CPU power management ready\n");
++	pmu_context->cpuhp_prepare_state = prepare;
++	pmu_context->cpuhp_online_state = online;
+ 	return 0;
+ 
+ err_cpu_pm:
+@@ -617,8 +619,34 @@ static int exynos9610_cpupm_setup(struct device *dev)
+ 	return 0;
+ }
+ 
++/* Deep idle is allowed only when nothing in the probe can fail any more. */
++static void exynos9610_cpupm_ready(struct device *dev)
++{
++	if (pmu_context->cpuhp_online_state == CPUHP_INVALID)
++		return;
++
++	smp_store_release(&exynos9610_idle_ready, true);
++	dev_info(dev, "Exynos9610 CPU power management ready\n");
++}
++
++/* The callbacks use pmu_context, which a failed probe frees. */
++static void exynos9610_cpupm_teardown(void)
++{
++	if (pmu_context->cpuhp_online_state == CPUHP_INVALID)
++		return;
++
++	unregister_reboot_notifier(&exynos_cpupm_reboot_nb);
++	cpu_pm_unregister_notifier(&exynos9610_cpu_pm_notifier);
++	cpuhp_remove_state_nocalls(pmu_context->cpuhp_online_state);
++	cpuhp_remove_state_nocalls(pmu_context->cpuhp_prepare_state);
++	pmu_context->cpuhp_online_state = CPUHP_INVALID;
++	pmu_context->cpuhp_prepare_state = CPUHP_INVALID;
++}
++
+ static const struct exynos_pmu_data exynos9610_pmu_data = {
+ 	.cpupm_setup = exynos9610_cpupm_setup,
++	.cpupm_ready = exynos9610_cpupm_ready,
++	.cpupm_teardown = exynos9610_cpupm_teardown,
+ };
+ 
+ static const struct exynos_pmu_data gs101_pmu_data = {
+@@ -1137,10 +1165,15 @@ static int exynos_pmu_probe(struct platform_device *pdev)
+ 	if (ret) {
+ 		if (pmu_context->pmu_data && pmu_context->pmu_data->pmu_cpuhp)
+ 			destroy_cpuhp_and_cpuidle();
++		if (pmu_context->pmu_data && pmu_context->pmu_data->cpupm_teardown)
++			pmu_context->pmu_data->cpupm_teardown();
+ 
+ 		return ret;
+ 	}
+ 
++	if (pmu_context->pmu_data && pmu_context->pmu_data->cpupm_ready)
++		pmu_context->pmu_data->cpupm_ready(dev);
++
+ 	if (devm_of_platform_populate(dev))
+ 		dev_err(dev, "Error populating children, reboot and poweroff might not work properly\n");
+ 
+diff --git a/drivers/soc/samsung/exynos-pmu.h b/drivers/soc/samsung/exynos-pmu.h
+index 9b93274a9..ebbf7c705 100644
+--- a/drivers/soc/samsung/exynos-pmu.h
++++ b/drivers/soc/samsung/exynos-pmu.h
+@@ -30,6 +30,8 @@ struct exynos_pmu_data {
+ 
+ 	/* Optional CPU power-management setup (M13.3: 9610 core/cluster sequences) */
+ 	int (*cpupm_setup)(struct device *dev);
++	void (*cpupm_ready)(struct device *dev);
++	void (*cpupm_teardown)(void);
+ };
+ 
+ extern void __iomem *pmu_base_addr;

@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Tue, 29 Dec 2026 01:43:02 +0600
+Subject: [PATCH 334/345] arm64: dts: exynos9610-a50: Add the CPU watchdog
+
+It restarts the phone when the kernel hangs. Addresses, interrupt and
+clocks are those of watchdog_cl0 in the stock device tree. The second
+watchdog there only backs up the first one and stays out.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I0d1e733996de23dd8b4ebe7ef3e36efcf77122cc
+---
+ arch/arm64/boot/dts/exynos/exynos9610-a50.dts | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+index 14384f73d..a0bb2ddc7 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-a50.dts
+@@ -288,6 +288,15 @@ cmu_peri: clock-controller@10030000 {
+ 		status = "okay";
+ 	};
+ 
++	watchdog@10050000 {
++		compatible = "samsung,exynos9610-wdt";
++		reg = <0x10050000 0x100>;
++		interrupts = <GIC_SPI 232 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cmu_peri CLK_GOUT_PERI_WDT_CLUSTER0_PCLK>, <&oscclk>;
++		clock-names = "watchdog", "watchdog_src";
++		samsung,syscon-phandle = <&pmu_system_controller>;
++	};
++
+ 	/*
+ 	 * M13.5: the always-on MCT (stock mct@10040000: SPIs 234-245 = 4 global + 8 local
+ 	 * comparators, fin_pll + the PERI MCT gate). Its global comparator becomes the tick

@@ -41,7 +41,8 @@ for path, old in lock['tracked_inputs'].items():
         lock['tracked_inputs'][path] = new
 lock['tracked_inputs'].update({p: sha(ROOT / p) for p in patches})
 expected = {'initramfs_data.cpio': out / 'usr/initramfs_data.cpio',
-            'dtb': out / 'arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dtb', 'dt.img': ROOT / f'src/m10/dt-{tag}.img'}
+            'dtb': out / 'arch/arm64/boot/dts/exynos/exynos9610-a50-gpu.dtb', 'dt.img': ROOT / f'src/m10/dt-{tag}.img',
+            'halium-init-runtime': ROOT / f'src/m12/{tag}-runtime/halium-init-runtime'}
 for name, path in expected.items():
     if lock['expected'][name] != sha(path):
         print('result changed:', name)

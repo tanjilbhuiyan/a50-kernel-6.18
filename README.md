@@ -58,7 +58,7 @@ Full plan with each milestone's Definition of Done: [docs/05-plan.md](docs/05-pl
 ## Kernel source
 
 - **Build the current kernel:** [reproduce/current/](reproduce/current/README.md). After cloning, run
-  `python3 -I tools/reproduce_a50.py --jobs 16`. It fetches fixed public inputs, applies all 332 patches and checks
+  `python3 -I tools/reproduce_a50.py --jobs 16`. It fetches fixed public inputs, applies all 345 patches and checks
   source tree, device tree and start-up files against the build that runs on the phone. No private input is needed;
   the device-tree partition images also need two files of your own stock firmware.
 - **Older builds**, each from the commit that published it (scripts they check have changed since, so they refuse to run
@@ -66,7 +66,7 @@ Full plan with each milestone's Definition of Done: [docs/05-plan.md](docs/05-pl
   M6 `f68ca87`. Example: `git checkout be605aa && python3 -I tools/reproduce_m13_idle.py --jobs 16`.
 - **Base:** [ACK](https://android.googlesource.com/kernel/common) branch `android17-6.18-lts`, commit `8591b9b10`
   (2026-12-22), Linux 6.18.70. Built with ACK's clang prebuilt `clang-r596125` and Rust 1.91.1.
-- **A50 changes:** [patches/](patches/README.md), 332 patches that apply to that base in order. Where possible they extend
+- **A50 changes:** [patches/](patches/README.md), 345 patches that apply to that base in order. Where possible they extend
   the mainline Samsung drivers; Wi-Fi, sound, modem, sensor hub and Mali are Samsung's drivers ported to 6.18.
 - **Config:** [reproduce/current/config](reproduce/current/config), the complete tested configuration.
 - The working kernel tree is a local checkout (`src/`, not in this repository). `tools/export_patches.sh` regenerates

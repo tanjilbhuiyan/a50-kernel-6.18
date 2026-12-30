@@ -1,6 +1,6 @@
-# Build the current A50 kernel (image `sac`)
+# Build the current A50 kernel (image `saq`)
 
-This is the kernel that runs on the project's phone since 2026-12-29: Linux 6.18.70 (ACK `android17-6.18-lts`) with all 332
+This is the kernel that runs on the project's phone since 2026-12-31: Linux 6.18.70 (ACK `android17-6.18-lts`) with all 345
 A50 patches, the full configuration and the embedded Halium start-up. This folder always holds the newest published kernel.
 The builder needs no private file and never touches a phone.
 
@@ -18,7 +18,7 @@ python3 -I tools/reproduce_a50.py --jobs 16
 
 It downloads the kernel and the toolchains at fixed revisions, two public files and three firmware files from Samsung's
 published 4.14 source, and checks every one of them against `sources.lock.json`. Then it applies `patches/`, checks that
-the source tree is the tested one (`290222bb9db3…`), runs the storage-guard tests and compiles.
+the source tree is the tested one (`0b9cd412af30…`), runs the storage-guard tests and compiles.
 
 Results in `src/reproduce-current/`:
 
@@ -30,7 +30,7 @@ Results in `src/reproduce-current/`:
 | `dt.img`, `dtbo.img` | The two device-tree partitions, only with the option below | must equal the tested ones |
 
 The configuration is stored inside the kernel and contains the path of your folder, so `boot.img` gets another hash than
-ours (`124ee5aec599310c…`). Source, device tree, start-up and configuration are compared instead.
+ours (`ecfd5ea5fb976197…`). Source, device tree, start-up and configuration are compared instead.
 
 ## The two device-tree partitions
 
@@ -84,5 +84,4 @@ A few fixes are files in Ubuntu Touch, not in the kernel. The first two are in t
 prepared [access to the video codec](../../tools/ut/video-codec/) (not installed on our phone yet).
 
 Some early patches are marked `TEST ONLY`; `0298` to `0304` remove their test code again.
-`efs_modem_copy.sh` here is the version inside the tested image; `tools/m11/efs_modem_copy.sh` is newer and not yet
-tested on the phone.
+After a crash the phone restarts by itself; `tools/m18/crashlog.py` prints the kernel log of that crash (as root).

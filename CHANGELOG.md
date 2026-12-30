@@ -4,10 +4,33 @@ What changed for the phone, newest first. Details and measurements: [log/](log/)
 
 Versions: `v<Linux version>-a50-<beta or rc number>`. Every version ran on our phone before it was published. All are pre-releases until deep sleep is settled and the final tests (M18) are done.
 
-## Next version
+## v6.18.70-a50-beta2 - 2026-12-31 (image `saq`)
 
-- The hardware watchdog is on: a hung phone restarts by itself after at most one minute.
-- After a kernel crash the phone restarts by itself instead of waiting in Download mode. The crash log is kept for reading.
+Fixes and release settings. Linux 6.18.70 with 345 patches, 13 more than beta 1.
+
+**Changes for the user**
+- A hung phone restarts by itself after at most one minute: the hardware watchdog is on.
+- After a kernel crash the phone restarts by itself instead of waiting in Download mode, except in the first minute after a start. The crash log is kept for reading.
+- The two test programs of the development no longer run at every start. One of them copied the kernel log into memory without a limit.
+- Less logging: normal log level, and system services log to the journal only.
+
+**Fixed in the drivers**
+- USB supply for accessories: if the chip refuses to switch it off, the driver keeps trying instead of believing that it is off. A failed switch between phone and accessory role is repeated.
+- Camera flash: repeated requests cannot keep it on longer than 1.5 seconds.
+- File copy over USB: a short read no longer loses the rest of a packet.
+- GPS: the send queue uses one checked position.
+- Sensors: the lengths of the packets from the sensor chip are checked.
+- Power driver: a failed start leaves nothing behind.
+- Storage, grip sensor and processor clock are prepared for deep sleep. Deep sleep itself stays off.
+- Start scripts: a failed mount of the Android partitions is undone, and errors while copying the modem files are reported.
+
+**Known problems**
+- Deep sleep does not wake up while Wi-Fi or the modem is on, so it is switched off. The battery drains faster with the screen off ([KI-01](docs/13-known-issues.md)).
+- No GPS position yet.
+- The Media Player of Ubuntu Touch decodes on the processor, so 4K videos are choppy there. This needs a change in Ubuntu Touch.
+- Not tested: headset buttons, Bluetooth headset in a call, sound and photo in Waydroid, exFAT cards, copying large files over USB, a photo with flash since the change above.
+
+**Build it:** [reproduce/current/README.md](reproduce/current/README.md). There is no finished `boot.img`, for the reasons given under beta 1.
 
 ## v6.18.70-a50-beta1 - 2026-12-29 (image `sac`)
 

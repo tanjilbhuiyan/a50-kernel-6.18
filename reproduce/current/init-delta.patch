@@ -1,18 +1,16 @@
 --- a/init
 +++ b/init
-@@ -326,7 +326,7 @@
+@@ -326,58 +326,69 @@
  mknod ${rootmnt}/dev/console c 5 1 2>/dev/null
  # M5.4: packaged runtime environment, no persistent rootfs edits.
  mkdir -p "${rootmnt}/run/usb-moded"
 -# M12.5 I10: no usb-moded -f -r override; usb-moded uses the real cable state.
+-busybox chroot "${rootmnt}" /bin/sh -c '#!/bin/sh
+-# Runs inside the new root, started just before Halium switches to systemd.
+-# Output goes straight to kmsg; temporary files live only in /run (tmpfs).
+-export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+-export SYSTEMD_PAGER=cat SYSTEMD_COLORS=0 LC_ALL=C
 +printf 'USB_MODED_ARGS=-f\n' > "${rootmnt}/run/usb-moded/90-force-pc.conf"
- busybox chroot "${rootmnt}" /bin/sh -c '#!/bin/sh
- # Runs inside the new root, started just before Halium switches to systemd.
- # Output goes straight to kmsg; temporary files live only in /run (tmpfs).
-@@ -378,6 +378,68 @@
- if [ ! -e "${rootmnt}/run/a50-status-armed" ]; then
-     echo "A50STATUS: observer did not arm before handoff" >"${rootmnt}/dev/kmsg"
- fi
 +# rve: save the kernel log and retry dwc3 when no USB device controller registered.
 +mkdir -p "${rootmnt}/run/a50-usb" "${rootmnt}/run/systemd/system/usb-moded.service.d"
 +cat > "${rootmnt}/run/a50-usb/check.sh" <<'A50USB_EOF'
@@ -25,14 +23,29 @@
 +SYS=${A50_SYS:-/sys} STORE=${A50_STORE:-/userdata/a50-usb} KMSG=${A50_KMSG:-/dev/kmsg}
 +say() { echo "<4>A50USB: $*" >> "$KMSG"; }
 +udc() { ls "$SYS/class/udc" 2>/dev/null | head -n 1; }
-+
+ 
+-emit() {
+-    printf '"'"'<6>A50STATUS: %s\n'"'"' "$*" > /dev/kmsg
+-}
+-
+-capture() {
+-    emit "CMD $*"
+-    timeout 4 "$@" > /run/a50-status-output 2>&1
+-    status=$?
+-    while IFS= read -r line || [ -n "$line" ]; do
+-        emit "$line"
+-    done < /run/a50-status-output
+-    emit "RC $status"
+-}
 +for _ in 1 2 3 4 5 6; do
 +    name=$(udc)
 +    [ -n "$name" ] && { say "udc=$name present, nothing to do"; exit 0; }
 +    sleep 0.5
 +done
 +say "no UDC after 3 s"
-+
+ 
+-emit "observer armed in new root"
+-: > /run/a50-status-armed
 +dir=$STORE/$(cat "$SYS/../proc/sys/kernel/random/boot_id" 2>/dev/null || cat /proc/sys/kernel/random/boot_id)
 +saved=no
 +if [ "$(ls "$STORE" 2>/dev/null | wc -l)" -lt 10 ] && (umask 077; mkdir -p "$dir"); then
@@ -47,7 +60,34 @@
 +    sync "$dir"/* "$dir" && saved=yes
 +fi
 +say "log saved=$saved, retrying the dwc3 bind"
-+
+ 
+-for target in 60 120 200; do
+-    while :; do
+-        read -r uptime rest < /proc/uptime
+-        [ "${uptime%%.*}" -ge "$target" ] && break
+-        sleep 2
+-    done
+-    emit "BEGIN uptime=$uptime target=$target"
+-    capture uname -r
+-    capture systemctl is-system-running
+-    capture systemctl --failed --no-pager --plain --no-legend
+-    capture systemctl list-jobs --no-pager --plain --no-legend
+-    capture systemctl show multi-user.target graphical.target -p Id -p ActiveState -p SubState -p Job
+-    capture systemctl show -p SystemState -p NFailedUnits -p NJobs
+-    capture findmnt -no TARGET,OPTIONS /userdata
+-    capture ip -brief address
+-    capture systemctl show usb-moded.service usb-tethering.service usb-moded-udhcpd.service usb-moded-ssh.service -p Id -p ActiveState -p SubState
+-    capture /bin/sh -c '"'"'for u in /sys/class/udc/*; do echo "UDC ${u##*/}"; cat "$u/state"; done; for g in /sys/kernel/config/usb_gadget/*; do echo "gadget ${g##*/}"; cat "$g/UDC"; find "$g/configs" -maxdepth 2 -type l -printf "%f -> %l\n"; done'"'"'
+-    emit "END target=$target"
+-done
+-' </dev/null >"${rootmnt}/dev/kmsg" 2>&1 &
+-a50_observer_wait=0
+-while [ ! -e "${rootmnt}/run/a50-status-armed" ] && [ "$a50_observer_wait" -lt 5 ]; do
+-    busybox sleep 1
+-    a50_observer_wait=$((a50_observer_wait + 1))
+-done
+-if [ ! -e "${rootmnt}/run/a50-status-armed" ]; then
+-    echo "A50STATUS: observer did not arm before handoff" >"${rootmnt}/dev/kmsg"
 +result=$( (echo 13200000.usb > "$SYS/bus/platform/drivers/dwc3/bind") 2>&1 ) && result=ok
 +sleep 1
 +name=$(udc)
@@ -56,7 +96,7 @@
 +    dmesg > "$dir/dmesg-after.txt" 2>&1
 +    echo "retry: $result; udc=${name:-none}" > "$dir/result.txt"
 +    sync "$dir"/* "$dir"
-+fi
+ fi
 +exit 0
 +A50USB_EOF
 +cat > "${rootmnt}/run/systemd/system/a50-usb-udc-check.service" <<'A50USB_EOF'
@@ -78,3 +118,11 @@
  # M6.4: runtime-only Android mount and device policy.
  mkdir -p "${rootmnt}/run/a50-m64" \
      "${rootmnt}/run/systemd/system/mount-android-partitions.service.d" \
+@@ -397,7 +408,6 @@
+ [Service]
+ ExecStartPre=/bin/sh /run/a50-m64/prepare_policy.sh
+ A50M64_UNIT
+-busybox chroot "${rootmnt}" /bin/sh /run/a50-m64/runtime_status.sh </dev/null >"${rootmnt}/dev/kmsg" 2>&1 &
+ # M10.4 I6: ADR-0005 audio deferral retired (PulseAudio uses module-droid-discover with the ported drivers).
+ mkdir -p "${rootmnt}/run/a50-m75"
+ # M7.5 I4 (ADR-0006): runtime-only placeholder over libgsthybris.so; the Android OMX codec service is unavailable.

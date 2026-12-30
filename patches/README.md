@@ -3,7 +3,7 @@
 The Galaxy A50 changes as one ordered series on top of the Android Common Kernel.
 
 To build the current kernel, use [reproduce/current/](../reproduce/current/README.md):
-`python3 -I tools/reproduce_a50.py --jobs 16`. It applies all 332 patches, checks the resulting tree and uses the
+`python3 -I tools/reproduce_a50.py --jobs 16`. It applies all 345 patches, checks the resulting tree and uses the
 complete tested configuration.
 
 For the **historical phone-tested M6 diagnostic build**, use
@@ -13,7 +13,7 @@ continues to hold the separate clean driver series.
 
 - **Base:** https://android.googlesource.com/kernel/common, branch `android17-6.18-lts`,
   commit `8591b9b10` (2026-12-22, Linux 6.18.70). The series before it, for 6.18.33, is in commit `f88fe3a` of this repository.
-- **Series:** `0001` to `0332`, the branch of the image `sac` that runs on the phone. `0001`-`0070` are the clean stack up to M9:
+- **Series:** `0001` to `0345`, the branch of the image `saq` that runs on the phone. `0001`-`0070` are the clean stack up to M9:
   - `0001`-`0035` (M2-M5): device tree and defconfig, Exynos 9610 clocks, pinctrl, UFS with the `A50_UFS_SAFE` write
     guard, USB PHY, ACPM, S2MPU09 regulators (read-only), thermal (read-only), and the userdata write allow-list;
   - `0036`-`0040` (M6): tracepoint and Rust build fixes, and the Exynos ION system-heap ABI on native DMA-BUF heaps;

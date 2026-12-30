@@ -1,0 +1,126 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: tanjilbhuiyan <tanjilbhuiyan@gmail.com>
+Date: Thu, 31 Dec 2026 00:52:56 +0600
+Subject: [PATCH 341/345] usb: typec: sm5713: report the roles that were really
+ switched
+
+The port was published as source and host even when VBUS or the role
+switch failed, and nothing tried again.
+
+Report the power role from the state of VBUS and the data role only
+after the switch worked. Repeat a failed switch up to four times, once
+per second.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Id414431065d221c0367342972e8a552519b26cae
+---
+ drivers/usb/typec/sm5713.c | 53 +++++++++++++++++++++++++++++---------
+ 1 file changed, 41 insertions(+), 12 deletions(-)
+
+diff --git a/drivers/usb/typec/sm5713.c b/drivers/usb/typec/sm5713.c
+index 4bc3b6f9e..90785f520 100644
+--- a/drivers/usb/typec/sm5713.c
++++ b/drivers/usb/typec/sm5713.c
+@@ -41,6 +41,9 @@
+ #define SM5713_TRY_SNK_MS		800
+ /* Time to attach as the source again after that */
+ #define SM5713_TRY_WAIT_MS		1000
++/* A failed switch of VBUS or of the USB role is repeated */
++#define SM5713_RETRY_MS			1000
++#define SM5713_RETRIES			5
+ 
+ enum sm5713_try {
+ 	SM5713_TRY_NONE,	/* dual role, nothing tried on this connection */
+@@ -58,7 +61,9 @@ struct sm5713_typec {
+ 	struct regulator *vbus;
+ 	enum sm5713_try try;
+ 	bool source;		/* accepted as the source and the USB host */
++	bool attached;
+ 	bool vbus_on;
++	u8 retries;		/* left for a switch that failed */
+ };
+ 
+ static int sm5713_typec_restart(struct sm5713_typec *tc, u8 cntl1)
+@@ -77,12 +82,12 @@ static int sm5713_typec_restart(struct sm5713_typec *tc, u8 cntl1)
+ 					 val | SM5713_CC_CNTL3_ERROR_RECOVERY);
+ }
+ 
+-static void sm5713_typec_vbus(struct sm5713_typec *tc, bool on)
++static int sm5713_typec_vbus(struct sm5713_typec *tc, bool on)
+ {
+ 	int ret;
+ 
+ 	if (tc->vbus_on == on)
+-		return;
++		return 0;
+ 
+ 	ret = on ? regulator_enable(tc->vbus) : regulator_disable(tc->vbus);
+ 	if (ret)
+@@ -90,6 +95,8 @@ static void sm5713_typec_vbus(struct sm5713_typec *tc, bool on)
+ 			on ? "on" : "off", ret);
+ 	else
+ 		tc->vbus_on = on;
++
++	return ret;
+ }
+ 
+ static void sm5713_typec_partner(struct sm5713_typec *tc, bool attached)
+@@ -106,19 +113,36 @@ static void sm5713_typec_partner(struct sm5713_typec *tc, bool attached)
+ 	}
+ }
+ 
+-static void sm5713_typec_set_role(struct sm5713_typec *tc, bool source, bool attached)
++/* Switch, and report to user space only what really happened */
++static void sm5713_typec_apply(struct sm5713_typec *tc)
+ {
+-	int ret;
++	bool source = tc->source;
++	int vbus, role;
++
++	vbus = sm5713_typec_vbus(tc, source);
++	role = usb_role_switch_set_role(tc->role_sw, source ? USB_ROLE_HOST : USB_ROLE_DEVICE);
++	if (role)
++		dev_err(&tc->client->dev, "cannot switch the USB role: %d\n", role);
++
++	typec_set_pwr_role(tc->port, tc->vbus_on ? TYPEC_SOURCE : TYPEC_SINK);
++	if (!role)
++		typec_set_data_role(tc->port, source ? TYPEC_HOST : TYPEC_DEVICE);
++	sm5713_typec_partner(tc, tc->attached);
++
++	if (!vbus && !role) {
++		tc->retries = 0;
++	} else if (tc->retries && --tc->retries) {
++		mod_delayed_work(system_freezable_wq, &tc->try_work,
++				 msecs_to_jiffies(SM5713_RETRY_MS));
++	}
++}
+ 
++static void sm5713_typec_set_role(struct sm5713_typec *tc, bool source, bool attached)
++{
+ 	tc->source = source;
+-	sm5713_typec_vbus(tc, source);
+-	ret = usb_role_switch_set_role(tc->role_sw, source ? USB_ROLE_HOST : USB_ROLE_DEVICE);
+-	if (ret)
+-		dev_err(&tc->client->dev, "cannot switch the USB role: %d\n", ret);
+-
+-	typec_set_pwr_role(tc->port, source ? TYPEC_SOURCE : TYPEC_SINK);
+-	typec_set_data_role(tc->port, source ? TYPEC_HOST : TYPEC_DEVICE);
+-	sm5713_typec_partner(tc, attached);
++	tc->attached = attached;
++	tc->retries = SM5713_RETRIES;
++	sm5713_typec_apply(tc);
+ }
+ 
+ /* Called with the lock held */
+@@ -176,6 +200,11 @@ static void sm5713_typec_try_work(struct work_struct *work)
+ 
+ 	guard(mutex)(&tc->lock);
+ 
++	if (tc->retries) {
++		sm5713_typec_apply(tc);
++		return;
++	}
++
+ 	status = i2c_smbus_read_byte_data(tc->client, SM5713_CC_STATUS);
+ 	if (status >= 0 && (status & SM5713_CC_STATUS_ATTACH) == SM5713_CC_ATTACHED_AS_SINK) {
+ 		sm5713_typec_update(tc);
