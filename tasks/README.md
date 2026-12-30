@@ -14,7 +14,92 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 - Change scope → edit the ticket (and `docs/05-plan.md` if the milestone changes) first.
 - `Needs phone: yes` tickets wait for M0 DoD and require the owner present.
 
-## Index
+## Focus tickets (owner, 2026-12-31): all remaining work
+
+These 40 tickets replace the open points of the M tickets. Goal unchanged: **equal to or better than the stock kernel in everything.** New work happens only here;
+the M tickets below stay as history.
+
+Rules:
+- One ticket, one goal. One ticket at a time. New finding = new ticket, not a longer one.
+- Newest technology first: a driver of official Linux, then an extension of one, then our own small driver, Samsung code last.
+- An open driver replaces an old one only when it is **equal or better** on the phone; the old one stays until then.
+- One change per flash. Size: S small, M medium, L large.
+
+Order: A, B, C, D, F. Group E whenever the owner has time.
+
+No open driver known for Wi-Fi/Bluetooth, modem, sound processor and camera (`docs/12-engineering-practices.md` part 4): Samsung's code stays there.
+
+### A. Small fixes, then beta 2
+
+| ID | Ticket | Size | Needs | From | Status |
+|---|---|---|---|---|---|
+| [T01](T01-charger-host-test.md) | Charger tests on the laptop run again | S | laptop | M12-R5 | todo |
+| [T02](T02-usb-power-state.md) | USB supply state stays true after an error | S | laptop, one flash | M12-R4 (High) | todo |
+| [T03](T03-torch-limit.md) | Flash can not stay on longer than 1.5 s | S | laptop, one flash | M15-R1 | todo |
+| [T04](T04-mtp-short-read.md) | USB file copy loses no bytes | S | laptop, one flash | M17-R1 | todo |
+| [T05](T05-gnss-queue.md) | GPS queue uses one checked position | S | laptop, one flash | M16-R2 | todo |
+| [T06](T06-pmu-probe-error.md) | Power driver cleans up after a failed start | S | laptop, one flash | M13-R5 | todo |
+| [T07](T07-restore-runner-test.md) | Tests of the restore script run again | S | laptop | M10-R2 | todo |
+| [T08](T08-charger-detect-delay.md) | Charger is detected at once | M | laptop, one flash | M12.5 | todo |
+| [T09](T09-iommu-warnings.md) | No IOMMU warnings at the start | S | laptop, one flash | A4 in docs/14 | todo |
+| [T10](T10-release-config.md) | Release kernel without test code | M | laptop, one flash | docs/12 part 2 | todo |
+| [T11](T11-beta2.md) | Publish beta 2 | M | laptop, one flash | M18.3 | todo |
+
+### B. Deep sleep
+
+| ID | Ticket | Size | Needs | From | Status |
+|---|---|---|---|---|---|
+| [T12](T12-sleep-wake-wifi.md) | Phone wakes up with Wi-Fi on | L | phone, owner at the keys | M13.6, KI-01 | todo |
+| [T13](T13-sleep-wake-all.md) | Phone wakes up with everything on | M | phone | M13.6, G2 | todo |
+| [T14](T14-sleep-wake-keys.md) | Power key, alarm and charger wake the phone | S | phone, owner | M13.6 | todo |
+| [T15](T15-sleep-wake-call.md) | Calls, SMS and Wi-Fi data wake the phone | M | phone, owner, second phone | M13.7 | todo |
+| [T16](T16-sleep-devices.md) | Everything works after a sleep | M | phone | M13.7, M10-R1, M12-R3 | todo |
+| [T17](T17-sleep-clean-driver.md) | Sleep driver in the style of mainline | L | laptop, phone | M13.2, M13.3, ADR-0015 | todo |
+| [T18](T18-sleep-automatic.md) | Automatic sleep switched on | M | phone | M13.8, G4 | todo |
+
+### C. Battery and speed
+
+| ID | Ticket | Size | Needs | From | Status |
+|---|---|---|---|---|---|
+| [T19](T19-screen-off-current.md) | Screen off, awake: 72 mA or less | M | phone | M13.5, M16.2, G3 | todo |
+| [T20](T20-bus-scaling.md) | System, display and audio buses follow the load | M | phone | M14.3, G8 | todo |
+| [T21](T21-speed-check.md) | Speed compared with stock in daily things | M | phone, owner | M14.4, S11 | todo |
+
+### D. Newer and open drivers
+
+| ID | Ticket | Size | Needs | From | Status |
+|---|---|---|---|---|---|
+| [T22](T22-clock-driver-v3.md) | Clock driver at the newest public version | M | laptop, one flash | M4, docs/12 | todo |
+| [T23](T23-speaker-amp.md) | Speaker amplifier with the mainline driver | M | phone, owner listens | M10.3 | todo |
+| [T24](T24-pmic-driver.md) | Power chip with the mainline driver family | M | laptop, one flash | M4.3 | todo |
+| [T25](T25-sensor-cleanup.md) | Sensor code without unused parts | S | laptop, one flash | M16.2 | todo |
+| [T26](T26-idle-one-path.md) | One code path for processor idle | S | laptop, one flash | M12.7, M13.5 | todo |
+| [T27](T27-send-upstream.md) | Offer finished fixes to official Linux | M | laptop, owner decides | docs/12 part 4 | todo |
+| [T28](T28-open-graphics-study.md) | Study: open graphics driver | M | laptop | ADR-0002, R2 | todo |
+
+### E. Tests by hand
+
+| ID | Ticket | Size | Needs | From | Status |
+|---|---|---|---|---|---|
+| [T29](T29-test-gps.md) | GPS finds the position | S | owner, 20 min outdoors | M16.3, G10 | todo |
+| [T30](T30-test-headset.md) | Headset before the start, headset buttons | S | owner, headset with buttons | M15.4, G15 | todo |
+| [T31](T31-test-video-daylight.md) | Video in daylight | S | owner | M17.3, G22 | todo |
+| [T32](T32-test-usb-copy.md) | Copy files over USB | S | owner, laptop | M12.13, G19 | todo |
+| [T33](T33-test-hotspot.md) | Hotspot | S | owner, second phone | M9.3 | todo |
+| [T34](T34-test-calls.md) | Calls, SMS and Bluetooth headset | S | owner, second phone, Bluetooth headset | M12.9, P1, P2, P5 | todo |
+| [T35](T35-test-waydroid.md) | Waydroid sound and cameras | S | owner | M17.4, G12, G13 | todo |
+| [T36](T36-test-exfat.md) | exFAT memory card | S | owner, card that may be erased | M15.3, M12.12, G14 | todo |
+
+### F. Finish
+
+| ID | Ticket | Size | Needs | From | Status |
+|---|---|---|---|---|---|
+| [T37](T37-stock-restore.md) | Way back to stock is proven | S | owner | M12.11, M12.12, M15.3 | todo |
+| [T38](T38-cold-starts.md) | Ten cold starts | S | owner, about 15 min | M18.1, S1, P7 | todo |
+| [T39](T39-daily-use.md) | Several days of daily use | M | owner | M18.2, S10 | todo |
+| [T40](T40-final-release.md) | Final release | S | laptop | M18.3, S11 | todo |
+
+## Index of the M tickets (history)
 
 | ID | Title | Needs phone | Depends on | Status |
 |---|---|---|---|---|
@@ -81,40 +166,40 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 | M12.2 | Power source, firmware and consumer contract (incl. stock baseline) | yes (read-only) | M11 | done (reference/m12-power/contract.md; UD7 laptop signature, 4.1 % suspend baseline) |
 | M12.3 | CMU_PERI and CMU_CMGP as real clocks (replace ADR-0007/0010) | build no / test yes | M12.2 | done (log/2026-12-01-m12.3-cmu-peri.md; B7, C2, D1, ADR-0014) |
 | M12.4 | Battery, charger and fuel gauge (SM5713, S9 battery part) | build no / test yes | M12.2 | done (log/2026-12-03-m12.4-charger-control.md; charge progress 78→87 % on 6.18 control, 2026-12-05) |
-| M12.5 | USB-C role/VBUS detection and USB modes (S5) | yes | M12.2, M12.4 | reopened 2026-12-26: dual-role CC port, sink-only driver passed on rvm; charge detection up to 30 s late is open (log/2026-12-26-usb-udc-missing.md); before: done (log/2026-12-03-m12.5-usb-modes.md; laptop plug/unplug, S5 without the override, UD7, re-enumeration 0/14.5 min dispositioned) |
+| M12.5 | USB-C role/VBUS detection and USB modes (S5) | yes | M12.2, M12.4 | **open points → T08.** reopened 2026-12-26: dual-role CC port, sink-only driver passed on rvm; charge detection up to 30 s late is open (log/2026-12-26-usb-udc-missing.md); before: done (log/2026-12-03-m12.5-usb-modes.md; laptop plug/unplug, S5 without the override, UD7, re-enumeration 0/14.5 min dispositioned) |
 | M12.6 | Screen blanking power: repowerd, touch power-down, hall transitions | yes | M12.2 (M12.3) | done with limits (log/2026-12-03-m12.6-blanking.md; brightness fixed; hall → M15.5) |
 | M12.7 | System suspend/resume and automatic suspend (S9 suspend part) | yes | M12.1, M12.3, M12.4, M12.6 | parked → M13 (log/2026-12-03-m12.7-suspend-scoping.md) |
 | M12.8 | CPU DVFS (ACPM) and devfreq | build no / test yes | M12.2 (M12.7) | moved → M14.1–M14.3 (2026-12-05) |
-| M12.9 | Power integration, memory review and M12 DoD (S5, S9) | yes | M12.1–M12.8 | in-progress (m129r non-interactive part done; S7/S8/memory with the owner open) |
+| M12.9 | Power integration, memory review and M12 DoD (S5, S9) | yes | M12.1–M12.8 | **open points → T34, T39.** in-progress (m129r non-interactive part done; S7/S8/memory with the owner open) |
 | M12.10 | Wi-Fi regression: `wlan0` stays down on the M12 images (S4) | yes | M12.9 R | done 2026-12-29 (WPA2 and WPA3 reconnect by themselves) |
-| M12.11 | Restart and power-off through the PMU | yes (owner) | M12.9 | in progress (restart and power-off work on rvl; stock restore check open; log/2026-12-26-m12.11-restart-poweroff.md) |
-| M12.12 | 14 s lost at every start (MMC PLL wait, first-light heartbeat) | yes (owner) | M12.3, M15.3 | in progress (rvp; log/2026-12-26-m12.12-mmc-pll.md) |
-| M12.13 | File transfer over USB (MTP) | yes (owner) | M12.5 | driver works (rwt); file copy with an unlocked phone open |
-| M13.1 | Power-management contract and stock idle/suspend baseline | yes (read-only) | M12 | stock measurements recorded, ticket checks open |
-| M13.2 | Suspend-to-idle (s2idle) cycles, RTC wake and PMU binding | yes | M13.1 | s2idle dropped after lockup, PMU binding verified, RTC carried forward |
-| M13.3 | CPU power sequences in mainline `exynos-pmu` (gs101 model, inert) | build no / test yes | M13.1, M13.2 | inert boot passed, patch and DT validation open |
+| M12.11 | Restart and power-off through the PMU | yes (owner) | M12.9 | **open points → T37, T38.** in progress (restart and power-off work on rvl; stock restore check open; log/2026-12-26-m12.11-restart-poweroff.md) |
+| M12.12 | 14 s lost at every start (MMC PLL wait, first-light heartbeat) | yes (owner) | M12.3, M15.3 | **open points → T36, T37.** in progress (rvp; log/2026-12-26-m12.12-mmc-pll.md) |
+| M12.13 | File transfer over USB (MTP) | yes (owner) | M12.5 | **open points → T04, T32.** driver works (rwt); file copy with an unlocked phone open |
+| M13.1 | Power-management contract and stock idle/suspend baseline | yes (read-only) | M12 | **open points → T12.** stock measurements recorded, ticket checks open |
+| M13.2 | Suspend-to-idle (s2idle) cycles, RTC wake and PMU binding | yes | M13.1 | **open points → T17.** s2idle dropped after lockup, PMU binding verified, RTC carried forward |
+| M13.3 | CPU power sequences in mainline `exynos-pmu` (gs101 model, inert) | build no / test yes | M13.1, M13.2 | **open points → T17.** inert boot passed, patch and DT validation open |
 | M13.4 | ADR: idle/suspend route (mainline model vs downstream cpupm/PMUCAL) | no | M13.1, M13.3 | done (ADR-0015 accepted) |
-| M13.5 | Deep idle: C2 and C3 | yes | M13.3, M13.4 | interim integration in validation; screen-off drain parity open |
-| M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | **in progress again since 2026-12-29, KI-01 (docs/13-known-issues.md): wakes with Wi-Fi and modem off, not with one of them on (log/2026-12-30-m13.6-marks.md)** (2026-12-27: sleep is entered since rxu, rxv and rxx do not wake; log/2026-12-27-m13.6-sleep-restart.md); G2 stays open. Clock (RTC) works on rvx (2026-12-26, log/2026-12-26-m13.6-rtc.md), alarm open |
-| M13.7 | Device resume and call/SMS wake | yes | M13.6 | blocked by KI-01 |
-| M13.8 | Automatic suspend, screen-off drain and M13 DoD | yes | M13.2–M13.7 | blocked by KI-01 |
+| M13.5 | Deep idle: C2 and C3 | yes | M13.3, M13.4 | **open points → T19.** interim integration in validation; screen-off drain parity open |
+| M13.6 | Deep system suspend (`mem`) and wake sources (S9) | yes | M13.5 | **open points → T12 to T14.** **in progress again since 2026-12-29, KI-01 (docs/13-known-issues.md): wakes with Wi-Fi and modem off, not with one of them on (log/2026-12-30-m13.6-marks.md)** (2026-12-27: sleep is entered since rxu, rxv and rxx do not wake; log/2026-12-27-m13.6-sleep-restart.md); G2 stays open. Clock (RTC) works on rvx (2026-12-26, log/2026-12-26-m13.6-rtc.md), alarm open |
+| M13.7 | Device resume and call/SMS wake | yes | M13.6 | **open points → T15, T16.** blocked by KI-01 |
+| M13.8 | Automatic suspend, screen-off drain and M13 DoD | yes | M13.2–M13.7 | **open points → T18.** blocked by KI-01 |
 | M14.1 | ACPM DVFS: firmware tables and boot rates (read-only) | yes (read-only) | M13.3 | done (2026-12-08) |
 | M14.2 | CPU frequency scaling and thermal throttling | yes | M14.1 | done on the M14.2 images (physical A73 cap, LITTLE emulation, energy model; later CPU regression tracked in M14.4) |
 | M14.3 | GPU DVFS and devfreq (MIF/INT/DISP/CAM/AUD) | yes | M14.1 | done 2026-12-14 (G3D on the ACPM clock at 260/683/1053 MHz, MIF passive through `required-opps`; INT/DISP/CAM/AUD votes deferred) |
 | M14.4 | Performance parity, Vulkan and M14 DoD | yes | M14.2, M14.3 | done 2026-12-14 with limits (CPU/GPU beat stock, 906 s dump clean; owner UI check + S7/S8 sample outstanding) |
 | M15.1 | Stock parity audit (read-only on stock) | yes (read-only) | — (any time) | done (stock side; owner call/SMS + A2DP + UI checks pending) |
 | M15.2 | Wi-Fi performance, power save and profile migration | yes | M12.10, M15.1 | done (power save is the latency variable; 6.18 better than stock with PS off; ship PS on; wlan0 names match) |
-| M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | **reopened 2026-12-26**: long reads and speed fixed in rvu (about 80 MB/s), write test, card detect and mount passed (rvw); open: exFAT card, stock restore check (log/2026-12-26-m12.12-mmc-pll.md); before: done with limits (SDR104 1.8 V, 44-46 MB/s reads = stock parity, UT mount + 30 MB/s write ok; hotplug deferred) |
-| M15.4 | Wired headset (jack detect, audio, buttons) and Bluetooth HFP | yes | M15.1 | headset works (owner, 2026-12-28); buttons, plugged before the start and Bluetooth calls open |
+| M15.3 | microSD card (`dwmmc2`) | yes | M15.1 | **open points → T36, T37.** **reopened 2026-12-26**: long reads and speed fixed in rvu (about 80 MB/s), write test, card detect and mount passed (rvw); open: exFAT card, stock restore check (log/2026-12-26-m12.12-mmc-pll.md); before: done with limits (SDR104 1.8 V, 44-46 MB/s reads = stock parity, UT mount + 30 MB/s write ok; hotplug deferred) |
+| M15.4 | Wired headset (jack detect, audio, buttons) and Bluetooth HFP | yes | M15.1 | **open points → T30, T34.** headset works (owner, 2026-12-28); buttons, plugged before the start and Bluetooth calls open |
 | M15.5 | Flashlight (`sm5713-fled`) and hall transitions | yes | M15.1, M12.4 | done (torch cell works; hall disposition - no magnet) |
 | M15.6 | NFC (`sec-nfc`) | yes | M15.1 | disposition (no NFC hardware path/consumer) |
 | M16.1 | Sensor hub and GNSS contract | yes (read-only) | M15 | done (contract + stock audit recorded; outdoor GNSS fix baseline pending) |
-| M16.2 | Sensor hub (CHUB/nanohub) | yes | M16.1 | in progress (rotation and automatic brightness passed by the owner 2026-12-26; proximity in calls and screen-off power open; log/2026-12-15-m16.2-sensor-hub-port.md) |
-| M16.3 | GNSS (`gnss_if`) | yes (outdoor) | M16.1 | in progress (satellites received on rvi, position fix and stock comparison pending; log/2026-12-26-m16.3-gnss.md) |
+| M16.2 | Sensor hub (CHUB/nanohub) | yes | M16.1 | **open points → T19, T25.** in progress (rotation and automatic brightness passed by the owner 2026-12-26; proximity in calls and screen-off power open; log/2026-12-15-m16.2-sensor-hub-port.md) |
+| M16.3 | GNSS (`gnss_if`) | yes (outdoor) | M16.1 | **open points → T05, T29.** in progress (satellites received on rvi, position fix and stock comparison pending; log/2026-12-26-m16.3-gnss.md) |
 | M17.1 | Hardware video codec (MFC) | yes | M16 | done 2026-12-29 (Samsung's libraries work too, `sac`); H.263 untested; apps → docs/10 |
 | M17.2 | Camera core (fimc-is2) and the rear main sensor | yes | M17.1 | library check passed on the phone (rwf, 2026-12-27), live view works on the phone (rwu, rwv), freeze when the camera closes fixed (rww), JPEG encoder driver works (rwx), photos from the Camera app are saved; thumbnails need the scaler driver |
-| M17.3 | Remaining cameras, actuator, EEPROM and camera flash | yes | M17.2, M15.5 | cameras, flash and video recording work; 30/s in good light open |
-| M17.4 | Waydroid on 6.18 | yes | M17.1 | starts on 6.18 (rwt); sound and photo open |
-| M18.1 | Published clean image on the phone and S1 cold boots | yes | M17 | todo |
-| M18.2 | Full parity regression and daily-use soak (S10, S11) | yes | M18.1 | todo |
-| M18.3 | Final publication and handoff | no | M18.2 | todo |
+| M17.3 | Remaining cameras, actuator, EEPROM and camera flash | yes | M17.2, M15.5 | **open points → T31.** cameras, flash and video recording work; 30/s in good light open |
+| M17.4 | Waydroid on 6.18 | yes | M17.1 | **open points → T35.** starts on 6.18 (rwt); sound and photo open |
+| M18.1 | Published clean image on the phone and S1 cold boots | yes | M17 | **open points → T38.** todo |
+| M18.2 | Full parity regression and daily-use soak (S10, S11) | yes | M18.1 | **open points → T39.** todo |
+| M18.3 | Final publication and handoff | no | M18.2 | **open points → T11, T40.** todo |

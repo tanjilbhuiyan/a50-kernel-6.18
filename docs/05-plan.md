@@ -403,6 +403,9 @@ DoD: S1 (10/10 cold boots on the published clean image), S10 and S11 met: the fu
 than stock; the Halium config checker revisited (M5 owner request); publication final.
 Tickets: M18.1 published image + S1 cold boots; M18.2 full parity regression + soak; M18.3 publication and handoff.
 
+**Plan change 2026-12-31 (owner):** all remaining work of M12 to M18, the open review findings and the improvements are now 40 focus tickets, T01 to T40
+([index](../tasks/README.md)). Goal and Definition of Done unchanged. New: tickets for newer and open drivers (group D), each with the rule "equal or better, or the old one stays".
+
 ## Future candidates (not in project DoD; need an accepted ADR first)
 
 | ID | Candidate | Earliest start | ADR |

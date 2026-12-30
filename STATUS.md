@@ -8,6 +8,11 @@ No phone or kernel change. Required home skills missing; available Karpathy guid
 
 Updated: 2026-12-30 03:40, stopped on the owner's request (`sag` + Ubuntu Touch daily of 23 December)
 
+## Now, 2026-12-31: focus tickets
+
+- All remaining work is in 40 small tickets, **T01 to T40** ([index](tasks/README.md)). Order A, B, C, D, F; group E with the owner. **Next: T01.**
+- Deep sleep paused before the test without the restart guard (T12). The phone runs the test image `sak`; `sag` is the image for daily use.
+
 ## Now, 2026-12-30
 
 - **`sag` = best image for daily use** (6.18.70), 22 h without a fault; the phone has the test image `sak` since 2026-12-31: `saf` + the three fixes the second review asks for before beta 2 (lengths of the sensor hub's packets, modem copy

@@ -1,0 +1,13 @@
+# T10 — Release kernel without test code
+Status: todo · Group: A (Small fixes, then beta 2) · Size: M · Needs: laptop, one flash · From: docs/12 part 2
+
+## Goal
+The daily kernel holds no diagnostic code that nobody needs.
+
+## Steps
+1. List what `CONFIG_A50_DIAG`, `CONFIG_FB_A50_DIAGNOSTICS` and the log follower still do.
+2. Keep the restart after a crash and the crash log; switch the rest off; limit the size of the log.
+
+## Done when
+- [ ] All normal checks pass.
+- [ ] A test crash still restarts the phone and leaves a readable log.
