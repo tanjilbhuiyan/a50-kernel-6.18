@@ -1,0 +1,1 @@
+P=/sys/module/clk_exynos9610/parameters/allow; D=/sys/module/exynos_pm_domains/parameters/allow; J="timeout 15 /home/phablet/.a50cam/jpegtest 640 480 /tmp/a.jpg 160 120 /tmp/b.jpg"; V() { timeout 25 python3 -I /home/phablet/.a50cam/gst_run.py "filesrc location=/home/phablet/Videos/a50-video-test.mp4 ! qtdemux ! h264parse ! v4l2h264dec ! fakesink sync=false" 20 2>&1 | tail -2; }

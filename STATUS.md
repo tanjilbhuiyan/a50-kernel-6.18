@@ -10,8 +10,8 @@ Updated: 2026-12-30 03:40, stopped on the owner's request (`sag` + Ubuntu Touch 
 
 ## Now, 2026-12-31: focus tickets
 
-- All remaining work is in 40 small tickets, **T01 to T40** ([index](tasks/README.md)). Order A, B, C, D, F; group E with the owner. **Next: T01.**
-- Deep sleep paused before the test without the restart guard (T12). The phone runs the test image `sak`; `sag` is the image for daily use.
+- All remaining work is in 40 small tickets, **T01 to T40** ([index](tasks/README.md)). Order A, B, C, D, F; group E with the owner. T01 done. **Next: T02.**
+- Deep sleep paused before the test without the restart guard (T12). The phone runs `sag`, the image for daily use, again.
 
 ## Now, 2026-12-30
 
