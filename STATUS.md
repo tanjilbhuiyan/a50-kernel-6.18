@@ -10,7 +10,7 @@ Updated: 2026-12-30 03:40, stopped on the owner's request (`sag` + Ubuntu Touch 
 
 ## Now, 2026-12-31: focus tickets
 
-- All remaining work is in 40 small tickets, **T01 to T40** ([index](tasks/README.md)). 32 are needed for the release (order A, B, C, F; group E with the owner). Group D, open drivers, comes after it. T01 and T07 done, T02 fixed (`sal`), T08 was solved since `rvs`; T03 to T06 fixed, images `sam`, `san`, `sao`, `sap` flashed one after another with 0 faults . T10 done: `saq` (release settings) is on the phone, 0 faults, crash test passed. USB drive (2 of 2) and charger (3 of 3) confirmed by the owner, T02 and T08 done. T11: beta 2 = `saq`, a fresh clone built the same source, configuration, start-up and device trees. **Next: T12 (deep sleep, owner needed), T19 to T21.**
+- All remaining work is in 40 small tickets, **T01 to T40** ([index](tasks/README.md)). 32 are needed for the release (order A, B, C, F; group E with the owner). Group D, open drivers, comes after it. T01 and T07 done, T02 fixed (`sal`), T08 was solved since `rvs`; T03 to T06 fixed, images `sam`, `san`, `sao`, `sap` flashed one after another with 0 faults . T10 done: `saq` (release settings) is on the phone, 0 faults, crash test passed. USB drive (2 of 2) and charger (3 of 3) confirmed by the owner, T02 and T08 done. T11 done: beta 2 is published (`v6.18.70-a50-beta2`, image `saq`); a fresh clone built the same source, configuration, start-up and device trees. **Next: T12 (deep sleep, owner needed), T19 to T21.**
 - Deep sleep paused before the test without the restart guard (T12). The phone runs `sag`, the image for daily use, again.
 
 ## Now, 2026-12-30

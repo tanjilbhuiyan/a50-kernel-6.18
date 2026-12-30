@@ -42,7 +42,7 @@ Order: A, B, C, F. Group E whenever the owner has time, before F.
 | [T07](T07-restore-runner-test.md) | Tests of the restore script run again | S | laptop | M10-R2 | done 2026-12-31 |
 | [T08](T08-charger-detect-delay.md) | Charger is detected at once | M | laptop, one flash | M12.5 | done, confirmed 2026-12-31 |
 | [T10](T10-release-config.md) | Release kernel without test code | M | laptop, one flash | docs/12 part 2 | done 2026-12-31 |
-| [T11](T11-beta2.md) | Publish beta 2 | M | laptop, one flash | M18.3 | todo |
+| [T11](T11-beta2.md) | Publish beta 2 | M | laptop, one flash | M18.3 | done 2026-12-31 |
 
 ### B. Deep sleep
 
