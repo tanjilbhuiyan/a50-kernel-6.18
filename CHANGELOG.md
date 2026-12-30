@@ -28,7 +28,7 @@ Fixes and release settings. Linux 6.18.70 with 345 patches, 13 more than beta 1.
 - Deep sleep does not wake up while Wi-Fi or the modem is on, so it is switched off. The battery drains faster with the screen off ([KI-01](docs/13-known-issues.md)).
 - No GPS position yet.
 - The Media Player of Ubuntu Touch decodes on the processor, so 4K videos are choppy there. This needs a change in Ubuntu Touch.
-- Not tested: headset buttons, Bluetooth headset in a call, sound and photo in Waydroid, exFAT cards, copying large files over USB, a photo with flash since the change above.
+- Not tested: headset buttons, Bluetooth headset in a call, sound and photo in Waydroid, exFAT cards, copying large files over USB, and since the changes above: a photo with flash, a USB mouse or keyboard (a USB drive was tested).
 
 **Build it:** [reproduce/current/README.md](reproduce/current/README.md). There is no finished `boot.img`, for the reasons given under beta 1.
 
