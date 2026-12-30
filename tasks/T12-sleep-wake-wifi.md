@@ -1,5 +1,5 @@
 # T12 — Phone wakes up with Wi-Fi on
-Status: todo · Group: B (Deep sleep) · Size: L · Needs: phone, owner at the keys · From: M13.6, KI-01
+Status: step 1 done (three causes excluded), step 2 next · Group: B (Deep sleep) · Size: L · Needs: phone, owner at the keys · From: M13.6, KI-01
 
 ## Goal
 Find and remove the one reason why no wake-up arrives after the memory went down for the second time.
@@ -11,3 +11,8 @@ Find and remove the one reason why no wake-up arrives after the memory went down
 ## Done when
 - [ ] 5 of 5 sleeps of 6 s with only Wi-Fi on wake by the clock alarm.
 - [ ] Storage without errors after each.
+
+## Results
+- 2026-12-31, step 1: restart guard, wake-up mask 0x0650 and the fast cluster are excluded, also all register differences together (13 of 13 failures). `log/2026-12-30-m13.6-marks.md`, section T12.
+- A short press of the power key does not wake the phone either.
+- Step 2: the stock kernel prints the events of the power chip itself (debugfs `acpm_framework/log_level`), no new image needed.

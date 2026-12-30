@@ -48,7 +48,7 @@ Order: A, B, C, F. Group E whenever the owner has time, before F.
 
 | ID | Ticket | Size | Needs | From | Status |
 |---|---|---|---|---|---|
-| [T12](T12-sleep-wake-wifi.md) | Phone wakes up with Wi-Fi on | L | phone, owner at the keys | M13.6, KI-01 | todo |
+| [T12](T12-sleep-wake-wifi.md) | Phone wakes up with Wi-Fi on | L | phone, owner at the keys | M13.6, KI-01 | step 1 done, step 2 next |
 | [T13](T13-sleep-wake-all.md) | Phone wakes up with everything on | M | phone | M13.6, G2 | todo |
 | [T14](T14-sleep-wake-keys.md) | Power key, alarm and charger wake the phone | S | phone, owner | M13.6 | todo |
 | [T15](T15-sleep-wake-call.md) | Calls, SMS and Wi-Fi data wake the phone | M | phone, owner, second phone | M13.7 | todo |
