@@ -1,6 +1,6 @@
 # Remaining work and comparison with stock
 
-**Since 2026-12-31 the work list is [tasks/README.md](../tasks/README.md), T01 to T40.** This page keeps the comparison with stock (part E).
+**Since 2026-12-31 the work list is [tasks/README.md](../tasks/README.md), T01 to T40 (32 for the release, 8 for later).** This page keeps the comparison with stock (part E).
 
 State: 2026-12-29, image `sac` (Linux 6.18.70, 332 patches). Replaces the inventory of 2026-12-14 (in the git history).
 Evidence for each line: [parity register](11-parity.md). Deep sleep is parked as [KI-01](13-known-issues.md) and left out of A to C.

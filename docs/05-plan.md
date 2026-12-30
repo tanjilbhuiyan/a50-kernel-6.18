@@ -404,7 +404,9 @@ than stock; the Halium config checker revisited (M5 owner request); publication 
 Tickets: M18.1 published image + S1 cold boots; M18.2 full parity regression + soak; M18.3 publication and handoff.
 
 **Plan change 2026-12-31 (owner):** all remaining work of M12 to M18, the open review findings and the improvements are now 40 focus tickets, T01 to T40
-([index](../tasks/README.md)). Goal and Definition of Done unchanged. New: tickets for newer and open drivers (group D), each with the rule "equal or better, or the old one stays".
+([index](../tasks/README.md)). Goal and Definition of Done unchanged. Order: A, B, C, F, with the tests of group E in between.
+**Same day, owner:** converting drivers to open ones is no priority and not part of the release. Working drivers stay, also Samsung's; missing or broken ones use an open driver if
+one exists, otherwise Samsung's. The release needs 32 tickets; the 8 of group D come afterwards, if there is time.
 
 ## Future candidates (not in project DoD; need an accepted ADR first)
 

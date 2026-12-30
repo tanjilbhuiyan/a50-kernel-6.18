@@ -1,5 +1,5 @@
 # T24 — Power chip with the mainline driver family
-Status: todo · Group: D (Newer and open drivers) · Size: M · Needs: laptop, one flash · From: M4.3
+Status: later, after the release · Group: D · Size: M · Needs: laptop, one flash · From: M4.3
 
 ## Goal
 S2MPU09 runs through `sec-acpm` and `s2mps11` in place of our own `s2mpu09-acpm.c`.

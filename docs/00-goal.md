@@ -61,6 +61,9 @@ Out of scope (non-goals):
 
 ## Design principles (owner, 2026-12-05)
 
+**Priority since 2026-12-31 (owner): first the release, then conversion.** A working driver stays, also Samsung's. Principles 2 and 3 apply to new code and to the time after the
+release; they are no reason to rewrite something that works. List: [tasks/README.md](../tasks/README.md).
+
 "We must make this kernel better than original. This will be a base for future, as we will continuously work on it and
 eventually go mainline."
 

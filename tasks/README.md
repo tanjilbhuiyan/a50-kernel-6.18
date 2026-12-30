@@ -16,18 +16,18 @@ Exception (owner, 2026-12-05): tickets for M13–M18 were written at once for th
 
 ## Focus tickets (owner, 2026-12-31): all remaining work
 
-These 40 tickets replace the open points of the M tickets. Goal unchanged: **equal to or better than the stock kernel in everything.** New work happens only here;
-the M tickets below stay as history.
+**Fixed goal: Ubuntu Touch on our 6.18 kernel, every feature equal to or better than the stock kernel, then release.**
+
+The release needs groups A, B, C, E and F: 32 tickets. Group D (8 tickets) is not part of it. The M tickets below stay as history.
 
 Rules:
-- One ticket, one goal. One ticket at a time. New finding = new ticket, not a longer one.
-- Newest technology first: a driver of official Linux, then an extension of one, then our own small driver, Samsung code last.
-- An open driver replaces an old one only when it is **equal or better** on the phone; the old one stays until then.
-- One change per flash. Size: S small, M medium, L large.
+- A driver that works stays, no matter where it comes from. No driver is replaced before the release.
+- A driver that is missing or broken: use an open one if it exists and fits, otherwise Samsung's.
+- Converting to open drivers and sending code to official Linux comes after the release, when there is time.
+- One ticket, one goal. One ticket at a time. One change per flash. Size: S small, M medium, L large.
+- A new finding becomes a new ticket. It joins the release only if something is worse than stock or broken, otherwise it goes to D.
 
-Order: A, B, C, D, F. Group E whenever the owner has time.
-
-No open driver known for Wi-Fi/Bluetooth, modem, sound processor and camera (`docs/12-engineering-practices.md` part 4): Samsung's code stays there.
+Order: A, B, C, F. Group E whenever the owner has time, before F.
 
 ### A. Small fixes, then beta 2
 
@@ -41,7 +41,6 @@ No open driver known for Wi-Fi/Bluetooth, modem, sound processor and camera (`do
 | [T06](T06-pmu-probe-error.md) | Power driver cleans up after a failed start | S | laptop, one flash | M13-R5 | todo |
 | [T07](T07-restore-runner-test.md) | Tests of the restore script run again | S | laptop | M10-R2 | todo |
 | [T08](T08-charger-detect-delay.md) | Charger is detected at once | M | laptop, one flash | M12.5 | todo |
-| [T09](T09-iommu-warnings.md) | No IOMMU warnings at the start | S | laptop, one flash | A4 in docs/14 | todo |
 | [T10](T10-release-config.md) | Release kernel without test code | M | laptop, one flash | docs/12 part 2 | todo |
 | [T11](T11-beta2.md) | Publish beta 2 | M | laptop, one flash | M18.3 | todo |
 
@@ -54,7 +53,7 @@ No open driver known for Wi-Fi/Bluetooth, modem, sound processor and camera (`do
 | [T14](T14-sleep-wake-keys.md) | Power key, alarm and charger wake the phone | S | phone, owner | M13.6 | todo |
 | [T15](T15-sleep-wake-call.md) | Calls, SMS and Wi-Fi data wake the phone | M | phone, owner, second phone | M13.7 | todo |
 | [T16](T16-sleep-devices.md) | Everything works after a sleep | M | phone | M13.7, M10-R1, M12-R3 | todo |
-| [T17](T17-sleep-clean-driver.md) | Sleep driver in the style of mainline | L | laptop, phone | M13.2, M13.3, ADR-0015 | todo |
+| [T17](T17-sleep-clean-driver.md) | Sleep driver without test code | M | laptop, phone | M13.2, M13.3, ADR-0015 | todo |
 | [T18](T18-sleep-automatic.md) | Automatic sleep switched on | M | phone | M13.8, G4 | todo |
 
 ### C. Battery and speed
@@ -64,18 +63,6 @@ No open driver known for Wi-Fi/Bluetooth, modem, sound processor and camera (`do
 | [T19](T19-screen-off-current.md) | Screen off, awake: 72 mA or less | M | phone | M13.5, M16.2, G3 | todo |
 | [T20](T20-bus-scaling.md) | System, display and audio buses follow the load | M | phone | M14.3, G8 | todo |
 | [T21](T21-speed-check.md) | Speed compared with stock in daily things | M | phone, owner | M14.4, S11 | todo |
-
-### D. Newer and open drivers
-
-| ID | Ticket | Size | Needs | From | Status |
-|---|---|---|---|---|---|
-| [T22](T22-clock-driver-v3.md) | Clock driver at the newest public version | M | laptop, one flash | M4, docs/12 | todo |
-| [T23](T23-speaker-amp.md) | Speaker amplifier with the mainline driver | M | phone, owner listens | M10.3 | todo |
-| [T24](T24-pmic-driver.md) | Power chip with the mainline driver family | M | laptop, one flash | M4.3 | todo |
-| [T25](T25-sensor-cleanup.md) | Sensor code without unused parts | S | laptop, one flash | M16.2 | todo |
-| [T26](T26-idle-one-path.md) | One code path for processor idle | S | laptop, one flash | M12.7, M13.5 | todo |
-| [T27](T27-send-upstream.md) | Offer finished fixes to official Linux | M | laptop, owner decides | docs/12 part 4 | todo |
-| [T28](T28-open-graphics-study.md) | Study: open graphics driver | M | laptop | ADR-0002, R2 | todo |
 
 ### E. Tests by hand
 
@@ -98,6 +85,19 @@ No open driver known for Wi-Fi/Bluetooth, modem, sound processor and camera (`do
 | [T38](T38-cold-starts.md) | Ten cold starts | S | owner, about 15 min | M18.1, S1, P7 | todo |
 | [T39](T39-daily-use.md) | Several days of daily use | M | owner | M18.2, S10 | todo |
 | [T40](T40-final-release.md) | Final release | S | laptop | M18.3, S11 | todo |
+
+### D. Later, after the release (no fixed date)
+
+| ID | Ticket | Size | Needs | From | Status |
+|---|---|---|---|---|---|
+| [T09](T09-iommu-warnings.md) | No IOMMU warnings at the start | S | laptop, one flash | A4 in docs/14 | later |
+| [T22](T22-clock-driver-v3.md) | Clock driver at the newest public version | M | laptop, one flash | M4, docs/12 | later |
+| [T23](T23-speaker-amp.md) | Speaker amplifier with the mainline driver | M | phone, owner listens | M10.3 | later |
+| [T24](T24-pmic-driver.md) | Power chip with the mainline driver family | M | laptop, one flash | M4.3 | later |
+| [T25](T25-sensor-cleanup.md) | Sensor code without unused parts | S | laptop, one flash | M16.2 | later |
+| [T26](T26-idle-one-path.md) | One code path for processor idle | S | laptop, one flash | M12.7, M13.5 | later |
+| [T27](T27-send-upstream.md) | Offer finished fixes to official Linux | M | laptop, owner decides | docs/12 part 4 | later |
+| [T28](T28-open-graphics-study.md) | Study: open graphics driver | M | laptop | ADR-0002, R2 | later |
 
 ## Index of the M tickets (history)
 

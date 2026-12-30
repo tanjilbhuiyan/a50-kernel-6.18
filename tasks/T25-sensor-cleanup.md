@@ -1,5 +1,5 @@
 # T25 — Sensor code without unused parts
-Status: todo · Group: D (Newer and open drivers) · Size: S · Needs: laptop, one flash · From: M16.2
+Status: later, after the release · Group: D · Size: S · Needs: laptop, one flash · From: M16.2
 
 ## Goal
 Remove sensor variants and factory tests that this phone does not use.

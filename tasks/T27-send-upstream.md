@@ -1,5 +1,5 @@
 # T27 — Offer finished fixes to official Linux
-Status: todo · Group: D (Newer and open drivers) · Size: M · Needs: laptop, owner decides · From: docs/12 part 4
+Status: later, after the release · Group: D · Size: M · Needs: laptop, owner decides · From: docs/12 part 4
 
 ## Goal
 The first fixes are ready to be sent.

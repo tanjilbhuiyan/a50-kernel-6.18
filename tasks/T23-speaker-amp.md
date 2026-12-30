@@ -1,5 +1,5 @@
 # T23 — Speaker amplifier with the mainline driver
-Status: todo · Group: D (Newer and open drivers) · Size: M · Needs: phone, owner listens · From: M10.3
+Status: later, after the release · Group: D · Size: M · Needs: phone, owner listens · From: M10.3
 
 ## Goal
 Replace Samsung's TFA9872 driver (15,301 lines) with an extension of mainline `tfa989x`.

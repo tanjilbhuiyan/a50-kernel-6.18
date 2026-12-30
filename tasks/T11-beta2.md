@@ -5,7 +5,7 @@ Status: todo · Group: A (Small fixes, then beta 2) · Size: M · Needs: laptop,
 Everybody can build the fixed kernel without deep sleep.
 
 ## Steps
-1. Take the 7 patches of `reference/m13-power/sak-patches/kernel/` and T01 to T10.
+1. Take the 7 patches of `reference/m13-power/sak-patches/kernel/` and T01 to T08 and T10.
 2. Follow "publishing" in `docs/06-workflow.md`, with the corrected start scripts.
 
 ## Done when

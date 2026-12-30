@@ -1,5 +1,5 @@
 # T28 — Study: open graphics driver
-Status: todo · Group: D (Newer and open drivers) · Size: M · Needs: laptop · From: ADR-0002, R2
+Status: later, after the release · Group: D · Size: M · Needs: laptop · From: ADR-0002, R2
 
 ## Goal
 Decide with facts whether Panfrost can replace the closed graphics driver.

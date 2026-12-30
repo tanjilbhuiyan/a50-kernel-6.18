@@ -1,5 +1,5 @@
 # T26 — One code path for processor idle
-Status: todo · Group: D (Newer and open drivers) · Size: S · Needs: laptop, one flash · From: M12.7, M13.5
+Status: later, after the release · Group: D · Size: S · Needs: laptop, one flash · From: M12.7, M13.5
 
 ## Goal
 Only one of `exynos-cpupm.c` and `exynos-pmu.c` handles idle.

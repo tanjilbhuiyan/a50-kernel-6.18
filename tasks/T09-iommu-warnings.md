@@ -1,5 +1,5 @@
 # T09 — No IOMMU warnings at the start
-Status: todo · Group: A (Small fixes, then beta 2) · Size: S · Needs: laptop, one flash · From: A4 in docs/14
+Status: later, after the release · Group: D · Size: S · Needs: laptop, one flash · From: A4 in docs/14
 
 ## Goal
 The four "late IOMMU probe" warnings are gone by fixing the order, not by hiding them.
