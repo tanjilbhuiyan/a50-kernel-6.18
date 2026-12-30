@@ -43,6 +43,7 @@ Order: A, B, C, F. Group E whenever the owner has time, before F.
 | [T08](T08-charger-detect-delay.md) | Charger is detected at once | M | laptop, one flash | M12.5 | done, confirmed 2026-12-31 |
 | [T10](T10-release-config.md) | Release kernel without test code | M | laptop, one flash | docs/12 part 2 | done 2026-12-31 |
 | [T11](T11-beta2.md) | Publish beta 2 | M | laptop, one flash | M18.3 | done 2026-12-31 |
+| [T41](T41-wifi-address.md) | Wi-Fi always uses the factory address | S | laptop, one flash | seen 2026-12-31 | todo |
 
 ### B. Deep sleep
 

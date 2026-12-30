@@ -408,6 +408,8 @@ Tickets: M18.1 published image + S1 cold boots; M18.2 full parity regression + s
 **Same day, owner:** converting drivers to open ones is no priority and not part of the release. Working drivers stay, also Samsung's; missing or broken ones use an open driver if
 one exists, otherwise Samsung's. The release needs 32 tickets; the 8 of group D come afterwards, if there is time.
 
+**Addition 2026-12-31:** T41 (Wi-Fi address changes between starts), a small fault found during T12.
+
 ## Future candidates (not in project DoD; need an accepted ADR first)
 
 | ID | Candidate | Earliest start | ADR |

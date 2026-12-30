@@ -16,3 +16,4 @@ Find and remove the one reason why no wake-up arrives after the memory went down
 - 2026-12-31, step 1: restart guard, wake-up mask 0x0650 and the fast cluster are excluded, also all register differences together (13 of 13 failures). `log/2026-12-30-m13.6-marks.md`, section T12.
 - A short press of the power key does not wake the phone either.
 - Step 2: the stock kernel prints the events of the power chip itself (debugfs `acpm_framework/log_level`), no new image needed.
+- Step 2, first try: no data, the stock kernel crashed with the screen on and the cable in. Next try with `boot-stock-usb.img` (access over USB, not Wi-Fi), screen off, cable out.

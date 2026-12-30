@@ -49,6 +49,7 @@ Note: the baseline phone is NOT identical to the images in `baseline/`: `/data/s
 
 ## Known issues
 
+0. **Never plan a test on stock that needs Wi-Fi.** It often does not connect (owner, 2026-12-25 and 2026-12-31). Use `tools/m13/stock-sleep/build-usb-image.sh`: the same kernel, reachable over USB.
 1. **Wi-Fi 5 GHz does not connect on the stock 4.14 build (owner, 2026-12-03).** The phone only associates on
    **2.4 GHz**; 5 GHz (e.g. the home 5745 MHz AP) is not used by the stock Ubuntu Touch build. On 6.18 the S7w test
    associated at 5745 MHz/5 GHz (`log/2026-11-30-M11.4-modem-integration.md`, S7w), so this is a stock-side limitation,
