@@ -55,7 +55,7 @@ for name in files:
             first = int(m[0][:2], 16)
             if not first & 2 and len(set(m[0].lower().split(':'))) > 2:
                 problems.append(f'{name}:{text.count(chr(10), 0, m.start()) + 1}: looks like a MAC address')
-    if name.endswith('.md'):
+    if name.endswith('.md') and not name.startswith('.agents/'):  # skills of others, unchanged
         for target in link.findall(text):
             if '://' not in target and not target.isdigit() and not target.startswith(('mailto:', '/')) and \
                     os.path.relpath(path.parent / target, ROOT).rstrip('/') not in known:
