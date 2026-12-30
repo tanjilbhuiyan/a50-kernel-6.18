@@ -7,6 +7,12 @@ workflow.
 
 ## Review basis and resumption
 
+**Second pass, 2026-12-30.** [M1–M18 review and host evidence](../log/2026-12-30-m1-m18-review.md).
+Against the actual `sac` and `saf` archives, **reopen M6-R1 and M11-R1 for release integration**.
+The fixes in `tools/` remain valid. Both archives contain older copies. The second pass adds 13 findings,
+including M16 receive bounds, SM5713 error handling and false passes in M18. Review these before publishing
+another image or counting S1. This supersedes the December 25 disposition table where it differs.
+
 - Initial outer snapshot `ebc7879` (2026-12-05), clean at entry. Source inspected includes historical `a50-core`,
   clean `a50-m12-wip` at `cb9f2a01e` (on top of M12.3 `22edfe8fd`), and M13 test `a50-m124-bat-test` at `1218e97c8`.
   The `m13n` preparation then landed in outer `267644b`. The M13 notes below include a review of its collector

@@ -1,5 +1,11 @@
 # STATUS
 
+**Independent review, 2026-12-30** ([ledger](docs/13-code-review.md#review-basis-and-resumption) ·
+[evidence and checks](log/2026-12-30-m1-m18-review.md)). 13 new findings. Reopened M6-R1 and M11-R1
+for the actual `sac` and `saf` startup archives. Repair the two stale helpers and sensor-hub length
+checks before the next release. Fix M18 verdicts before counting cold boots. Host scripts 12/14 passed.
+No phone or kernel change. Required home skills missing; available Karpathy guide read, gap in log.
+
 Updated: 2026-12-30 03:40, stopped on the owner's request (`sag` + Ubuntu Touch daily of 23 December)
 
 ## Now, 2026-12-30
