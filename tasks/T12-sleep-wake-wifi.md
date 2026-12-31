@@ -19,3 +19,4 @@ Find and remove the one reason why no wake-up arrives after the memory went down
 - Step 2, first try: no data, the stock kernel crashed with the screen on and the cable in. Next try with `boot-stock-usb.img` (access over USB, not Wi-Fi), screen off, cable out.
 - Step 2, second try: stock slept 5.3 s with the memory off 5 times and came back (Wi-Fi on, not connected). The events inside the sleep are still missing; image `boot-stock-apmlog2.img` prints them and is
   ready, not flashed. Details and next commands: `log/2026-12-30-m13.6-marks.md`.
+- 2026-12-31, stopped: state, all runs and next steps in `log/2026-12-31-t12-deep-sleep-handoff.md`.
